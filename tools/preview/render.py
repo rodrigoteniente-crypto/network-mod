@@ -18,15 +18,16 @@ COL = {  # approximate average texture colors
     "flowering_azalea": (110, 140, 60), "azalea_leaves": (95, 125, 45), "purple_concrete": (100, 32, 156),
     "orange_stained_glass": (230, 130, 40), "ochre_froglight": (250, 230, 170), "light_blue_stained_glass": (100, 160, 220),
     "cyan_concrete": (21, 119, 136), "light_gray_concrete": (125, 125, 115), "gray_stained_glass": (70, 70, 70),
-    "redstone_block": (175, 24, 5),
+    "redstone_block": (175, 24, 5), "gray_concrete": (54, 57, 61), "black_stained_glass": (25, 25, 30),
+    "smooth_quartz_stairs": (235, 229, 222), "polished_diorite_wall": (190, 190, 192),
 }
 EMIT = {"sea_lantern": 15, "ochre_froglight": 15, "redstone_lamp": 15, "lantern": 15, "light": 15}
 CLEAR = {"air", "light"}            # not drawn, light passes
 SEE = {"glass_pane", "rail", "potted_fern", "lantern", "polished_blackstone_wall", "flowering_azalea", "cauldron", "orange_stained_glass",
-       "light_blue_stained_glass", "gray_stained_glass", "azalea_leaves", "spruce_stairs", "smooth_quartz_slab", "dark_oak_slab"}  # drawn, light passes
+       "light_blue_stained_glass", "gray_stained_glass", "azalea_leaves", "spruce_stairs", "smooth_quartz_stairs", "polished_diorite_wall", "smooth_quartz_slab", "dark_oak_slab"}  # drawn, light passes
 
 
-def load(path, x0=-40, x1=40, y0=56, y1=78, z0=OZ - 30, z1=OZ + 18):
+def load(path, x0=-40, x1=40, y0=58, y1=78, z0=OZ - 16, z1=OZ + 16):
     names = ["air"]; idx = {"air": 0}
     shape = (x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1)
     vol = np.zeros(shape, np.int16)
@@ -49,7 +50,7 @@ def add_train(vol, names, org):
     stripes = ["lime_concrete", "red_concrete", "yellow_concrete"]
     for c in range(3):
         xs = range(-20 + c * 14, -20 + c * 14 + 13)
-        zs = range(OZ + 9, OZ + 12)
+        zs = range(OZ + 8, OZ + 11)
         put("black_concrete", xs, FLOOR - 1, zs); put("white_concrete", xs, FLOOR, zs)
         put(stripes[c], xs, FLOOR + 1, zs); put("gray_stained_glass", xs, FLOOR + 2, zs); put("light_gray_concrete", xs, FLOOR + 3, zs)
 
@@ -134,12 +135,12 @@ def persp(vol, names, L, org, eye, yaw, pitch, w=960, h=540, fov=75, **kw):
 
 
 def ortho_iso(vol, names, L, org, w=1100, h=760, skip_above=None):
-    d = np.array([1.0, -1.1, -1.0]); d /= np.linalg.norm(d)
+    d = np.array([1.0, -1.1, 1.0]); d /= np.linalg.norm(d)
     right = np.cross(d, [0, 1, 0]); right /= np.linalg.norm(right); up = np.cross(right, d)
     scale = 0.085
     xs = (np.arange(w) - w / 2) * scale; ys = (h / 2 - np.arange(h)) * scale
     X, Y = np.meshgrid(xs, ys)
-    center = np.array([0.0, FLOOR, OZ - 8.0])
+    center = np.array([0.0, FLOOR, OZ + 0.0])
     origins = center - d * 60 + X[..., None] * right * 1 + Y[..., None] * up
     origins = origins.reshape(-1, 3)
     # cast each ray from its own origin: reuse cast by shifting through eye per-ray
@@ -225,14 +226,14 @@ if __name__ == "__main__":
     L = lightmap(vol, names)
     eye = FLOOR + 1.62
     shots = [
-        ("1_llegada.png", "Llegada: andén mirando al hall", (0.5, eye, OZ + 4.5), 180, 4),
-        ("2_hall.png", "Hall: los tres caminos", (0.5, eye, OZ - 4.5), 180, 6),
-        ("3_portal.png", "Pasillo izquierdo (MUNDO)", (-11.5, eye, OZ - 17.5), 180, 0),
-        ("4_anden.png", "Andén mirando las vías", (6.5, eye, OZ + 3.5), 0, 4),
+        ("1_llegada.png", "Llegada: bajás del tren, mirando las cabinas", (0.5, eye, OZ + 4.5), 180, 4),
+        ("2_anden.png", "Andén a lo largo (desde el extremo este)", (29.5, eye, OZ + 2.5), 90, 4),
+        ("3_tren.png", "Desde las cabinas hacia el tren", (-4.5, eye, OZ - 4.5), 0, 4),
+        ("4_cabina.png", "Cabina MUNDO de cerca", (-16.5, eye, OZ + 4.0), 180, 8),
     ]
     for fn, title, e, yaw, pitch in shots:
         label(persp(vol, names, L, org, e, yaw, pitch), title).save(os.path.join(out, fn))
     iso = Image.fromarray(ortho_iso(vol, names, L, org, skip_above=FLOOR + 5).astype(np.uint8))
     label(iso, "Vista isométrica sin techo").save(os.path.join(out, "5_iso.png"))
-    label(topdown(vol, names, org, FLOOR + 5), "Plano desde arriba").save(os.path.join(out, "6_plano.png"))
+    label(topdown(vol, names, org, FLOOR + 7), "Plano desde arriba").save(os.path.join(out, "6_plano.png"))
     print("ok", names)

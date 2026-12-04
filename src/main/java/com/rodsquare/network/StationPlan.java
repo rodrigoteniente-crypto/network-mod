@@ -7,18 +7,21 @@ package com.rodsquare.network;
 public final class StationPlan {
     public interface Sink { void set(int x, int y, int z, String state); }
 
-    public static final int OZ = 4000, FLOOR = 64, PW = 2, PH = 5, TRACK_Z = OZ + 10, X0 = -24, X1 = 24;
-    public static final int[][] PORTALS = {{-12, OZ - 24}, {0, OZ - 24}, {12, OZ - 24}};
+    public static final int OZ = 4000, FLOOR = 64, PW = 2, PH = 5, TRACK_Z = OZ + 9, X0 = -31, X1 = 31, WALL = 12;
+    /** Glass portal booths on the island platform: left MUNDO, middle PVP, right PARCELAS. */
+    public static final int[][] PORTALS = {{-16, OZ - 2}, {0, OZ - 2}, {16, OZ - 2}};
     public static final String[] LINE = {"lime_concrete", "red_concrete", "yellow_concrete"};
+    public static final double SPAWN_X = 0.5, SPAWN_Z = OZ + 4.5;
 
     final Sink s;
     StationPlan(Sink s) { this.s = s; }
 
+    /** Island platform between two tracks under a white vault with red ribs (reference: modern metro). */
     public static void build(Sink sink) {
         StationPlan p = new StationPlan(sink);
-        p.shell(); p.tunnel(); p.platform(); p.hall();
-        for (int i = 0; i < 3; i++) p.corridor(i);
-        p.lines(); p.details();
+        p.vault(); p.tracks(); p.platform(); p.columns();
+        for (int i = 0; i < 3; i++) p.booth(i);
+        p.lines(); p.ends();
     }
 
     void set(int x, int y, int z, String st) { s.set(x, y, z, st.contains(":") ? st : "minecraft:" + st); }
@@ -26,108 +29,115 @@ public final class StationPlan {
         for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) set(x, y, z, st);
     }
 
-    /** Solid box with the station carved out of it. */
-    void shell() {
-        fill(X0 - 1, FLOOR - 4, OZ - 28, X1 + 1, FLOOR + 10, OZ + 16, "polished_deepslate");
-        fill(X0, FLOOR + 1, OZ - 14, X1, FLOOR + 8, OZ + 7, "air");
-        for (int x = X0; x <= X1; x++) for (int z = OZ - 14; z <= OZ + 7; z++) set(x, FLOOR, z, Math.floorMod(x + z, 2) == 0 ? "smooth_stone" : "polished_andesite");
-        for (int y = FLOOR + 1; y <= FLOOR + 8; y++) {
-            String w = y <= FLOOR + 1 ? "polished_deepslate" : y == FLOOR + 4 ? "black_concrete" : "white_concrete";
-            for (int z = OZ - 14; z <= OZ + 7; z++) { set(X0 - 1, y, z, w); set(X1 + 1, y, z, w); }
-            for (int x = X0; x <= X1; x++) set(x, y, OZ - 15, w);
+    /** Height of the vault at a given z offset from the center line. */
+    static int top(int dz) { return FLOOR + 5 + (int) Math.round(5 * Math.sqrt(Math.max(0, 1 - (dz / 12.5) * (dz / 12.5)))); }
+    static boolean rib(int x) { return Math.floorMod(x, 8) == 0; }
+
+    void vault() {
+        fill(X0 - 2, FLOOR - 4, OZ - WALL - 2, X1 + 2, FLOOR + 12, OZ + WALL + 2, "black_concrete");
+        for (int x = X0; x <= X1; x++) for (int dz = -WALL + 1; dz <= WALL - 1; dz++) {
+            int t = top(dz), z = OZ + dz;
+            for (int y = FLOOR + 1; y < t; y++) set(x, y, z, "air");
+            String c = rib(x) ? "red_concrete" : Math.abs(dz) <= 2 ? "light_gray_concrete" : Math.abs(dz) == 3 || Math.abs(dz) == 8 ? "sea_lantern" : "white_concrete";
+            set(x, t, z, c);
+            if (rib(x) && Math.abs(dz) > 2) set(x, t - 1, z, "red_concrete");   // ribs hang a bit below the shell
         }
-        fill(X0, FLOOR + 9, OZ - 14, X1, FLOOR + 9, OZ + 7, "smooth_quartz");
-        for (int x = X0 + 2; x <= X1 - 2; x++) for (int z = OZ - 12; z <= OZ + 6; z += 6) if (Math.floorMod(x, 4) != 0) set(x, FLOOR + 9, z, "sea_lantern");
-        for (int x = X0 + 2; x <= X1; x += 5) for (int z = OZ - 13; z <= OZ + 6; z += 5) set(x, FLOOR + 6, z, "light");
+        for (int x = X0; x <= X1; x++) for (int side = -1; side <= 1; side += 2) {
+            int z = OZ + side * WALL;
+            for (int y = FLOOR - 1; y <= FLOOR + 4; y++) set(x, y, z, y == FLOOR + 2 ? "red_concrete" : "black_concrete");
+            set(x, FLOOR + 5, z, "sea_lantern");                                     // fluorescent line along the track wall
+            for (int y = FLOOR + 6; y <= top(side * (WALL - 1)); y++) set(x, y, z, "white_concrete");
+        }
+        for (int x = X0 + 3; x <= X1; x += 6) for (int dz = -10; dz <= 10; dz += 4) set(x, FLOOR + 5, OZ + dz, "light");
+        fill(-22, FLOOR + 3, OZ - WALL, -10, FLOOR + 4, OZ - WALL, "white_concrete");     // station name board (neon text on top)
     }
 
-    /** Track trench and the long dark tunnel the train comes out of. */
-    void tunnel() {
-        for (int x = -140; x <= 190; x++) {
-            for (int z = OZ + 7; z <= OZ + 15; z++) for (int y = FLOOR - 3; y <= FLOOR + 6; y++) {
-                boolean in = z >= OZ + 8 && z <= OZ + 14 && y >= FLOOR - 1 && y <= FLOOR + 5;
-                if (x >= X0 && x <= X1 && z == OZ + 7) continue;
-                set(x, y, z, in ? "air" : x >= X0 && x <= X1 ? "white_concrete" : "deepslate_tiles");
+    /** Two track trenches; the south one runs through a long tunnel for the train. */
+    void tracks() {
+        for (int side = -1; side <= 1; side += 2) {
+            int lo = side < 0 ? -50 : -140, hi = side < 0 ? 50 : 190;
+            for (int x = lo; x <= hi; x++) {
+                boolean inStation = x >= X0 && x <= X1;
+                for (int dz = 7; dz <= 11; dz++) {
+                    int z = OZ + side * dz;
+                    set(x, FLOOR - 2, z, "gravel");
+                    if (dz >= 8 && dz <= 10 && Math.floorMod(x, 2) == 0) set(x, FLOOR - 2, z, "spruce_planks");
+                    set(x, FLOOR - 1, z, dz == 8 || dz == 10 ? "rail[shape=east_west]" : "air");
+                    if (!inStation) for (int y = FLOOR; y <= FLOOR + 5; y++) set(x, y, z, "air");
+                    else for (int y = FLOOR; y < top(side * dz); y++) set(x, y, z, "air");
+                }
+                if (!inStation) {
+                    for (int y = FLOOR - 3; y <= FLOOR + 6; y++) { set(x, y, OZ + side * 6, "deepslate_tiles"); set(x, y, OZ + side * 12, "deepslate_tiles"); }
+                    for (int dz = 6; dz <= 12; dz++) { set(x, FLOOR + 6, OZ + side * dz, "deepslate_tiles"); set(x, FLOOR - 3, OZ + side * dz, "deepslate_tiles"); }
+                    if (Math.floorMod(x, 12) == 0) set(x, FLOOR + 4, OZ + side * 11, "redstone_lamp[lit=true]");
+                }
             }
-            for (int z = OZ + 8; z <= OZ + 14; z++) set(x, FLOOR - 2, z, "gravel");
-            for (int z = OZ + 9; z <= OZ + 12; z++) if (Math.floorMod(x, 2) == 0) set(x, FLOOR - 2, z, "spruce_planks");
-            set(x, FLOOR - 1, OZ + 9, "rail[shape=east_west]");
-            set(x, FLOOR - 1, OZ + 12, "rail[shape=east_west]");
-            if (Math.abs(x) > X1 + 2 && Math.floorMod(x, 12) == 0) set(x, FLOOR + 4, OZ + 14, "redstone_lamp[lit=true]");
         }
-        for (int x = X0; x <= X1; x += 4) set(x, FLOOR + 5, OZ + 13, "light");
-        for (int x : new int[]{X0 + 1, X1 - 1}) { set(x, FLOOR + 4, OZ + 14, "redstone_lamp[lit=true]"); set(x, FLOOR + 3, OZ + 14, "polished_blackstone_wall"); }
     }
 
+    /** Dark floor, white tactile dashes, yellow edge, light curb. */
     void platform() {
-        fill(X0, FLOOR, OZ + 7, X1, FLOOR, OZ + 7, "yellow_concrete");
-        fill(X0, FLOOR - 1, OZ + 7, X1, FLOOR - 1, OZ + 7, "polished_deepslate");
-        for (int x = X0 + 4; x <= X1 - 4; x += 8) {
-            fill(x, FLOOR + 1, OZ + 1, x, FLOOR + 8, OZ + 1, "polished_deepslate");
-            set(x, FLOOR + 6, OZ + 2, "lantern");
-            set(x, FLOOR + 5, OZ + 2, "polished_blackstone_wall");
-            if (Math.abs(x) >= 12) {   // keep the middle of the platform open: it's the way to the hall
-                for (int d = 1; d <= 2; d++) { set(x - d, FLOOR + 1, OZ + 1, "spruce_stairs[facing=north]"); set(x + d, FLOOR + 1, OZ + 1, "spruce_stairs[facing=north]"); }
-                set(x + 3, FLOOR + 1, OZ + 1, "cauldron");
-                set(x - 3, FLOOR + 1, OZ + 1, "potted_fern");
+        for (int x = X0; x <= X1; x++) for (int dz = -6; dz <= 6; dz++) {
+            int a = Math.abs(dz);
+            String f = a == 6 ? "light_gray_concrete" : a == 5 ? "yellow_concrete" : a == 4 && Math.floorMod(x, 2) == 0 ? "white_concrete" : "gray_concrete";
+            set(x, FLOOR, OZ + dz, f);
+            for (int y = FLOOR - 3; y < FLOOR; y++) set(x, y, OZ + dz, "black_concrete");
+        }
+    }
+
+    /** Red columns on the center line flaring into the vault, white benches and info screens. */
+    void columns() {
+        for (int cx : new int[]{-24, -8, 8, 24}) {
+            int cz = OZ - 2;
+            for (int y = FLOOR + 1; y <= top(-2); y++) for (int dz = -1; dz <= 1; dz++) for (int dx = 0; dx <= 1; dx++) set(cx + dx, y, cz + dz, "red_concrete");
+            for (int dx = 0; dx <= 1; dx++) for (int side = -1; side <= 1; side += 2) {
+                for (int k = 2; k <= 4; k++) for (int y = FLOOR + 4 + k; y <= top(-2 + side * k); y++) set(cx + dx, y, cz + side * k, "red_concrete");   // flare
+                set(cx + dx, FLOOR + 2, cz + side, "white_concrete");                       // white inset with a screen
+                set(cx + dx, FLOOR + 3, cz + side, "black_stained_glass");
+            }
+            for (int side = -1; side <= 1; side += 2) {
+                int bx = side < 0 ? cx - 3 : cx + 3;
+                set(bx, FLOOR + 1, cz, "smooth_quartz_stairs[facing=" + (side < 0 ? "west" : "east") + "]");
+                set(bx + side, FLOOR + 1, cz, "smooth_quartz_stairs[facing=" + (side < 0 ? "west" : "east") + "]");
+                set(side < 0 ? cx - 1 : cx + 2, FLOOR + 1, cz, "polished_diorite_wall");
             }
         }
     }
 
-    void hall() {
-        for (int x = X0; x <= X1; x++) if (Math.abs(x) > 8) {
-            fill(x, FLOOR + 1, OZ - 1, x, FLOOR + 3, OZ - 1, "white_concrete");
-            set(x, FLOOR + 4, OZ - 1, "smooth_quartz_slab");
+    /** A glass booth per route: colored posts, glass back, the portal surface is drawn by the client. */
+    void booth(int i) {
+        int cx = PORTALS[i][0], cz = PORTALS[i][1];
+        String c = LINE[i];
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -1; dz <= 1; dz++) {
+            set(cx + dx, FLOOR, cz + dz, c);
+            for (int y = FLOOR + 1; y <= FLOOR + PH; y++) {
+                boolean post = Math.abs(dx) == 3 && Math.abs(dz) == 1;
+                boolean side = Math.abs(dx) == 3 || dz == -1;
+                set(cx + dx, y, cz + dz, post ? c : side ? "glass_pane" : "air");
+            }
+            set(cx + dx, FLOOR + PH + 1, cz + dz, Math.abs(dx) == 3 || Math.abs(dz) == 1 ? c : "sea_lantern");
         }
-        for (int i = 0; i < 3; i++) for (int x = 10; x <= 22; x++) {
-            String c = Math.floorMod(x, 4) == 0 ? "white_concrete" : LINE[i];
-            set(x, FLOOR + 1 + i, OZ, c); set(-x, FLOOR + 1 + i, OZ, c);
-        }
-        for (int z : new int[]{OZ - 10, OZ - 6}) {
-            set(X0, FLOOR + 1, z, "iron_block"); set(X0, FLOOR + 2, z, "orange_stained_glass"); set(X0, FLOOR + 3, z, "ochre_froglight");
-            set(X0, FLOOR + 1, z + 1, "iron_block"); set(X0, FLOOR + 2, z + 1, "light_blue_stained_glass"); set(X0, FLOOR + 3, z + 1, "sea_lantern");
-        }
-        fill(X1 - 2, FLOOR + 1, OZ - 11, X1, FLOOR + 1, OZ - 5, "dark_oak_planks");
-        fill(X1 - 2, FLOOR + 2, OZ - 11, X1 - 2, FLOOR + 3, OZ - 5, "glass_pane");
-        fill(X1 - 2, FLOOR + 4, OZ - 11, X1, FLOOR + 4, OZ - 5, "dark_oak_slab");
-        set(X1 - 1, FLOOR + 3, OZ - 8, "lantern");
-        for (int[] p : new int[][]{{-18, OZ - 3}, {18, OZ - 3}, {-6, OZ - 13}, {6, OZ - 13}}) { set(p[0], FLOOR + 1, p[1], "flowering_azalea"); set(p[0], FLOOR + 2, p[1], "azalea_leaves[persistent=true]"); }
+        for (int dx = -3; dx <= 3; dx++) set(cx + dx, FLOOR + PH + 2, cz, "black_concrete");   // header board for the neon name
     }
 
-    void corridor(int i) {
-        int cx = PORTALS[i][0];
-        fill(cx - 3, FLOOR + 1, OZ - 27, cx + 3, FLOOR + 6, OZ - 15, "air");
-        fill(cx - 3, FLOOR, OZ - 27, cx + 3, FLOOR, OZ - 15, "polished_andesite");
-        fill(cx - 3, FLOOR + 7, OZ - 27, cx + 3, FLOOR + 7, OZ - 15, "smooth_quartz");
-        for (int z = OZ - 27; z <= OZ - 15; z++) for (int y = FLOOR + 1; y <= FLOOR + 6; y++) {
-            String w = y == FLOOR + 4 ? LINE[i] : y <= FLOOR + 1 ? "polished_deepslate" : "white_concrete";
-            set(cx - 4, y, z, w); set(cx + 4, y, z, w);
-        }
-        for (int z = OZ - 26; z <= OZ - 16; z += 3) set(cx, FLOOR + 7, z, "sea_lantern");
-        for (int z = OZ - 26; z <= OZ - 16; z += 4) set(cx, FLOOR + 4, z, "light");
-        for (int dx = -PW - 1; dx <= PW + 1; dx++) for (int y = FLOOR + 1; y <= FLOOR + PH + 1; y++) {
-            boolean frame = Math.abs(dx) == PW + 1 || y == FLOOR + PH + 1;
-            set(cx + dx, y, OZ - 24, frame ? "polished_deepslate" : "air");
-        }
-        set(cx - PW - 1, FLOOR + PH + 2, OZ - 24, LINE[i]); set(cx + PW + 1, FLOOR + PH + 2, OZ - 24, LINE[i]);
-        fill(cx - 3, FLOOR + 1, OZ - 15, cx + 3, FLOOR + 6, OZ - 15, "air");
-    }
-
+    /** From the arrival point the three lines split: left, straight, right. */
     void lines() {
-        int[] start = {-2, 0, 2};
         for (int i = 0; i < 3; i++) {
-            int sx = start[i], gx = PORTALS[i][0];
-            for (int z = OZ + 3; z >= OZ - 6; z--) set(sx, FLOOR, z, LINE[i]);
-            for (int z = OZ - 6; z >= OZ - 6 - i; z--) set(sx, FLOOR, z, LINE[i]);
-            for (int x = Math.min(sx, gx); x <= Math.max(sx, gx); x++) set(x, FLOOR, OZ - 6 - i, LINE[i]);
-            for (int z = OZ - 6 - i; z >= OZ - 23; z--) for (int w = -1; w <= 1; w++) if (z < OZ - 14 || w == 0) set(gx + w, FLOOR, z, LINE[i]);
+            int gx = PORTALS[i][0];
+            for (int z = OZ + 4; z >= OZ + 1 - i; z--) set(i - 1, FLOOR, z, LINE[i]);
+            for (int x = Math.min(i - 1, gx); x <= Math.max(i - 1, gx); x++) set(x, FLOOR, OZ + 1 - i, LINE[i]);
+            for (int z = OZ + 1 - i; z >= OZ - 1; z--) set(gx, FLOOR, z, LINE[i]);
         }
     }
 
-    void details() {
-        for (int x : new int[]{-21, -6, 6, 21}) {
-            fill(x - 1, FLOOR + 5, OZ - 15, x + 1, FLOOR + 7, OZ - 15, "black_concrete");
-            set(x, FLOOR + 6, OZ - 15, x < 0 ? "purple_concrete" : "cyan_concrete");
+    /** End walls with the tunnel mouths. */
+    void ends() {
+        for (int side = -1; side <= 1; side += 2) {
+            int x = side < 0 ? X0 - 1 : X1 + 1;
+            for (int dz = -WALL; dz <= WALL; dz++) for (int y = FLOOR - 3; y <= top(dz); y++) {
+                boolean mouth = Math.abs(dz) >= 7 && Math.abs(dz) <= 11 && y >= FLOOR - 1 && y <= FLOOR + 5;
+                set(x, y, OZ + dz, mouth ? "air" : Math.abs(dz) <= 6 && y > FLOOR && y <= FLOOR + 7 ? "white_concrete" : "black_concrete");
+            }
         }
     }
 

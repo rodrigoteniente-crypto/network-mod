@@ -41,13 +41,11 @@ public final class LobbyFx {
         buf.endBatch(RenderType.lightning());
 
         int F = Lobby.FLOOR, Z = Lobby.OZ;
-        // station name over the three archways, facing the platform
-        neon(ps, buf, mc.font, "RODSQUARE.NETWORK", 0.5f, F + 8.6f, Z - 14 + 0.05f, 0, 0.16f, 0xF4F4F2, t);
+        neon(ps, buf, mc.font, "RODSQUARE.NETWORK", -15.5f, F + 4.85f, Z - 9 + 0.05f, 0, 0.13f, 0x111111, t);
+        neon(ps, buf, mc.font, "KICK.COM/RODSQUARE", 16.5f, F + 4.85f, Z - 9 + 0.05f, 0, 0.13f, 0x53FC18, t + 3);
+        neon(ps, buf, mc.font, "RODSQUARE.ONLINE", 0.5f, F + 4.6f, Z + 10 - 0.05f, 180, 0.11f, 0xF4F4F2, t + 5);
         String[] names = {"< MUNDO", "PVP", "PARCELAS >"};
-        for (int i = 0; i < 3; i++) neon(ps, buf, mc.font, names[i], Lobby.PORTALS[i][0] + 0.5f, F + 7.4f, Z - 14 + 0.05f, 0, 0.09f, PORTAL_RGB[i], t + i);
-        // across the tracks, facing the platform
-        neon(ps, buf, mc.font, "KICK.COM/RODSQUARE", -10f, F + 4.2f, Z + 15 - 0.05f, 180, 0.11f, 0x53FC18, t + 3);
-        neon(ps, buf, mc.font, "RODSQUARE.ONLINE", 11f, F + 4.2f, Z + 15 - 0.05f, 180, 0.11f, 0xD8C8A8, t + 5);
+        for (int i = 0; i < 3; i++) neon(ps, buf, mc.font, names[i], Lobby.PORTALS[i][0] + 0.5f, F + Lobby.PH + 2.9f, Lobby.PORTALS[i][1] + 1.05f, 0, 0.1f, PORTAL_RGB[i], t + i);
         buf.endBatch();
         ps.popPose();
     }

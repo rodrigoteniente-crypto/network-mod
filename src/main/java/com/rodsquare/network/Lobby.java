@@ -55,7 +55,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 12, OZ = StationPlan.OZ, FLOOR = StationPlan.FLOOR, TOP = FLOOR, PW = StationPlan.PW, PH = StationPlan.PH;
+    static final int VERSION = 13, OZ = StationPlan.OZ, FLOOR = StationPlan.FLOOR, TOP = FLOOR, PW = StationPlan.PW, PH = StationPlan.PH;
     static final int[][] PORTALS = StationPlan.PORTALS;
     static final int MUNDO = 0, PVP = 1, PARCELAS = 2;
     static final Block[] LINE = {Blocks.LIME_CONCRETE, Blocks.RED_CONCRETE, Blocks.YELLOW_CONCRETE};
@@ -74,7 +74,7 @@ public final class Lobby extends SavedData {
         ServerLevel l = p.server.getLevel(WORLD);
         if (l == null) return;
         if (p.level() != l) Fx.travel(p);
-        p.teleportTo(l, 0.5, FLOOR + 1, OZ + 4.5, 180, 0);
+        p.teleportTo(l, StationPlan.SPAWN_X, FLOOR + 1, StationPlan.SPAWN_Z, 180, 0);
     }
 
     static BlockState b(Block blk) { return blk.defaultBlockState(); }
@@ -89,7 +89,7 @@ public final class Lobby extends SavedData {
     /** Builds StationPlan (the same data the offline preview renders), a slice of blocks per task. */
     static void build(ServerLevel l) {
         for (int cx = -4; cx <= 3; cx++) for (int cz = (3000 - 40) >> 4; cz <= (3000 + 40) >> 4; cz++) l.setChunkForced(cx, cz, false);  // previous lobby
-        for (int cx = -10; cx <= 12; cx++) for (int cz = (OZ - 32) >> 4; cz <= (OZ + 16) >> 4; cz++) l.setChunkForced(cx, cz, true);
+        for (int cx = -10; cx <= 12; cx++) for (int cz = (OZ - 14) >> 4; cz <= (OZ + 14) >> 4; cz++) l.setChunkForced(cx, cz, true);
         var blocks = l.registryAccess().lookupOrThrow(Registries.BLOCK);
         java.util.Map<String, BlockState> cache = new java.util.HashMap<>();
         List<Runnable> batch = new ArrayList<>();
@@ -193,7 +193,7 @@ public final class Lobby extends SavedData {
         switch (route) {
             case MUNDO -> Plots.handle(p, NetworkMod.GO_WORLD, "");
             case PARCELAS -> Plots.handle(p, NetworkMod.GO_PLOT, "");
-            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo."); p.teleportTo(p.getX(), FLOOR + 1, PORTALS[PVP][1] + 5.5); }
+            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo."); p.teleportTo(p.getX(), FLOOR + 1, PORTALS[PVP][1] + 3.5); }
         }
     }
 
