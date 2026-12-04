@@ -55,7 +55,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 16, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
+    static final int VERSION = 17, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
     /** Entrance trigger centers; kept under this name for the HUD and menu. */
     static final int[][] PORTALS = CityPlan.DOORS;
     static final int MUNDO = 0, PVP = 1, PARCELAS = 2;
@@ -90,6 +90,7 @@ public final class Lobby extends SavedData {
     static void build(ServerLevel l) {
         for (int cx = -10; cx <= 12; cx++) for (int cz = (4000 - 32) >> 4; cz <= (4000 + 16) >> 4; cz++) l.setChunkForced(cx, cz, false);  // previous station
         for (int cx = -13; cx <= 12; cx++) for (int cz = (OZ - 16) >> 4; cz <= (OZ + 48) >> 4; cz++) l.setChunkForced(cx, cz, true);   // avenue (cars) + plaza
+        for (int cx = -1; cx <= 0; cx++) for (int cz = (CityPlan.SHAFT_Z - 8) >> 4; cz <= (CityPlan.SHAFT_Z + 8) >> 4; cz++) l.setChunkForced(cx, cz, true);   // intro shaft
         var blocks = l.registryAccess().lookupOrThrow(Registries.BLOCK);
         java.util.Map<String, BlockState> cache = new java.util.HashMap<>();
         List<Runnable> batch = new ArrayList<>();
@@ -230,7 +231,7 @@ public final class Lobby extends SavedData {
         MinecraftServer s = e.getServer();
         if (s.getLevel(WORLD) instanceof ServerLevel l) {
             if (s.getTickCount() % 2 == 0)
-                for (ServerPlayer p : java.util.List.copyOf(l.players())) { int r = portalAt(p); if (r >= 0) enter(p, r); else if (p.getY() < FLOOR - 20) send(p); }
+                for (ServerPlayer p : java.util.List.copyOf(l.players())) { int r = portalAt(p); if (r >= 0) enter(p, r); else if (p.getY() < FLOOR - 20 && !FALLING.containsKey(p.getUUID())) send(p); }
             if (PENDING.isEmpty() && !l.players().isEmpty()) {
                 TRAIN.removeIf(Entity::isRemoved);
                 if (TRAIN.isEmpty()) { OFFSETS.clear(); CARS.clear(); spawnTrain(l); }
@@ -242,8 +243,31 @@ public final class Lobby extends SavedData {
                 }
             }
         }
+        falling(s);
         if (s.getTickCount() % 600 == 0) ranking(s);
         if (s.getTickCount() % 1200 == 40) pollKick(s);
+    }
+
+    /** Joining: you fall slowly down the shaft while the logo fades in, then land in the city. */
+    static final java.util.Map<java.util.UUID, Integer> FALLING = new java.util.HashMap<>();
+    static void intro(ServerPlayer p) {
+        ServerLevel l = p.server.getLevel(WORLD);
+        if (l == null || !PENDING.isEmpty()) { send(p); return; }
+        p.teleportTo(l, CityPlan.SHAFT_X + 0.5, CityPlan.SHAFT_TOP, CityPlan.SHAFT_Z + 0.5, 0, 90);
+        FALLING.put(p.getUUID(), 0);
+    }
+    static void falling(MinecraftServer s) {
+        FALLING.entrySet().removeIf(en -> {
+            ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
+            if (p == null || p.level().dimension() != WORLD) return true;
+            int t = en.getValue() + 1;
+            en.setValue(t);
+            p.fallDistance = 0;
+            p.setDeltaMovement(0, t < 20 ? -0.05 * t / 20 : -0.42, 0);   // ease into a steady, slow fall
+            p.hurtMarked = true;
+            if (p.getY() < CityPlan.SHAFT_BOTTOM + 6 || t > 400) { send(p); return true; }
+            return false;
+        });
     }
 
     /** Dying anywhere brings you back to the city. */
@@ -254,7 +278,7 @@ public final class Lobby extends SavedData {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) { send(p); ranking(p.server); PacketDistributor.sendToPlayer(p, new NetworkMod.Live(live)); }
+        if (e.getEntity() instanceof ServerPlayer p) { intro(p); ranking(p.server); PacketDistributor.sendToPlayer(p, new NetworkMod.Live(live)); }
     }
 
     @SubscribeEvent

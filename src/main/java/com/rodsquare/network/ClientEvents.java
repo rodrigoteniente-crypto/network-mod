@@ -53,7 +53,7 @@ public final class ClientEvents {
 
     static void hud(GuiGraphics g, Minecraft mc, float dt) {
         long now = Util.getMillis();
-        NHud.draw(g, mc, now);
+        if (!inShaft) NHud.draw(g, mc, now);
         String prompt = prompt(mc);
         if (prompt != null) {
             Component c = vt("[E] " + prompt);
@@ -163,27 +163,30 @@ public final class ClientEvents {
     static boolean introFull, doorSound;
     static Object lastDim;
 
-    /** Black screen with RODSQUARE.NETWORK (only on joining), then subway doors slide open onto the station. */
+    static final ResourceLocation LOGO = ResourceLocation.fromNamespaceAndPath("network", "textures/logo.png");
+    static long shaftAt;
+    static boolean inShaft;
+
+    /** Joining: you fall down the shaft; the screen opens from black and the logo fades in from 0 to 100%. */
     static void intro(GuiGraphics g, Minecraft mc, long now) {
         var d = mc.level.dimension();
-        if (d != lastDim) { boolean first = lastDim == null; lastDim = d; NHud.dimension(); if (!first || d != Lobby.WORLD) loading(now, mc); if (d == Lobby.WORLD) { introAt = now; introFull = now - joinedAt < 3000; doorSound = false; } }
-        if (d != Lobby.WORLD || !introFull) return;
-        long hold = 2200, t = now - introAt;
-        if (t > hold + 1100) return;
-        int w = g.guiWidth(), h = g.guiHeight();
-        float open = t < hold ? 0 : easeOut((t - hold) / 1000f);
-        if (t >= hold && !doorSound) {
-            doorSound = true;
-            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.PISTON_CONTRACT, 1.3f, 0.7f));
-        }
-        int half = w / 2, shift = Math.round(open * (half + 4));
-        door(g, -shift, 0, half, h, false);
-        door(g, half + shift, 0, w - half, h, true);
-        if (introFull && t < hold + 150) {
-            float a = Math.min(easeOut(t / 500f), 1 - easeOut((t - hold + 150) / 300f));
-            centered(g, mc, vt("RODSQUARE.NETWORK" + ((now / 450) % 2 == 0 ? "_" : " ")), h / 2 - 12, 3f, alpha(TEXT, Math.max(0, a)));
-            centered(g, mc, mono("Próxima estación: la tuya"), h / 2 + 18, 1f, alpha(MUTED, Math.max(0, a)));
-        }
+        if (d != lastDim) { boolean first = lastDim == null; lastDim = d; NHud.dimension(); if (!first || d != Lobby.WORLD) loading(now, mc); }
+        boolean shaft = d == Lobby.WORLD && Math.abs(mc.player.getX() - CityPlan.SHAFT_X) < 6 && Math.abs(mc.player.getZ() - CityPlan.SHAFT_Z) < 6 && mc.player.getY() > CityPlan.SHAFT_BOTTOM;
+        if (shaft && !inShaft) shaftAt = now;
+        if (!shaft && inShaft) { loading(now, mc); loadName = "LA CIUDAD"; }
+        inShaft = shaft;
+        if (!shaft) return;
+        long t = now - shaftAt;
+        int W = g.guiWidth(), H = g.guiHeight();
+        if (t < 1800) g.fill(0, 0, W, H, alpha(0xFF070707, 1 - easeOut(t / 1800f)));
+        float a = Math.max(0, Math.min(1, (t - 1500) / 5000f));
+        a = a * a * (3 - 2 * a);   // smoothstep: slow at both ends
+        int lw = Math.round(W * 0.56f), lh = Math.round(lw * 170f / 600f);
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        g.setColor(1, 1, 1, a);
+        g.blit(LOGO, W / 2 - lw / 2, H / 2 - lh / 2, lw, lh, 0, 0, 600, 170, 600, 170);
+        g.setColor(1, 1, 1, 1);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
     static long loadAt;
@@ -218,7 +221,7 @@ public final class ClientEvents {
         centered(g, mc, vt("CONSEJO · " + loadTip), H - 30, 1f, alpha(0xFFC9C9C4, a));
     }
 
-    /** A subway door leaf: dark panel, tall window, rubber edge, yellow warning strip. */
+    /** A subway door leaf (unused since the shaft intro): dark panel, tall window, rubber edge, yellow warning strip. */
     static void door(GuiGraphics g, int x, int y, int w, int h, boolean right) {
         if (x >= g.guiWidth() || x + w <= 0) return;
         g.fill(x, y, x + w, y + h, 0xFF0B0B0B);

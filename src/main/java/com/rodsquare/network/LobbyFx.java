@@ -28,7 +28,9 @@ public final class LobbyFx {
     static void render(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.level.dimension() != Lobby.WORLD) return;
+        if (mc.level == null) return;
+        if (mc.level.dimension() == Plots.WORLD) { lots(e); return; }
+        if (mc.level.dimension() != Lobby.WORLD) return;
         Vec3 cam = e.getCamera().getPosition();
         PoseStack ps = e.getPoseStack();
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
@@ -48,6 +50,43 @@ public final class LobbyFx {
         for (CityPlan.Screen s : CityPlan.SCREENS) if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s)) text(ps, buf, mc.font, s, t);
         buf.endBatch();
         ps.popPose();
+    }
+
+    /** Lot borders on the ground: yours glow yellow, buyable ones march in white, others are faint. */
+    static void lots(RenderLevelStageEvent e) {
+        Minecraft mc = Minecraft.getInstance();
+        String csv = NetworkMod.clientLots;
+        if (csv.isEmpty()) return;
+        Vec3 cam = e.getCamera().getPosition();
+        PoseStack ps = e.getPoseStack();
+        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        float t = (Util.getMillis() % 3_600_000L) / 1000f, y = Plots.GROUND + 1.03f;
+        ps.pushPose();
+        ps.translate(-cam.x, -cam.y, -cam.z);
+        M = ps.last().pose();
+        VC = buf.getBuffer(RenderType.lightning());
+        for (String part : csv.split(";")) {
+            if (part.startsWith("H")) continue;
+            String[] v = part.split(",");
+            if (v.length < 3) continue;
+            int i = Integer.parseInt(v[0]), j = Integer.parseInt(v[1]), kind = Integer.parseInt(v[2]);
+            float x0 = Plots.lotX(i) + 0.15f, z0 = Plots.lotZ(j) + 0.15f, x1 = x0 + Plots.LOT - 0.3f, z1 = z0 + Plots.LOT - 0.3f;
+            int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : 0x9A9A96;
+            float a = kind == 0 ? 0.65f + 0.25f * Mth.sin(t * 2) : kind == 1 ? 0.8f : 0.25f;
+            float w = kind == 0 ? 0.3f : 0.2f;
+            for (float s = 0; s < Plots.LOT - 0.3f; s += 1f) {
+                if (kind == 1 && ((int) (s + t * 3)) % 2 == 0) continue;   // marching dashes
+                float e1 = Math.min(s + 1, Plots.LOT - 0.3f);
+                flat(x0 + s, z0, x0 + e1, z0 + w, y, rgb, a); flat(x0 + s, z1 - w, x0 + e1, z1, y, rgb, a);
+                flat(x0, z0 + s, x0 + w, z0 + e1, y, rgb, a); flat(x1 - w, z0 + s, x1, z0 + e1, y, rgb, a);
+            }
+        }
+        buf.endBatch(RenderType.lightning());
+        ps.popPose();
+    }
+
+    static void flat(float x0, float z0, float x1, float z1, float y, int rgb, float a) {
+        quad(new float[]{x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1}, rgb, a);
     }
 
     static boolean near(Vec3 cam, CityPlan.Screen s) {

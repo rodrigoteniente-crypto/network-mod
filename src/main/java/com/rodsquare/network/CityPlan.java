@@ -53,6 +53,7 @@ public final class CityPlan {
         plaza();
         lines();
         lamps();
+        shaft();
     }
 
     void set(int x, int y, int z, String st) { if (real) s.set(x, y, z, st.contains(":") ? st : "minecraft:" + st); }
@@ -254,6 +255,25 @@ public final class CityPlan {
             int z = OZ + dz;
             for (int y = G + 1; y <= G + 4; y++) set(x, y, z, "polished_blackstone_wall");
             set(x, G + 5, z, "sea_lantern");
+        }
+    }
+
+    /** The intro: a deep liminal shaft you fall down when you join (the "pozo" of the logo). */
+    public static final int SHAFT_X = 0, SHAFT_Z = OZ + 600, SHAFT_TOP = G + 150, SHAFT_BOTTOM = G + 30;
+    void shaft() {
+        for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++) for (int y = SHAFT_BOTTOM; y <= SHAFT_TOP + 12; y++) {
+            int ax = Math.abs(dx), az = Math.abs(dz), x = SHAFT_X + dx, z = SHAFT_Z + dz;
+            String b;
+            if (ax <= 4 && az <= 4) b = y > SHAFT_TOP - 4 && y % 6 == 0 && dx == 0 && dz == 0 ? "light" : "air";
+            else {
+                int depth = ax <= 4 ? az - 4 : az <= 4 ? ax - 4 : 9, along = ax <= 4 ? dx : dz;
+                boolean win = depth <= 3 && (Math.abs(along) == 2 || Math.abs(along) == 3) && Math.floorMod(y, 5) >= 2 && Math.floorMod(y, 5) <= 3;
+                if (!win) b = "mushroom_stem";
+                else if (depth == 1) b = "air";
+                else if (depth == 2) b = "glass_pane";
+                else b = hash(x, y, z) % 5 == 0 ? "sea_lantern" : "white_concrete";
+            }
+            set(x, y, z, b);
         }
     }
 

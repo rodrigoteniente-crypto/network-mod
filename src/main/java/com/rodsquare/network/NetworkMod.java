@@ -68,6 +68,13 @@ public class NetworkMod {
 
     public static volatile String clientRanking = "";
     public static volatile boolean clientLive;
+    public static volatile String clientLots = "";
+
+    public record LotMap(String csv) implements CustomPacketPayload {
+        public static final Type<LotMap> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "lots"));
+        public static final StreamCodec<ByteBuf, LotMap> CODEC = ByteBufCodecs.STRING_UTF8.map(LotMap::new, LotMap::csv);
+        @Override public Type<LotMap> type() { return TYPE; }
+    }
 
     public record Live(boolean on) implements CustomPacketPayload {
         public static final Type<Live> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "live"));
@@ -80,7 +87,7 @@ public class NetworkMod {
     public static volatile long fadeAt;
 
     public NetworkMod(IEventBus modBus) {
-        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("7")
+        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("8")
             .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> {
                 ServerPlayer p = (ServerPlayer) ctx.player();
                 switch (a.id()) {
@@ -95,6 +102,7 @@ public class NetworkMod {
             .playToClient(Toast.TYPE, Toast.CODEC, (t, ctx) -> ctx.enqueueWork(() -> { if (toasts.size() < 6) toasts.add(t); }))
             .playToClient(Ranking.TYPE, Ranking.CODEC, (r, ctx) -> clientRanking = r.csv())
             .playToClient(Live.TYPE, Live.CODEC, (r, ctx) -> clientLive = r.on())
+            .playToClient(LotMap.TYPE, LotMap.CODEC, (r, ctx) -> clientLots = r.csv())
             .playToClient(Fade.TYPE, Fade.CODEC, (f, ctx) -> fadeAt = net.minecraft.Util.getMillis()));
         NeoForge.EVENT_BUS.register(Plots.class);
         NeoForge.EVENT_BUS.register(Economy.class);

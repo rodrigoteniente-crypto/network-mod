@@ -19,3 +19,25 @@ jobs:
           mkdir out && cp build/libs/*.jar out/network-client.jar && cd out
           git init -q && git checkout -q -b dist && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "build ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" dist
+
+  shots:
+    # in-game screenshots: push with "[shots]" in the commit message, or run by hand
+    if: contains(github.event.head_commit.message, '[shots]') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10' }
+      - run: sudo apt-get update -q && sudo apt-get install -y -q xvfb mesa-utils libgl1-mesa-dri
+      - name: run client and take screenshots
+        env: { NETWORK_SHOTS: '1', LIBGL_ALWAYS_SOFTWARE: '1', MESA_GL_VERSION_OVERRIDE: '4.5' }
+        run: timeout 1500 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClient --no-daemon || true
+      - name: publish screenshots
+        run: |
+          mkdir shots && cp run/screenshots/*.png shots/ || true
+          tail -200 run/logs/latest.log > shots/latest.log || true
+          cd shots && git init -q && git checkout -q -b shots && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "shots ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" shots

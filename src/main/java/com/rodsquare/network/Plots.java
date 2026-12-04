@@ -302,12 +302,31 @@ public final class Plots extends SavedData {
     @SubscribeEvent
     public static void onTick(PlayerTickEvent.Post e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
-        if (p.level().dimension() == WORLD && access(p, p.level(), p.blockPosition()) == Access.NONE) {
+        // only someone else's lot is private; streets and free lots are open to everyone
+        if (p.level().dimension() == WORLD && get(p.server).hostAt(p.blockPosition()).isPresent() && access(p, p.level(), p.blockPosition()) == Access.NONE) {
             int x = OX + (Math.floorDiv(p.getBlockX() - OX, CELL) + 1) * CELL - ROAD / 2;   // nearest street to the east
             p.teleportTo(x + 0.5, GROUND + 1, p.getZ());
             no(p, "Esa parcela es privada.");
         }
         sync(p);
+        if (p.level().dimension() == WORLD) lotMap(p);
+    }
+
+    /** Lots around the player for the ground outlines: i,j,kind (0 mine, 1 buyable, 2 someone else's). */
+    static void lotMap(ServerPlayer p) {
+        Plots d = get(p.server);
+        Integer ci = lotIndex(p.getBlockX(), OX), cj = lotIndex(p.getBlockZ(), OZ);
+        int bi = ci != null ? ci : Math.floorDiv(p.getBlockX() - OX, CELL) * PER, bj = cj != null ? cj : Math.floorDiv(p.getBlockZ() - OZ, CELL) * PER;
+        StringBuilder b = new StringBuilder();
+        for (int i = bi - 6; i <= bi + 6; i++) for (int j = bj - 6; j <= bj + 6; j++) {
+            long k = key(i, j);
+            UUID o = d.lots.get(k);
+            int kind = o == null ? (d.touches(p.getUUID(), k) ? 1 : -1) : o.equals(p.getUUID()) ? 0 : 2;
+            if (kind >= 0) b.append(i).append(',').append(j).append(',').append(kind).append(';');
+        }
+        Long home = d.homes.get(p.getUUID());
+        b.append("H").append(home == null ? "" : ki(home) + "," + kj(home));
+        PacketDistributor.sendToPlayer(p, new NetworkMod.LotMap(b.toString()));
     }
 
     @SubscribeEvent

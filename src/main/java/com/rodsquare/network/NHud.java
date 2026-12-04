@@ -184,6 +184,23 @@ public final class NHud {
         new Step("DIAMANTES", "Son escasos y son la moneda. Guardalos en tu parcela.", "N", "Mirá ECONOMÍA", -1),
         new Step("LA CIUDAD", "Acá viven todos. Cuando juntes 5 diamantes comprás tu lote.", "CAMINÁ", "Seguí la línea amarilla", 2),
         new Step("MUNDO", "Salí a minar: los diamantes están en MUNDO.", "N", "INICIO → o la línea verde", 0)};
+    static final Step[] PLOT_STEPS = {
+        new Step("TU LOTE", "El borde amarillo es tuyo: construí adentro, nadie más puede romper nada ahí.", "CAMINÁ", "Seguí el marcador TU CASA", -1),
+        new Step("CRECER", "Los bordes blancos que se mueven se pueden comprar: 16 diamantes cada uno.", "N", "Parado adentro: PARCELAS → COMPRAR", -1),
+        new Step("A SALVO", "Tus cofres solo están seguros dentro de tu lote. Lo que llevás encima se cae si morís.", "N", "PARCELAS → invitar amigos", -1)};
+    static final Step NO_LOT = new Step("SIN LOTE", "Juntá 5 diamantes en MUNDO y comprá tu lote. Hasta entonces nada tuyo está a salvo.", "N", "PARCELAS → COMPRAR PARCELA", -1);
+    static int plotStep = -1;
+    static long plotAt;
+    static int plotStep() {
+        if (plotStep < 0) {
+            try { plotStep = Files.exists(plotFile()) ? Integer.parseInt(Files.readString(plotFile()).trim()) : 0; } catch (Exception e) { plotStep = 0; }
+            plotAt = Util.getMillis();
+        }
+        return plotStep;
+    }
+    static Path plotFile() { return mc.gameDirectory.toPath().resolve("network-tutorial-parcelas.txt"); }
+    static void savePlot() { try { Files.writeString(plotFile(), Integer.toString(plotStep)); } catch (Exception ignored) { } }
+
     static int step = -1;
     static long stepAt, doneAt;
 
@@ -223,7 +240,15 @@ public final class NHud {
         String head, title, body, chip, action, foot, foot2;
         int accent = RED;
         float alpha;
-        if (step < STEPS.length) {
+        if (mc.level.dimension() == Plots.WORLD && plotStep() < PLOT_STEPS.length) {
+            boolean owner = NetworkMod.clientPlot.myLots() > 0;
+            Step s = owner ? PLOT_STEPS[plotStep] : NO_LOT;
+            head = owner ? "PARCELAS · " + (plotStep + 1) + " DE " + PLOT_STEPS.length : "PARCELAS · SIN LOTE";
+            title = s.title(); body = s.body(); chip = s.chip(); action = s.action();
+            foot = "MIRÁ LOS BORDES EN EL PISO"; foot2 = owner ? "SIGUE EN " + Math.max(0, 10 - (now - plotAt) / 1000) + " S" : "";
+            accent = Ui.YELLOW; alpha = Ui.easeOut((now - plotAt) / 400f);
+            if (owner && now - plotAt > 10000) { plotStep++; plotAt = now; savePlot(); }
+        } else if (step < STEPS.length) {
             Step s = STEPS[step];
             head = "TUTORIAL · PASO " + (step + 1) + " DE " + STEPS.length;
             title = s.title(); body = s.body(); chip = s.chip(); action = s.action();
@@ -237,8 +262,9 @@ public final class NHud {
             else return;
             foot = null; foot2 = null; accent = Ui.YELLOW; alpha = 1;
         }
-        if (step < STEPS.length && now - stepAt > 12000) {   // after a while it shrinks to one quiet line
-            String pill = "TUTORIAL " + (step + 1) + "/" + STEPS.length + " · " + title + "   [" + chip + "] " + action;
+        boolean plotCard = mc.level.dimension() == Plots.WORLD && plotStep() < PLOT_STEPS.length;
+        if (plotCard && NetworkMod.clientPlot.myLots() == 0 && now - plotAt > 12000 || !plotCard && step < STEPS.length && now - stepAt > 12000) {   // after a while it shrinks to one quiet line
+            String pill = (plotCard ? "PARCELAS" : "TUTORIAL " + (step + 1) + "/" + STEPS.length) + " · " + title + "   [" + chip + "] " + action;
             float pw = Math.min(cw, w(pill.replace("[", "").replace("]", ""), 18) + p(36));
             float ph = p(30);
             fill(x, y, pw, ph, a(INK, 0.72f));
@@ -254,7 +280,7 @@ public final class NHud {
         frame(x, y, cw, h, 1, a(LINE, alpha));
         float cy = y + pad;
         t(head, x + pad, cy, 18, a(SOFT, alpha));
-        if (step < STEPS.length) {   // progress squares
+        if (!plotCard && step < STEPS.length) {   // progress squares
             float sx = x + cw - pad;
             for (int i = STEPS.length - 1; i >= 0; i--) {
                 float sz = i <= step ? p(10) : p(8);
@@ -326,9 +352,20 @@ public final class NHud {
                 Vec3 at = new Vec3(Lobby.PORTALS[i][0] + 0.5, Lobby.FLOOR + 1, Lobby.PORTALS[i][1] + 0.5);
                 pin(ClientEvents.PLACES[i][0] + " · " + Math.round(at.distanceTo(me)) + " M", at, 0xFF000000 | CityPlan.RGB[i], pulse);
             }
-        } else if (WorldMap.usable(mc)) for (WorldMap.Mark m : WorldMap.marksHere()) {
+        } else if (WorldMap.usable(mc)) {
+            if (mc.level.dimension() == Plots.WORLD) {
+                String csv = NetworkMod.clientLots;
+                int hi = csv.lastIndexOf('H');
+                if (hi >= 0 && hi + 1 < csv.length()) {
+                    String[] v = csv.substring(hi + 1).split(",");
+                    Vec3 at = new Vec3(Plots.lotX(Integer.parseInt(v[0])) + Plots.LOT / 2.0, Plots.GROUND + 1, Plots.lotZ(Integer.parseInt(v[1])) + Plots.LOT / 2.0);
+                    if (at.distanceTo(me) > 6) pin("TU CASA · " + Math.round(at.distanceTo(me)) + " M", at, 0xFFFFD23F, pulse);
+                }
+            }
+            for (WorldMap.Mark m : WorldMap.marksHere()) {
             Vec3 at = new Vec3(m.x() + 0.5, mc.player.getY(), m.z() + 0.5);
             pin(m.name() + " · " + Math.round(at.distanceTo(me)) + " M", at, m.color(), pulse);
+            }
         }
     }
 
