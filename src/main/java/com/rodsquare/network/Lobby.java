@@ -37,9 +37,11 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
     static final ResourceLocation VT = ResourceLocation.fromNamespaceAndPath("network", "vt323");
-    static final int Y = 64, VERSION = 4, L = 30, W = 10;
+    static final int Y = 64, VERSION = 5, L = 50, W = 14, H = 14;
     static final int T_WORLD = -20, T_PLOTS = -10, T_PVP = 10;
     static final String TAG = "network", RANK = "network_rank";
+    /** City pieces built a few per tick so startup never stalls. */
+    static final java.util.ArrayDeque<Runnable> PENDING = new java.util.ArrayDeque<>();
     int built;
 
     static Lobby of(ServerLevel l) {
@@ -51,56 +53,92 @@ public final class Lobby extends SavedData {
 
     static void send(ServerPlayer p) {
         ServerLevel l = p.server.getLevel(WORLD);
-        if (l != null) p.teleportTo(l, 0.5, Y + 1, -3.5, 0, 0);
+        if (l != null) p.teleportTo(l, 0.5, Y + 1, -4.5, 180, 0);
     }
 
     static void set(ServerLevel l, int x, int y, int z, BlockState s) { l.setBlock(new BlockPos(x, y, z), s, 2); }
 
+    static BlockState b(net.minecraft.world.level.block.Block blk) { return blk.defaultBlockState(); }
+
+    /** Station hall (x ±L, z ±W, H tall): city window to the north, track to the south. */
     static void build(ServerLevel l) {
+        for (int cx = -L >> 4; cx <= L >> 4; cx++) for (int cz = -W >> 4; cz <= W >> 4; cz++) l.setChunkForced(cx, cz, true);
         for (Entity e : l.getAllEntities()) if (e.getType() == EntityType.TEXT_DISPLAY) e.discard();
-        BlockState tiles = Blocks.DEEPSLATE_TILES.defaultBlockState(), air = Blocks.AIR.defaultBlockState(), glow = Blocks.OCHRE_FROGLIGHT.defaultBlockState(),
-            black = Blocks.BLACK_CONCRETE.defaultBlockState();
-        // shell: walls, ceiling with warm light strips, tunnel mouths at both ends
-        for (int x = -L; x <= L; x++) for (int z = -W; z <= W; z++) for (int y = Y - 1; y <= Y + 9; y++) {
-            boolean shell = Math.abs(x) == L || Math.abs(z) == W || y == Y - 1 || y == Y + 9;
-            BlockState s = !shell ? air
-                : y == Y + 9 && (z == -6 || z == 0) && x % 2 == 0 ? glow
-                : Math.abs(x) == L && z >= 3 && z <= 9 && y <= Y + 4 ? black
-                : y == Y + 9 ? Blocks.DEEPSLATE_BRICKS.defaultBlockState() : tiles;
-            set(l, x, y, z, s);
+        BlockState air = b(Blocks.AIR), glow = b(Blocks.OCHRE_FROGLIGHT), black = b(Blocks.BLACK_CONCRETE), tiles = b(Blocks.DEEPSLATE_TILES);
+        for (int x = -L; x <= L; x++) for (int z = -W; z <= W; z++) for (int y = Y - 1; y <= Y + H; y++) {
+            boolean shell = Math.abs(x) == L || Math.abs(z) == W || y == Y - 1 || y == Y + H;
+            BlockState st = !shell ? air
+                : y == Y + H && (z == -9 || z == -1 || z == 7) && Math.floorMod(x, 2) == 0 ? glow
+                : y == Y + H ? b(Blocks.DEEPSLATE_BRICKS)
+                // the window: floor-to-ceiling glass with blackstone mullions every 5 blocks
+                : z == -W && y > Y && y < Y + H && Math.abs(x) < L ? (Math.floorMod(x, 5) == 0 ? b(Blocks.POLISHED_BLACKSTONE) : b(Blocks.GLASS))
+                : Math.abs(x) == L && z >= 7 && z < W && y <= Y + 5 ? black : tiles;
+            set(l, x, y, z, st);
         }
         for (int x = -L + 1; x < L; x++) {
-            // platform: deepslate with a bone walkway, yellow tactile edge
-            for (int z = -W + 1; z <= 2; z++)
-                set(l, x, Y, z, z == 2 ? Blocks.YELLOW_CONCRETE.defaultBlockState() : z == -4 ? Blocks.CALCITE.defaultBlockState() : Blocks.POLISHED_DEEPSLATE.defaultBlockState());
-            for (int z = 3; z < W; z++) set(l, x, Y - 1, z, Blocks.GRAVEL.defaultBlockState());
-            set(l, x, Y, 6, Blocks.RAIL.defaultBlockState());
-            // arches on the far wall, like an old station
-            if (Math.floorMod(x, 6) == 0) for (int y = Y; y <= Y + 4; y++) set(l, x, y, W, black);
+            for (int z = -W + 1; z <= 5; z++)
+                set(l, x, Y, z, z == 5 ? b(Blocks.YELLOW_CONCRETE) : (z == -2 || z == -6) ? b(Blocks.CALCITE) : b(Blocks.POLISHED_DEEPSLATE));
+            for (int z = 6; z < W; z++) set(l, x, Y - 1, z, b(Blocks.GRAVEL));
+            set(l, x, Y, 10, b(Blocks.RAIL));
+            if (Math.floorMod(x, 8) == 0) for (int y = Y; y <= Y + 6; y++) set(l, x, y, W, black);
         }
-        // columns + benches facing the track
-        for (int x = -24; x <= 24; x += 8) {
-            for (int y = Y + 1; y <= Y + 8; y++) set(l, x, y, -1, Blocks.POLISHED_BLACKSTONE.defaultBlockState());
-            for (int dx = 2; dx <= 4; dx++) set(l, x + dx, Y + 1, 0, Blocks.DEEPSLATE_TILE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH));
+        for (int x = -40; x <= 40; x += 10) {
+            for (int y = Y + 1; y < Y + H; y++) set(l, x, y, 1, b(Blocks.POLISHED_BLACKSTONE));
+            for (int dx = 2; dx <= 6; dx++) if (Math.abs(x + dx) > 1) set(l, x + dx, Y + 1, -9, b(Blocks.DEEPSLATE_TILE_STAIRS).setValue(StairBlock.FACING, Direction.SOUTH));
         }
-        // backlit billboards on the back wall
-        billboard(l, T_WORLD, "MUNDO", "SUPERVIVENCIA", 0xD8C8A8);
-        billboard(l, T_PLOTS, "PARCELAS", "TU SALA DE ESTAR", 0xFFD23F);
+        // backlit billboards across the track (south wall), facing the platform
+        billboard(l, -36, "MUNDO", "SUPERVIVENCIA", 0xD8C8A8);
+        billboard(l, -18, "PARCELAS", "TU SALA DE ESTAR", 0xFFD23F);
         billboard(l, 0, "NETWORK", "RODSQUARE PRESENTA", 0xD8C8A8);
-        billboard(l, T_PVP, "PVP", "ARENAS CERRADAS", 0xFF1F3D);
-        billboard(l, 20, "KICK", "KICK.COM/RODSQUARE", 0x53FC18);
-        for (int x : new int[]{T_WORLD, T_PLOTS, T_PVP}) set(l, x, Y + 1, -W + 2, Blocks.LODESTONE.defaultBlockState());
-        label(l, 0.5, Y + 6.5, W - 0.6, "LOBBY // NETWORK", 0xD8C8A8, 3f);
-        label(l, L - 0.8, Y + 4, -4.5, "TIENDA DE SKINS\n\nPRÓXIMAMENTE", 0xD8C8A8, 1.6f);
+        billboard(l, 18, "PVP", "ARENAS CERRADAS", 0xFF1F3D);
+        billboard(l, 36, "KICK", "KICK.COM/RODSQUARE", 0x53FC18);
+        int[][] term = {{T_WORLD, 0xD8C8A8}, {T_PLOTS, 0xFFD23F}, {T_PVP, 0xFF1F3D}};
+        String[] names = {"MUNDO", "PARCELAS", "PVP"};
+        for (int i = 0; i < 3; i++) {
+            set(l, term[i][0], Y + 1, -3, b(Blocks.LODESTONE));
+            label(l, term[i][0] + 0.5, Y + 2.6, -2.5, names[i], term[i][1], 1.4f);
+        }
+        label(l, L - 0.8, Y + 6, -4.5, "TIENDA DE SKINS\n\nPRÓXIMAMENTE", 0xD8C8A8, 2f);
+        city(l);
+    }
+
+    /** A huge night skyline seen through the window: hollow towers with lit windows. */
+    static void city(ServerLevel l) {
+        java.util.Random r = new java.util.Random(26);
+        BlockState[] lit = {b(Blocks.OCHRE_FROGLIGHT), b(Blocks.SEA_LANTERN), b(Blocks.GLOWSTONE)};
+        BlockState[] body = {b(Blocks.BLACK_CONCRETE), b(Blocks.GRAY_CONCRETE), b(Blocks.DEEPSLATE_TILES), b(Blocks.POLISHED_BLACKSTONE)};
+        for (int x = -240; x <= 240; x++) { int fx = x; PENDING.add(() -> { for (int z = -300; z <= -W - 12; z++) set(l, fx, 0, z, b(Blocks.BLACK_CONCRETE)); }); }
+        for (int gx = -240; gx <= 232; gx += 20) for (int gz = -300; gz <= -W - 22; gz += 20) {
+            int w = 6 + r.nextInt(8), d = 6 + r.nextInt(8);
+            int dist = -gz;
+            int h = 20 + r.nextInt(40 + Math.min(dist, 140));
+            BlockState wall = body[r.nextInt(body.length)], win = lit[r.nextInt(lit.length)];
+            double litChance = 0.15 + r.nextDouble() * 0.3;
+            long seed = r.nextLong(); boolean lamp = r.nextInt(4) == 0; int fgx = gx, fgz = gz;
+            PENDING.add(() -> tower(l, fgx, fgz, w, d, h, wall, win, litChance, seed, lamp));
+        }
+    }
+
+    static void tower(ServerLevel l, int gx, int gz, int w, int d, int h, BlockState wall, BlockState win, double litChance, long seed, boolean lamp) {
+        java.util.Random r = new java.util.Random(seed);
+        {
+            for (int y = 1; y <= h; y++) for (int i = 0; i < w; i++) for (int j = 0; j < d; j++) {
+                boolean edge = i == 0 || j == 0 || i == w - 1 || j == d - 1;
+                if (!edge && y != h) continue;
+                boolean window = edge && y % 3 != 0 && i % 2 == 1 && j % 2 == 1 || edge && y % 3 != 0 && (i == 0 || i == w - 1) && j % 2 == 1 || edge && y % 3 != 0 && (j == 0 || j == d - 1) && i % 2 == 1;
+                set(l, gx + i, y, gz + j, window && r.nextDouble() < litChance ? win : wall);
+            }
+            if (lamp) set(l, gx + w / 2, h + 1, gz + d / 2, b(Blocks.REDSTONE_LAMP).setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true));
+        }
     }
 
     static void billboard(ServerLevel l, int cx, String title, String sub, int color) {
-        for (int x = cx - 3; x <= cx + 3; x++) for (int y = Y + 2; y <= Y + 7; y++) {
-            boolean edge = Math.abs(x - cx) == 3 || y == Y + 2 || y == Y + 7;
-            set(l, x, y, -W, edge ? Blocks.OCHRE_FROGLIGHT.defaultBlockState() : Blocks.BLACK_CONCRETE.defaultBlockState());
+        for (int x = cx - 4; x <= cx + 4; x++) for (int y = Y + 4; y <= Y + 10; y++) {
+            boolean edge = Math.abs(x - cx) == 4 || y == Y + 4 || y == Y + 10;
+            set(l, x, y, W, edge ? b(Blocks.OCHRE_FROGLIGHT) : b(Blocks.BLACK_CONCRETE));
         }
-        label(l, cx + 0.5, Y + 4.6, -W + 0.6, title, color, 2.6f);
-        label(l, cx + 0.5, Y + 3.3, -W + 0.6, sub, 0xD8C8A8, 1f);
+        label(l, cx + 0.5, Y + 7.4, W - 0.6, title, color, 3f);
+        label(l, cx + 0.5, Y + 5.6, W - 0.6, sub, 0xD8C8A8, 1.2f);
     }
 
     static void label(ServerLevel l, double x, double y, double z, String text, int color, float scale) {
@@ -122,7 +160,7 @@ public final class Lobby extends SavedData {
         for (Entity e : l.getAllEntities()) if (e.getTags().contains(RANK)) e.discard();
         String top = Economy.get(s).balances.entrySet().stream().sorted(Comparator.comparingLong(e -> -e.getValue())).limit(5)
             .map(e -> Plots.name(s, e.getKey()) + "  ◆ " + e.getValue()).collect(Collectors.joining("\n"));
-        label(l, -L + 0.8, Y + 4, -4.5, "RANKING // DIAMANTES\n\n" + (top.isEmpty() ? "SIN DEPÓSITOS TODAVÍA" : top), 0x00E5FF, 1.6f, RANK);
+        label(l, -L + 0.8, Y + 6, -4.5, "RANKING // DIAMANTES\n\n" + (top.isEmpty() ? "SIN DEPÓSITOS TODAVÍA" : top), 0x00E5FF, 1.6f, RANK);
     }
 
     /** [E] or right click: terminal → travel, stair → sit. */
@@ -154,7 +192,10 @@ public final class Lobby extends SavedData {
     }
 
     @SubscribeEvent
-    public static void onServerTick(ServerTickEvent.Post e) { if (e.getServer().getTickCount() % 600 == 0) ranking(e.getServer()); }
+    public static void onServerTick(ServerTickEvent.Post e) {
+        for (int i = 0; i < 4 && !PENDING.isEmpty(); i++) PENDING.poll().run();
+        if (e.getServer().getTickCount() % 600 == 0) ranking(e.getServer());
+    }
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) { if (e.getEntity() instanceof ServerPlayer p) send(p); }
