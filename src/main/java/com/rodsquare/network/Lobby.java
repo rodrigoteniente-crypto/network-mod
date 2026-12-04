@@ -197,11 +197,6 @@ public final class Lobby extends SavedData {
         return -1;
     }
 
-    /** The veils are real nether portals: never let vanilla send anyone to the Nether from here. */
-    @SubscribeEvent
-    public static void onTravel(net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent e) {
-        if (e.getEntity().level().dimension() == WORLD) e.setCanceled(true);
-    }
 
     static void enter(ServerPlayer p, int route) {
         p.fallDistance = 0;
