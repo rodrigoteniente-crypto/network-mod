@@ -240,10 +240,8 @@ public final class Lobby extends SavedData {
     public static void onServerTick(ServerTickEvent.Post e) {
         for (int i = 0; i < 3 && !PENDING.isEmpty(); i++) PENDING.poll().run();
         MinecraftServer s = e.getServer();
-        if (s.getTickCount() % 5 == 0 && s.getLevel(WORLD) instanceof ServerLevel l)
+        if (s.getTickCount() % 2 == 0 && s.getLevel(WORLD) instanceof ServerLevel l)
             for (ServerPlayer p : java.util.List.copyOf(l.players())) { int r = portalAt(p); if (r >= 0) enter(p, r); else if (p.getY() < TOP - DEPTH) send(p); }
-        if (s.getTickCount() % 20 == 0 && s.getLevel(WORLD) instanceof ServerLevel l && !l.players().isEmpty())
-            
         if (PENDING.isEmpty() && s.getLevel(WORLD) instanceof ServerLevel l && !l.players().isEmpty()) {
             var lit = net.minecraft.world.level.block.RedstoneLampBlock.LIT;
             BlockState on = b(Blocks.REDSTONE_LAMP).setValue(lit, true), off = b(Blocks.REDSTONE_LAMP);
