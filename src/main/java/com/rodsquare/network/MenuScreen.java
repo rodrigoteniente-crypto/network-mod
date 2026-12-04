@@ -74,9 +74,23 @@ public class MenuScreen extends Screen {
         String body = switch (selected) {
             case 0 -> "◆ " + NetworkMod.clientBalance + " depositados   ◆ " + (minecraft.player == null ? 0 : minecraft.player.getInventory().countItem(Items.DIAMOND)) + " en mano";
             case 1 -> "Tu sala de estar. Invitados: " + split(pi.myGuests()).size() + " / " + pi.limit();
+            case 4 -> "Ranking de diamantes depositados";
+            case 5 -> "Tienda de skins: muy pronto.";
             default -> "En construcción.";
         };
         g.drawString(font, ClientEvents.mono(body), x, 70, selected == 0 ? 0xFF00E5FF : 0xFFC9C9C4, false);
+        if (selected == 4) {
+            int i = 0;
+            for (String row : split(NetworkMod.clientRanking)) {
+                String[] kv = row.split(":");
+                if (kv.length < 2) continue;
+                int ry = 92 + i * 16;
+                g.drawString(font, ClientEvents.vt((i + 1) + ".  " + kv[0].toUpperCase()), x, ry, i == 0 ? 0xFFFFD23F : 0xFFD8C8A8, false);
+                g.drawString(font, ClientEvents.mono("◆ " + kv[1]), x + 160, ry, 0xFF00E5FF, false);
+                i++;
+            }
+            if (i == 0) g.drawString(font, ClientEvents.mono("Todavía nadie depositó diamantes."), x, 92, 0xFF9A9A96, false);
+        }
         super.render(g, mx, my, pt);
         g.pose().popPose();
     }

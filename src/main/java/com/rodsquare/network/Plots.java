@@ -200,7 +200,7 @@ public final class Plots extends SavedData {
         Access a = access(e.getEntity(), e.getLevel(), e.getPos());
         if (a == Access.OWNER) return;
         BlockState st = e.getLevel().getBlockState(e.getPos());
-        boolean social = st.getBlock() instanceof StairBlock || st.getBlock() instanceof DoorBlock || st.getBlock() instanceof ButtonBlock || st.is(Blocks.LODESTONE);
+        boolean social = st.getBlock() instanceof StairBlock || st.getBlock() instanceof DoorBlock || st.getBlock() instanceof ButtonBlock;
         if (a == Access.NONE || !social) e.setCanceled(true);
     }
 

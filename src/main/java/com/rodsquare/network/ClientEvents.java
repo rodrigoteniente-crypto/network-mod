@@ -39,14 +39,13 @@ public final class ClientEvents {
 
     static String route(Minecraft mc) {
         var d = mc.level.dimension();
-        return d == Lobby.WORLD ? "LOBBY // SUBTE" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
+        return d == Lobby.WORLD ? "LOBBY // CAVERNA" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
     }
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
     static String prompt(Minecraft mc) {
         if (!(mc.hitResult instanceof BlockHitResult hit) || mc.level == null || mc.player == null) return null;
         var st = mc.level.getBlockState(hit.getBlockPos());
-        if (st.is(Blocks.LODESTONE) && mc.level.dimension() == Lobby.WORLD) return "VIAJAR";
         if (st.getBlock() instanceof StairBlock && !mc.player.isPassenger()) return "SENTARSE";
         return null;
     }
@@ -89,9 +88,51 @@ public final class ClientEvents {
             box(g, cx - 7, cy - 5, tw + 14, 17, alpha(YELLOW, pulse));
             g.drawString(mc.font, c, cx, cy, YELLOW, false);
         }
+        placeCard(g, mc, now);
         toasts(g, mc, now);
         long f = now - NetworkMod.fadeAt;
         if (f < FADE_MS) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut(f / (float) FADE_MS)));
+    }
+
+    static final String[][] PLACES = {
+        {"MUNDO", "Supervivencia con diamantes escasos"},
+        {"PARCELAS", "Tu sala de estar, para vos y tus invitados"},
+        {"PVP", "Arenas cerradas · muy pronto"}};
+    static final int[] PLACE_COLORS = {BONE, YELLOW, RED};
+    static int place = -1;
+    static long placeAt;
+
+    /** Names places without floating text: a card fades in when you approach a portal, and a title on arrival. */
+    static void placeCard(GuiGraphics g, Minecraft mc, long now) {
+        if (mc.level.dimension() != Lobby.WORLD) { place = -1; return; }
+        int near = -1;
+        for (int i = 0; i < 3; i++) {
+            double dx = mc.player.getX() - Lobby.PORTALS[i][0], dz = mc.player.getZ() - Lobby.PORTALS[i][1];
+            if (dx * dx + dz * dz < 14 * 14) near = i;
+        }
+        if (near != place) { place = near; placeAt = now; }
+        float arrive = (now - joinedAt) / 1000f;
+        if (place < 0 && arrive < 4.5f) {
+            float a = arrive < 0.6f ? easeOut(arrive / 0.6f) : arrive > 3.5f ? 1 - easeOut(arrive - 3.5f) : 1;
+            centered(g, mc, vt("RODSQUARE PRESENTA:"), g.guiHeight() / 3 - 18, 1.2f, alpha(MUTED, a));
+            centered(g, mc, vt("NETWORK"), g.guiHeight() / 3, 3.2f, alpha(TEXT, a));
+            return;
+        }
+        if (place < 0) return;
+        float a = easeOut((now - placeAt) / 350f);
+        int y = g.guiHeight() - 92 - Math.round((1 - a) * 8);
+        int accent = PLACE_COLORS[place];
+        centered(g, mc, vt(PLACES[place][0]), y, 2.4f, alpha(accent, a));
+        centered(g, mc, mono(PLACES[place][1]), y + 24, 1f, alpha(BONE, a));
+        centered(g, mc, vt("ATRAVESÁ EL PORTAL"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
+    }
+
+    static void centered(GuiGraphics g, Minecraft mc, Component c, int y, float scale, int color) {
+        g.pose().pushPose();
+        g.pose().translate(g.guiWidth() / 2f, y, 0);
+        g.pose().scale(scale, scale, 1);
+        g.drawString(mc.font, c, -mc.font.width(c) / 2, 0, color, false);
+        g.pose().popPose();
     }
 
     /** One toast at a time under the boss bar: slide in, hold, slide out. */

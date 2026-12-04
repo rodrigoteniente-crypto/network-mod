@@ -56,12 +56,20 @@ public class NetworkMod {
         @Override public Type<Fade> type() { return TYPE; }
     }
 
+    public record Ranking(String csv) implements CustomPacketPayload {
+        public static final Type<Ranking> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "ranking"));
+        public static final StreamCodec<ByteBuf, Ranking> CODEC = ByteBufCodecs.STRING_UTF8.map(Ranking::new, Ranking::csv);
+        @Override public Type<Ranking> type() { return TYPE; }
+    }
+
+    public static volatile String clientRanking = "";
+
     /** Client UI queues; filled on the main thread by the payload handlers. */
     public static final java.util.ArrayDeque<Toast> toasts = new java.util.ArrayDeque<>();
     public static volatile long fadeAt;
 
     public NetworkMod(IEventBus modBus) {
-        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("4")
+        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("5")
             .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> {
                 ServerPlayer p = (ServerPlayer) ctx.player();
                 switch (a.id()) {
@@ -74,6 +82,7 @@ public class NetworkMod {
             .playToClient(Balance.TYPE, Balance.CODEC, (b, ctx) -> clientBalance = b.v())
             .playToClient(PlotInfo.TYPE, PlotInfo.CODEC, (b, ctx) -> clientPlot = b)
             .playToClient(Toast.TYPE, Toast.CODEC, (t, ctx) -> ctx.enqueueWork(() -> { if (toasts.size() < 6) toasts.add(t); }))
+            .playToClient(Ranking.TYPE, Ranking.CODEC, (r, ctx) -> clientRanking = r.csv())
             .playToClient(Fade.TYPE, Fade.CODEC, (f, ctx) -> fadeAt = net.minecraft.Util.getMillis()));
         NeoForge.EVENT_BUS.register(Plots.class);
         NeoForge.EVENT_BUS.register(Economy.class);
