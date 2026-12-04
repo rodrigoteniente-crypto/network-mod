@@ -9,6 +9,9 @@ import net.minecraft.network.chat.Component;
 public final class Ui {
     static final int BG = 0xE6070707, PANEL = 0xFF141414, LINE = 0xFF2E2E2E, BONE = 0xFFD8C8A8, TEXT = 0xFFF4F4F2, MUTED = 0xFF9A9A96,
         CYAN = 0xFF00E5FF, YELLOW = 0xFFFFD23F, GREEN = 0xFF53FC18, RED = 0xFFFF1F3D;
+    /** Liminal menu palette: warm paper walls, ink text, darker accents that read on beige. */
+    static final int PAPER = 0xFFE8DFCC, PAPER2 = 0xFFC9BEA6, INK = 0xFF2B2721, DIM = 0xFF8A8170, RULE = 0x552B2721,
+        INK_CYAN = 0xFF007C8A, INK_YELLOW = 0xFFA8740A, INK_RED = 0xFFB3122B;
 
     static float easeOut(float t) { t = Math.min(1, Math.max(0, t)); return 1 - (1 - t) * (1 - t) * (1 - t); }
 
@@ -30,12 +33,15 @@ public final class Ui {
 
         @Override
         protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
+            // like a floor button in an empty office: ink block when selected, a rule slides under on hover
             boolean hot = isHoveredOrFocused();
-            g.fill(getX(), getY(), getX() + width, getY() + height, hot ? 0xFF1C1C1C : PANEL);
-            g.renderOutline(getX(), getY(), width, height, hot ? YELLOW : LINE);
-            if (active) g.fill(getX(), getY(), getX() + 2, getY() + height, RED);
             var font = Minecraft.getInstance().font;
-            g.drawString(font, getMessage(), getX() + (active ? 8 : 7), getY() + (height - 8) / 2, hot || active ? TEXT : BONE, false);
+            if (active) g.fill(getX(), getY(), getX() + width, getY() + height, INK);
+            else {
+                g.renderOutline(getX(), getY(), width, height, hot ? INK : RULE);
+                if (hot) g.fill(getX(), getY() + height - 2, getX() + width, getY() + height, INK);
+            }
+            g.drawString(font, getMessage(), getX() + 7, getY() + (height - 8) / 2, active ? PAPER : INK, false);
         }
     }
 }

@@ -39,7 +39,7 @@ public final class ClientEvents {
 
     static String route(Minecraft mc) {
         var d = mc.level.dimension();
-        return d == Lobby.WORLD ? "LOBBY // CIUDAD" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
+        return d == Lobby.WORLD ? "LOBBY // AZOTEA" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
     }
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
@@ -97,7 +97,7 @@ public final class ClientEvents {
     static final String[][] PLACES = {
         {"MUNDO", "Supervivencia con diamantes escasos"},
         {"PARCELAS", "Tu sala de estar, para vos y tus invitados"},
-        {"PVP", "Arenas cerradas · muy pronto"}};
+        {"PVP", "Arenas cerradas, muy pronto"}};
     static final int[] PLACE_COLORS = {BONE, YELLOW, RED};
     static int place = -1;
     static long placeAt;
@@ -108,7 +108,7 @@ public final class ClientEvents {
         int near = -1;
         for (int i = 0; i < 3; i++) {
             double dx = mc.player.getX() - Lobby.PORTALS[i][0], dz = mc.player.getZ() - Lobby.PORTALS[i][1];
-            if (dx * dx + dz * dz < 14 * 14) near = i;
+            if (dx * dx + dz * dz < 8 * 8 && mc.player.getY() > Lobby.TOP - 4) near = i;
         }
         if (near != place) { place = near; placeAt = now; }
         float arrive = (now - joinedAt) / 1000f;
@@ -124,7 +124,7 @@ public final class ClientEvents {
         int accent = PLACE_COLORS[place];
         centered(g, mc, vt(PLACES[place][0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(PLACES[place][1]), y + 24, 1f, alpha(BONE, a));
-        centered(g, mc, vt("ATRAVESÁ EL PORTAL"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
+        centered(g, mc, vt("TIRATE PARA ENTRAR"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
     }
 
     static void centered(GuiGraphics g, Minecraft mc, Component c, int y, float scale, int color) {
