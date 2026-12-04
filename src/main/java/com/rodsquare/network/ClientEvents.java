@@ -65,8 +65,13 @@ public final class ClientEvents {
         g.fill(x + 8, y + 17, x + w - 8, y + 18, alpha(LINE, in));
         g.drawString(mc.font, vt("RUTA"), x + 8, y + 22, alpha(MUTED, in), false);
         g.drawString(mc.font, vt(route(mc)), x + 36, y + 22, alpha(YELLOW, in), false);
-        g.drawString(mc.font, mono("◆ " + Math.round(shownBalance) + " depositados"), x + 8, y + 35, alpha(CYAN, in), false);
-        g.drawString(mc.font, mono("◆ " + Math.round(shownHand) + " en mano"), x + 8, y + 46, alpha(CYAN, in), false);
+        if (NetworkMod.clientBalance != lastBalance) { lastBalance = NetworkMod.clientBalance; flashAt = now; }
+        float flash = 1 - easeOut((now - flashAt) / 900f);
+        if (flash > 0) g.fill(x + 1, y + 32, x + w - 1, y + 57, alpha(0x5500E5FF, flash));
+        icon(g, Items.DIAMOND, x + 7, y + 33, 0.6f);
+        g.drawString(mc.font, mono(Math.round(shownBalance) + " en el banco"), x + 20, y + 35, alpha(CYAN, in), false);
+        icon(g, Items.DIAMOND, x + 7, y + 44, 0.6f);
+        g.drawString(mc.font, mono(Math.round(shownHand) + " en mano"), x + 20, y + 46, alpha(CYAN, in), false);
         g.drawString(mc.font, vt("KICK // SIN VINCULAR"), x + 8, y + 61, alpha(MUTED, in), false);
 
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
@@ -88,10 +93,68 @@ public final class ClientEvents {
             box(g, cx - 7, cy - 5, tw + 14, 17, alpha(YELLOW, pulse));
             g.drawString(mc.font, c, cx, cy, YELLOW, false);
         }
+        if (WorldMap.usable(mc)) { minimap(g, mc, in); compass(g, mc, in); }
+        hint(g, mc, now);
         placeCard(g, mc, now);
         toasts(g, mc, now);
         long f = now - NetworkMod.fadeAt;
         if (f < FADE_MS) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut(f / (float) FADE_MS)));
+    }
+
+    static int lastBalance;
+    static long flashAt;
+
+    static void icon(GuiGraphics g, net.minecraft.world.item.Item item, int x, int y, float scale) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(scale, scale, 1);
+        g.renderItem(new net.minecraft.world.item.ItemStack(item), 0, 0);
+        g.pose().popPose();
+    }
+
+    /** Always-on reminder that N opens the menu; breathes slowly so it's seen but not loud. */
+    static void hint(GuiGraphics g, Minecraft mc, long now) {
+        float a = 0.55f + 0.25f * (float) Math.sin(now / 900.0);
+        int x = 8, y = g.guiHeight() - 20;
+        g.fill(x, y, x + 13, y + 13, alpha(BG, a + 0.2f));
+        g.renderOutline(x, y, 13, 13, alpha(BONE, a));
+        g.drawString(mc.font, vt("N"), x + 4, y + 3, alpha(TEXT, a + 0.2f), false);
+        g.drawString(mc.font, vt("MENÚ"), x + 18, y + 3, alpha(BONE, a), false);
+    }
+
+    static void minimap(GuiGraphics g, Minecraft mc, float in) {
+        int s = 72, x = 8 - Math.round((1 - in) * 24), y = 8;
+        g.fill(x - 1, y - 1, x + s + 1, y + s + 1, alpha(LINE, in));
+        WorldMap.draw(g, x, y, s, s, mc.player.getX(), mc.player.getZ(), 1f, false);
+        g.drawString(mc.font, mono(mc.player.getBlockX() + "  " + mc.player.getBlockY() + "  " + mc.player.getBlockZ()), x, y + s + 4, alpha(BONE, in), true);
+    }
+
+    /** Compass ribbon: cardinal points and your marks, with distance. */
+    static void compass(GuiGraphics g, Minecraft mc, float in) {
+        int w = 200, cx = g.guiWidth() / 2, y = 6;
+        float yaw = mc.player.getYRot();
+        g.fill(cx - w / 2, y, cx + w / 2, y + 14, alpha(BG, in * 0.8f));
+        g.fill(cx - w / 2, y + 14, cx + w / 2, y + 15, alpha(LINE, in));
+        String[] names = {"S", "SO", "O", "NO", "N", "NE", "E", "SE"};
+        for (int i = 0; i < 8; i++) {
+            float rel = net.minecraft.util.Mth.wrapDegrees(i * 45 - yaw);
+            if (Math.abs(rel) > 90) continue;
+            int px = cx + Math.round(rel / 90f * (w / 2f - 8));
+            Component lbl = vt(names[i]);
+            g.drawString(mc.font, lbl, px - mc.font.width(lbl) / 2, y + 3, alpha(i == 4 ? RED : i % 2 == 0 ? TEXT : MUTED, in), false);
+        }
+        for (WorldMap.Mark m : WorldMap.marksHere()) {
+            double dx = m.x() + 0.5 - mc.player.getX(), dz = m.z() + 0.5 - mc.player.getZ();
+            float target = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90;
+            float rel = net.minecraft.util.Mth.wrapDegrees(target - yaw);
+            int px = cx + Math.round(Math.max(-90, Math.min(90, rel)) / 90f * (w / 2f - 8));
+            g.fill(px - 2, y + 15, px + 3, y + 20, m.color());
+            if (Math.abs(rel) < 12) {
+                Component dist = mono(m.name() + "  " + Math.round(Math.sqrt(dx * dx + dz * dz)) + "m");
+                g.drawString(mc.font, dist, px - mc.font.width(dist) / 2, y + 22, m.color(), true);
+            }
+        }
+        g.fill(cx, y, cx + 1, y + 14, alpha(YELLOW, in));
     }
 
     static final String[][] PLACES = {
@@ -144,7 +207,7 @@ public final class ClientEvents {
         if (age > TOAST_MS) { NetworkMod.toasts.poll(); toastAt = 0; return; }
         float a = age < 250 ? easeOut(age / 250f) : age > TOAST_MS - 300 ? 1 - easeOut((age - (TOAST_MS - 300)) / 300f) : 1;
         Component title = vt(t.title()), body = mono(t.body());
-        int w = Math.max(mc.font.width(title), mc.font.width(body)) + 22, x = g.guiWidth() / 2 - w / 2, y = 24 - Math.round((1 - a) * 10);
+        int w = Math.max(mc.font.width(title), mc.font.width(body)) + 22, x = g.guiWidth() / 2 - w / 2, y = 40 - Math.round((1 - a) * 10);
         int accent = 0xFF000000 | t.accent();
         g.fill(x, y, x + w, y + 30, alpha(BG, a));
         g.renderOutline(x, y, w, 30, alpha(LINE, a));
@@ -187,6 +250,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
             while (MENU.consumeClick()) Minecraft.getInstance().setScreen(new MenuScreen());
+            WorldMap.tick(Minecraft.getInstance());
         }
 
         /** Background music off: the server sets the mood with ambient sound only. */

@@ -25,11 +25,14 @@ public final class Ui {
     /** Flat dark button: yellow edge and lift on hover, red marker when active. */
     static final class NButton extends Button {
         final boolean active;
+        net.minecraft.world.item.ItemStack icon = net.minecraft.world.item.ItemStack.EMPTY;
 
         NButton(int x, int y, int w, int h, Component label, OnPress press, boolean active) {
             super(x, y, w, h, label, press, DEFAULT_NARRATION);
             this.active = active;
         }
+
+        NButton icon(net.minecraft.world.item.Item item) { icon = new net.minecraft.world.item.ItemStack(item); return this; }
 
         @Override
         protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
@@ -41,7 +44,16 @@ public final class Ui {
                 g.renderOutline(getX(), getY(), width, height, hot ? INK : RULE);
                 if (hot) g.fill(getX(), getY() + height - 2, getX() + width, getY() + height, INK);
             }
-            g.drawString(font, getMessage(), getX() + 7, getY() + (height - 8) / 2, active ? PAPER : INK, false);
+            int tx = getX() + 7;
+            if (!icon.isEmpty()) {
+                g.pose().pushPose();
+                g.pose().translate(getX() + 4, getY() + (height - 12) / 2f, 0);
+                g.pose().scale(0.75f, 0.75f, 1);
+                g.renderItem(icon, 0, 0);
+                g.pose().popPose();
+                tx += 12;
+            }
+            g.drawString(font, getMessage(), tx, getY() + (height - 8) / 2, active ? PAPER : INK, false);
         }
     }
 }

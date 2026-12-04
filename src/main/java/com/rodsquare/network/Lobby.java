@@ -42,7 +42,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 8, OZ = 3000, TOP = 230, DEPTH = 150, FLOOR = TOP, DROP = TOP - 70, RX = 40, RZ = 24;
+    static final int VERSION = 9, OZ = 3000, TOP = 230, DEPTH = 150, FLOOR = TOP, DROP = TOP - 70, RX = 40, RZ = 24;
     /** Shaft centers (x, z); index = route. You jump in to travel. */
     static final int[][] PORTALS = {{-18, OZ}, {0, OZ}, {18, OZ}};
     static final int MUNDO = 0, PARCELAS = 1, PVP = 2;
@@ -69,7 +69,22 @@ public final class Lobby extends SavedData {
 
     // ---------------------------------------------------------------- build
 
-    static final BlockState WALL = Blocks.WHITE_TERRACOTTA.defaultBlockState();
+    static final BlockState WALL = Blocks.LIGHT_GRAY_TERRACOTTA.defaultBlockState();
+    /** Roof lamps (flicker) and tower-top beacons (blink); deterministic so they're known without saving. */
+    static final java.util.List<BlockPos> LAMPS = new java.util.ArrayList<>(), BEACONS = new java.util.ArrayList<>();
+    static final java.util.List<int[]> TOWERS = new java.util.ArrayList<>();
+    static {
+        for (int x = -RX + 4; x <= RX - 4; x += 8) for (int z = OZ - RZ + 4; z <= OZ + RZ - 4; z += 8)
+            if (shaft(x) < 0 || Math.abs(z - OZ) > 6) LAMPS.add(new BlockPos(x, TOP, z));
+        RandomSource r = RandomSource.create(3000);
+        for (int gx = -150; gx <= 150; gx += 34) for (int gz = -150; gz <= 150; gz += 34) {
+            int x = gx + r.nextInt(10) - 5, z = OZ + gz + r.nextInt(10) - 5, w = 9 + r.nextInt(9), d = 9 + r.nextInt(9);
+            int top = TOP - 30 + r.nextInt(90), skin = r.nextInt(4);
+            if (Math.abs(x) < RX + w + 6 && Math.abs(z - OZ) < RZ + d + 6) continue;
+            TOWERS.add(new int[]{x, z, w, d, top, skin});
+            BEACONS.add(new BlockPos(x + w / 2, top + 1, z + d / 2));
+        }
+    }
 
     static void build(ServerLevel l) {
         for (int cx = -4; cx <= 3; cx++) {                                   // release older lobbies
@@ -80,6 +95,28 @@ public final class Lobby extends SavedData {
         }
         for (int x = -RX - 1; x <= RX + 1; x++) { int fx = x; PENDING.add(() -> slice(l, fx)); }
         PENDING.add(() -> roof(l));
+        for (int[] t : TOWERS) PENDING.add(() -> tower(l, t));
+    }
+
+    static final BlockState[] SKINS = {b(Blocks.GRAY_TERRACOTTA), b(Blocks.LIGHT_GRAY_TERRACOTTA), b(Blocks.BROWN_TERRACOTTA), b(Blocks.GRAY_CONCRETE)};
+
+    /** A plain tower shell around the roof: rows of windows, some lit warm, some cool, most dark. */
+    static void tower(ServerLevel l, int[] t) {
+        int x0 = t[0], z0 = t[1], w = t[2], d = t[3], top = t[4];
+        BlockState skin = SKINS[t[5]];
+        for (int y = TOP - 100; y <= top; y++) for (int a = 0; a < w; a++) for (int c = 0; c < d; c++) {
+            boolean side = a == 0 || a == w - 1 || c == 0 || c == d - 1;
+            if (y < top && !side) continue;
+            BlockState s = skin;
+            int along = (a == 0 || a == w - 1) ? c : a;
+            if (y < top && side && along % 3 == 1 && Math.floorMod(y, 4) != 0 && along > 0 && along < Math.max(w, d) - 1) {
+                int h = Math.floorMod((x0 + a) * 73 + (z0 + c) * 31 + (y / 4) * 17, 20);
+                s = h < 4 ? b(Blocks.OCHRE_FROGLIGHT) : h == 4 ? b(Blocks.SEA_LANTERN) : h == 5 ? b(Blocks.PEARLESCENT_FROGLIGHT) : b(Blocks.BLACK_STAINED_GLASS);
+            }
+            if (y == top) s = b(Blocks.SMOOTH_STONE);
+            set(l, x0 + a, y, z0 + c, s);
+        }
+        set(l, x0 + w / 2, top + 1, z0 + d / 2, b(Blocks.REDSTONE_LAMP).setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true));
     }
 
     /** Which shaft a column belongs to (|dx|,|dz| <= 12), or -1. */
@@ -123,7 +160,8 @@ public final class Lobby extends SavedData {
             set(l, c[0] + 2, TOP + 1, c[1] + 4, b(Blocks.IRON_DOOR));
             set(l, c[0] + 2, TOP + 2, c[1] + 4, b(Blocks.IRON_DOOR).setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
         }
-        for (int x = -RX; x <= RX; x += 6) for (int z = OZ - RZ; z <= OZ + RZ; z += 6) if (air(l, x, TOP + 3, z)) set(l, x, TOP + 3, z, b(Blocks.LIGHT));
+        for (BlockPos p : LAMPS) set(l, p.getX(), p.getY(), p.getZ(), b(Blocks.REDSTONE_LAMP).setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true));
+        for (int x = -RX; x <= RX; x += 8) for (int z = OZ - RZ; z <= OZ + RZ; z += 8) if (air(l, x, TOP + 4, z)) set(l, x, TOP + 4, z, b(Blocks.LIGHT));
     }
 
     // ---------------------------------------------------------------- runtime
@@ -181,6 +219,15 @@ public final class Lobby extends SavedData {
             for (ServerPlayer p : java.util.List.copyOf(l.players())) { int r = portalAt(p); if (r >= 0) enter(p, r); else if (p.getY() < TOP - DEPTH) send(p); }
         if (s.getTickCount() % 20 == 0 && s.getLevel(WORLD) instanceof ServerLevel l && !l.players().isEmpty())
             for (int[] pt : PORTALS) l.sendParticles(net.minecraft.core.particles.ParticleTypes.WHITE_ASH, pt[0] + 0.5, TOP - 8, pt[1] + 0.5, 10, 3, 6, 3, 0.01);
+        if (PENDING.isEmpty() && s.getLevel(WORLD) instanceof ServerLevel l && !l.players().isEmpty()) {
+            var lit = net.minecraft.world.level.block.RedstoneLampBlock.LIT;
+            BlockState on = b(Blocks.REDSTONE_LAMP).setValue(lit, true), off = b(Blocks.REDSTONE_LAMP);
+            // fluorescent flicker: a lamp or two stutters, then comes back
+            if (s.getTickCount() % 3 == 0) for (BlockPos p : LAMPS) if (l.getBlockState(p).is(Blocks.REDSTONE_LAMP) && !l.getBlockState(p).getValue(lit)) l.setBlock(p, on, 2);
+            if (l.random.nextInt(6) == 0) { BlockPos p = LAMPS.get(l.random.nextInt(LAMPS.size())); if (l.getBlockState(p).is(Blocks.REDSTONE_LAMP)) l.setBlock(p, off, 2); }
+            // aviation lights on every tower blink together
+            if (s.getTickCount() % 20 == 0) { boolean b = s.getTickCount() % 40 == 0; for (BlockPos p : BEACONS) if (l.isLoaded(p)) l.setBlock(p, b ? on : off, 2); }
+        }
         if (s.getTickCount() % 600 == 0) ranking(s);
     }
 
