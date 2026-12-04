@@ -55,12 +55,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 11, OZ = 4000, FLOOR = 64, TOP = FLOOR, PW = 2, PH = 5;
-    /** Gate centers (x, z); index = route. */
-    static final int[][] PORTALS = {{-12, OZ - 24}, {0, OZ - 24}, {12, OZ - 24}};
+    static final int VERSION = 12, OZ = StationPlan.OZ, FLOOR = StationPlan.FLOOR, TOP = FLOOR, PW = StationPlan.PW, PH = StationPlan.PH;
+    static final int[][] PORTALS = StationPlan.PORTALS;
     static final int MUNDO = 0, PVP = 1, PARCELAS = 2;
     static final Block[] LINE = {Blocks.LIME_CONCRETE, Blocks.RED_CONCRETE, Blocks.YELLOW_CONCRETE};
-    static final int TRACK_Z = OZ + 10, X0 = -24, X1 = 24;
+    static final int TRACK_Z = StationPlan.TRACK_Z, X0 = StationPlan.X0, X1 = StationPlan.X1;
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built;
 
@@ -87,137 +86,22 @@ public final class Lobby extends SavedData {
 
     // ---------------------------------------------------------------- build
 
+    /** Builds StationPlan (the same data the offline preview renders), a slice of blocks per task. */
     static void build(ServerLevel l) {
         for (int cx = -4; cx <= 3; cx++) for (int cz = (3000 - 40) >> 4; cz <= (3000 + 40) >> 4; cz++) l.setChunkForced(cx, cz, false);  // previous lobby
         for (int cx = -10; cx <= 12; cx++) for (int cz = (OZ - 32) >> 4; cz <= (OZ + 16) >> 4; cz++) l.setChunkForced(cx, cz, true);
-        PENDING.add(() -> shell(l));
-        PENDING.add(() -> tunnel(l));
-        PENDING.add(() -> platform(l));
-        PENDING.add(() -> hall(l));
-        for (int i = 0; i < 3; i++) { int fi = i; PENDING.add(() -> corridor(l, fi)); }
-        PENDING.add(() -> lines(l));
-        PENDING.add(() -> details(l));
-    }
-
-    /** Solid box with the station carved out of it. */
-    static void shell(ServerLevel l) {
-        fill(l, X0 - 1, FLOOR - 4, OZ - 28, X1 + 1, FLOOR + 10, OZ + 16, b(Blocks.POLISHED_DEEPSLATE));
-        fill(l, X0, FLOOR + 1, OZ - 14, X1, FLOOR + 8, OZ + 7, b(Blocks.AIR));                   // hall + platform volume
-        fill(l, X0, FLOOR, OZ - 14, X1, FLOOR, OZ + 7, b(Blocks.POLISHED_ANDESITE));
-        for (int x = X0; x <= X1; x++) for (int z = OZ - 14; z <= OZ + 7; z++)
-            if (Math.floorMod(x + z, 2) == 0) set(l, x, FLOOR, z, b(Blocks.SMOOTH_STONE));      // checker tiles
-        // tiled walls: dark base, white tile, a black band
-        for (int y = FLOOR + 1; y <= FLOOR + 8; y++) {
-            BlockState w = y <= FLOOR + 1 ? b(Blocks.POLISHED_DEEPSLATE) : y == FLOOR + 4 ? b(Blocks.BLACK_CONCRETE) : b(Blocks.WHITE_CONCRETE);
-            for (int z = OZ - 14; z <= OZ + 7; z++) { set(l, X0 - 1, y, z, w); set(l, X1 + 1, y, z, w); }
-            for (int x = X0; x <= X1; x++) set(l, x, y, OZ - 15, w);
-        }
-        fill(l, X0, FLOOR + 9, OZ - 14, X1, FLOOR + 9, OZ + 7, b(Blocks.SMOOTH_QUARTZ));           // ceiling
-        // fluorescent strips + invisible fill light: bright everywhere, no dark corners
-        for (int x = X0 + 2; x <= X1 - 2; x++) for (int z = OZ - 12; z <= OZ + 6; z += 6) if (Math.floorMod(x, 4) != 0) set(l, x, FLOOR + 9, z, b(Blocks.SEA_LANTERN));
-        for (int x = X0 + 2; x <= X1; x += 5) for (int z = OZ - 13; z <= OZ + 6; z += 5) set(l, x, FLOOR + 6, z, b(Blocks.LIGHT));
-    }
-
-    /** Track trench and the long dark tunnel the train comes out of. */
-    static void tunnel(ServerLevel l) {
-        for (int x = -140; x <= 190; x++) {
-            for (int z = OZ + 7; z <= OZ + 15; z++) for (int y = FLOOR - 3; y <= FLOOR + 6; y++) {
-                boolean in = z >= OZ + 8 && z <= OZ + 14 && y >= FLOOR - 1 && y <= FLOOR + 5;
-                boolean open = x >= X0 && x <= X1 && z == OZ + 7;       // platform side stays open inside the station
-                if (open) continue;
-                set(l, x, y, z, in ? b(Blocks.AIR) : b(x >= X0 && x <= X1 ? Blocks.WHITE_CONCRETE : Blocks.DEEPSLATE_TILES));
-            }
-            for (int z = OZ + 8; z <= OZ + 14; z++) set(l, x, FLOOR - 2, z, b(Blocks.GRAVEL));
-            for (int z = OZ + 9; z <= OZ + 12; z++) if (Math.floorMod(x, 2) == 0) set(l, x, FLOOR - 2, z, b(Blocks.SPRUCE_PLANKS));   // sleepers
-            set(l, x, FLOOR - 1, OZ + 9, b(Blocks.RAIL).setValue(net.minecraft.world.level.block.RailBlock.SHAPE, net.minecraft.world.level.block.state.properties.RailShape.EAST_WEST));
-            set(l, x, FLOOR - 1, OZ + 12, b(Blocks.RAIL).setValue(net.minecraft.world.level.block.RailBlock.SHAPE, net.minecraft.world.level.block.state.properties.RailShape.EAST_WEST));
-            if (Math.abs(x) > X1 + 2 && Math.floorMod(x, 12) == 0) set(l, x, FLOOR + 4, OZ + 14, b(Blocks.REDSTONE_LAMP).setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true));
-        }
-        for (int x = X0; x <= X1; x += 4) set(l, x, FLOOR + 5, OZ + 13, b(Blocks.LIGHT));
-        // signals at the tunnel mouths
-        for (int x : new int[]{X0 + 1, X1 - 1}) { set(l, x, FLOOR + 4, OZ + 14, b(Blocks.REDSTONE_LAMP).setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true)); set(l, x, FLOOR + 3, OZ + 14, b(Blocks.POLISHED_BLACKSTONE_WALL)); }
-    }
-
-    /** Platform edge: yellow tactile strip, benches with bins, columns, a line map on the back wall. */
-    static void platform(ServerLevel l) {
-        fill(l, X0, FLOOR, OZ + 7, X1, FLOOR, OZ + 7, b(Blocks.YELLOW_CONCRETE));
-        fill(l, X0, FLOOR - 1, OZ + 7, X1, FLOOR - 1, OZ + 7, b(Blocks.POLISHED_DEEPSLATE));
-        for (int x = X0 + 4; x <= X1 - 4; x += 8) {
-            fill(l, x, FLOOR + 1, OZ + 1, x, FLOOR + 8, OZ + 1, b(Blocks.POLISHED_DEEPSLATE));      // column
-            set(l, x, FLOOR + 6, OZ + 2, b(Blocks.LANTERN).setValue(LanternBlock.HANGING, false));
-            set(l, x, FLOOR + 5, OZ + 2, b(Blocks.POLISHED_BLACKSTONE_WALL));
-            if (Math.abs(x) > 3) {
-                for (int d = 1; d <= 2; d++) { set(l, x - d, FLOOR + 1, OZ + 1, stair(Blocks.SPRUCE_STAIRS, Direction.NORTH)); set(l, x + d, FLOOR + 1, OZ + 1, stair(Blocks.SPRUCE_STAIRS, Direction.NORTH)); }
-                set(l, x + 3, FLOOR + 1, OZ + 1, b(Blocks.CAULDRON));
-                set(l, x - 3, FLOOR + 1, OZ + 1, b(Blocks.POTTED_FERN));
-            }
-        }
-    }
-
-    /** Hall between platform and gates: plants, a ticket booth, vending machines. */
-    static void hall(ServerLevel l) {
-        // half wall separating platform and hall, with a wide opening in the middle
-        for (int x = X0; x <= X1; x++) if (Math.abs(x) > 8) {
-            fill(l, x, FLOOR + 1, OZ - 1, x, FLOOR + 3, OZ - 1, b(Blocks.WHITE_CONCRETE));
-            set(l, x, FLOOR + 4, OZ - 1, b(Blocks.SMOOTH_QUARTZ_SLAB));
-        }
-        // line map on that wall: three colored lines with white stops
-        for (int i = 0; i < 3; i++) for (int x = 10; x <= 22; x++) {
-            set(l, x, FLOOR + 1 + i, OZ, b(Math.floorMod(x, 4) == 0 ? Blocks.WHITE_CONCRETE : LINE[i]));
-            set(l, -x, FLOOR + 1 + i, OZ, b(Math.floorMod(x, 4) == 0 ? Blocks.WHITE_CONCRETE : LINE[i]));
-        }
-        // vending machines on the west wall, ticket booth on the east
-        for (int z : new int[]{OZ - 10, OZ - 6}) {
-            set(l, X0, FLOOR + 1, z, b(Blocks.IRON_BLOCK)); set(l, X0, FLOOR + 2, z, b(Blocks.ORANGE_STAINED_GLASS)); set(l, X0, FLOOR + 3, z, b(Blocks.OCHRE_FROGLIGHT));
-            set(l, X0, FLOOR + 1, z + 1, b(Blocks.IRON_BLOCK)); set(l, X0, FLOOR + 2, z + 1, b(Blocks.LIGHT_BLUE_STAINED_GLASS)); set(l, X0, FLOOR + 3, z + 1, b(Blocks.SEA_LANTERN));
-        }
-        fill(l, X1 - 2, FLOOR + 1, OZ - 11, X1, FLOOR + 1, OZ - 5, b(Blocks.DARK_OAK_PLANKS));
-        fill(l, X1 - 2, FLOOR + 2, OZ - 11, X1 - 2, FLOOR + 3, OZ - 5, b(Blocks.GLASS_PANE));
-        fill(l, X1 - 2, FLOOR + 4, OZ - 11, X1, FLOOR + 4, OZ - 5, b(Blocks.DARK_OAK_SLAB));
-        set(l, X1 - 1, FLOOR + 3, OZ - 8, b(Blocks.LANTERN));
-        for (int[] p : new int[][]{{-18, OZ - 3}, {18, OZ - 3}, {-6, OZ - 13}, {6, OZ - 13}}) { set(l, p[0], FLOOR + 1, p[1], b(Blocks.FLOWERING_AZALEA)); set(l, p[0], FLOOR + 2, p[1], b(Blocks.AZALEA_LEAVES)); }
-    }
-
-    /** One corridor per route, lit in its color, ending in a gate. */
-    static void corridor(ServerLevel l, int i) {
-        int cx = PORTALS[i][0];
-        fill(l, cx - 3, FLOOR + 1, OZ - 27, cx + 3, FLOOR + 6, OZ - 15, b(Blocks.AIR));
-        fill(l, cx - 3, FLOOR, OZ - 27, cx + 3, FLOOR, OZ - 15, b(Blocks.POLISHED_ANDESITE));
-        fill(l, cx - 3, FLOOR + 7, OZ - 27, cx + 3, FLOOR + 7, OZ - 15, b(Blocks.SMOOTH_QUARTZ));
-        for (int z = OZ - 27; z <= OZ - 15; z++) for (int y = FLOOR + 1; y <= FLOOR + 6; y++) {
-            BlockState w = y == FLOOR + 4 ? b(LINE[i]) : y <= FLOOR + 1 ? b(Blocks.POLISHED_DEEPSLATE) : b(Blocks.WHITE_CONCRETE);
-            set(l, cx - 4, y, z, w); set(l, cx + 4, y, z, w);
-        }
-        for (int z = OZ - 26; z <= OZ - 16; z += 3) set(l, cx, FLOOR + 7, z, b(Blocks.SEA_LANTERN));
-        for (int z = OZ - 26; z <= OZ - 16; z += 4) set(l, cx, FLOOR + 4, z, b(Blocks.LIGHT));
-        // gate frame
-        for (int dx = -PW - 1; dx <= PW + 1; dx++) for (int y = FLOOR + 1; y <= FLOOR + PH + 1; y++) {
-            boolean frame = Math.abs(dx) == PW + 1 || y == FLOOR + PH + 1;
-            set(l, cx + dx, y, OZ - 24, frame ? b(Blocks.POLISHED_DEEPSLATE) : b(Blocks.AIR));
-        }
-        set(l, cx - PW - 1, FLOOR + PH + 2, OZ - 24, b(LINE[i])); set(l, cx + PW + 1, FLOOR + PH + 2, OZ - 24, b(LINE[i]));
-        // open archway from the hall
-        fill(l, cx - 3, FLOOR + 1, OZ - 15, cx + 3, FLOOR + 6, OZ - 15, b(Blocks.AIR));
-    }
-
-    /** Colored lines on the floor: start together at the platform, split toward each gate. */
-    static void lines(ServerLevel l) {
-        int[] start = {-2, 0, 2};
-        for (int i = 0; i < 3; i++) {
-            int sx = start[i], gx = PORTALS[i][0];
-            for (int z = OZ + 3; z >= OZ - 6; z--) set(l, sx, FLOOR, z, b(LINE[i]));
-            for (int x = Math.min(sx, gx); x <= Math.max(sx, gx); x++) set(l, x, FLOOR, OZ - 6 - i, b(LINE[i]));
-            for (int z = OZ - 6; z >= OZ - 6 - i; z--) set(l, sx, FLOOR, z, b(LINE[i]));
-            for (int z = OZ - 6 - i; z >= OZ - 23; z--) for (int w = -1; w <= 1; w++) if (z < OZ - 14 || w == 0) set(l, gx + w, FLOOR, z, b(LINE[i]));
-        }
-    }
-
-    /** Small things that make it feel used: posters (colored blocks), clocks, cones. */
-    static void details(ServerLevel l) {
-        for (int x : new int[]{-21, -6, 6, 21}) {   // poster frames on the back wall
-            fill(l, x - 1, FLOOR + 5, OZ - 15, x + 1, FLOOR + 7, OZ - 15, b(Blocks.BLACK_CONCRETE));
-            set(l, x, FLOOR + 6, OZ - 15, b(x < 0 ? Blocks.PURPLE_CONCRETE : Blocks.CYAN_CONCRETE));
-        }
+        var blocks = l.registryAccess().lookupOrThrow(Registries.BLOCK);
+        java.util.Map<String, BlockState> cache = new java.util.HashMap<>();
+        List<Runnable> batch = new ArrayList<>();
+        StationPlan.build((x, y, z, st) -> {
+            BlockState bs = cache.computeIfAbsent(st, k -> {
+                try { return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(blocks, k, false).blockState(); }
+                catch (Exception ex) { NetworkMod.LOG.error("bad block in plan: " + k); return b(Blocks.AIR); }
+            });
+            batch.add(() -> set(l, x, y, z, bs));
+            if (batch.size() == 4000) { List<Runnable> run = new ArrayList<>(batch); PENDING.add(() -> run.forEach(Runnable::run)); batch.clear(); }
+        });
+        List<Runnable> run = new ArrayList<>(batch); PENDING.add(() -> run.forEach(Runnable::run));
     }
 
     // ---------------------------------------------------------------- train
