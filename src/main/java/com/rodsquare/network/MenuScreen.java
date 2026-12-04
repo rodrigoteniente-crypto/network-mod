@@ -48,6 +48,7 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
+        NHud.menuOpened(selected);
         realW = minecraft.getWindow().getGuiScaledWidth(); realH = minecraft.getWindow().getGuiScaledHeight();
         k = Math.min(1f, Math.min(realW / 600f, realH / 330f));
         width = Math.round(realW / k); height = Math.round(realH / k);

@@ -67,13 +67,20 @@ public class NetworkMod {
     }
 
     public static volatile String clientRanking = "";
+    public static volatile boolean clientLive;
+
+    public record Live(boolean on) implements CustomPacketPayload {
+        public static final Type<Live> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "live"));
+        public static final StreamCodec<ByteBuf, Live> CODEC = ByteBufCodecs.BOOL.map(Live::new, Live::on);
+        @Override public Type<Live> type() { return TYPE; }
+    }
 
     /** Client UI queues; filled on the main thread by the payload handlers. */
     public static final java.util.ArrayDeque<Toast> toasts = new java.util.ArrayDeque<>();
     public static volatile long fadeAt;
 
     public NetworkMod(IEventBus modBus) {
-        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("6")
+        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("7")
             .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> {
                 ServerPlayer p = (ServerPlayer) ctx.player();
                 switch (a.id()) {
@@ -87,6 +94,7 @@ public class NetworkMod {
             .playToClient(PlotInfo.TYPE, PlotInfo.CODEC, (b, ctx) -> clientPlot = b)
             .playToClient(Toast.TYPE, Toast.CODEC, (t, ctx) -> ctx.enqueueWork(() -> { if (toasts.size() < 6) toasts.add(t); }))
             .playToClient(Ranking.TYPE, Ranking.CODEC, (r, ctx) -> clientRanking = r.csv())
+            .playToClient(Live.TYPE, Live.CODEC, (r, ctx) -> clientLive = r.on())
             .playToClient(Fade.TYPE, Fade.CODEC, (f, ctx) -> fadeAt = net.minecraft.Util.getMillis()));
         NeoForge.EVENT_BUS.register(Plots.class);
         NeoForge.EVENT_BUS.register(Economy.class);

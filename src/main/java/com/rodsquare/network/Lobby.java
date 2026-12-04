@@ -188,6 +188,19 @@ public final class Lobby extends SavedData {
         }
     }
 
+    static volatile boolean live;
+
+    /** Asks Kick whether rodsquare is live (off-thread); tells everyone when it changes. Cloudflare may refuse: then we just say offline. */
+    static void pollKick(MinecraftServer s) {
+        var client = java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(8)).build();
+        var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create("https://kick.com/api/v2/channels/rodsquare"))
+            .header("User-Agent", "Mozilla/5.0 NETWORK").header("Accept", "application/json").timeout(java.time.Duration.ofSeconds(10)).build();
+        client.sendAsync(req, java.net.http.HttpResponse.BodyHandlers.ofString()).whenComplete((res, err) -> {
+            boolean on = err == null && res.statusCode() == 200 && res.body().contains("\"livestream\":{") ;
+            s.execute(() -> { if (on != live) { live = on; PacketDistributor.sendToAllPlayers(new NetworkMod.Live(on)); } });
+        });
+    }
+
     /** Top deposited balances, sent to everyone for the RANKINGS menu. */
     static void ranking(MinecraftServer s) {
         String top = Plots.get(s).lots.values().stream().collect(Collectors.groupingBy(u -> u, Collectors.counting())).entrySet().stream()
@@ -230,11 +243,12 @@ public final class Lobby extends SavedData {
             }
         }
         if (s.getTickCount() % 600 == 0) ranking(s);
+        if (s.getTickCount() % 1200 == 40) pollKick(s);
     }
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) { send(p); ranking(p.server); }
+        if (e.getEntity() instanceof ServerPlayer p) { send(p); ranking(p.server); PacketDistributor.sendToPlayer(p, new NetworkMod.Live(live)); }
     }
 
     @SubscribeEvent

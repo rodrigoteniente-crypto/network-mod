@@ -53,50 +53,7 @@ public final class ClientEvents {
 
     static void hud(GuiGraphics g, Minecraft mc, float dt) {
         long now = Util.getMillis();
-        float in = easeOut((now - joinedAt) / 450f);
-        // numbers glide toward their value instead of jumping
-        double k = Math.min(1, dt * 0.25);
-        shownBalance += (NetworkMod.clientBalance - shownBalance) * k;
-        shownHand += (mc.player.getInventory().countItem(Items.DIAMOND) - shownHand) * k;
-
-        int w = 136, h = 76, x = g.guiWidth() - w - 8 + Math.round((1 - in) * 24), y = 8;
-        g.pose().pushPose();
-        box(g, x, y, w, h, alpha(LINE, in));
-        g.drawString(mc.font, vt("NETWORK // SISTEMA"), x + 8, y + 6, alpha(BONE, in), false);
-        g.fill(x + 8, y + 17, x + w - 8, y + 18, alpha(LINE, in));
-        g.drawString(mc.font, vt("RUTA"), x + 8, y + 22, alpha(MUTED, in), false);
-        g.drawString(mc.font, vt(route(mc)), x + 36, y + 22, alpha(YELLOW, in), false);
-        int handNow = mc.player.getInventory().countItem(Items.DIAMOND);
-        if (handNow != lastBalance) { lastBalance = handNow; flashAt = now; }
-        float flash = 1 - easeOut((now - flashAt) / 900f);
-        if (flash > 0) g.fill(x + 1, y + 32, x + w - 1, y + 45, alpha(0x5500E5FF, flash));
-        icon(g, Items.DIAMOND, x + 7, y + 33, 0.6f);
-        g.drawString(mc.font, mono(Math.round(shownHand) + " diamantes"), x + 20, y + 35, alpha(CYAN, in), false);
-        icon(g, Items.GRASS_BLOCK, x + 7, y + 44, 0.6f);
-        g.drawString(mc.font, mono(NetworkMod.clientPlot.myLots() + (NetworkMod.clientPlot.myLots() == 1 ? " lote" : " lotes")), x + 20, y + 46, alpha(YELLOW, in), false);
-        g.drawString(mc.font, vt("KICK // SIN VINCULAR"), x + 8, y + 61, alpha(MUTED, in), false);
-
-        NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
-        if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE || pi.here() == NetworkMod.PlotInfo.HERE_FREE) {
-            int py = y + h + 6;
-            box(g, x, py, w, 42, LINE);
-            g.fill(x, py, x + 2, py + 42, YELLOW);
-            g.drawString(mc.font, vt("LOTE LIBRE"), x + 8, py + 6, YELLOW, false);
-            if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) {
-                icon(g, Items.DIAMOND, x + 7, py + 16, 0.6f);
-                g.drawString(mc.font, mono(Plots.LOT_PRICE + " para sumarlo"), x + 20, py + 18, BONE, false);
-                g.drawString(mc.font, vt("N → PARCELAS → COMPRAR"), x + 8, py + 30, MUTED, false);
-            } else g.drawString(mc.font, mono("Pegado a los tuyos: comprable"), x + 8, py + 20, MUTED, false);
-        } else if (!pi.host().isEmpty()) {
-            int py = y + h + 6;
-            box(g, x, py, w, 42, LINE);
-            g.fill(x, py, x + 2, py + 42, YELLOW);
-            g.drawString(mc.font, vt("PARCELA // SOCIAL"), x + 8, py + 6, YELLOW, false);
-            g.drawString(mc.font, vt("ANFITRIÓN  " + pi.host().toUpperCase()), x + 8, py + 18, BONE, false);
-            g.drawString(mc.font, vt("INVITADOS  " + pi.guests() + " / " + pi.limit()), x + 8, py + 29, BONE, false);
-        }
-        g.pose().popPose();
-
+        NHud.draw(g, mc, now);
         String prompt = prompt(mc);
         if (prompt != null) {
             Component c = vt("[E] " + prompt);
@@ -105,10 +62,6 @@ public final class ClientEvents {
             box(g, cx - 7, cy - 5, tw + 14, 17, alpha(YELLOW, pulse));
             g.drawString(mc.font, c, cx, cy, YELLOW, false);
         }
-        if (WorldMap.usable(mc)) { minimap(g, mc, in); compass(g, mc, in); } else if (mc.level.dimension() == Lobby.WORLD) compass(g, mc, in);
-        hint(g, mc, now);
-        placeCard(g, mc, now);
-        toasts(g, mc, now);
         intro(g, mc, now);
         long f = now - NetworkMod.fadeAt;
         if (f < FADE_MS) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut(f / (float) FADE_MS)));
@@ -212,7 +165,7 @@ public final class ClientEvents {
     /** Black screen with RODSQUARE.NETWORK (only on joining), then subway doors slide open onto the station. */
     static void intro(GuiGraphics g, Minecraft mc, long now) {
         var d = mc.level.dimension();
-        if (d != lastDim) { lastDim = d; if (d == Lobby.WORLD) { introAt = now; introFull = now - joinedAt < 3000; doorSound = false; } }
+        if (d != lastDim) { lastDim = d; NHud.dimension(); if (d == Lobby.WORLD) { introAt = now; introFull = now - joinedAt < 3000; doorSound = false; } }
         if (d != Lobby.WORLD) return;
         long hold = introFull ? 2200 : 300, t = now - introAt;
         if (t > hold + 1100) return;
@@ -291,6 +244,7 @@ public final class ClientEvents {
             joinedAt = Util.getMillis();
             NetworkMod.toasts.clear();
             toastAt = 0;
+            NHud.toastAt = 0;
         }
 
         /** [E] interacts with terminals and seats instead of opening the inventory. */
@@ -309,6 +263,18 @@ public final class ClientEvents {
         }
 
         /** Background music off: the server sets the mood with ambient sound only. */
+        /** Our crosshair and hotbar replace the vanilla ones (NHud). */
+        @SubscribeEvent
+        static void layer(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre e) {
+            var n = e.getName();
+            if (n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR) || n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR)) e.setCanceled(true);
+        }
+
+        @SubscribeEvent
+        static void commands(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent e) {
+            e.getDispatcher().register(net.minecraft.commands.Commands.literal("tutorial").then(net.minecraft.commands.Commands.literal("saltar").executes(ctx -> { NHud.skip(); return 1; })));
+        }
+
         @SubscribeEvent
         static void music(PlaySoundEvent e) {
             if (e.getSound() != null && e.getSound().getSource() == SoundSource.MUSIC) e.setSound(null);
