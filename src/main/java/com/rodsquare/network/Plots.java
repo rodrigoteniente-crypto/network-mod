@@ -145,6 +145,7 @@ public final class Plots extends SavedData {
 
     /** Takes n diamonds from the inventory, all or nothing. */
     static boolean pay(ServerPlayer p, int n) {
+        if (p.hasPermissions(2)) return true;   // staff can test and build without paying
         if (p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) < n) return false;
         p.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.DIAMOND), n, p.inventoryMenu.getCraftSlots());
         return true;

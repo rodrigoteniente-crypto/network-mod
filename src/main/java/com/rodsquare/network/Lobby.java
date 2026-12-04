@@ -193,7 +193,7 @@ public final class Lobby extends SavedData {
     /** Standing inside a portal opening? */
     static int portalAt(ServerPlayer p) {
         for (int i = 0; i < 3; i++)
-            if (Math.abs(p.getX() - PORTALS[i][0] - 0.5) <= PW + 0.2 && p.getZ() > OZ - 0.2 && p.getZ() < OZ + 1.2 && p.getY() > TOP && p.getY() < TOP + PH) return i;
+            if (Math.abs(p.getX() - PORTALS[i][0] - 0.5) <= PW + 0.5 && Math.abs(p.getZ() - OZ - 0.5) <= 1.4 && p.getY() > TOP - 1 && p.getY() < TOP + PH) return i;
         return -1;
     }
 
@@ -209,7 +209,7 @@ public final class Lobby extends SavedData {
         switch (route) {
             case MUNDO -> Plots.handle(p, NetworkMod.GO_WORLD, "");
             case PARCELAS -> Plots.handle(p, NetworkMod.GO_PLOT, "");
-            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo."); send(p); }
+            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo."); p.teleportTo(p.getX(), TOP + 1, OZ + 4.5); }
         }
     }
 

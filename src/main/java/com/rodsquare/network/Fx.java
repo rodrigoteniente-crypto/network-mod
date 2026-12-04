@@ -19,6 +19,7 @@ public final class Fx {
 
     static void err(ServerPlayer p, String title, String body) {
         PacketDistributor.sendToPlayer(p, new NetworkMod.Toast(RED, title, body));
+        p.displayClientMessage(net.minecraft.network.chat.Component.literal(body).withColor(RED), true);   // also over the hotbar, never missed
         sound(p, SoundEvents.AMETHYST_BLOCK_HIT, 0.8f, 0.6f);
     }
 
