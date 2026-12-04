@@ -55,7 +55,8 @@ public final class Plots extends SavedData {
 
     static void handle(ServerPlayer p, int action) {
         ServerLevel plots = p.server.getLevel(WORLD);
-        if (action == NetworkMod.GO_SPAWN || plots == null) {
+        if (action == NetworkMod.GO_SPAWN || plots == null) { Lobby.send(p); return; }
+        if (action == NetworkMod.GO_WORLD) {
             ServerLevel ow = p.server.overworld();
             BlockPos s = ow.getSharedSpawnPos();
             p.teleportTo(ow, s.getX() + 0.5, s.getY(), s.getZ() + 0.5, p.getYRot(), p.getXRot());
@@ -83,8 +84,9 @@ public final class Plots extends SavedData {
 
     /** True if the player may modify this position. */
     static boolean allowed(Player pl, LevelAccessor la, BlockPos pos) {
-        if (!(la instanceof ServerLevel l) || l.dimension() != WORLD || pl == null) return true;
-        if (pl.hasPermissions(2)) return true;
+        if (!(la instanceof ServerLevel l) || pl == null || pl.hasPermissions(2)) return true;
+        if (l.dimension() == Lobby.WORLD) return false;
+        if (l.dimension() != WORLD) return true;
         Integer n = get(l).owners.get(pl.getUUID());
         return n != null && pos.getX() >= x0(n) && pos.getX() < x0(n) + SIZE && pos.getZ() >= z0(n) && pos.getZ() < z0(n) + SIZE;
     }
@@ -101,6 +103,6 @@ public final class Plots extends SavedData {
     /** No hostile mobs in the plots world (also removes ones already saved there). */
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent e) {
-        if (e.getEntity() instanceof net.minecraft.world.entity.monster.Enemy && e.getLevel().dimension() == WORLD) e.setCanceled(true);
+        if (e.getEntity() instanceof net.minecraft.world.entity.monster.Enemy && (e.getLevel().dimension() == WORLD || e.getLevel().dimension() == Lobby.WORLD)) e.setCanceled(true);
     }
 }

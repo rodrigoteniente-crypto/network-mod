@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @Mod("network")
 public class NetworkMod {
-    public static final int GO_PLOT = 0, GO_SPAWN = 1, DEPOSIT = 2, WITHDRAW = 3;
+    public static final int GO_PLOT = 0, GO_SPAWN = 1, DEPOSIT = 2, WITHDRAW = 3, GO_WORLD = 4;
     public static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
     /** Client-side copy of the deposited balance, updated by the server. */
     public static volatile long clientBalance;
@@ -43,5 +43,6 @@ public class NetworkMod {
             .playToClient(Balance.TYPE, Balance.CODEC, (b, ctx) -> clientBalance = b.v()));
         NeoForge.EVENT_BUS.register(Plots.class);
         NeoForge.EVENT_BUS.register(Economy.class);
+        NeoForge.EVENT_BUS.register(Lobby.class);
     }
 }

@@ -26,7 +26,7 @@ public class MenuScreen extends Screen {
         }
         if (selected == 1) {
             addRenderableWidget(Button.builder(Component.literal("Ir a mi parcela"), b -> send(NetworkMod.GO_PLOT)).bounds(140, 90, 140, 20).build());
-            addRenderableWidget(Button.builder(Component.literal("Volver al spawn"), b -> send(NetworkMod.GO_SPAWN)).bounds(140, 114, 140, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("Volver al subte"), b -> send(NetworkMod.GO_SPAWN)).bounds(140, 114, 140, 20).build());
         }
     }
 
