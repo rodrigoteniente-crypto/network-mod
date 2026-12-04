@@ -99,7 +99,7 @@ public final class StationPlan {
                 int bx = side < 0 ? cx - 3 : cx + 3;
                 set(bx, FLOOR + 1, cz, "smooth_quartz_stairs[facing=" + (side < 0 ? "west" : "east") + "]");
                 set(bx + side, FLOOR + 1, cz, "smooth_quartz_stairs[facing=" + (side < 0 ? "west" : "east") + "]");
-                set(side < 0 ? cx - 1 : cx + 2, FLOOR + 1, cz, "polished_diorite_wall");
+                set(side < 0 ? cx - 1 : cx + 2, FLOOR + 1, cz, "diorite_wall");
             }
         }
     }

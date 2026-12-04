@@ -19,12 +19,12 @@ COL = {  # approximate average texture colors
     "orange_stained_glass": (230, 130, 40), "ochre_froglight": (250, 230, 170), "light_blue_stained_glass": (100, 160, 220),
     "cyan_concrete": (21, 119, 136), "light_gray_concrete": (125, 125, 115), "gray_stained_glass": (70, 70, 70),
     "redstone_block": (175, 24, 5), "gray_concrete": (54, 57, 61), "black_stained_glass": (25, 25, 30),
-    "smooth_quartz_stairs": (235, 229, 222), "polished_diorite_wall": (190, 190, 192),
+    "smooth_quartz_stairs": (235, 229, 222), "diorite_wall": (190, 190, 192),
 }
 EMIT = {"sea_lantern": 15, "ochre_froglight": 15, "redstone_lamp": 15, "lantern": 15, "light": 15}
 CLEAR = {"air", "light"}            # not drawn, light passes
 SEE = {"glass_pane", "rail", "potted_fern", "lantern", "polished_blackstone_wall", "flowering_azalea", "cauldron", "orange_stained_glass",
-       "light_blue_stained_glass", "gray_stained_glass", "azalea_leaves", "spruce_stairs", "smooth_quartz_stairs", "polished_diorite_wall", "smooth_quartz_slab", "dark_oak_slab"}  # drawn, light passes
+       "light_blue_stained_glass", "gray_stained_glass", "azalea_leaves", "spruce_stairs", "smooth_quartz_stairs", "diorite_wall", "smooth_quartz_slab", "dark_oak_slab"}  # drawn, light passes
 
 
 def load(path, x0=-40, x1=40, y0=58, y1=78, z0=OZ - 16, z1=OZ + 16):

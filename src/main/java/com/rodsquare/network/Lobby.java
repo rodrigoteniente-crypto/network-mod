@@ -55,7 +55,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 13, OZ = StationPlan.OZ, FLOOR = StationPlan.FLOOR, TOP = FLOOR, PW = StationPlan.PW, PH = StationPlan.PH;
+    static final int VERSION = 14, OZ = StationPlan.OZ, FLOOR = StationPlan.FLOOR, TOP = FLOOR, PW = StationPlan.PW, PH = StationPlan.PH;
     static final int[][] PORTALS = StationPlan.PORTALS;
     static final int MUNDO = 0, PVP = 1, PARCELAS = 2;
     static final Block[] LINE = {Blocks.LIME_CONCRETE, Blocks.RED_CONCRETE, Blocks.YELLOW_CONCRETE};
