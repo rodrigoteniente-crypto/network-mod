@@ -55,7 +55,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 18, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
+    static final int VERSION = 19, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
     /** Entrance trigger centers; kept under this name for the HUD and menu. */
     static final int[][] PORTALS = CityPlan.DOORS;
     static final int MUNDO = 0, PVP = 1, PARCELAS = 2;

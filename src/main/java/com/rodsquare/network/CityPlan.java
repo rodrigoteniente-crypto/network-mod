@@ -289,7 +289,7 @@ public final class CityPlan {
             String c = LINE[r];
             for (int d = 6; d <= 9; d++) for (int z = cz - 2; z <= cz + 2; z++) {
                 set(side * d, G, z, c);
-                for (int y = G + 1; y <= G + 5; y++) set(side * d, y, z, d == 9 ? "sea_lantern" : "air");
+                for (int y = G + 1; y <= G + 5; y++) set(side * d, y, z, d == 9 ? c : d == 8 && y == G + 4 ? "light" : "air");
             }
             for (int z = cz - 3; z <= cz + 3; z++) for (int y = G + 1; y <= G + 6; y++)
                 if (Math.abs(z - cz) == 3 || y == G + 6) set(side * 6, y, z, c);
