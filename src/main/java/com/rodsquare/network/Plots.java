@@ -18,6 +18,7 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
@@ -96,4 +97,10 @@ public final class Plots extends SavedData {
 
     @SubscribeEvent
     public static void onUse(PlayerInteractEvent.RightClickBlock e) { if (!allowed(e.getEntity(), e.getLevel(), e.getPos())) e.setCanceled(true); }
+
+    /** No hostile mobs in the plots world (also removes ones already saved there). */
+    @SubscribeEvent
+    public static void onJoin(EntityJoinLevelEvent e) {
+        if (e.getEntity() instanceof net.minecraft.world.entity.monster.Enemy && e.getLevel().dimension() == WORLD) e.setCanceled(true);
+    }
 }
