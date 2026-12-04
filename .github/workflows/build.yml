@@ -1,5 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,3 +14,8 @@ jobs:
       - run: gradle build --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: network-client, path: build/libs/*.jar }
+      - name: publish to dist branch
+        run: |
+          mkdir out && cp build/libs/*.jar out/network-client.jar && cd out
+          git init -q && git checkout -q -b dist && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "build ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" dist
