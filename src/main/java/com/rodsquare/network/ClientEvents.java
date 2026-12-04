@@ -3,6 +3,7 @@ package com.rodsquare.network;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
 import net.neoforged.api.distmarker.Dist;
@@ -14,6 +15,9 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import org.lwjgl.glfw.GLFW;
 
 public final class ClientEvents {
+    static final ResourceLocation VT323 = ResourceLocation.fromNamespaceAndPath("network", "vt323");
+    static Component vt(String s) { return Component.literal(s).withStyle(st -> st.withFont(VT323)); }
+
     static final KeyMapping MENU = new KeyMapping("key.network.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.network");
 
     @EventBusSubscriber(modid = "network", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -26,11 +30,12 @@ public final class ClientEvents {
             e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("network", "hud"), (g, dt) -> {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.player == null || mc.options.hideGui) return;
-                int w = g.guiWidth(), x = w - 112, y = 6;
-                g.fill(x, y, w - 6, y + 34, 0xC0070707);
-                g.fill(x, y, x + 2, y + 34, 0xFFFF1F3D);
-                g.drawString(mc.font, "NETWORK", x + 8, y + 5, 0xFFF4F4F2);
-                g.drawString(mc.font, "◆ " + mc.player.getInventory().countItem(Items.DIAMOND) + " en mano", x + 8, y + 19, 0xFF00E5FF);
+                int w = g.guiWidth(), x = w - 126, y = 8, h = 46;
+                g.fill(x, y, w - 8, y + h, 0xD9141414);
+                g.renderOutline(x, y, w - 8 - x, h, 0xFF2E2E2E);
+                g.drawString(mc.font, vt("NETWORK"), x + 7, y + 6, 0xFFD8C8A8, false);
+                g.drawString(mc.font, vt("◆ " + NetworkMod.clientBalance + " DEPOSITADOS"), x + 7, y + 19, 0xFF00E5FF, false);
+                g.drawString(mc.font, vt("◆ " + mc.player.getInventory().countItem(Items.DIAMOND) + " EN MANO"), x + 7, y + 31, 0xFF00E5FF, false);
             });
         }
     }

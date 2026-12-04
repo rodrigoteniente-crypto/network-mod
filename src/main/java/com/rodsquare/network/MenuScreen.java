@@ -20,6 +20,10 @@ public class MenuScreen extends Screen {
             addRenderableWidget(Button.builder(Component.literal(SECTIONS[i]), b -> { selected = idx; rebuildWidgets(); })
                 .bounds(20, 50 + i * 24, 100, 20).build());
         }
+        if (selected == 0) {
+            addRenderableWidget(Button.builder(Component.literal("Depositar diamantes"), b -> send(NetworkMod.DEPOSIT)).bounds(140, 90, 140, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("Retirar 16"), b -> send(NetworkMod.WITHDRAW)).bounds(140, 114, 140, 20).build());
+        }
         if (selected == 1) {
             addRenderableWidget(Button.builder(Component.literal("Ir a mi parcela"), b -> send(NetworkMod.GO_PLOT)).bounds(140, 90, 140, 20).build());
             addRenderableWidget(Button.builder(Component.literal("Volver al spawn"), b -> send(NetworkMod.GO_SPAWN)).bounds(140, 114, 140, 20).build());
@@ -42,7 +46,7 @@ public class MenuScreen extends Screen {
         g.fill(x - 6, 44, width - 20, height - 20, 0xC0141414);
         g.drawString(font, SECTIONS[selected], x, 52, 0xFFF4F4F2);
         String body = selected == 0
-            ? "Diamantes en mano: " + (minecraft.player == null ? 0 : minecraft.player.getInventory().countItem(Items.DIAMOND))
+            ? "Depositados: " + NetworkMod.clientBalance + "   En mano: " + (minecraft.player == null ? 0 : minecraft.player.getInventory().countItem(Items.DIAMOND))
             : selected == 1 ? "Tu primera parcela es gratis: 32x32 en el mundo de parcelas." : "En construcción.";
         g.drawString(font, body, x, 70, 0xFFC9C9C4);
     }

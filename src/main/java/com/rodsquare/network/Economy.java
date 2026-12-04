@@ -1,0 +1,82 @@
+package com.rodsquare.network;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/** Deposited diamonds per player + append-only ledger (world/network-ledger.log). */
+public final class Economy extends SavedData {
+    static final int WITHDRAW_STEP = 16;
+    final Map<UUID, Long> balances = new HashMap<>();
+
+    static Economy of(ServerPlayer p) {
+        return p.server.overworld().getDataStorage().computeIfAbsent(new Factory<>(Economy::new, Economy::load, null), "network_economy");
+    }
+
+    static Economy load(CompoundTag t, HolderLookup.Provider pr) {
+        Economy e = new Economy();
+        for (String k : t.getAllKeys()) e.balances.put(UUID.fromString(k), t.getLong(k));
+        return e;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag t, HolderLookup.Provider pr) {
+        balances.forEach((k, v) -> t.putLong(k.toString(), v));
+        return t;
+    }
+
+    static long balance(ServerPlayer p) { return of(p).balances.getOrDefault(p.getUUID(), 0L); }
+
+    /** Applies a signed change; refuses to go below zero. */
+    static boolean change(ServerPlayer p, long delta, String reason) {
+        Economy e = of(p);
+        long nb = e.balances.getOrDefault(p.getUUID(), 0L) + delta;
+        if (nb < 0) return false;
+        e.balances.put(p.getUUID(), nb);
+        e.setDirty();
+        try {
+            Files.writeString(p.server.getWorldPath(LevelResource.ROOT).resolve("network-ledger.log"),
+                Instant.now() + " " + p.getUUID() + " " + p.getGameProfile().getName() + " " + reason + " " + delta + " -> " + nb + "\n",
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException ex) {
+            NetworkMod.LOG.error("ledger write failed", ex);
+        }
+        sync(p);
+        return true;
+    }
+
+    static void sync(ServerPlayer p) { PacketDistributor.sendToPlayer(p, new NetworkMod.Balance(balance(p))); }
+
+    static void deposit(ServerPlayer p) {
+        int n = p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.DIAMOND), -1, p.inventoryMenu.getCraftSlots());
+        if (n == 0) { p.sendSystemMessage(Component.literal("§bNo tenés diamantes en mano para depositar.")); return; }
+        change(p, n, "deposito");
+        p.sendSystemMessage(Component.literal("§b◆ +" + n + " depositados. Saldo: " + balance(p)));
+    }
+
+    static void withdraw(ServerPlayer p) {
+        int n = (int) Math.min(WITHDRAW_STEP, balance(p));
+        if (n == 0 || !change(p, -n, "retiro")) { p.sendSystemMessage(Component.literal("§bNo tenés saldo para retirar.")); return; }
+        ItemStack s = new ItemStack(Items.DIAMOND, n);
+        if (!p.getInventory().add(s)) p.drop(s, false);
+        p.sendSystemMessage(Component.literal("§b◆ -" + n + " retirados. Saldo: " + balance(p)));
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) { if (e.getEntity() instanceof ServerPlayer p) sync(p); }
+}
