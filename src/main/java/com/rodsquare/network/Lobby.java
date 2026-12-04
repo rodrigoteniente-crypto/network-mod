@@ -55,7 +55,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 17, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
+    static final int VERSION = 18, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
     /** Entrance trigger centers; kept under this name for the HUD and menu. */
     static final int[][] PORTALS = CityPlan.DOORS;
     static final int MUNDO = 0, PVP = 1, PARCELAS = 2;
@@ -174,8 +174,15 @@ public final class Lobby extends SavedData {
 
     /** Standing inside a gate opening? */
     static int portalAt(ServerPlayer p) {
-        for (int i = 0; i < 3; i++)
-            if (Math.abs(p.getX() - PORTALS[i][0] - 0.5) <= 2.5 && Math.abs(p.getZ() - PORTALS[i][1] - 0.5) <= 1.5 && p.getY() > FLOOR && p.getY() < FLOOR + 6) return i;
+        for (int i = 0; i < 3; i++) {
+            double dx = Math.abs(p.getX() - PORTALS[i][0] - 0.5), dz = Math.abs(p.getZ() - PORTALS[i][1] - 0.5);
+            boolean in = switch (PORTALS[i][2]) {
+                case 1 -> dx <= 2.0 && dz <= 2.4 && p.getY() > FLOOR && p.getY() < FLOOR + 6;   // side door recess
+                case 2 -> dx <= 1.6 && dz <= 1.6 && p.getY() < FLOOR + 0.3;                       // dropped into the pozo
+                default -> dx <= 2.5 && dz <= 1.5 && p.getY() > FLOOR && p.getY() < FLOOR + 6;
+            };
+            if (in) return i;
+        }
         return -1;
     }
 
@@ -185,7 +192,7 @@ public final class Lobby extends SavedData {
         switch (route) {
             case MUNDO -> Plots.handle(p, NetworkMod.GO_WORLD, "");
             case PARCELAS -> Plots.handle(p, NetworkMod.GO_PLOT, "");
-            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo."); p.teleportTo(p.getX(), FLOOR + 1, PORTALS[PVP][1] + 6.5); }
+            default -> { Fx.err(p, "PVP", "El pozo todavía está cerrado: las arenas se están construyendo."); p.teleportTo(0.5, FLOOR + 1, PORTALS[PVP][1] + 5.5); }
         }
     }
 

@@ -38,8 +38,10 @@ public final class ShotRunner {
     static final Shot[] SHOTS = {
         new Shot("1_intro", 130, (s, p) -> Lobby.intro(p)),
         new Shot("2_llegada", 340, (s, p) -> { }),
-        new Shot("3_cruce", 120, (s, p) -> tp(p, Lobby.WORLD, 0.5, CityPlan.G + 1, CityPlan.OZ + 12.5, 180, -8)),
-        new Shot("4_aerea", 160, (s, p) -> tp(p, Lobby.WORLD, -70.5, CityPlan.G + 95, CityPlan.OZ + 95.5, 215, 32)),
+        new Shot("3_callejon", 120, (s, p) -> tp(p, Lobby.WORLD, 0.5, CityPlan.G + 1, CityPlan.OZ + 29.5, 180, 8)),
+        new Shot("3b_puerta_mundo", 100, (s, p) -> tp(p, Lobby.WORLD, 2.5, CityPlan.G + 1, CityPlan.OZ + 26.5, 90, 0)),
+        new Shot("3c_paredes", 100, (s, p) -> tp(p, Lobby.WORLD, 0.5, CityPlan.G + 1, CityPlan.OZ + 38.5, 120, -5)),
+        new Shot("4_aerea", 160, (s, p) -> tp(p, Lobby.WORLD, 0.5, CityPlan.G + 34, CityPlan.OZ + 64.5, 180, 38)),
         new Shot("5_parcela", 160, (s, p) -> { Plots.handle(p, NetworkMod.GO_PLOT, ""); p.getAbilities().flying = true; p.onUpdateAbilities(); }),
         new Shot("6_parcela_arriba", 100, (s, p) -> tp(p, Plots.WORLD, p.getX(), Plots.GROUND + 25, p.getZ() + 18, 180, 45)),
         new Shot("7_menu", 60, (s, p) -> Minecraft.getInstance().execute(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.INICIO)))),

@@ -16,11 +16,17 @@ public final class CityPlan {
     public interface Sink { void set(int x, int y, int z, String state); }
 
     public static final int OZ = 6000, G = 64, CELL = 64, R = 3;   // R streets each side of the center
-    public static final double SPAWN_X = 0.5, SPAWN_Z = OZ + 34.5;
+    public static final double SPAWN_X = 0.5, SPAWN_Z = OZ + 50.5;
     public static final String[] LINE = {"bone_block", "red_concrete", "yellow_concrete"};
     public static final int[] RGB = {0xD8C8A8, 0xFF1F3D, 0xFFD23F};   // palette: hueso WORLD, rojo PVP, obra PARCELAS
-    /** Entrance trigger centers (x, z) and the facade z; index = route (0 MUNDO, 1 PVP, 2 PARCELAS). */
-    public static final int[][] DOORS = {{-20, OZ - 14}, {0, OZ - 76}, {20, OZ - 14}};
+    /** Entrances in the alley (x, z, kind): 0/2 side doors (recess along x), 1 the pozo in the middle. Index = route. */
+    public static final int[][] DOORS = {{-8, OZ + 26, 1}, {0, OZ + 20, 2}, {7, OZ + 26, 1}};
+    /** The old landmark entrances across the avenue: kept as buildings only. */
+    static final int[][] LANDMARK_DOORS = {{-20, OZ - 14}, {0, OZ - 76}, {20, OZ - 14}};
+    /** Textured decals (posters, graffiti) on walls; face like screens. */
+    public record Decal(float x0, float y0, float plane, float w, float h, char face, String tex, float rot, int rgb) {}
+    public static final List<Decal> DECALS = new ArrayList<>();
+    public static final List<int[]> MANHOLES = new ArrayList<>();
 
     /** An LED billboard on a facade: x0..x0+w along the face, y0..y0+h, at plane z (or x); face = direction it looks at. */
     public record Screen(int x0, int y0, int z0, int w, int h, char face, int kind, int rgb, String text) {}
@@ -47,12 +53,13 @@ public final class CityPlan {
     boolean real;
     void build(boolean real) {
         this.real = real;
-        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); }
+        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); }
         ground();
         for (int bi = -R; bi < R; bi++) for (int bj = -R; bj < R; bj++) block(bi, bj);
+        lamps();
+        alley();
         plaza();
         lines();
-        lamps();
         shaft();
     }
 
@@ -171,7 +178,7 @@ public final class CityPlan {
         String c = LINE[route];
         int h = route == 0 ? 120 : 105;
         tower(x0, z0, x1, z1, h, 0, false);
-        int dx = DOORS[route][0], fz = z1;   // south facade faces the avenue
+        int dx = LANDMARK_DOORS[route][0], fz = z1;   // south facade faces the avenue
         // colored base band and entrance recess
         for (int x = x0; x <= x1; x++) set(x, G + 5, fz, c);
         for (int x = dx - 3; x <= dx + 3; x++) for (int y = G + 1; y <= G + 7; y++) for (int d = 0; d <= 4; d++) {
@@ -195,7 +202,7 @@ public final class CityPlan {
             if (!edge) { set(x, top, z, "black_concrete"); continue; }
             for (int y = G + 1; y <= top; y++) set(x, y, z, y % 6 == 0 ? "red_concrete" : y == top ? "red_concrete" : "black_concrete");
         }
-        int dx = DOORS[1][0];
+        int dx = LANDMARK_DOORS[1][0];
         for (int x = dx - 4; x <= dx + 4; x++) for (int y = G + 1; y <= G + 8; y++) for (int d = 0; d <= 4; d++) {
             boolean frame = Math.abs(x - dx) == 4 || y == G + 8;
             set(x, y, z1 - d, frame ? "red_concrete" : d == 4 ? "redstone_lamp[lit=true]" : "air");
@@ -220,7 +227,7 @@ public final class CityPlan {
 
     /** Pedestrian plaza: subway exit, planters with trees, benches. */
     void plaza() {
-        int ez = OZ + 40;
+        int ez = OZ + 52;
         for (int x = -3; x <= 3; x++) for (int z = ez; z <= ez + 6; z++) {   // subway exit: glass canopy over stairs going down
             boolean wall = Math.abs(x) == 3 || z == ez + 6;
             for (int y = G + 1; y <= G + 3; y++) set(x, y, z, wall ? "glass" : "air");
@@ -229,20 +236,105 @@ public final class CityPlan {
         for (int x = -2; x <= 2; x++) for (int z = ez + 1; z <= ez + 5; z++) set(x, G, z, "polished_deepslate_stairs[facing=north]");
         set(-3, G + 5, ez, "sea_lantern"); set(3, G + 5, ez, "sea_lantern");
         for (int x = -2; x <= 2; x++) set(x, G + 5, ez, "yellow_concrete");
-        for (int z = OZ + 14; z <= OZ + 54; z += 10) for (int side = -1; side <= 1; side += 2) {
-            int x = side * 6;
-            set(x, G + 1, z, "polished_andesite"); set(x, G + 2, z, "moss_block");
-            set(x, G + 1, z + 3, "smooth_quartz_stairs[facing=" + (side < 0 ? "east" : "west") + "]");
-        }
+
     }
 
-    /** Colored lines from the plaza to each entrance. */
+    /** Colored lines from the subway exit to each entrance. */
     void lines() {
-        for (int i = 0; i < 3; i++) {
-            int sx = i - 1, gx = DOORS[i][0], gz = DOORS[i][1];
-            for (int z = OZ + 33; z >= OZ - 10; z--) set(sx, G, z, LINE[i]);
-            if (i == 1) { for (int z = OZ - 10; z >= gz + 2; z--) set(0, G, z, LINE[i]); continue; }
-            for (int x = Math.min(sx, gx); x <= Math.max(sx, gx); x++) set(x, G, OZ - 10, LINE[i]);
+        for (int z = OZ + 49; z >= OZ + 26; z--) { set(-1, G, z, LINE[0]); set(1, G, z, LINE[2]); }
+        for (int x = -5; x <= -1; x++) set(x, G, OZ + 26, LINE[0]);
+        for (int x = 1; x <= 5; x++) set(x, G, OZ + 26, LINE[2]);
+        for (int z = OZ + 49; z >= OZ + 24; z--) set(0, G, z, LINE[1]);
+    }
+
+    /**
+     * The lobby is a dead-end alley between brick buildings: you come up from the subway, the avenue with its cars
+     * is behind iron bars at the far end, and the three ways out are a door on each side and the pozo in the middle.
+     */
+    void alley() {
+        int z0 = OZ + 12, z1 = OZ + 58, top = G + 18;
+        // buildings that make the alley walls, and the closed south end
+        for (int x = -11; x <= 11; x++) for (int z = z0; z <= z1 + 1; z++) {
+            boolean inner = Math.abs(x) <= 5 && z < z1;
+            if (inner) continue;
+            for (int y = G + 1; y <= top; y++) {
+                boolean face = Math.abs(x) == 6 || z == z1;
+                String b = "bricks";
+                if (face) {
+                    int h = hash(x, y, z) % 9;
+                    b = h == 0 ? "cracked_stone_bricks" : h == 1 ? "packed_mud" : h == 2 ? "mud_bricks" : "bricks";
+                    int along = Math.abs(x) == 6 ? z : x;
+                    if (y > G + 5 && y < top - 1 && Math.floorMod(along, 4) == 1 && Math.floorMod(y - G, 4) != 0)
+                        b = hash(x, y / 4, z) % 4 == 0 ? "ochre_froglight" : "black_stained_glass";
+                }
+                if (y == top) b = "smooth_stone_slab";
+                set(x, y, z, b);
+            }
+        }
+        // floor: worn asphalt with cobble patches
+        for (int x = -5; x <= 5; x++) for (int z = z0; z < z1; z++) {
+            int h = hash(x, G, z) % 11;
+            set(x, G, z, h == 0 ? "cobblestone" : h == 1 ? "andesite" : h == 2 ? "gravel" : "gray_concrete");
+            for (int y = G + 1; y < top; y++) set(x, y, z, "air");
+        }
+        // iron bars across the mouth: you see the avenue and its cars but don't cross
+        for (int x = -5; x <= 5; x++) {
+            set(x, G + 1, z0, "polished_andesite");
+            for (int y = G + 2; y <= G + 4; y++) set(x, y, z0, "iron_bars");
+            set(x, G + 5, z0, x % 2 == 0 ? "yellow_concrete" : "black_concrete");
+        }
+        // side doors: a lit recess per route
+        for (int r : new int[]{0, 2}) {
+            int side = r == 0 ? -1 : 1, cz = DOORS[r][1];
+            String c = LINE[r];
+            for (int d = 6; d <= 9; d++) for (int z = cz - 2; z <= cz + 2; z++) {
+                set(side * d, G, z, c);
+                for (int y = G + 1; y <= G + 5; y++) set(side * d, y, z, d == 9 ? "sea_lantern" : "air");
+            }
+            for (int z = cz - 3; z <= cz + 3; z++) for (int y = G + 1; y <= G + 6; y++)
+                if (Math.abs(z - cz) == 3 || y == G + 6) set(side * 6, y, z, c);
+            screen(cz - 5, G + 8, side * 6, 11, 5, side < 0 ? 'E' : 'W', DEST, RGB[r], r == 0 ? "MUNDO" : "PARCELAS");
+        }
+        // the pozo: concentric squares in the ground (the logo's eye) with a red light deep inside
+        int pz = DOORS[1][1];
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
+            int ring = Math.max(Math.abs(dx), Math.abs(dz));
+            if (ring <= 1) { for (int y = G - 5; y <= G; y++) set(dx, y, pz + dz, "air"); set(dx, G - 6, pz + dz, "redstone_lamp[lit=true]"); }
+            else set(dx, G, pz + dz, ring == 3 ? "white_concrete" : "black_concrete");
+        }
+        for (int dx = -2; dx <= 2; dx++) for (int y = G - 5; y <= G - 1; y++) for (int dz : new int[]{-2, 2}) { set(dx, y, pz + dz, "black_concrete"); set(dz, y, pz + dx, "black_concrete"); }
+        for (int[] c : new int[][]{{-3, -3}, {3, -3}, {-3, 3}, {3, 3}}) { set(c[0], G + 1, pz + c[1], "polished_blackstone_wall"); set(c[0], G + 2, pz + c[1], "redstone_lamp[lit=true]"); }
+        // clutter that makes it lived-in
+        int[][] dumpsters = {{-5, OZ + 40}, {4, OZ + 46}};
+        for (int[] d : dumpsters) for (int k = 0; k < 2; k++) { set(d[0], G + 1, d[1] + k, "green_concrete"); set(d[0], G + 2, d[1] + k, "iron_trapdoor[half=bottom]"); }
+        for (int[] b : new int[][]{{-5, OZ + 43}, {-4, OZ + 43}, {5, OZ + 44}, {-5, OZ + 33}}) set(b[0], G + 1, b[1], hash(b[0], 0, b[1]) % 2 == 0 ? "black_wool" : "barrel[facing=up]");
+        for (int z = OZ + 16; z <= OZ + 54; z += 8) for (int side = -1; side <= 1; side += 2) {   // hanging wall lamps
+            int x = side * 5, zz = z + (side > 0 ? 4 : 0);
+            set(x, G + 6, zz, "chain"); set(x, G + 5, zz, "lantern[hanging=true]");
+        }
+        for (int z = z0 + 2; z < z1; z += 6) for (int x = -4; x <= 4; x += 4) set(x, G + 9, z, "light");
+        // fire escapes on the east wall
+        for (int y : new int[]{G + 7, G + 11, G + 15}) for (int z = OZ + 34; z <= OZ + 40; z++) {
+            set(5, y, z, "dark_oak_slab[type=top]");
+            set(4, y + 1, z, "iron_bars");
+        }
+        for (int y = G + 1; y <= G + 15; y++) set(5, y, OZ + 41, "ladder[facing=west]");
+        // pipes
+        for (int y = G + 1; y <= top; y++) { set(-5, y, OZ + 15, "chain"); set(5, y, OZ + 52, "chain"); }
+        // manholes that steam (smoke is drawn by the client)
+        for (int[] m : new int[][]{{-2, OZ + 44}, {2, OZ + 33}, {-3, OZ + 16}}) { set(m[0], G, m[1], "iron_block"); if (!real) MANHOLES.add(m); }
+        // screens on the walls, posters and graffiti
+        screen(OZ + 36, G + 10, -6, 16, 6, 'E', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
+        screen(OZ + 44, G + 10, 6, 12, 5, 'W', LOGO, 0xF4F4F2, "");
+        if (!real) {
+            for (int i = 0; i < 4; i++) {
+                DECALS.add(new Decal(OZ + 30 + i * 3.2f, G + 1.6f, -5f, 2f, 3f, 'E', "poster", (hash(i, 1, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
+                DECALS.add(new Decal(OZ + 47 + i * 3.2f, G + 1.6f, 6f, 2f, 3f, 'W', "poster", (hash(i, 3, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
+            }
+            DECALS.add(new Decal(OZ + 44, G + 1.2f, -5f, 8f, 2.3f, 'E', "logo", -4f, 0xFF1F3D));
+            DECALS.add(new Decal(OZ + 18, G + 2f, 6f, 7f, 2f, 'W', "logo", 3f, 0xF4F4F2));
+            DECALS.add(new Decal(-4.5f, G + 2.5f, z1, 9f, 2.6f, 'N', "logo", -2f, 0xFFD23F));
+            DECALS.add(new Decal(OZ + 51, G + 4.5f, -5f, 5f, 1.4f, 'E', "logo", 6f, 0xD8C8A8));
         }
     }
 

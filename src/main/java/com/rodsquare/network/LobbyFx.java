@@ -22,7 +22,8 @@ import org.joml.Matrix4f;
 public final class LobbyFx {
     static Matrix4f M;
     static VertexConsumer VC;
-    static final net.minecraft.resources.ResourceLocation LOGO = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "textures/logo.png");
+    static final net.minecraft.resources.ResourceLocation LOGO = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "textures/logo.png"),
+        POSTER = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "textures/poster.png");
 
     @SubscribeEvent
     static void render(RenderLevelStageEvent e) {
@@ -46,7 +47,11 @@ public final class LobbyFx {
         buf.endBatch(RenderType.lightning());
         VertexConsumer lv = buf.getBuffer(RenderType.entityTranslucentEmissive(LOGO));
         for (CityPlan.Screen s : CityPlan.SCREENS) if (s.kind() == CityPlan.LOGO && near(cam, s)) logo(lv, s, t);
+        for (CityPlan.Decal d : CityPlan.DECALS) if (d.tex().equals("logo")) decal(lv, d);
         buf.endBatch(RenderType.entityTranslucentEmissive(LOGO));
+        VertexConsumer pv = buf.getBuffer(RenderType.entityCutoutNoCull(POSTER));
+        for (CityPlan.Decal d : CityPlan.DECALS) if (d.tex().equals("poster")) decal(pv, d);
+        buf.endBatch(RenderType.entityCutoutNoCull(POSTER));
         for (CityPlan.Screen s : CityPlan.SCREENS) if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s)) text(ps, buf, mc.font, s, t);
         buf.endBatch();
         ps.popPose();
@@ -192,6 +197,42 @@ public final class LobbyFx {
             lv.addVertex(M, c[k][0], c[k][1], c[k][2]).setColor(255, 255, 255, a).setUv(uv[k][0], uv[k][1])
                 .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 0, 1);
         }
+    }
+
+    /** A textured sticker on a wall: posters (lit by the street) and spray-painted logos, slightly crooked. */
+    static void decal(VertexConsumer v, CityPlan.Decal d) {
+        float cu = d.w() / 2, cv = d.h() / 2, r = (float) Math.toRadians(d.rot()), cs = Mth.cos(r), sn = Mth.sin(r);
+        float[][] corners = {{-cu, -cv}, {cu, -cv}, {cu, cv}, {-cu, cv}};
+        float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
+        int a = d.tex().equals("logo") ? 220 : 255, light = d.tex().equals("poster") ? 0x00C000C0 : 0xF000F0;
+        float[][] p = new float[4][];
+        for (int i = 0; i < 4; i++) {
+            float u = cu + corners[i][0] * cs - corners[i][1] * sn, vv = cv + corners[i][0] * sn + corners[i][1] * cs;
+            float y = d.y0() + vv;
+            p[i] = switch (d.face()) {
+                case 'S' -> new float[]{d.x0() + u, y, d.plane() + 0.02f};
+                case 'N' -> new float[]{d.x0() + d.w() - u, y, d.plane() - 0.02f};
+                case 'E' -> new float[]{d.plane() + 0.02f, y, d.x0() + d.w() - u};
+                default -> new float[]{d.plane() - 0.02f, y, d.x0() + u};
+            };
+        }
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
+            int k = pass == 0 ? i : 3 - i;
+            v.addVertex(M, p[k][0], p[k][1], p[k][2]).setColor(d.rgb() >> 16 & 255, d.rgb() >> 8 & 255, d.rgb() & 255, a).setUv(uv[k][0], uv[k][1])
+                .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 1, 0);
+        }
+    }
+
+    /** Steam rising out of the manholes. */
+    @SubscribeEvent
+    static void steam(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.isPaused() || mc.level.dimension() != Lobby.WORLD) return;
+        var r = mc.level.random;
+        for (int[] m : CityPlan.MANHOLES) if (r.nextInt(3) == 0)
+            mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE, m[0] + 0.2 + r.nextDouble() * 0.6, CityPlan.G + 1.0, m[1] + 0.2 + r.nextDouble() * 0.6, 0, 0.03, 0);
+        if (r.nextInt(4) == 0)   // a faint red haze climbing out of the pozo
+            mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, 0.5 + (r.nextDouble() - 0.5) * 2.5, CityPlan.G - 1.5, CityPlan.DOORS[1][1] + 0.5 + (r.nextDouble() - 0.5) * 2.5, 0, 0.02, 0);
     }
 
     /** Big text: DEST centered and steady, TEXT scrolling across the screen. */
