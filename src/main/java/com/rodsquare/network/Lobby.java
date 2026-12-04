@@ -238,7 +238,7 @@ public final class Lobby extends SavedData {
         for (int i = 0; i < 3 && !PENDING.isEmpty(); i++) PENDING.poll().run();
         MinecraftServer s = e.getServer();
         if (s.getTickCount() % 5 == 0 && s.getLevel(WORLD) instanceof ServerLevel l)
-            for (ServerPlayer p : l.players()) { int r = portalAt(p); if (r >= 0) enter(p, r); }
+            for (ServerPlayer p : java.util.List.copyOf(l.players())) { int r = portalAt(p); if (r >= 0) enter(p, r); }
         if (s.getTickCount() % 20 == 0 && s.getLevel(WORLD) instanceof ServerLevel l && !l.players().isEmpty())
             for (int[] pt : PORTALS) l.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL, pt[0] + 0.5, FLOOR + 3, pt[1] + 0.5, 12, 1.2, 1.5, 1.2, 0.2);
         if (s.getTickCount() % 600 == 0) ranking(s);
