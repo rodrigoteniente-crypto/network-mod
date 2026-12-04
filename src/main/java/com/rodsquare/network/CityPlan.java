@@ -17,14 +17,14 @@ public final class CityPlan {
 
     public static final int OZ = 6000, G = 64, CELL = 64, R = 3;   // R streets each side of the center
     public static final double SPAWN_X = 0.5, SPAWN_Z = OZ + 34.5;
-    public static final String[] LINE = {"lime_concrete", "red_concrete", "yellow_concrete"};
-    public static final int[] RGB = {0x53FC18, 0xFF1F3D, 0xFFD23F};
+    public static final String[] LINE = {"bone_block", "red_concrete", "yellow_concrete"};
+    public static final int[] RGB = {0xD8C8A8, 0xFF1F3D, 0xFFD23F};   // palette: hueso WORLD, rojo PVP, obra PARCELAS
     /** Entrance trigger centers (x, z) and the facade z; index = route (0 MUNDO, 1 PVP, 2 PARCELAS). */
     public static final int[][] DOORS = {{-20, OZ - 14}, {0, OZ - 76}, {20, OZ - 14}};
 
     /** An LED billboard on a facade: x0..x0+w along the face, y0..y0+h, at plane z (or x); face = direction it looks at. */
     public record Screen(int x0, int y0, int z0, int w, int h, char face, int kind, int rgb, String text) {}
-    public static final int WAVE = 0, MOSAIC = 1, TEXT = 2, DEST = 3;
+    public static final int WAVE = 0, MOSAIC = 1, TEXT = 2, DEST = 3, LOGO = 4;
     /** Tower tops that blink red. */
     public static final List<int[]> BEACONS = new ArrayList<>();
     public static final List<Screen> SCREENS = new ArrayList<>();
@@ -181,8 +181,8 @@ public final class CityPlan {
         // destination screen over the entrance + a side screen toward the crossing
         screen(dx - 11, G + 10, fz + 1, 23, 13, 'S', DEST, RGB[route], route == 0 ? "MUNDO" : "PARCELAS");
         int sideX = route == 0 ? x1 + 1 : x0 - 1;
-        if (route == 0) screen(z0 + 4, G + 30, sideX, 20, 30, 'E', TEXT, 0xF4F4F2, "RODSQUARE.NETWORK");
-        else screen(z0 + 4, G + 30, sideX, 20, 30, 'W', TEXT, 0x53FC18, "KICK.COM/RODSQUARE");
+        screen(z0 + 4, G + 30, sideX, 28, 10, route == 0 ? 'E' : 'W', LOGO, 0xF4F4F2, "");
+        screen(z0 + 4, G + 44, sideX, 28, 8, route == 0 ? 'E' : 'W', TEXT, 0xF4F4F2, route == 0 ? "RODSQUARE.ONLINE" : "NETWORK");
         if (!real) SEARCHLIGHTS.add(new int[]{(x0 + x1) / 2, G + h + 2, (z0 + z1) / 2});
     }
 
@@ -210,9 +210,9 @@ public final class CityPlan {
         int face = west ? x1 + 1 : x0 - 1;   // toward the plaza
         char f = west ? 'E' : 'W';
         screen(z0 + 2, G + 8, face, 18, 12, f, MOSAIC, 0xFF3DB0, "");
-        screen(z0 + 22, G + 8, face, 14, 22, f, TEXT, 0xF4F4F2, west ? "RODSQUARE.ONLINE" : "RODSQUARE.NETWORK");
-        screen(x0 + 3, G + 10, z0 - 1, x1 - x0 - 5, 16, 'N', west ? WAVE : MOSAIC, west ? 0x00E5FF : 0xFFD23F, "");
-        screen(x0 + 6, G + 34, z0 - 1, x1 - x0 - 11, 12, 'N', TEXT, 0x53FC18, west ? "KICK.COM/RODSQUARE" : "RODSQUARE.NETWORK");
+        screen(z0 + 22, G + 8, face, 14, 22, f, TEXT, 0xF4F4F2, west ? "RODSQUARE.ONLINE" : "NETWORK");
+        screen(x0 + 3, G + 10, z0 - 1, x1 - x0 - 5, 16, 'N', west ? WAVE : MOSAIC, west ? 0xD8C8A8 : 0xFF1F3D, "");
+        screen(x0 + 6, G + 34, z0 - 1, x1 - x0 - 11, 12, 'N', LOGO, 0xF4F4F2, "");
     }
 
     // ------------------------------------------------------------------ plaza, lines, lamps

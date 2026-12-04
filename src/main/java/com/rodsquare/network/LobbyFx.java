@@ -22,6 +22,7 @@ import org.joml.Matrix4f;
 public final class LobbyFx {
     static Matrix4f M;
     static VertexConsumer VC;
+    static final net.minecraft.resources.ResourceLocation LOGO = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "textures/logo.png");
 
     @SubscribeEvent
     static void render(RenderLevelStageEvent e) {
@@ -41,6 +42,9 @@ public final class LobbyFx {
         planes(t);
         searchlights(t);
         buf.endBatch(RenderType.lightning());
+        VertexConsumer lv = buf.getBuffer(RenderType.entityTranslucentEmissive(LOGO));
+        for (CityPlan.Screen s : CityPlan.SCREENS) if (s.kind() == CityPlan.LOGO && near(cam, s)) logo(lv, s, t);
+        buf.endBatch(RenderType.entityTranslucentEmissive(LOGO));
         for (CityPlan.Screen s : CityPlan.SCREENS) if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s)) text(ps, buf, mc.font, s, t);
         buf.endBatch();
         ps.popPose();
@@ -115,6 +119,10 @@ public final class LobbyFx {
                 }
                 for (int v = 2; v < h - 2; v += 2) cell(s, 0.2f, v, w - 0.2f, v + 0.1f, s.rgb(), 0.08f);
             }
+            case CityPlan.LOGO -> {   // a slow bright band sweeping down behind the logo
+                float band = h - (t * 3f) % (h + 3);
+                for (int u = 0; u < w; u++) cell(s, u, Math.max(0, band), u + 1, Math.min(h, band + 1.5f), 0xF4F4F2, 0.18f);
+            }
             default -> {   // DEST: pulsing frame + chevrons falling toward the door
                 float pulse = 0.6f + 0.4f * Mth.sin(t * 3);
                 for (int u = 0; u < w; u++) { cell(s, u, 0, u + 1, 0.7f, s.rgb(), pulse); cell(s, u, h - 0.7f, u + 1, h, s.rgb(), pulse); }
@@ -128,6 +136,22 @@ public final class LobbyFx {
                     }
                 }
             }
+        }
+    }
+
+    /** The NETWORK logo, fit to the screen, with a scanline sweep and the odd flicker. */
+    static void logo(VertexConsumer lv, CityPlan.Screen s, float t) {
+        float aspect = 600f / 170f, w = s.w() - 1, h = w / aspect;
+        if (h > s.h() - 1) { h = s.h() - 1; w = h * aspect; }
+        float u0 = (s.w() - w) / 2, v0 = (s.h() - h) / 2;
+        float flick = Mth.sin(t * 9 + s.x0()) > 0.97f ? 0.5f : 1f;
+        float[][] c = {at(s, u0, v0), at(s, u0 + w, v0), at(s, u0 + w, v0 + h), at(s, u0, v0 + h)};
+        float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
+        int a = (int) (255 * flick);
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
+            int k = pass == 0 ? i : 3 - i;
+            lv.addVertex(M, c[k][0], c[k][1], c[k][2]).setColor(255, 255, 255, a).setUv(uv[k][0], uv[k][1])
+                .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 0, 1);
         }
     }
 

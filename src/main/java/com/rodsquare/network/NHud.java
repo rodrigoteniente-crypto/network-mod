@@ -89,6 +89,25 @@ public final class NHud {
         seg(x, y, s, 8, 14, 1.5f, 6.5f, c); seg(x, y, s, 1.5f, 6.5f, 4.5f, 2.5f, c); seg(x, y, s, 1.5f, 6.5f, 14.5f, 6.5f, c);
     }
 
+    static void item(net.minecraft.world.item.Item it, float x, float y, float size) {
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(size / 16f, size / 16f, 1);
+        g.renderItem(new ItemStack(it), 0, 0);
+        g.pose().popPose();
+    }
+
+    /** You, bottom right, like in the inventory. */
+    static void avatar() {
+        int bw = Math.max(48, p(150)), bh = Math.max(72, p(230));
+        int x1 = g.guiWidth() - p(24), y1 = g.guiHeight() - p(24), x0 = x1 - bw, y0 = y1 - bh;
+        net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, x0, y0, x1, y1 - p(26), Math.max(24, p(90)), 0.0625f, x0 + bw / 2f, y0 + bh / 3f, mc.player);
+        String n = mc.player.getGameProfile().getName().toUpperCase();
+        float nw = w(n, 18) + p(16);
+        fill(x1 - bw / 2f - nw / 2, y1 - p(22), nw, p(22), a(INK, 0.72f));
+        t(n, x1 - bw / 2f - nw / 2 + p(8), y1 - p(20), 18, TEXT);
+    }
+
     static void plotIcon(float x, float y, float size, int c) {
         float s = size / 16f;
         frame(x + 2.5f * s - 0.7f * s, y + 2.5f * s - 0.7f * s, 11 * s + 1.4f * s, 11 * s + 1.4f * s, Math.max(1, 1.4f * s), c);
@@ -111,6 +130,7 @@ public final class NHud {
         toast(now);
         crosshair();
         hotbar();
+        avatar();
     }
 
     /** Top-left: map with a north tab, then route and coordinates. */
@@ -324,7 +344,7 @@ public final class NHud {
         fill(x, y, pw, h, a(INK, 0.78f));
         frame(x, y, pw, h, 1, LINE);
         float cy = y + p(12);
-        diamondIcon(x + pad, cy + p(6), p(22), CYAN);
+        item(Items.DIAMOND, x + pad, cy + p(4), p(26));
         String n1 = Long.toString(Math.round(shownHand));
         t(n1, x + pad + p(32), cy, 34, CYAN);
         t("EN MANO", x + pad + p(32) + w(n1, 34) + p(10), cy + p(12), 18, SOFT);

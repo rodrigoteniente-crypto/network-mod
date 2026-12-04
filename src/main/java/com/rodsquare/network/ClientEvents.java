@@ -63,6 +63,7 @@ public final class ClientEvents {
             g.drawString(mc.font, c, cx, cy, YELLOW, false);
         }
         intro(g, mc, now);
+        loadingScreen(g, mc, now);
         long f = now - NetworkMod.fadeAt;
         if (f < FADE_MS) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut(f / (float) FADE_MS)));
     }
@@ -136,7 +137,7 @@ public final class ClientEvents {
         {"MUNDO", "Supervivencia con diamantes escasos"},
         {"PVP", "Arenas cerradas, muy pronto"},
         {"PARCELAS", "La ciudad: tu casa y tus vecinos"}};
-    static final int[] PLACE_COLORS = {GREEN, RED, YELLOW};
+    static final int[] PLACE_COLORS = {BONE, RED, YELLOW};
     static int place = -1;
     static long placeAt;
 
@@ -165,9 +166,9 @@ public final class ClientEvents {
     /** Black screen with RODSQUARE.NETWORK (only on joining), then subway doors slide open onto the station. */
     static void intro(GuiGraphics g, Minecraft mc, long now) {
         var d = mc.level.dimension();
-        if (d != lastDim) { lastDim = d; NHud.dimension(); if (d == Lobby.WORLD) { introAt = now; introFull = now - joinedAt < 3000; doorSound = false; } }
-        if (d != Lobby.WORLD) return;
-        long hold = introFull ? 2200 : 300, t = now - introAt;
+        if (d != lastDim) { boolean first = lastDim == null; lastDim = d; NHud.dimension(); if (!first || d != Lobby.WORLD) loading(now, mc); if (d == Lobby.WORLD) { introAt = now; introFull = now - joinedAt < 3000; doorSound = false; } }
+        if (d != Lobby.WORLD || !introFull) return;
+        long hold = 2200, t = now - introAt;
         if (t > hold + 1100) return;
         int w = g.guiWidth(), h = g.guiHeight();
         float open = t < hold ? 0 : easeOut((t - hold) / 1000f);
@@ -183,6 +184,38 @@ public final class ClientEvents {
             centered(g, mc, vt("RODSQUARE.NETWORK" + ((now / 450) % 2 == 0 ? "_" : " ")), h / 2 - 12, 3f, alpha(TEXT, Math.max(0, a)));
             centered(g, mc, mono("Próxima estación: la tuya"), h / 2 + 18, 1f, alpha(MUTED, Math.max(0, a)));
         }
+    }
+
+    static long loadAt;
+    static String loadName = "", loadTip = "";
+    static final String[] TIPS = {
+        "Tu parcela cuesta 5 diamantes: es el único lugar donde tus cosas están a salvo.",
+        "Los lotes vecinos se compran pegados al tuyo. Así tu casa crece en la ciudad.",
+        "Cada mejora de tu casa cuesta más que la anterior: planificá.",
+        "Invitá amigos a tu parcela desde N → PARCELAS.",
+        "Guardá los diamantes en cofres de tu parcela: si morís afuera, se caen.",
+        "Los diamantes son un 80% más escasos que en vanilla. Cada uno vale."};
+
+    static void loading(long now, Minecraft mc) {
+        loadAt = now;
+        loadName = mc.level.dimension() == Lobby.WORLD ? "LA CIUDAD" : mc.level.dimension() == Plots.WORLD ? "PARCELAS" : "MUNDO";
+        loadTip = TIPS[(int) (now / 1000 % TIPS.length)];
+    }
+
+    /** Between worlds: black, the pozo mark, ENTRANDO A …, a red rule and a tip about plots. */
+    static void loadingScreen(GuiGraphics g, Minecraft mc, long now) {
+        long t = now - loadAt;
+        if (loadAt == 0 || t > 2300) return;
+        float a = t < 1800 ? 1 : 1 - easeOut((t - 1800) / 500f);
+        int W = g.guiWidth(), H = g.guiHeight(), cx = W / 2, cy = H / 2 - 20;
+        g.fill(0, 0, W, H, alpha(0xFF070707, a));
+        int s = 26;   // the pozo: three nested squares and a red core
+        for (int i = 0; i < 3; i++) { int r = s / 2 - i * 4; g.renderOutline(cx - r, cy - 24 - r, r * 2, r * 2, alpha(0xFFF4F4F2, a)); }
+        g.fill(cx - 2, cy - 26, cx + 2, cy - 22, alpha(0xFFFF1F3D, a * (0.6f + 0.4f * (float) Math.sin(now / 200.0))));
+        centered(g, mc, vt("ENTRANDO A " + loadName), cy, 2.2f, alpha(0xFFF4F4F2, a));
+        float bar = easeOut(Math.min(1, t / 1500f));
+        g.fill(cx - 60, cy + 26, cx - 60 + Math.round(120 * bar), cy + 27, alpha(0xFFFF1F3D, a));
+        centered(g, mc, vt("CONSEJO · " + loadTip), H - 30, 1f, alpha(0xFFC9C9C4, a));
     }
 
     /** A subway door leaf: dark panel, tall window, rubber edge, yellow warning strip. */
@@ -260,6 +293,7 @@ public final class ClientEvents {
             while (MENU.consumeClick()) Minecraft.getInstance().setScreen(new MenuScreen());
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.MAPA));
             WorldMap.tick(Minecraft.getInstance());
+            Minecraft.getInstance().getToasts().clear();   // vanilla advancement/recipe toasts covered our HUD
         }
 
         /** Background music off: the server sets the mood with ambient sound only. */
@@ -273,6 +307,11 @@ public final class ClientEvents {
         @SubscribeEvent
         static void commands(net.neoforged.neoforge.client.event.RegisterClientCommandsEvent e) {
             e.getDispatcher().register(net.minecraft.commands.Commands.literal("tutorial").then(net.minecraft.commands.Commands.literal("saltar").executes(ctx -> { NHud.skip(); return 1; })));
+        }
+
+        @SubscribeEvent
+        static void death(net.neoforged.neoforge.client.event.ScreenEvent.Opening e) {
+            if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.DeathScreen) e.setNewScreen(new TunnelScreen());
         }
 
         @SubscribeEvent
