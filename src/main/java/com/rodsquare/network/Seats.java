@@ -27,6 +27,9 @@ public final class Seats {
 
     @SubscribeEvent
     public static void onMount(EntityMountEvent e) {
-        if (e.isDismounting() && e.getEntityBeingMounted() != null && e.getEntityBeingMounted().getTags().contains(TAG)) e.getEntityBeingMounted().discard();
+        var seat = e.getEntityBeingMounted();
+        // removing the seat inside its own dismount event recurses; do it on the next tick
+        if (e.isDismounting() && seat != null && seat.getTags().contains(TAG) && !seat.isRemoved() && seat.level() instanceof ServerLevel l)
+            l.getServer().execute(() -> { if (!seat.isRemoved()) seat.discard(); });
     }
 }

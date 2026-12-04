@@ -37,7 +37,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
     static final ResourceLocation VT = ResourceLocation.fromNamespaceAndPath("network", "vt323");
-    static final int Y = 64, VERSION = 2, L = 30, W = 10;
+    static final int Y = 64, VERSION = 3, L = 30, W = 10;
     static final int T_WORLD = -20, T_PLOTS = -10, T_PVP = 10;
     static final String TAG = "network", RANK = "network_rank";
     int built;
@@ -108,21 +108,11 @@ public final class Lobby extends SavedData {
     }
 
     static void label(ServerLevel l, double x, double y, double z, String text, int color, float scale, String tag) {
-        CompoundTag t = new CompoundTag();
-        t.putString("id", "minecraft:text_display");
-        t.putString("text", Component.Serializer.toJson(Component.literal(text).withStyle(s -> s.withColor(color).withFont(VT)), l.registryAccess()));
-        t.putInt("background", 0);
-        t.putInt("line_width", 400);
-        t.putString("billboard", "vertical");
-        ListTag tags = new ListTag(); tags.add(StringTag.valueOf(tag)); t.put("Tags", tags);
-        ListTag pos = new ListTag(); for (double v : new double[]{x, y, z}) pos.add(DoubleTag.valueOf(v)); t.put("Pos", pos);
-        CompoundTag tr = new CompoundTag();
-        ListTag sc = new ListTag(), zero = new ListTag(), q = new ListTag();
-        for (int i = 0; i < 3; i++) { sc.add(FloatTag.valueOf(scale)); zero.add(FloatTag.valueOf(0)); }
-        for (float f : new float[]{0, 0, 0, 1}) q.add(FloatTag.valueOf(f));
-        tr.put("scale", sc); tr.put("translation", zero); tr.put("left_rotation", q.copy()); tr.put("right_rotation", q);
-        t.put("transformation", tr);
-        EntityType.loadEntityRecursive(t, l, e -> { l.addFreshEntity(e); return e; });
+        String json = Component.Serializer.toJson(Component.literal(text).withStyle(st -> st.withColor(color).withFont(VT)), l.registryAccess()).replace("\\", "\\\\").replace("'", "\\'");
+        String cmd = String.format(java.util.Locale.ROOT,
+            "summon minecraft:text_display %.2f %.2f %.2f {Tags:[\"%s\"],billboard:\"vertical\",background:0,line_width:400,text:'%s',transformation:{translation:[0f,0f,0f],left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[%.2ff,%.2ff,%.2ff]}}",
+            x, y, z, tag, json, scale, scale, scale);
+        l.getServer().getCommands().performPrefixedCommand(l.getServer().createCommandSourceStack().withLevel(l).withSuppressedOutput().withPermission(4), cmd);
     }
 
     /** Live ranking on the left end wall: top deposited balances. */
