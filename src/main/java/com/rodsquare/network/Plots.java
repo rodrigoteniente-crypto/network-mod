@@ -94,10 +94,12 @@ public final class Plots extends SavedData {
 
     static void tp(ServerPlayer p, int n) {
         ServerLevel l = p.server.getLevel(WORLD);
+        if (l != null) Fx.travel(p);
         if (l != null) p.teleportTo(l, x0(n) + SIZE / 2 + 0.5, GROUND + 1, z0(n) + SIZE / 2 + 0.5, p.getYRot(), p.getXRot());
     }
 
-    static void msg(ServerPlayer p, String s) { p.sendSystemMessage(Component.literal("§eNETWORK §f» " + s)); }
+    static void msg(ServerPlayer p, String s) { Fx.toast(p, Fx.YELLOW, "PARCELAS", s); }
+    static void no(ServerPlayer p, String s) { Fx.err(p, "PARCELAS", s); }
 
     static void handle(ServerPlayer p, int action, String arg) {
         MinecraftServer s = p.server;
@@ -107,6 +109,7 @@ public final class Plots extends SavedData {
             case NetworkMod.GO_WORLD -> {
                 ServerLevel ow = s.overworld();
                 BlockPos sp = ow.getSharedSpawnPos();
+                Fx.travel(p);
                 p.teleportTo(ow, sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, p.getYRot(), p.getXRot());
             }
             case NetworkMod.GO_PLOT -> {
@@ -116,16 +119,17 @@ public final class Plots extends SavedData {
                     d.owners.put(p.getUUID(), n);
                     d.setDirty();
                     border(s.getLevel(WORLD), n);
+                    Fx.burst(p, net.minecraft.core.particles.ParticleTypes.WAX_ON, 30);
                     msg(p, "Tu parcela #" + (n + 1) + " es tuya. Invitá hasta " + BASE_GUESTS + " personas desde el menú.");
                 }
                 tp(p, n);
             }
             case NetworkMod.INVITE -> {
                 ServerPlayer t = s.getPlayerList().getPlayerByName(arg);
-                if (!d.owners.containsKey(p.getUUID())) { msg(p, "Primero reclamá tu parcela."); return; }
-                if (t == null || t == p) { msg(p, "Ese jugador no está conectado."); return; }
+                if (!d.owners.containsKey(p.getUUID())) { no(p, "Primero reclamá tu parcela."); return; }
+                if (t == null || t == p) { no(p, "Ese jugador no está conectado."); return; }
                 Set<UUID> g = d.guestsOf(p.getUUID());
-                if (g.size() >= d.limit(p.getUUID())) { msg(p, "Llegaste al límite de invitados (" + d.limit(p.getUUID()) + "). Ampliala desde el menú."); return; }
+                if (g.size() >= d.limit(p.getUUID())) { no(p, "Llegaste al límite de invitados (" + d.limit(p.getUUID()) + "). Ampliala desde el menú."); return; }
                 g.add(t.getUUID()); d.setDirty();
                 msg(p, t.getGameProfile().getName() + " ahora puede entrar a tu parcela.");
                 msg(t, p.getGameProfile().getName() + " te invitó a su parcela. Entrá desde N → PARCELAS.");
@@ -136,11 +140,11 @@ public final class Plots extends SavedData {
             }
             case NetworkMod.VISIT -> d.owners.entrySet().stream()
                 .filter(e -> name(s, e.getKey()).equalsIgnoreCase(arg) && d.guestsOf(e.getKey()).contains(p.getUUID()))
-                .findFirst().ifPresentOrElse(e -> tp(p, e.getValue()), () -> msg(p, "No tenés invitación a esa parcela."));
+                .findFirst().ifPresentOrElse(e -> tp(p, e.getValue()), () -> no(p, "No tenés invitación a esa parcela."));
             case NetworkMod.UPGRADE -> {
                 int lim = d.limit(p.getUUID());
-                if (lim >= MAX_GUESTS) { msg(p, "Tu parcela ya tiene el máximo de invitados."); return; }
-                if (!Economy.change(p, -UPGRADE_PRICE, "mejora-invitados")) { msg(p, "Necesitás " + UPGRADE_PRICE + " diamantes depositados."); return; }
+                if (lim >= MAX_GUESTS) { no(p, "Tu parcela ya tiene el máximo de invitados."); return; }
+                if (!Economy.change(p, -UPGRADE_PRICE, "mejora-invitados")) { no(p, "Necesitás " + UPGRADE_PRICE + " diamantes depositados."); return; }
                 d.limits.put(p.getUUID(), lim + UPGRADE_STEP); d.setDirty();
                 msg(p, "Ahora podés invitar hasta " + (lim + UPGRADE_STEP) + " personas.");
             }
@@ -207,7 +211,7 @@ public final class Plots extends SavedData {
         if (p.level().dimension() == WORLD && access(p, p.level(), p.blockPosition()) == Access.NONE) {
             int x = Math.floorDiv(p.getBlockX(), CELL) * CELL - 2;
             p.teleportTo(x + 0.5, GROUND + 1, p.getZ());
-            msg(p, "Esa parcela es privada.");
+            no(p, "Esa parcela es privada.");
         }
         sync(p);
     }

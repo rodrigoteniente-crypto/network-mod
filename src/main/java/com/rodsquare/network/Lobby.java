@@ -53,7 +53,9 @@ public final class Lobby extends SavedData {
 
     static void send(ServerPlayer p) {
         ServerLevel l = p.server.getLevel(WORLD);
-        if (l != null) p.teleportTo(l, 0.5, Y + 1, -4.5, 180, 0);
+        if (l == null) return;
+        if (p.level() != l) Fx.travel(p);
+        p.teleportTo(l, 0.5, Y + 1, -4.5, 180, 0);
     }
 
     static void set(ServerLevel l, int x, int y, int z, BlockState s) { l.setBlock(new BlockPos(x, y, z), s, 2); }
@@ -175,7 +177,7 @@ public final class Lobby extends SavedData {
             switch (pos.getX()) {
                 case T_WORLD -> Plots.handle(p, NetworkMod.GO_WORLD, "");
                 case T_PLOTS -> Plots.handle(p, NetworkMod.GO_PLOT, "");
-                default -> p.sendSystemMessage(Component.literal("§cPVP §f» Las arenas se están construyendo."));
+                default -> Fx.err(p, "PVP", "Las arenas se están construyendo.");
             }
             return true;
         }
@@ -194,6 +196,10 @@ public final class Lobby extends SavedData {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post e) {
         for (int i = 0; i < 4 && !PENDING.isEmpty(); i++) PENDING.poll().run();
+        // terminals breathe: a few slow particles rising, cheap and always visible
+        if (e.getServer().getTickCount() % 10 == 0 && e.getServer().getLevel(WORLD) instanceof ServerLevel l && !l.players().isEmpty())
+            for (int x : new int[]{T_WORLD, T_PLOTS, T_PVP})
+                l.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, x + 0.5, Y + 2.1, -2.5, 1, 0.15, 0.05, 0.15, 0.01);
         if (e.getServer().getTickCount() % 600 == 0) ranking(e.getServer());
     }
 

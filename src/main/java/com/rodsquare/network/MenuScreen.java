@@ -15,13 +15,17 @@ public class MenuScreen extends Screen {
 
     public MenuScreen() { super(Component.literal("NETWORK")); }
 
-    private Button btn(String label, int x, int y, int w, Button.OnPress press) {
-        return addRenderableWidget(Button.builder(ClientEvents.vt(label), press).bounds(x, y, w, 18).build());
+    private final long openedAt = net.minecraft.Util.getMillis();
+
+    private Button btn(String label, int x, int y, int w, Button.OnPress press) { return btn(label, x, y, w, press, false); }
+
+    private Button btn(String label, int x, int y, int w, Button.OnPress press, boolean active) {
+        return addRenderableWidget(new Ui.NButton(x, y, w, 18, ClientEvents.vt(label), press, active));
     }
 
     @Override
     protected void init() {
-        for (int i = 0; i < SECTIONS.length; i++) { int idx = i; btn(SECTIONS[i], 20, 50 + i * 22, 100, b -> { selected = idx; rebuildWidgets(); }); }
+        for (int i = 0; i < SECTIONS.length; i++) { int idx = i; btn(SECTIONS[i], 20, 50 + i * 22, 100, b -> { selected = idx; rebuildWidgets(); }, i == selected); }
         int x = 140, y = 92;
         switch (selected) {
             case 0 -> { btn("DEPOSITAR DIAMANTES", x, y, 150, b -> send(NetworkMod.DEPOSIT, "")); btn("RETIRAR 16", x, y + 22, 150, b -> send(NetworkMod.WITHDRAW, "")); }
@@ -54,12 +58,14 @@ public class MenuScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
-        g.fill(0, 0, width, height, 0xE6070707);
+        float in = Ui.easeOut((net.minecraft.Util.getMillis() - openedAt) / 220f);
+        g.fill(0, 0, width, height, Ui.alpha(0xE6070707, in));
+        g.pose().pushPose();
+        g.pose().translate(0, (1 - in) * 6, 0);
         g.fill(0, 0, width, 38, 0xFF070707);
         g.fill(0, 38, width, 39, 0xFF2E2E2E);
         g.drawString(font, ClientEvents.vt("RODSQUARE PRESENTA:"), 20, 8, 0xFF9A9A96, false);
         g.drawString(font, ClientEvents.vt("NETWORK"), 20, 21, 0xFFF4F4F2, false);
-        g.fill(18, 50 + selected * 22, 19, 68 + selected * 22, 0xFFFF1F3D);
         int x = 140;
         g.fill(x - 8, 46, width - 20, height - 20, 0xFF141414);
         g.renderOutline(x - 8, 46, width - 12 - x, height - 66, 0xFF2E2E2E);
@@ -72,6 +78,7 @@ public class MenuScreen extends Screen {
         };
         g.drawString(font, ClientEvents.mono(body), x, 70, selected == 0 ? 0xFF00E5FF : 0xFFC9C9C4, false);
         super.render(g, mx, my, pt);
+        g.pose().popPose();
     }
 
     @Override
