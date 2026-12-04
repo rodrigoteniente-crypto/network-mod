@@ -40,7 +40,7 @@ public final class ClientEvents {
 
     static String route(Minecraft mc) {
         var d = mc.level.dimension();
-        return d == Lobby.WORLD ? "LOBBY // AZOTEA" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
+        return d == Lobby.WORLD ? "LOBBY // ESTACIÓN" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
     }
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
@@ -109,6 +109,7 @@ public final class ClientEvents {
         hint(g, mc, now);
         placeCard(g, mc, now);
         toasts(g, mc, now);
+        intro(g, mc, now);
         long f = now - NetworkMod.fadeAt;
         if (f < FADE_MS) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut(f / (float) FADE_MS)));
     }
@@ -177,9 +178,9 @@ public final class ClientEvents {
 
     static final String[][] PLACES = {
         {"MUNDO", "Supervivencia con diamantes escasos"},
-        {"PARCELAS", "Tu sala de estar, para vos y tus invitados"},
-        {"PVP", "Arenas cerradas, muy pronto"}};
-    static final int[] PLACE_COLORS = {BONE, YELLOW, RED};
+        {"PVP", "Arenas cerradas, muy pronto"},
+        {"PARCELAS", "La ciudad: tu casa y tus vecinos"}};
+    static final int[] PLACE_COLORS = {GREEN, RED, YELLOW};
     static int place = -1;
     static long placeAt;
 
@@ -189,16 +190,9 @@ public final class ClientEvents {
         int near = -1;
         for (int i = 0; i < 3; i++) {
             double dx = mc.player.getX() - Lobby.PORTALS[i][0], dz = mc.player.getZ() - Lobby.PORTALS[i][1];
-            if (dx * dx + dz * dz < 8 * 8 && mc.player.getY() > Lobby.TOP - 4) near = i;
+            if (dx * dx + dz * dz < 5 * 5 && mc.player.getY() > Lobby.FLOOR - 2) near = i;
         }
         if (near != place) { place = near; placeAt = now; }
-        float arrive = (now - joinedAt) / 1000f;
-        if (place < 0 && arrive < 4.5f) {
-            float a = arrive < 0.6f ? easeOut(arrive / 0.6f) : arrive > 3.5f ? 1 - easeOut(arrive - 3.5f) : 1;
-            centered(g, mc, vt("RODSQUARE PRESENTA:"), g.guiHeight() / 3 - 18, 1.2f, alpha(MUTED, a));
-            centered(g, mc, vt("NETWORK"), g.guiHeight() / 3, 3.2f, alpha(TEXT, a));
-            return;
-        }
         if (place < 0) return;
         float a = easeOut((now - placeAt) / 350f);
         int y = g.guiHeight() - 92 - Math.round((1 - a) * 8);
@@ -206,6 +200,45 @@ public final class ClientEvents {
         centered(g, mc, vt(PLACES[place][0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(PLACES[place][1]), y + 24, 1f, alpha(BONE, a));
         centered(g, mc, vt("ATRAVESÁ EL PORTAL"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
+    }
+
+    static long introAt;
+    static boolean introFull, doorSound;
+    static Object lastDim;
+
+    /** Black screen with RODSQUARE.NETWORK (only on joining), then subway doors slide open onto the station. */
+    static void intro(GuiGraphics g, Minecraft mc, long now) {
+        var d = mc.level.dimension();
+        if (d != lastDim) { lastDim = d; if (d == Lobby.WORLD) { introAt = now; introFull = now - joinedAt < 3000; doorSound = false; } }
+        if (d != Lobby.WORLD) return;
+        long hold = introFull ? 2200 : 300, t = now - introAt;
+        if (t > hold + 1100) return;
+        int w = g.guiWidth(), h = g.guiHeight();
+        float open = t < hold ? 0 : easeOut((t - hold) / 1000f);
+        if (t >= hold && !doorSound) {
+            doorSound = true;
+            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.PISTON_CONTRACT, 1.3f, 0.7f));
+        }
+        int half = w / 2, shift = Math.round(open * (half + 4));
+        door(g, -shift, 0, half, h, false);
+        door(g, half + shift, 0, w - half, h, true);
+        if (introFull && t < hold + 150) {
+            float a = Math.min(easeOut(t / 500f), 1 - easeOut((t - hold + 150) / 300f));
+            centered(g, mc, vt("RODSQUARE.NETWORK" + ((now / 450) % 2 == 0 ? "_" : " ")), h / 2 - 12, 3f, alpha(TEXT, Math.max(0, a)));
+            centered(g, mc, mono("Próxima estación: la tuya"), h / 2 + 18, 1f, alpha(MUTED, Math.max(0, a)));
+        }
+    }
+
+    /** A subway door leaf: dark panel, tall window, rubber edge, yellow warning strip. */
+    static void door(GuiGraphics g, int x, int y, int w, int h, boolean right) {
+        if (x >= g.guiWidth() || x + w <= 0) return;
+        g.fill(x, y, x + w, y + h, 0xFF0B0B0B);
+        int wx = x + w / 4, ww = w / 2;
+        g.fill(wx, y + h / 6, wx + ww, y + h / 2, 0xFF151A1F);
+        g.renderOutline(wx, y + h / 6, ww, h / 3, 0xFF2E2E2E);
+        int edge = right ? x : x + w - 4;
+        g.fill(edge, y, edge + 4, y + h, 0xFF1C1C1C);
+        g.fill(x, y + h - 10, x + w, y + h - 6, 0xFFFFD23F);
     }
 
     static void centered(GuiGraphics g, Minecraft mc, Component c, int y, float scale, int color) {

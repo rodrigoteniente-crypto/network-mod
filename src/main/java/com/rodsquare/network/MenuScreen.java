@@ -60,7 +60,7 @@ public class MenuScreen extends Screen {
         switch (selected) {
             case INICIO -> {
                 btn(pi.myLots() > 0 ? "IR A MI PARCELA" : "COMPRAR PARCELA", x, y, 130, b -> send(NetworkMod.GO_PLOT, ""));
-                btn("VOLVER A LA AZOTEA", x + 136, y, 130, b -> send(NetworkMod.GO_SPAWN, ""));
+                btn("VOLVER A LA ESTACIÓN", x + 136, y, 130, b -> send(NetworkMod.GO_SPAWN, ""));
             }
             case MAPA -> {
                 btn("CENTRAR EN MÍ", x, y, 110, b -> mapX = Double.NaN);
@@ -225,7 +225,7 @@ public class MenuScreen extends Screen {
             case CLAN -> text(g, "Clanes con territorio en el mapa: muy pronto.", x, y, DIM, a);
             case TIENDA -> text(g, "Skins y objetos por diamantes: muy pronto.", x, y, DIM, a);
             case AYUDA -> {
-                String[] lines = {"N  abre y cierra este menú.", "E  sobre una escalera: sentarse.", "Azotea: atravesá un portal para viajar.",
+                String[] lines = {"N  abre y cierra este menú.", "E  sobre una escalera: sentarse.", "Estación: seguí la línea de color hasta el portal.",
                     "Mapa: click marca, click en una marca la borra.", "Tus marcas aparecen en la brújula de arriba.", "M  abre el mapa directo.", "Diamantes: mirá la sección ECONOMÍA."};
                 for (int i = 0; i < lines.length; i++) text(g, lines[i], x, y + i * 14, i % 2 == 0 ? INK : DIM, a);
             }
@@ -258,7 +258,7 @@ public class MenuScreen extends Screen {
         int py = top + 3 * (rh + 6) + 4;
         ClientEvents.icon(g, Items.DIAMOND, x, py - 1, 0.6f);
         text(g, "Tu parcela: " + Plots.HOME_PRICE + "  ·  Lote vecino: " + Plots.LOT_PRICE, x + 14, py, INK_CYAN, a);
-        text(g, "Azotea: atravesá un portal. Blanco MUNDO · Amarillo PARCELAS · Rojo PVP", x, py + 13, DIM, a);
+        text(g, "Estación: seguí la línea. Verde MUNDO · Rojo PVP · Amarillo PARCELAS", x, py + 13, DIM, a);
     }
 
     // ------------------------------------------------------------------ map

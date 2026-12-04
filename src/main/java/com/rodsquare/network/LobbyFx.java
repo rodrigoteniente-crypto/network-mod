@@ -22,7 +22,7 @@ import org.joml.Matrix4f;
 /** Client-only lobby effects: swirling portal surfaces, sparks, and animated neon signs. No entities, no server cost. */
 @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
 public final class LobbyFx {
-    static final int[] PORTAL_RGB = {0xBFEFFF, 0xFFD23F, 0xFF1F3D};
+    static final int[] PORTAL_RGB = {0x53FC18, 0xFF1F3D, 0xFFD23F};
 
     @SubscribeEvent
     static void render(RenderLevelStageEvent e) {
@@ -37,11 +37,17 @@ public final class LobbyFx {
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
         VertexConsumer vc = buf.getBuffer(RenderType.lightning());
-        for (int i = 0; i < 3; i++) portal(vc, ps.last().pose(), Lobby.PORTALS[i][0] + 0.5f, Lobby.TOP + 1, Lobby.OZ + 0.5f, PORTAL_RGB[i], t + i * 1.7f);
+        for (int i = 0; i < 3; i++) portal(vc, ps.last().pose(), Lobby.PORTALS[i][0] + 0.5f, Lobby.FLOOR + 1, Lobby.PORTALS[i][1] + 0.5f, PORTAL_RGB[i], t + i * 1.7f);
         buf.endBatch(RenderType.lightning());
 
-        neon(ps, buf, mc.font, "RODSQUARE.ONLINE", 0.5f, Lobby.SIGN_Y + 2.7f, Lobby.SIGN_Z + 1.05f, 0, 0.42f, 0xD8C8A8, t);
-        neon(ps, buf, mc.font, "KICK.COM/RODSQUARE", Lobby.SIGN2_X - 0.05f, Lobby.TOP + 9.6f, Lobby.OZ + 0.5f, 270, 0.28f, 0x53FC18, t + 3);
+        int F = Lobby.FLOOR, Z = Lobby.OZ;
+        // station name over the three archways, facing the platform
+        neon(ps, buf, mc.font, "RODSQUARE.NETWORK", 0.5f, F + 8.6f, Z - 14 + 0.05f, 0, 0.16f, 0xF4F4F2, t);
+        String[] names = {"< MUNDO", "PVP", "PARCELAS >"};
+        for (int i = 0; i < 3; i++) neon(ps, buf, mc.font, names[i], Lobby.PORTALS[i][0] + 0.5f, F + 7.4f, Z - 14 + 0.05f, 0, 0.09f, PORTAL_RGB[i], t + i);
+        // across the tracks, facing the platform
+        neon(ps, buf, mc.font, "KICK.COM/RODSQUARE", -10f, F + 4.2f, Z + 15 - 0.05f, 180, 0.11f, 0x53FC18, t + 3);
+        neon(ps, buf, mc.font, "RODSQUARE.ONLINE", 11f, F + 4.2f, Z + 15 - 0.05f, 180, 0.11f, 0xD8C8A8, t + 5);
         buf.endBatch();
         ps.popPose();
     }
@@ -55,11 +61,11 @@ public final class LobbyFx {
 
     /** Veil + rotating rings shrinking toward the center + a rising sweep band. */
     static void portal(VertexConsumer vc, Matrix4f m, float cx, float y0, float z, int rgb, float t) {
-        float hw = Lobby.PW + 0.5f, h = Lobby.PH;
+        float hw = Lobby.PW + 0.5f, h = Lobby.PH, rmax = Math.min(hw, h / 2) * 0.95f;
         quad(vc, m, cx, y0, z, new float[]{-hw, hw, hw, -hw}, new float[]{0, 0, h, h}, rgb, 0.18f + 0.05f * Mth.sin(t * 2));
         float cy = h / 2;
         for (int k = 0; k < 6; k++) {
-            float phase = ((t * 0.35f + k / 6f) % 1f), r = (1 - phase) * 3.6f + 0.2f, ang = t * 0.8f + k * 0.5f, th = 0.09f + 0.05f * (1 - phase);
+            float phase = ((t * 0.35f + k / 6f) % 1f), r = (1 - phase) * rmax + 0.15f, ang = t * 0.8f + k * 0.5f, th = 0.09f + 0.05f * (1 - phase);
             float alpha = 0.55f * Mth.sin(phase * Mth.PI);
             for (int s = 0; s < 4; s++) {
                 double a0 = ang + s * Math.PI / 2, a1 = a0 + Math.PI / 2;
@@ -106,9 +112,9 @@ public final class LobbyFx {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.isPaused() || mc.level.dimension() != Lobby.WORLD) return;
         var r = mc.level.random;
-        for (int i = 0; i < 3; i++) for (int k = 0; k < 2; k++)
-            mc.level.addParticle(i == 2 ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.END_ROD,
-                Lobby.PORTALS[i][0] + 0.5 + (r.nextDouble() - 0.5) * 7, Lobby.TOP + 1 + r.nextDouble() * 8, Lobby.OZ + 0.5 + (r.nextDouble() - 0.5) * 0.4,
+        for (int i = 0; i < 3; i++) for (int k = 0; k < 1; k++)
+            mc.level.addParticle(i == 1 ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.END_ROD,
+                Lobby.PORTALS[i][0] + 0.5 + (r.nextDouble() - 0.5) * 5, Lobby.FLOOR + 1 + r.nextDouble() * 5, Lobby.PORTALS[i][1] + 0.5 + (r.nextDouble() - 0.5) * 0.4,
                 0, 0.01, (r.nextDouble() - 0.5) * 0.06);
     }
 }
