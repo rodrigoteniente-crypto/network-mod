@@ -210,7 +210,7 @@ public final class CityPlan {
         tower(x0, z0, x1, z1, west ? 60 : 75, 0, false);
         int face = west ? x1 + 1 : x0 - 1;   // toward the plaza
         char f = west ? 'E' : 'W';
-        screen(z0 + 2, G + 8, face, 18, 12, f, MOSAIC, 0xFF3DB0, "");
+        screen(z0 + 2, G + 8, face, 18, 12, f, west ? LOGO : MOSAIC, 0xFF3DB0, "");
         screen(z0 + 22, G + 8, face, 14, 22, f, TEXT, 0xF4F4F2, west ? "RODSQUARE.ONLINE" : "NETWORK");
         screen(x0 + 3, G + 10, z0 - 1, x1 - x0 - 5, 16, 'N', west ? WAVE : MOSAIC, west ? 0xD8C8A8 : 0xFF1F3D, "");
         screen(x0 + 6, G + 34, z0 - 1, x1 - x0 - 11, 12, 'N', LOGO, 0xF4F4F2, "");

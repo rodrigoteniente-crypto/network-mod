@@ -157,7 +157,12 @@ public class MenuScreen extends Screen {
         if (minecraft.player == null) return;
         int x0 = width - 128 + Math.round((1 - in) * 40), y0 = 58, w = 104, h = 150;
         g.renderOutline(x0, y0, w, h, alpha(RULE, in));
-        InventoryScreen.renderEntityInInventoryFollowsMouse(g, x0, y0 + 4, x0 + w, y0 + h - 18, 52, 0.0625f, mx, my, minecraft.player);
+        // the entity renderer scissors in real screen pixels, so draw it outside our layout scale
+        g.pose().pushPose();
+        g.pose().scale(1 / k, 1 / k, 1);
+        InventoryScreen.renderEntityInInventoryFollowsMouse(g, Math.round(x0 * k), Math.round((y0 + 4) * k), Math.round((x0 + w) * k), Math.round((y0 + h - 18) * k),
+            Math.round(52 * k), 0.0625f, mx * k, my * k, minecraft.player);
+        g.pose().popPose();
         Component name = ClientEvents.vt(minecraft.player.getGameProfile().getName().toUpperCase());
         g.drawString(font, name, x0 + w / 2 - font.width(name) / 2, y0 + h - 14, alpha(INK, in), false);
         ClientEvents.icon(g, Items.DIAMOND, x0 + 6, y0 + h + 6, 0.75f);
@@ -259,7 +264,7 @@ public class MenuScreen extends Screen {
         int py = top + 3 * (rh + 6) + 4;
         ClientEvents.icon(g, Items.DIAMOND, x, py - 1, 0.6f);
         text(g, "Tu parcela: " + Plots.HOME_PRICE + "  ·  Lote vecino: " + Plots.LOT_PRICE, x + 14, py, INK_CYAN, a);
-        text(g, "Ciudad: seguí la línea de color. Verde MUNDO · Rojo PVP · Amarillo PARCELAS", x, py + 13, DIM, a);
+        text(g, "Ciudad: seguí la línea de color. Hueso MUNDO · Rojo PVP · Amarillo PARCELAS", x, py + 13, DIM, a);
     }
 
     // ------------------------------------------------------------------ map
