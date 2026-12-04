@@ -33,6 +33,12 @@ public class MenuScreen extends Screen {
 
     public MenuScreen() { super(Component.literal("NETWORK")); }
 
+    static MenuScreen open(int section) { selected = section; return new MenuScreen(); }
+
+    /** Layout is designed for at least 600x330 GUI units; on big GUI scales everything is drawn smaller to fit. */
+    float k = 1;
+    int realW, realH;
+
     int cx() { return 168; }
     int right() { return selected == MAPA ? width - 24 : width - 140; }
 
@@ -42,6 +48,9 @@ public class MenuScreen extends Screen {
 
     @Override
     protected void init() {
+        realW = minecraft.getWindow().getGuiScaledWidth(); realH = minecraft.getWindow().getGuiScaledHeight();
+        k = Math.min(1f, Math.min(realW / 600f, realH / 330f));
+        width = Math.round(realW / k); height = Math.round(realH / k);
         for (int i = 0; i < SECTIONS.length; i++) {
             int idx = i;
             addRenderableWidget(new NButton(24, 56 + i * 20, 128, 17, ClientEvents.vt(SECTIONS[i]), b -> { selected = idx; sectionAt = Util.getMillis(); rebuildWidgets(); }, i == selected).icon(ICONS[i]));
@@ -50,30 +59,28 @@ public class MenuScreen extends Screen {
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
         switch (selected) {
             case INICIO -> {
-                btn("IR A MI PARCELA", x, y, 120, b -> send(NetworkMod.GO_PLOT, ""));
-                btn("VOLVER A LA AZOTEA", x + 126, y, 130, b -> send(NetworkMod.GO_SPAWN, ""));
-            }
-            case ECONOMIA -> {
-                btn("DEPOSITAR TODO", x, y, 120, b -> send(NetworkMod.DEPOSIT, ""));
-                btn("RETIRAR 16", x + 126, y, 100, b -> send(NetworkMod.WITHDRAW, ""));
+                btn(pi.myLots() > 0 ? "IR A MI PARCELA" : "COMPRAR PARCELA", x, y, 130, b -> send(NetworkMod.GO_PLOT, ""));
+                btn("VOLVER A LA AZOTEA", x + 136, y, 130, b -> send(NetworkMod.GO_SPAWN, ""));
             }
             case MAPA -> {
                 btn("CENTRAR EN MÍ", x, y, 110, b -> mapX = Double.NaN);
                 btn("BORRAR MARCAS", x + 116, y, 110, b -> WorldMap.clearMarks());
             }
             case PARCELAS -> {
-                btn("IR A MI PARCELA", x, 104, 150, b -> send(NetworkMod.GO_PLOT, ""));
-                btn("AMPLIAR +5 INVITADOS", x, 126, 150, b -> send(NetworkMod.UPGRADE, ""));
+                boolean has = pi.myLots() > 0;
+                btn(has ? "IR A MI PARCELA" : "COMPRAR PARCELA", x, 104, 150, b -> send(NetworkMod.GO_PLOT, ""));
+                if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) btn("COMPRAR ESTE LOTE", x, 126, 150, b -> send(NetworkMod.BUY_LOT, ""));
+                if (has) btn("AMPLIAR +5 INVITADOS", x, 148, 150, b -> send(NetworkMod.UPGRADE, ""));
                 List<String> mine = split(pi.myGuests());
                 int i = 0;
-                for (var info : minecraft.getConnection().getOnlinePlayers()) {
+                if (has) for (var info : minecraft.getConnection().getOnlinePlayers()) {
                     String n = info.getProfile().getName();
                     if (n.equals(minecraft.player.getGameProfile().getName()) || i >= 6) continue;
                     boolean in = mine.stream().anyMatch(n::equalsIgnoreCase);
-                    btn((in ? "QUITAR " : "INVITAR ") + n, x + 160, 104 + 22 * i++, 140, b -> send(in ? NetworkMod.UNINVITE : NetworkMod.INVITE, n));
+                    btn((in ? "QUITAR " : "INVITAR ") + n, x + 176, 104 + 22 * i++, 140, b -> send(in ? NetworkMod.UNINVITE : NetworkMod.INVITE, n));
                 }
                 int j = 0;
-                for (String host : split(pi.invitedTo())) if (j < 3) btn("VISITAR A " + host, x, 158 + 22 * j++, 150, b -> send(NetworkMod.VISIT, host));
+                for (String host : split(pi.invitedTo())) if (j < 3) btn("VISITAR A " + host, x, 180 + 22 * j++, 150, b -> send(NetworkMod.VISIT, host));
             }
             case STATS -> minecraft.getConnection().send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.REQUEST_STATS));
             default -> { }
@@ -108,7 +115,15 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mx, int my, float pt) {
+    public void render(GuiGraphics g, int rmx, int rmy, float pt) {
+        int mx = Math.round(rmx / k), my = Math.round(rmy / k);
+        g.pose().pushPose();
+        g.pose().scale(k, k, 1);
+        draw(g, mx, my, pt);
+        g.pose().popPose();
+    }
+
+    void draw(GuiGraphics g, int mx, int my, float pt) {
         long now = Util.getMillis();
         float in = easeOut((now - openedAt) / 320f), sec = easeOut((now - sectionAt) / 260f);
         g.fillGradient(0, 0, width, height, alpha(0xF2E8DFCC, in), alpha(0xF2B9AD93, in));
@@ -145,31 +160,23 @@ public class MenuScreen extends Screen {
         Component name = ClientEvents.vt(minecraft.player.getGameProfile().getName().toUpperCase());
         g.drawString(font, name, x0 + w / 2 - font.width(name) / 2, y0 + h - 14, alpha(INK, in), false);
         ClientEvents.icon(g, Items.DIAMOND, x0 + 6, y0 + h + 6, 0.75f);
-        g.drawString(font, ClientEvents.mono(NetworkMod.clientBalance + " en el banco"), x0 + 20, y0 + h + 9, alpha(INK_CYAN, in), false);
+        g.drawString(font, ClientEvents.mono(minecraft.player.getInventory().countItem(Items.DIAMOND) + " diamantes"), x0 + 20, y0 + h + 9, alpha(INK_CYAN, in), false);
     }
 
     void content(GuiGraphics g, int x, int mx, int my, float a, long now) {
         int y = 82, hand = minecraft.player == null ? 0 : minecraft.player.getInventory().countItem(Items.DIAMOND);
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
         switch (selected) {
-            case INICIO -> {
-                text(g, "Bienvenido a NETWORK, la comunidad de rodsquare.", x, y, INK, a);
-                tile(g, Items.DIAMOND, String.valueOf(NetworkMod.clientBalance), "en el banco", x, y + 18, INK_CYAN, a);
-                tile(g, Items.DIAMOND, String.valueOf(hand), "en el inventario", x + 126, y + 18, INK_CYAN, a);
-                tile(g, Items.OAK_DOOR, split(pi.myGuests()).size() + "/" + pi.limit(), "invitados", x, y + 58, INK_YELLOW, a);
-                tile(g, Items.FILLED_MAP, String.valueOf(WorldMap.marksHere().size()), "marcas en el mapa", x + 126, y + 58, INK, a);
-                text(g, "Desde la azotea, tirate a un pozo para entrar.", x, y + 104, DIM, a);
-                text(g, "Blanco MUNDO · Amarillo PARCELAS · Rojo PVP", x, y + 116, DIM, a);
-            }
+            case INICIO -> tutorial(g, x, y, a, now);
             case MAPA -> map(g, x, mx, my, a);
             case ECONOMIA -> {
-                tile(g, Items.DIAMOND, String.valueOf(NetworkMod.clientBalance), "en el banco", x, y, INK_CYAN, a);
-                tile(g, Items.DIAMOND, String.valueOf(hand), "en el inventario", x + 126, y, INK_CYAN, a);
+                tile(g, Items.DIAMOND, String.valueOf(hand), "en tu inventario", x, y, INK_CYAN, a);
+                tile(g, Items.GRASS_BLOCK, String.valueOf(pi.myLots()), pi.myLots() == 1 ? "lote tuyo" : "lotes tuyos", x + 126, y, INK_YELLOW, a);
                 String[][] rows = {
                     {"El diamante es la única moneda.", "Hay mucho menos que en vanilla: cada uno vale."},
-                    {"Banco: depositá desde este menú.", "Lo del banco no se pierde si morís."},
-                    {"Inventario: lo que llevás encima.", "Si morís, se cae como cualquier ítem."},
-                    {"Se usa para ampliar tu parcela,", "y pronto para la tienda y los clanes."}};
+                    {"Solo están seguros en tu parcela.", "Guardalos en cofres ahí: nadie más los abre."},
+                    {"Tu parcela cuesta 5. Cada lote vecino, 16.", "Así tu terreno crece dentro de la ciudad."},
+                    {"Si morís con diamantes encima,", "se caen como cualquier ítem."}};
                 int ry = y + 44;
                 for (String[] r : rows) {
                     ClientEvents.icon(g, Items.DIAMOND, x, ry, 0.6f);
@@ -179,24 +186,30 @@ public class MenuScreen extends Screen {
                 }
             }
             case PARCELAS -> {
-                text(g, "Tu sala de estar. Invitados: " + split(pi.myGuests()).size() + " / " + pi.limit(), x, y, INK, a);
-                ClientEvents.icon(g, Items.DIAMOND, x + 152, 130, 0.6f);
-                text(g, "16", x + 164, 131, INK_CYAN, a);
+                text(g, pi.myLots() > 0 ? "Tenés " + pi.myLots() + (pi.myLots() == 1 ? " lote" : " lotes") + ". Invitados: " + split(pi.myGuests()).size() + " / " + pi.limit()
+                    : "Comprá tu parcela en la ciudad y sumá lotes vecinos.", x, y, INK, a);
+                int[][] prices = pi.myLots() > 0 ? new int[][]{{126, Plots.LOT_PRICE}, {148, Plots.UPGRADE_PRICE}} : new int[][]{{104, Plots.HOME_PRICE}};
+                for (int[] pr : prices) if (pr[0] != 126 || pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) {
+                    ClientEvents.icon(g, Items.DIAMOND, x + 154, pr[0] + 4, 0.6f);
+                    text(g, String.valueOf(pr[1]), x + 166, pr[0] + 5, INK_CYAN, a);
+                }
+                if (pi.myLots() > 0 && pi.here() != NetworkMod.PlotInfo.HERE_BUYABLE)
+                    text(g, "Para sumar un lote, parate en uno libre pegado al tuyo.", x, height - 64, DIM, a);
             }
             case RANKINGS -> {
-                text(g, "Diamantes en el banco, top 10.", x, y, DIM, a);
+                text(g, "Los dueños con más lotes en la ciudad.", x, y, DIM, a);
                 int i = 0;
                 for (String row : split(NetworkMod.clientRanking)) {
                     String[] kv = row.split(":");
                     if (kv.length < 2) continue;
                     int ry = y + 18 + i * 15;
                     title(g, String.format("%02d  %s", i + 1, kv[0].toUpperCase()), x, ry, 1, i == 0 ? INK_YELLOW : INK, a);
-                    ClientEvents.icon(g, Items.DIAMOND, x + 160, ry - 1, 0.6f);
-                    text(g, kv[1], x + 174, ry, INK_CYAN, a);
+                    ClientEvents.icon(g, Items.GRASS_BLOCK, x + 160, ry - 1, 0.6f);
+                    text(g, kv[1] + " lotes", x + 174, ry, INK_YELLOW, a);
                     g.fill(x, ry + 11, x + 220, ry + 12, alpha(RULE, a));
                     i++;
                 }
-                if (i == 0) text(g, "Todavía nadie depositó diamantes.", x, y + 18, DIM, a);
+                if (i == 0) text(g, "Todavía nadie compró su parcela.", x, y + 18, DIM, a);
             }
             case STATS -> {
                 var st = minecraft.player.getStats();
@@ -212,12 +225,40 @@ public class MenuScreen extends Screen {
             case CLAN -> text(g, "Clanes con territorio en el mapa: muy pronto.", x, y, DIM, a);
             case TIENDA -> text(g, "Skins y objetos por diamantes: muy pronto.", x, y, DIM, a);
             case AYUDA -> {
-                String[] lines = {"N  abre y cierra este menú.", "E  sobre una escalera: sentarse.", "Azotea: tirate a un pozo para viajar.",
-                    "Mapa: click marca, click en una marca la borra.", "Tus marcas aparecen en la brújula de arriba.", "Diamantes: mirá la sección ECONOMÍA."};
+                String[] lines = {"N  abre y cierra este menú.", "E  sobre una escalera: sentarse.", "Azotea: atravesá un portal para viajar.",
+                    "Mapa: click marca, click en una marca la borra.", "Tus marcas aparecen en la brújula de arriba.", "M  abre el mapa directo.", "Diamantes: mirá la sección ECONOMÍA."};
                 for (int i = 0; i < lines.length; i++) text(g, lines[i], x, y + i * 14, i % 2 == 0 ? INK : DIM, a);
             }
             default -> { }
         }
+    }
+
+    /** Three steps of the diamond loop; one lights up at a time and a diamond drops to the next. */
+    void tutorial(GuiGraphics g, int x, int y, float a, long now) {
+        text(g, "Así funciona NETWORK:", x, y, INK, a);
+        Item[] icons = {Items.DIAMOND_ORE, Items.CHEST, Items.GRASS_BLOCK};
+        String[][] t = {{"MINÁ", "Los diamantes salen en MUNDO y son escasos."}, {"GUARDÁ", "En cofres de tu parcela: ahí nadie los toca."}, {"CRECÉ", "Comprá lotes vecinos y agrandá tu casa."}};
+        float cyc = (now % 7200) / 2400f;
+        int step = (int) cyc, w = Math.min(300, right() - x - 8), rh = 38, top = y + 16;
+        for (int i = 0; i < 3; i++) {
+            boolean on = i == step;
+            int cy = top + i * (rh + 6), shift = on ? Math.round(easeOut((cyc - step) * 4) * 4) : 0;
+            if (on) g.fill(x + shift, cy, x + w, cy + rh, alpha(INK, a));
+            else g.renderOutline(x, cy, w, rh, alpha(RULE, a));
+            float bob = on ? (float) Math.sin(now / 180.0) * 1.5f : 0;
+            ClientEvents.icon(g, icons[i], x + 8 + shift, Math.round(cy + 7 + bob), 1.4f);
+            title(g, (i + 1) + ". " + t[i][0], x + 40 + shift, cy + 6, 1.3f, on ? PAPER : INK, a);
+            g.drawString(font, ClientEvents.mono(t[i][1]), x + 40 + shift, cy + 24, alpha(on ? PAPER2 : DIM, a), false);
+        }
+        float f = cyc - step;
+        if (step < 2 && f > 0.55f) {   // the diamond falls into the next step
+            float p = easeOut((f - 0.55f) / 0.45f);
+            ClientEvents.icon(g, Items.DIAMOND, x + w - 22, Math.round(top + step * (rh + 6) + 12 + p * (rh + 6)), 0.75f);
+        }
+        int py = top + 3 * (rh + 6) + 4;
+        ClientEvents.icon(g, Items.DIAMOND, x, py - 1, 0.6f);
+        text(g, "Tu parcela: " + Plots.HOME_PRICE + "  ·  Lote vecino: " + Plots.LOT_PRICE, x + 14, py, INK_CYAN, a);
+        text(g, "Azotea: atravesá un portal. Blanco MUNDO · Amarillo PARCELAS · Rojo PVP", x, py + 13, DIM, a);
     }
 
     // ------------------------------------------------------------------ map
@@ -241,7 +282,7 @@ public class MenuScreen extends Screen {
             g.fill(b[0], my, b[0] + b[2], my + 1, 0x33FFFFFF);
             g.drawString(font, ClientEvents.mono(wx + ", " + wz), mx + 6, my + 6, 0xFFF4F4F2, true);
         }
-        text(g, "Click: marcar  ·  Click en marca: borrar  ·  Rueda: zoom  ·  Arrastrar: mover", x, height - 26, DIM, a);
+        text(g, "Click: marcar o borrar · Rueda: zoom · Arrastrá", x, height - 26, DIM, a);
     }
 
     boolean inMap(double mx, double my) {
@@ -250,13 +291,15 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(double rx, double ry, int button) {
+        double mx = rx / k, my = ry / k;
         dragged = false;
         return super.mouseClicked(mx, my, button) || inMap(mx, my);
     }
 
     @Override
-    public boolean mouseReleased(double mx, double my, int button) {
+    public boolean mouseReleased(double rx, double ry, int button) {
+        double mx = rx / k, my = ry / k;
         if (inMap(mx, my) && !dragged && button == 0) {
             int[] b = mapBox();
             int wx = (int) Math.floor(mapX + (mx - b[0] - b[2] / 2.0) / zoom), wz = (int) Math.floor(mapZ + (my - b[1] - b[3] / 2.0) / zoom);
@@ -268,16 +311,21 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+    public boolean mouseDragged(double rx, double ry, int button, double rdx, double rdy) {
+        double mx = rx / k, my = ry / k, dx = rdx / k, dy = rdy / k;
         if (inMap(mx, my)) { dragged = true; mapX -= dx / zoom; mapZ -= dy / zoom; return true; }
         return super.mouseDragged(mx, my, button, dx, dy);
     }
 
     @Override
-    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+    public boolean mouseScrolled(double rx, double ry, double sx, double sy) {
+        double mx = rx / k, my = ry / k;
         if (inMap(mx, my)) { zoom = Math.max(0.5f, Math.min(6f, zoom * (sy > 0 ? 1.25f : 0.8f))); return true; }
         return super.mouseScrolled(mx, my, sx, sy);
     }
+
+    @Override
+    public void mouseMoved(double rx, double ry) { super.mouseMoved(rx / k, ry / k); }
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {

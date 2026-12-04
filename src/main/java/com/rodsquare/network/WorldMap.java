@@ -21,7 +21,7 @@ import net.minecraft.world.level.material.MapColor;
 
 /** Our own map: samples loaded chunks into a 512x512 texture around the player; waypoints feed the compass. Client only. */
 public final class WorldMap {
-    static final int SIZE = 512, R = 8;
+    static final int SIZE = 1024, R = 10;
     static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath("network", "worldmap");
     static final int[] MARK_COLORS = {0xFFFFD23F, 0xFF00E5FF, 0xFFFF1F3D, 0xFF53FC18, 0xFFD8C8A8};
     static DynamicTexture tex;
@@ -85,7 +85,7 @@ public final class WorldMap {
         if (tex == null) { tex = new DynamicTexture(SIZE, SIZE, true); mc.getTextureManager().register(TEX, tex); }
         String d = mc.level.dimension().location().toString();
         int px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
-        if (!d.equals(dim) || Math.abs(px - (ox + SIZE / 2)) > 160 || Math.abs(pz - (oz + SIZE / 2)) > 160) {
+        if (!d.equals(dim) || Math.abs(px - (ox + SIZE / 2)) > 320 || Math.abs(pz - (oz + SIZE / 2)) > 320) {
             dim = d; ox = (px & ~15) - SIZE / 2; oz = (pz & ~15) - SIZE / 2;
             NativeImage img = tex.getPixels();
             img.fillRect(0, 0, SIZE, SIZE, 0);
@@ -109,15 +109,29 @@ public final class WorldMap {
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             int y = ch.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
             int yn = z > 0 ? ch.getHeight(Heightmap.Types.WORLD_SURFACE, x, z - 1) : y;
+            int yw = x > 0 ? ch.getHeight(Heightmap.Types.WORLD_SURFACE, x - 1, z) : y;
             p.set((cx << 4) + x, y, (cz << 4) + z);
-            MapColor mc2 = ch.getBlockState(p).getMapColor(mc.level, p);
+            var state = ch.getBlockState(p);
+            MapColor mc2 = state.getMapColor(mc.level, p);
             if (mc2 == MapColor.NONE) continue;
-            // relief shading like vanilla maps: lighter when higher than the block to the north
-            c[z * 16 + x] = mc2.calculateRGBColor(y > yn ? MapColor.Brightness.HIGH : y < yn ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL);
+            int slope = (y - yn) + (y - yw);
+            int col = mc2.calculateRGBColor(slope > 0 ? MapColor.Brightness.HIGH : slope < 0 ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL);
+            if (slope < -2) col = mc2.calculateRGBColor(MapColor.Brightness.LOWEST);
+            if (!state.getFluidState().isEmpty()) {   // deeper water reads darker
+                int d = 0;
+                while (d < 12 && !ch.getBlockState(p.move(0, -1, 0)).getFluidState().isEmpty()) d++;
+                col = shade(col, 1f - d * 0.04f);
+            }
+            c[z * 16 + x] = col;
         }
         CHUNKS.computeIfAbsent(dim, k -> new HashMap<>()).put(((long) cx << 32) | (cz & 0xFFFFFFFFL), c);
         paint(tex.getPixels(), cx, cz, c);
         dirty = true;
+    }
+
+    static int shade(int abgr, float k) {
+        int b = (int) ((abgr >> 16 & 255) * k), g = (int) ((abgr >> 8 & 255) * k), r = (int) ((abgr & 255) * k);
+        return 0xFF000000 | b << 16 | g << 8 | r;
     }
 
     static void paint(NativeImage img, int cx, int cz, int[] c) {
@@ -139,12 +153,23 @@ public final class WorldMap {
         g.pose().popPose();
         long now = Util.getMillis();
         float pulse = 0.5f + 0.5f * (float) Math.sin(now / 220.0);
+        java.util.List<int[]> taken = new ArrayList<>();
         for (Mark m : marksHere()) {
             int sx = Math.round(x + w / 2f + (float) (m.x + 0.5 - cx) * scale), sy = Math.round(y + h / 2f + (float) (m.z + 0.5 - cz) * scale);
             int ring = 3 + Math.round(pulse * 3);
             g.renderOutline(sx - ring, sy - ring, ring * 2 + 1, ring * 2 + 1, Ui.alpha(m.color, 1 - pulse * 0.6f));
             g.fill(sx - 2, sy - 2, sx + 3, sy + 3, m.color);
-            if (labels) g.drawString(mc.font, ClientEvents.vt(m.name), sx + 6, sy - 4, m.color, true);
+            if (labels) {
+                // stack labels of close marks instead of drawing them on top of each other
+                int lw = mc.font.width(ClientEvents.vt(m.name)), ly = sy - 4;
+                for (boolean clash = true; clash; ) {
+                    clash = false;
+                    for (int[] r : taken) if (sx + 6 < r[0] + r[2] && sx + 6 + lw > r[0] && ly < r[1] + 9 && ly + 9 > r[1]) { ly = r[1] + 10; clash = true; }
+                }
+                taken.add(new int[]{sx + 6, ly, lw});
+                if (ly != sy - 4) g.fill(sx + 2, sy, sx + 6, sy + 1, m.color);
+                g.drawString(mc.font, ClientEvents.vt(m.name), sx + 6, ly, m.color, true);
+            }
         }
         for (Player p : mc.level.players()) {
             int sx = Math.round(x + w / 2f + (float) (p.getX() - cx) * scale), sy = Math.round(y + h / 2f + (float) (p.getZ() - cz) * scale);

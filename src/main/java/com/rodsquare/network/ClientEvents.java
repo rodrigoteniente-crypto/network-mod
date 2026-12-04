@@ -27,6 +27,7 @@ import static com.rodsquare.network.Ui.*;
 
 public final class ClientEvents {
     static final ResourceLocation VT323 = ResourceLocation.fromNamespaceAndPath("network", "vt323"), MONO = ResourceLocation.fromNamespaceAndPath("network", "mono");
+    static final KeyMapping MAP = new KeyMapping("key.network.map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, "key.categories.network");
     static final KeyMapping MENU = new KeyMapping("key.network.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.network");
     static final long TOAST_MS = 4200, FADE_MS = 650;
 
@@ -65,17 +66,28 @@ public final class ClientEvents {
         g.fill(x + 8, y + 17, x + w - 8, y + 18, alpha(LINE, in));
         g.drawString(mc.font, vt("RUTA"), x + 8, y + 22, alpha(MUTED, in), false);
         g.drawString(mc.font, vt(route(mc)), x + 36, y + 22, alpha(YELLOW, in), false);
-        if (NetworkMod.clientBalance != lastBalance) { lastBalance = NetworkMod.clientBalance; flashAt = now; }
+        int handNow = mc.player.getInventory().countItem(Items.DIAMOND);
+        if (handNow != lastBalance) { lastBalance = handNow; flashAt = now; }
         float flash = 1 - easeOut((now - flashAt) / 900f);
-        if (flash > 0) g.fill(x + 1, y + 32, x + w - 1, y + 57, alpha(0x5500E5FF, flash));
+        if (flash > 0) g.fill(x + 1, y + 32, x + w - 1, y + 45, alpha(0x5500E5FF, flash));
         icon(g, Items.DIAMOND, x + 7, y + 33, 0.6f);
-        g.drawString(mc.font, mono(Math.round(shownBalance) + " en el banco"), x + 20, y + 35, alpha(CYAN, in), false);
-        icon(g, Items.DIAMOND, x + 7, y + 44, 0.6f);
-        g.drawString(mc.font, mono(Math.round(shownHand) + " en mano"), x + 20, y + 46, alpha(CYAN, in), false);
+        g.drawString(mc.font, mono(Math.round(shownHand) + " diamantes"), x + 20, y + 35, alpha(CYAN, in), false);
+        icon(g, Items.GRASS_BLOCK, x + 7, y + 44, 0.6f);
+        g.drawString(mc.font, mono(NetworkMod.clientPlot.myLots() + (NetworkMod.clientPlot.myLots() == 1 ? " lote" : " lotes")), x + 20, y + 46, alpha(YELLOW, in), false);
         g.drawString(mc.font, vt("KICK // SIN VINCULAR"), x + 8, y + 61, alpha(MUTED, in), false);
 
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
-        if (!pi.host().isEmpty()) {
+        if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE || pi.here() == NetworkMod.PlotInfo.HERE_FREE) {
+            int py = y + h + 6;
+            box(g, x, py, w, 42, LINE);
+            g.fill(x, py, x + 2, py + 42, YELLOW);
+            g.drawString(mc.font, vt("LOTE LIBRE"), x + 8, py + 6, YELLOW, false);
+            if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) {
+                icon(g, Items.DIAMOND, x + 7, py + 16, 0.6f);
+                g.drawString(mc.font, mono(Plots.LOT_PRICE + " para sumarlo"), x + 20, py + 18, BONE, false);
+                g.drawString(mc.font, vt("N → PARCELAS → COMPRAR"), x + 8, py + 30, MUTED, false);
+            } else g.drawString(mc.font, mono("Pegado a los tuyos: comprable"), x + 8, py + 20, MUTED, false);
+        } else if (!pi.host().isEmpty()) {
             int py = y + h + 6;
             box(g, x, py, w, 42, LINE);
             g.fill(x, py, x + 2, py + 42, YELLOW);
@@ -119,7 +131,7 @@ public final class ClientEvents {
         g.fill(x, y, x + 13, y + 13, alpha(BG, a + 0.2f));
         g.renderOutline(x, y, 13, 13, alpha(BONE, a));
         g.drawString(mc.font, vt("N"), x + 4, y + 3, alpha(TEXT, a + 0.2f), false);
-        g.drawString(mc.font, vt("MENÚ"), x + 18, y + 3, alpha(BONE, a), false);
+        g.drawString(mc.font, vt("MENÚ   M  MAPA"), x + 18, y + 3, alpha(BONE, a), false);
     }
 
     static void minimap(GuiGraphics g, Minecraft mc, float in) {
@@ -143,13 +155,19 @@ public final class ClientEvents {
             Component lbl = vt(names[i]);
             g.drawString(mc.font, lbl, px - mc.font.width(lbl) / 2, y + 3, alpha(i == 4 ? RED : i % 2 == 0 ? TEXT : MUTED, in), false);
         }
+        WorldMap.Mark best = null; float bestRel = 12;
+        for (WorldMap.Mark m : WorldMap.marksHere()) {
+            double dx0 = m.x() + 0.5 - mc.player.getX(), dz0 = m.z() + 0.5 - mc.player.getZ();
+            float r0 = Math.abs(net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(dz0, dx0)) - 90 - yaw));
+            if (r0 < bestRel) { bestRel = r0; best = m; }
+        }
         for (WorldMap.Mark m : WorldMap.marksHere()) {
             double dx = m.x() + 0.5 - mc.player.getX(), dz = m.z() + 0.5 - mc.player.getZ();
             float target = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90;
             float rel = net.minecraft.util.Mth.wrapDegrees(target - yaw);
             int px = cx + Math.round(Math.max(-90, Math.min(90, rel)) / 90f * (w / 2f - 8));
             g.fill(px - 2, y + 15, px + 3, y + 20, m.color());
-            if (Math.abs(rel) < 12) {
+            if (m == best) {
                 Component dist = mono(m.name() + "  " + Math.round(Math.sqrt(dx * dx + dz * dz)) + "m");
                 g.drawString(mc.font, dist, px - mc.font.width(dist) / 2, y + 22, m.color(), true);
             }
@@ -187,7 +205,7 @@ public final class ClientEvents {
         int accent = PLACE_COLORS[place];
         centered(g, mc, vt(PLACES[place][0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(PLACES[place][1]), y + 24, 1f, alpha(BONE, a));
-        centered(g, mc, vt("TIRATE PARA ENTRAR"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
+        centered(g, mc, vt("ATRAVESÁ EL PORTAL"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
     }
 
     static void centered(GuiGraphics g, Minecraft mc, Component c, int y, float scale, int color) {
@@ -219,7 +237,7 @@ public final class ClientEvents {
     @EventBusSubscriber(modid = "network", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static final class Mod {
         @SubscribeEvent
-        static void keys(RegisterKeyMappingsEvent e) { e.register(MENU); }
+        static void keys(RegisterKeyMappingsEvent e) { e.register(MENU); e.register(MAP); }
 
         @SubscribeEvent
         static void layers(RegisterGuiLayersEvent e) {
@@ -250,6 +268,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
             while (MENU.consumeClick()) Minecraft.getInstance().setScreen(new MenuScreen());
+            while (MAP.consumeClick()) Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.MAPA));
             WorldMap.tick(Minecraft.getInstance());
         }
 

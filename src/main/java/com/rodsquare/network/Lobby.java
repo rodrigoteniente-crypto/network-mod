@@ -42,7 +42,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 9, OZ = 3000, TOP = 230, DEPTH = 150, FLOOR = TOP, DROP = TOP - 70, RX = 40, RZ = 24;
+    static final int VERSION = 10, OZ = 3000, TOP = 230, DEPTH = 150, FLOOR = TOP, DROP = TOP - 70, RX = 40, RZ = 24;
     /** Shaft centers (x, z); index = route. You jump in to travel. */
     static final int[][] PORTALS = {{-18, OZ}, {0, OZ}, {18, OZ}};
     static final int MUNDO = 0, PARCELAS = 1, PVP = 2;
@@ -86,7 +86,7 @@ public final class Lobby extends SavedData {
         }
     }
 
-    static void build(ServerLevel l) {
+    static void build(ServerLevel l, int from) {
         for (int cx = -4; cx <= 3; cx++) {                                   // release older lobbies
             for (int cz = -1; cz <= 0; cz++) l.setChunkForced(cx, cz, false);
             for (int cz = 936 >> 4; cz <= 1064 >> 4; cz++) l.setChunkForced(cx, cz, false);
@@ -95,7 +95,9 @@ public final class Lobby extends SavedData {
         }
         for (int x = -RX - 1; x <= RX + 1; x++) { int fx = x; PENDING.add(() -> slice(l, fx)); }
         PENDING.add(() -> roof(l));
-        for (int[] t : TOWERS) PENDING.add(() -> tower(l, t));
+        for (int i = 0; i < 3; i++) { int fi = i; PENDING.add(() -> portal(l, fi)); }
+        PENDING.add(() -> billboards(l));
+        if (from < 9) for (int[] t : TOWERS) PENDING.add(() -> tower(l, t));
     }
 
     static final BlockState[] SKINS = {b(Blocks.GRAY_TERRACOTTA), b(Blocks.LIGHT_GRAY_TERRACOTTA), b(Blocks.BROWN_TERRACOTTA), b(Blocks.GRAY_CONCRETE)};
@@ -132,9 +134,6 @@ public final class Lobby extends SavedData {
                 if (y == TOP && !edge) s = b(Blocks.SMOOTH_STONE);
                 else if (edge && y <= TOP + 1 && y >= TOP - 2) s = WALL;      // parapet
                 else if (y < TOP && i >= 0 && Math.abs(z - OZ) <= 9) s = cell(x - PORTALS[i][0], y, z - OZ);
-                if (y >= TOP - 1 && i >= 0 && Math.abs(x - PORTALS[i][0]) <= 4 && Math.abs(z - OZ) <= 4) s = b(Blocks.AIR);
-                if (y == TOP && i >= 0 && Math.max(Math.abs(x - PORTALS[i][0]), Math.abs(z - OZ)) == 5)
-                    s = b(i == MUNDO ? Blocks.WHITE_CONCRETE : i == PARCELAS ? Blocks.YELLOW_CONCRETE : Blocks.RED_CONCRETE);
                 set(l, x, y, z, s);
             }
         }
@@ -142,6 +141,7 @@ public final class Lobby extends SavedData {
 
     static BlockState cell(int dx, int y, int dz) {
         int ax = Math.abs(dx), az = Math.abs(dz);
+        if (ax <= 4 && az <= 4 && y >= TOP - 1) return b(Blocks.SMOOTH_STONE);    // shafts are capped now
         if (ax <= 4 && az <= 4) return y % 12 == 0 && y > TOP - 60 && dx == 0 && dz == 0 ? b(Blocks.LIGHT) : b(Blocks.AIR);
         int depth, along;
         if (ax <= 4) { depth = az - 4; along = dx; } else if (az <= 4) { depth = ax - 4; along = dz; } else return WALL;
@@ -150,6 +150,30 @@ public final class Lobby extends SavedData {
         if (depth == 1) return b(Blocks.AIR);
         if (depth == 2) return b(Blocks.GLASS);
         return Math.floorMod(y * 7 + dx * 13 + dz * 5, 6) == 0 ? b(Blocks.LIGHT) : b(Blocks.AIR);   // some rooms are lit
+    }
+
+    static final int PW = 3, PH = 8;   // portal half-width (interior) and interior height
+
+    /** A dark stone gate; the swirling surface is drawn by the client (PortalFx). */
+    static void portal(ServerLevel l, int i) {
+        int cx = PORTALS[i][0], cz = PORTALS[i][1];
+        for (int dx = -PW - 1; dx <= PW + 1; dx++) for (int y = TOP + 1; y <= TOP + PH + 1; y++) {
+            boolean frame = Math.abs(dx) == PW + 1 || y == TOP + PH + 1;
+            set(l, cx + dx, y, cz, frame ? b(Blocks.POLISHED_DEEPSLATE) : b(Blocks.AIR));
+        }
+        for (int dx = -PW - 2; dx <= PW + 2; dx++) for (int dz = -2; dz <= 2; dz++) set(l, cx + dx, TOP, cz + dz, b(Blocks.POLISHED_DEEPSLATE));
+        for (int s2 = -1; s2 <= 1; s2 += 2) {
+            set(l, cx + s2 * (PW + 1), TOP + PH + 2, cz, b(Blocks.REDSTONE_LAMP).setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, true));
+            set(l, cx + s2 * (PW + 2), TOP + 1, cz + 1, b(Blocks.LANTERN));
+        }
+    }
+
+    /** Dark boards behind the neon text (text itself is client-rendered, animated). */
+    static final int SIGN_Y = TOP + 16, SIGN_Z = OZ - 8, SIGN2_X = RX - 2;
+    static void billboards(ServerLevel l) {
+        for (int x = -26; x <= 26; x++) for (int y = SIGN_Y - 3; y <= SIGN_Y + 4; y++) set(l, x, y, SIGN_Z, b(Blocks.BLACK_CONCRETE));
+        for (int x : new int[]{-20, 20}) for (int y = TOP + 1; y < SIGN_Y - 3; y++) set(l, x, y, SIGN_Z, b(Blocks.POLISHED_BLACKSTONE_WALL));
+        for (int z = OZ - 14; z <= OZ + 14; z++) for (int y = TOP + 5; y <= TOP + 11; y++) set(l, SIGN2_X, y, z, b(Blocks.BLACK_CONCRETE));
     }
 
     /** Empty rooftop: a stairwell box with a door that goes nowhere, soft even light. */
@@ -166,10 +190,10 @@ public final class Lobby extends SavedData {
 
     // ---------------------------------------------------------------- runtime
 
-    /** Fell deep enough into a shaft? */
+    /** Standing inside a portal opening? */
     static int portalAt(ServerPlayer p) {
-        if (p.getY() > DROP) return -1;
-        for (int i = 0; i < 3; i++) if (Math.abs(p.getX() - PORTALS[i][0] - 0.5) <= 5 && Math.abs(p.getZ() - OZ - 0.5) <= 5) return i;
+        for (int i = 0; i < 3; i++)
+            if (Math.abs(p.getX() - PORTALS[i][0] - 0.5) <= PW + 0.2 && p.getZ() > OZ - 0.2 && p.getZ() < OZ + 1.2 && p.getY() > TOP && p.getY() < TOP + PH) return i;
         return -1;
     }
 
@@ -191,7 +215,8 @@ public final class Lobby extends SavedData {
 
     /** Top deposited balances, sent to everyone for the RANKINGS menu. */
     static void ranking(MinecraftServer s) {
-        String top = Economy.get(s).balances.entrySet().stream().sorted(Comparator.comparingLong(e -> -e.getValue())).limit(10)
+        String top = Plots.get(s).lots.values().stream().collect(Collectors.groupingBy(u -> u, Collectors.counting())).entrySet().stream()
+            .sorted(Comparator.comparingLong(e -> -e.getValue())).limit(10)
             .map(e -> Plots.name(s, e.getKey()) + ":" + e.getValue()).collect(Collectors.joining(","));
         PacketDistributor.sendToAllPlayers(new NetworkMod.Ranking(top));
     }
@@ -208,7 +233,7 @@ public final class Lobby extends SavedData {
         ServerLevel l = e.getServer().getLevel(WORLD);
         if (l == null) return;
         Lobby d = of(l);
-        if (d.built < VERSION) { build(l); d.built = VERSION; d.setDirty(); }
+        if (d.built < VERSION) { build(l, d.built); d.built = VERSION; d.setDirty(); }
     }
 
     @SubscribeEvent
@@ -218,7 +243,7 @@ public final class Lobby extends SavedData {
         if (s.getTickCount() % 5 == 0 && s.getLevel(WORLD) instanceof ServerLevel l)
             for (ServerPlayer p : java.util.List.copyOf(l.players())) { int r = portalAt(p); if (r >= 0) enter(p, r); else if (p.getY() < TOP - DEPTH) send(p); }
         if (s.getTickCount() % 20 == 0 && s.getLevel(WORLD) instanceof ServerLevel l && !l.players().isEmpty())
-            for (int[] pt : PORTALS) l.sendParticles(net.minecraft.core.particles.ParticleTypes.WHITE_ASH, pt[0] + 0.5, TOP - 8, pt[1] + 0.5, 10, 3, 6, 3, 0.01);
+            
         if (PENDING.isEmpty() && s.getLevel(WORLD) instanceof ServerLevel l && !l.players().isEmpty()) {
             var lit = net.minecraft.world.level.block.RedstoneLampBlock.LIT;
             BlockState on = b(Blocks.REDSTONE_LAMP).setValue(lit, true), off = b(Blocks.REDSTONE_LAMP);

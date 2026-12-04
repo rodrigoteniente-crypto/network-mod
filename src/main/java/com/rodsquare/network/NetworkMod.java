@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 @Mod("network")
 public class NetworkMod {
     public static final int GO_PLOT = 0, GO_SPAWN = 1, DEPOSIT = 2, WITHDRAW = 3, GO_WORLD = 4,
-        INVITE = 5, UNINVITE = 6, VISIT = 7, UPGRADE = 8, INTERACT = 9;
+        INVITE = 5, UNINVITE = 6, VISIT = 7, UPGRADE = 8, INTERACT = 9, BUY_LOT = 10;
     public static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 
     // client-side state pushed by the server
@@ -35,12 +35,16 @@ public class NetworkMod {
     }
 
     /** Plot the player stands in (host empty = none) + their own invite list, for HUD and menu. */
-    public record PlotInfo(String host, int guests, int limit, String myGuests, String invitedTo) implements CustomPacketPayload {
-        static final PlotInfo NONE = new PlotInfo("", 0, 0, "", "");
+    /** state = myLots * 4 + HERE_*. */
+    public record PlotInfo(String host, int guests, int limit, String myGuests, String invitedTo, int state) implements CustomPacketPayload {
+        static final int HERE_NONE = 0, HERE_BUYABLE = 1, HERE_FREE = 2, HERE_OWNED = 3;
+        static final PlotInfo NONE = new PlotInfo("", 0, 0, "", "", 0);
+        int myLots() { return state >> 2; }
+        int here() { return state & 3; }
         public static final Type<PlotInfo> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "plot"));
         public static final StreamCodec<ByteBuf, PlotInfo> CODEC = StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8, PlotInfo::host, ByteBufCodecs.VAR_INT, PlotInfo::guests, ByteBufCodecs.VAR_INT, PlotInfo::limit,
-            ByteBufCodecs.STRING_UTF8, PlotInfo::myGuests, ByteBufCodecs.STRING_UTF8, PlotInfo::invitedTo, PlotInfo::new);
+            ByteBufCodecs.STRING_UTF8, PlotInfo::myGuests, ByteBufCodecs.STRING_UTF8, PlotInfo::invitedTo, ByteBufCodecs.VAR_INT, PlotInfo::state, PlotInfo::new);
         @Override public Type<PlotInfo> type() { return TYPE; }
     }
 
@@ -69,7 +73,7 @@ public class NetworkMod {
     public static volatile long fadeAt;
 
     public NetworkMod(IEventBus modBus) {
-        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("5")
+        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("6")
             .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> {
                 ServerPlayer p = (ServerPlayer) ctx.player();
                 switch (a.id()) {
