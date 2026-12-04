@@ -37,7 +37,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
     static final ResourceLocation VT = ResourceLocation.fromNamespaceAndPath("network", "vt323");
-    static final int Y = 64, VERSION = 3, L = 30, W = 10;
+    static final int Y = 64, VERSION = 4, L = 30, W = 10;
     static final int T_WORLD = -20, T_PLOTS = -10, T_PVP = 10;
     static final String TAG = "network", RANK = "network_rank";
     int built;
