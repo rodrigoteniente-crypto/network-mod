@@ -19,15 +19,3 @@ jobs:
           mkdir out && cp build/libs/*.jar out/network-client.jar && cd out
           git init -q && git checkout -q -b dist && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "build ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" dist
-      - name: deploy to Baires Host
-        if: github.ref == 'refs/heads/main'
-        env:
-          KEY: ${{ secrets.BAIRES_API_KEY }}
-        run: |
-          S=https://panel.baires.host/api/client/servers/f8052f2d-8ac5-4290-bb60-ff727455c3e8
-          H=(-H "Authorization: Bearer $KEY" -H "Accept: application/json" -H "Content-Type: application/json")
-          curl -s -o /dev/null -w "list:%{http_code}\n" "${H[@]}" "$S/files/list?directory=%2Fmods"; curl -s "${H[@]}" "$S" | head -c 300; echo; OLD=$(curl -sf "${H[@]}" "$S/files/list?directory=%2Fmods" | jq -c '[.data[].attributes.name | select(startswith("network-client"))]')
-          [ "$OLD" != "[]" ] && curl -sf "${H[@]}" -X POST "$S/files/delete" -d "{\"root\":\"/mods\",\"files\":$OLD}"
-          URL=$(curl -sf "${H[@]}" "$S/files/upload" | jq -r .attributes.url)
-          curl -sf -X POST -F "files=@$(ls build/libs/*.jar | head -1)" "$URL&directory=%2Fmods"
-          curl -sf "${H[@]}" -X POST "$S/power" -d '{"signal":"restart"}'
