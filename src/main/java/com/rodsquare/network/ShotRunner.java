@@ -41,7 +41,7 @@ public final class ShotRunner {
         new Shot("3_cruce", 120, (s, p) -> tp(p, Lobby.WORLD, 0.5, CityPlan.G + 1, CityPlan.OZ + 12.5, 180, -8)),
         new Shot("4_aerea", 160, (s, p) -> tp(p, Lobby.WORLD, -70.5, CityPlan.G + 95, CityPlan.OZ + 95.5, 215, 32)),
         new Shot("5_parcela", 160, (s, p) -> { Plots.handle(p, NetworkMod.GO_PLOT, ""); p.getAbilities().flying = true; p.onUpdateAbilities(); }),
-        new Shot("6_parcela_arriba", 100, (s, p) -> p.teleportTo(p.getX(), Plots.GROUND + 25, p.getZ() + 18, 180, 45)),
+        new Shot("6_parcela_arriba", 100, (s, p) -> tp(p, Plots.WORLD, p.getX(), Plots.GROUND + 25, p.getZ() + 18, 180, 45)),
         new Shot("7_menu", 60, (s, p) -> Minecraft.getInstance().execute(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.INICIO)))),
     };
 
