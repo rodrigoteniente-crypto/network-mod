@@ -39,7 +39,7 @@ public final class ClientEvents {
 
     static String route(Minecraft mc) {
         var d = mc.level.dimension();
-        return d == Lobby.WORLD ? "LOBBY // CAVERNA" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
+        return d == Lobby.WORLD ? "LOBBY // CIUDAD" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
     }
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
