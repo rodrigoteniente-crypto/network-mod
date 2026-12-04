@@ -101,7 +101,7 @@ public final class ClientEvents {
         if (f < FADE_MS) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut(f / (float) FADE_MS)));
     }
 
-    static int lastBalance;
+    static long lastBalance;
     static long flashAt;
 
     static void icon(GuiGraphics g, net.minecraft.world.item.Item item, int x, int y, float scale) {

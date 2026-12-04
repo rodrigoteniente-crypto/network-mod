@@ -261,7 +261,7 @@ public class MenuScreen extends Screen {
             int[] b = mapBox();
             int wx = (int) Math.floor(mapX + (mx - b[0] - b[2] / 2.0) / zoom), wz = (int) Math.floor(mapZ + (my - b[1] - b[3] / 2.0) / zoom);
             if (!WorldMap.removeNear(wx, wz, 6 / zoom + 1)) WorldMap.addMark(wx, wz);
-            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.4f, 0.5f));
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.4f, 0.5f));
             return true;
         }
         return super.mouseReleased(mx, my, button);
