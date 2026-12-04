@@ -162,8 +162,8 @@ public final class NHud {
         new Step("BIENVENIDO", "NETWORK es la ciudad de la comunidad de rodsquare.", "N", "Abrí el menú", -1),
         new Step("EL MAPA", "Marcá lugares y seguilos con los marcadores.", "M", "Abrí el mapa", -1),
         new Step("DIAMANTES", "Son escasos y son la moneda. Guardalos en tu parcela.", "N", "Mirá ECONOMÍA", -1),
-        new Step("TU PARCELA", "Comprala por 5 diamantes y sumá lotes vecinos.", "CAMINÁ", "Seguí la línea amarilla", 2),
-        new Step("MUNDO", "Los diamantes se minan en MUNDO.", "CAMINÁ", "Seguí la línea verde", 0)};
+        new Step("LA CIUDAD", "Acá viven todos. Cuando juntes 5 diamantes comprás tu lote.", "CAMINÁ", "Seguí la línea amarilla", 2),
+        new Step("MUNDO", "Salí a minar: los diamantes están en MUNDO.", "N", "INICIO → o la línea verde", 0)};
     static int step = -1;
     static long stepAt, doneAt;
 
@@ -216,6 +216,15 @@ public final class NHud {
             else if (!pi.host().isEmpty()) { head = "PARCELAS · SOCIAL"; title = pi.host().toUpperCase(); body = "Invitados " + pi.guests() + " de " + pi.limit() + "."; chip = null; action = null; }
             else return;
             foot = null; foot2 = null; accent = Ui.YELLOW; alpha = 1;
+        }
+        if (step < STEPS.length && now - stepAt > 12000) {   // after a while it shrinks to one quiet line
+            String pill = "TUTORIAL " + (step + 1) + "/" + STEPS.length + " · " + title + "   [" + chip + "] " + action;
+            float pw = Math.min(cw, w(pill.replace("[", "").replace("]", ""), 18) + p(36));
+            float ph = p(30);
+            fill(x, y, pw, ph, a(INK, 0.72f));
+            fill(x, y, p(4), ph, accent);
+            rich(pill, x + p(14), y + p(6), 18, SOFT);
+            return;
         }
         List<String> lines = wrap(body, 22, inner);
         float h = pad + p(18) + p(10) + p(36) + p(10) + lines.size() * p(25) + (chip != null ? p(10) + p(24) : 0) + (foot != null ? p(10) + p(28) : 0) + pad - p(6);
@@ -375,8 +384,9 @@ public final class NHud {
     }
 
     static void hotbar() {
-        float s = Math.min(22, Math.max(18, p(44))), gap = Math.max(1, p(4)), total = 9 * s + 8 * gap;
-        float x = g.guiWidth() / 2f - total / 2, y = g.guiHeight() - Math.max(4, p(20)) - s;
+        // same footprint as vanilla (22 high at the bottom) so hearts, food and XP sit right above it
+        float s = 20, gap = 2, total = 9 * s + 8 * gap;
+        float x = g.guiWidth() / 2f - total / 2, y = g.guiHeight() - 21;
         int sel = mc.player.getInventory().selected;
         for (int i = 0; i < 9; i++) {
             float sx = x + i * (s + gap);
