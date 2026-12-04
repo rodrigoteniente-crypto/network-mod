@@ -5,6 +5,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public class MenuScreen extends Screen {
     private static final String[] SECTIONS = {"INICIO", "PARCELAS", "CLAN", "MODOS", "RANKINGS", "TIENDA", "PERFIL", "AYUDA"};
@@ -16,9 +17,18 @@ public class MenuScreen extends Screen {
     protected void init() {
         for (int i = 0; i < SECTIONS.length; i++) {
             int idx = i;
-            addRenderableWidget(Button.builder(Component.literal(SECTIONS[i]), b -> selected = idx)
+            addRenderableWidget(Button.builder(Component.literal(SECTIONS[i]), b -> { selected = idx; rebuildWidgets(); })
                 .bounds(20, 50 + i * 24, 100, 20).build());
         }
+        if (selected == 1) {
+            addRenderableWidget(Button.builder(Component.literal("Ir a mi parcela"), b -> send(NetworkMod.GO_PLOT)).bounds(140, 90, 140, 20).build());
+            addRenderableWidget(Button.builder(Component.literal("Volver al spawn"), b -> send(NetworkMod.GO_SPAWN)).bounds(140, 114, 140, 20).build());
+        }
+    }
+
+    private void send(int id) {
+        PacketDistributor.sendToServer(new NetworkMod.Action(id));
+        onClose();
     }
 
     @Override
@@ -33,7 +43,7 @@ public class MenuScreen extends Screen {
         g.drawString(font, SECTIONS[selected], x, 52, 0xFFF4F4F2);
         String body = selected == 0
             ? "Diamantes en mano: " + (minecraft.player == null ? 0 : minecraft.player.getInventory().countItem(Items.DIAMOND))
-            : "En construcción.";
+            : selected == 1 ? "Tu primera parcela es gratis: 32x32 en el mundo de parcelas." : "En construcción.";
         g.drawString(font, body, x, 70, 0xFFC9C9C4);
     }
 
