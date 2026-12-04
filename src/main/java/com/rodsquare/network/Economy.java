@@ -24,8 +24,10 @@ public final class Economy extends SavedData {
     static final int WITHDRAW_STEP = 16;
     final Map<UUID, Long> balances = new HashMap<>();
 
-    static Economy of(ServerPlayer p) {
-        return p.server.overworld().getDataStorage().computeIfAbsent(new Factory<>(Economy::new, Economy::load, null), "network_economy");
+    static Economy of(ServerPlayer p) { return get(p.server); }
+
+    static Economy get(net.minecraft.server.MinecraftServer s) {
+        return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Economy::new, Economy::load, null), "network_economy");
     }
 
     static Economy load(CompoundTag t, HolderLookup.Provider pr) {

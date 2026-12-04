@@ -1,6 +1,6 @@
 package com.rodsquare.network;
 
-import net.minecraft.network.FriendlyByteBuf;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -13,36 +13,53 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 @Mod("network")
 public class NetworkMod {
-    public static final int GO_PLOT = 0, GO_SPAWN = 1, DEPOSIT = 2, WITHDRAW = 3, GO_WORLD = 4;
+    public static final int GO_PLOT = 0, GO_SPAWN = 1, DEPOSIT = 2, WITHDRAW = 3, GO_WORLD = 4,
+        INVITE = 5, UNINVITE = 6, VISIT = 7, UPGRADE = 8, INTERACT = 9;
     public static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
-    /** Client-side copy of the deposited balance, updated by the server. */
+
+    // client-side state pushed by the server
     public static volatile long clientBalance;
+    public static volatile PlotInfo clientPlot = PlotInfo.NONE;
 
     public record Balance(long v) implements CustomPacketPayload {
         public static final Type<Balance> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "balance"));
-        public static final StreamCodec<FriendlyByteBuf, Balance> CODEC = ByteBufCodecs.VAR_LONG.<FriendlyByteBuf>cast().map(Balance::new, Balance::v);
+        public static final StreamCodec<ByteBuf, Balance> CODEC = ByteBufCodecs.VAR_LONG.map(Balance::new, Balance::v);
         @Override public Type<Balance> type() { return TYPE; }
     }
 
-    public record Action(int id) implements CustomPacketPayload {
+    /** Action with an optional text argument (player name). */
+    public record Action(int id, String arg) implements CustomPacketPayload {
         public static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "action"));
-        public static final StreamCodec<FriendlyByteBuf, Action> CODEC = ByteBufCodecs.VAR_INT.<FriendlyByteBuf>cast().map(Action::new, Action::id);
+        public static final StreamCodec<ByteBuf, Action> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Action::id, ByteBufCodecs.stringUtf8(32), Action::arg, Action::new);
         @Override public Type<Action> type() { return TYPE; }
     }
 
+    /** Plot the player stands in (host empty = none) + their own invite list, for HUD and menu. */
+    public record PlotInfo(String host, int guests, int limit, String myGuests, String invitedTo) implements CustomPacketPayload {
+        static final PlotInfo NONE = new PlotInfo("", 0, 0, "", "");
+        public static final Type<PlotInfo> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "plot"));
+        public static final StreamCodec<ByteBuf, PlotInfo> CODEC = StreamCodec.composite(
+            ByteBufCodecs.STRING_UTF8, PlotInfo::host, ByteBufCodecs.VAR_INT, PlotInfo::guests, ByteBufCodecs.VAR_INT, PlotInfo::limit,
+            ByteBufCodecs.STRING_UTF8, PlotInfo::myGuests, ByteBufCodecs.STRING_UTF8, PlotInfo::invitedTo, PlotInfo::new);
+        @Override public Type<PlotInfo> type() { return TYPE; }
+    }
+
     public NetworkMod(IEventBus modBus) {
-        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("2")
+        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("3")
             .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> {
                 ServerPlayer p = (ServerPlayer) ctx.player();
                 switch (a.id()) {
                     case DEPOSIT -> Economy.deposit(p);
                     case WITHDRAW -> Economy.withdraw(p);
-                    default -> Plots.handle(p, a.id());
+                    case INTERACT -> Lobby.interact(p);
+                    default -> Plots.handle(p, a.id(), a.arg());
                 }
             }))
-            .playToClient(Balance.TYPE, Balance.CODEC, (b, ctx) -> clientBalance = b.v()));
+            .playToClient(Balance.TYPE, Balance.CODEC, (b, ctx) -> clientBalance = b.v())
+            .playToClient(PlotInfo.TYPE, PlotInfo.CODEC, (b, ctx) -> clientPlot = b));
         NeoForge.EVENT_BUS.register(Plots.class);
         NeoForge.EVENT_BUS.register(Economy.class);
         NeoForge.EVENT_BUS.register(Lobby.class);
+        NeoForge.EVENT_BUS.register(Seats.class);
     }
 }

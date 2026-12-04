@@ -1,5 +1,7 @@
 package com.rodsquare.network;
 
+import java.util.Arrays;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -9,47 +11,71 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 public class MenuScreen extends Screen {
     private static final String[] SECTIONS = {"INICIO", "PARCELAS", "CLAN", "MODOS", "RANKINGS", "TIENDA", "PERFIL", "AYUDA"};
-    private int selected = 0;
+    private static int selected = 0;
 
     public MenuScreen() { super(Component.literal("NETWORK")); }
 
+    private Button btn(String label, int x, int y, int w, Button.OnPress press) {
+        return addRenderableWidget(Button.builder(ClientEvents.vt(label), press).bounds(x, y, w, 18).build());
+    }
+
     @Override
     protected void init() {
-        for (int i = 0; i < SECTIONS.length; i++) {
-            int idx = i;
-            addRenderableWidget(Button.builder(Component.literal(SECTIONS[i]), b -> { selected = idx; rebuildWidgets(); })
-                .bounds(20, 50 + i * 24, 100, 20).build());
-        }
-        if (selected == 0) {
-            addRenderableWidget(Button.builder(Component.literal("Depositar diamantes"), b -> send(NetworkMod.DEPOSIT)).bounds(140, 90, 140, 20).build());
-            addRenderableWidget(Button.builder(Component.literal("Retirar 16"), b -> send(NetworkMod.WITHDRAW)).bounds(140, 114, 140, 20).build());
-        }
-        if (selected == 1) {
-            addRenderableWidget(Button.builder(Component.literal("Ir a mi parcela"), b -> send(NetworkMod.GO_PLOT)).bounds(140, 90, 140, 20).build());
-            addRenderableWidget(Button.builder(Component.literal("Volver al subte"), b -> send(NetworkMod.GO_SPAWN)).bounds(140, 114, 140, 20).build());
+        for (int i = 0; i < SECTIONS.length; i++) { int idx = i; btn(SECTIONS[i], 20, 50 + i * 22, 100, b -> { selected = idx; rebuildWidgets(); }); }
+        int x = 140, y = 92;
+        switch (selected) {
+            case 0 -> { btn("DEPOSITAR DIAMANTES", x, y, 150, b -> send(NetworkMod.DEPOSIT, "")); btn("RETIRAR 16", x, y + 22, 150, b -> send(NetworkMod.WITHDRAW, "")); }
+            case 1 -> {
+                NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
+                btn("IR A MI PARCELA", x, y, 150, b -> send(NetworkMod.GO_PLOT, ""));
+                btn("VOLVER AL SUBTE", x, y + 22, 150, b -> send(NetworkMod.GO_SPAWN, ""));
+                btn("AMPLIAR +5 (◆ 16)", x, y + 44, 150, b -> send(NetworkMod.UPGRADE, ""));
+                List<String> mine = split(pi.myGuests());
+                int i = 0;
+                for (var info : minecraft.getConnection().getOnlinePlayers()) {
+                    String n = info.getProfile().getName();
+                    if (n.equals(minecraft.player.getGameProfile().getName()) || i >= 8) continue;
+                    boolean in = mine.stream().anyMatch(n::equalsIgnoreCase);
+                    btn((in ? "QUITAR " : "INVITAR ") + n, x + 160, y + 22 * i++, 150, b -> send(in ? NetworkMod.UNINVITE : NetworkMod.INVITE, n));
+                }
+                int j = 0;
+                for (String host : split(pi.invitedTo())) if (j < 4) btn("VISITAR A " + host, x, y + 76 + 22 * j++, 150, b -> send(NetworkMod.VISIT, host));
+            }
+            default -> { }
         }
     }
 
-    private void send(int id) {
-        PacketDistributor.sendToServer(new NetworkMod.Action(id));
+    static List<String> split(String csv) { return csv.isEmpty() ? List.of() : Arrays.asList(csv.split(",")); }
+
+    private void send(int id, String arg) {
+        PacketDistributor.sendToServer(new NetworkMod.Action(id, arg));
         onClose();
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
-        super.render(g, mx, my, pt);
-        g.fill(0, 0, width, 36, 0xF0070707);
-        g.fill(20, 34, 120, 35, 0xFFFF1F3D);
-        g.drawString(font, "RODSQUARE PRESENTA:", 20, 8, 0xFF9A9A96);
-        g.drawString(font, "NETWORK", 20, 20, 0xFFF4F4F2);
+        g.fill(0, 0, width, height, 0xE6070707);
+        g.fill(0, 0, width, 38, 0xFF070707);
+        g.fill(0, 38, width, 39, 0xFF2E2E2E);
+        g.drawString(font, ClientEvents.vt("RODSQUARE PRESENTA:"), 20, 8, 0xFF9A9A96, false);
+        g.drawString(font, ClientEvents.vt("NETWORK"), 20, 21, 0xFFF4F4F2, false);
+        g.fill(18, 50 + selected * 22, 19, 68 + selected * 22, 0xFFFF1F3D);
         int x = 140;
-        g.fill(x - 6, 44, width - 20, height - 20, 0xC0141414);
-        g.drawString(font, SECTIONS[selected], x, 52, 0xFFF4F4F2);
-        String body = selected == 0
-            ? "Depositados: " + NetworkMod.clientBalance + "   En mano: " + (minecraft.player == null ? 0 : minecraft.player.getInventory().countItem(Items.DIAMOND))
-            : selected == 1 ? "Tu primera parcela es gratis: 32x32 en el mundo de parcelas." : "En construcción.";
-        g.drawString(font, body, x, 70, 0xFFC9C9C4);
+        g.fill(x - 8, 46, width - 20, height - 20, 0xFF141414);
+        g.renderOutline(x - 8, 46, width - 12 - x, height - 66, 0xFF2E2E2E);
+        g.drawString(font, ClientEvents.vt(SECTIONS[selected]), x, 54, 0xFFD8C8A8, false);
+        NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
+        String body = switch (selected) {
+            case 0 -> "◆ " + NetworkMod.clientBalance + " depositados   ◆ " + (minecraft.player == null ? 0 : minecraft.player.getInventory().countItem(Items.DIAMOND)) + " en mano";
+            case 1 -> "Tu sala de estar. Invitados: " + split(pi.myGuests()).size() + " / " + pi.limit();
+            default -> "En construcción.";
+        };
+        g.drawString(font, ClientEvents.mono(body), x, 70, selected == 0 ? 0xFF00E5FF : 0xFFC9C9C4, false);
+        super.render(g, mx, my, pt);
     }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
 
     @Override
     public boolean isPauseScreen() { return false; }
