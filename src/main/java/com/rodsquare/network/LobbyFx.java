@@ -8,21 +8,20 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
-/** Client-only lobby effects: swirling portal surfaces, sparks, and animated neon signs. No entities, no server cost. */
+/** Client-only life for the night city: animated LED billboards, planes crossing the sky, searchlights. */
 @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
 public final class LobbyFx {
-    static final int[] PORTAL_RGB = {0x53FC18, 0xFF1F3D, 0xFFD23F};
+    static Matrix4f M;
+    static VertexConsumer VC;
 
     @SubscribeEvent
     static void render(RenderLevelStageEvent e) {
@@ -32,87 +31,180 @@ public final class LobbyFx {
         Vec3 cam = e.getCamera().getPosition();
         PoseStack ps = e.getPoseStack();
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
-        float t = (Util.getMillis() % 1_000_000L) / 1000f;
+        float t = (Util.getMillis() % 3_600_000L) / 1000f;
 
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        VertexConsumer vc = buf.getBuffer(RenderType.lightning());
-        for (int i = 0; i < 3; i++) portal(vc, ps.last().pose(), Lobby.PORTALS[i][0] + 0.5f, Lobby.FLOOR + 1, Lobby.PORTALS[i][1] + 0.5f, PORTAL_RGB[i], t + i * 1.7f);
+        M = ps.last().pose();
+        VC = buf.getBuffer(RenderType.lightning());
+        for (CityPlan.Screen s : CityPlan.SCREENS) if (near(cam, s)) pixels(s, t);
+        planes(t);
+        searchlights(t);
         buf.endBatch(RenderType.lightning());
-
-        int F = Lobby.FLOOR, Z = Lobby.OZ;
-        neon(ps, buf, mc.font, "RODSQUARE.NETWORK", -15.5f, F + 4.85f, Z - 9 + 0.05f, 0, 0.13f, 0x111111, t);
-        neon(ps, buf, mc.font, "KICK.COM/RODSQUARE", 16.5f, F + 4.85f, Z - 9 + 0.05f, 0, 0.13f, 0x53FC18, t + 3);
-        neon(ps, buf, mc.font, "RODSQUARE.ONLINE", 0.5f, F + 4.6f, Z + 10 - 0.05f, 180, 0.11f, 0xF4F4F2, t + 5);
-        String[] names = {"< MUNDO", "PVP", "PARCELAS >"};
-        for (int i = 0; i < 3; i++) neon(ps, buf, mc.font, names[i], Lobby.PORTALS[i][0] + 0.5f, F + Lobby.PH + 2.9f, Lobby.PORTALS[i][1] + 1.05f, 0, 0.1f, PORTAL_RGB[i], t + i);
+        for (CityPlan.Screen s : CityPlan.SCREENS) if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s)) text(ps, buf, mc.font, s, t);
         buf.endBatch();
         ps.popPose();
     }
 
-    static void quad(VertexConsumer vc, Matrix4f m, float cx, float y0, float z, float[] u, float[] v, int rgb, float a) {
-        float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, b = (rgb & 255) / 255f;
-        // both windings so it shows from either side
-        for (int k = 0; k < 4; k++) vc.addVertex(m, cx + u[k], y0 + v[k], z).setColor(r, g, b, a);
-        for (int k = 3; k >= 0; k--) vc.addVertex(m, cx + u[k], y0 + v[k], z).setColor(r, g, b, a);
+    static boolean near(Vec3 cam, CityPlan.Screen s) {
+        boolean ns = s.face() == 'S' || s.face() == 'N';
+        double cx = ns ? s.x0() + s.w() / 2.0 : s.z0(), cz = ns ? s.z0() : s.x0() + s.w() / 2.0;
+        return cam.distanceToSqr(cx, s.y0(), cz) < 260 * 260;
     }
 
-    /** Veil + rotating rings shrinking toward the center + a rising sweep band. */
-    static void portal(VertexConsumer vc, Matrix4f m, float cx, float y0, float z, int rgb, float t) {
-        float hw = Lobby.PW + 0.5f, h = Lobby.PH, rmax = Math.min(hw, h / 2) * 0.95f;
-        quad(vc, m, cx, y0, z, new float[]{-hw, hw, hw, -hw}, new float[]{0, 0, h, h}, rgb, 0.18f + 0.05f * Mth.sin(t * 2));
-        float cy = h / 2;
-        for (int k = 0; k < 6; k++) {
-            float phase = ((t * 0.35f + k / 6f) % 1f), r = (1 - phase) * rmax + 0.15f, ang = t * 0.8f + k * 0.5f, th = 0.09f + 0.05f * (1 - phase);
-            float alpha = 0.55f * Mth.sin(phase * Mth.PI);
-            for (int s = 0; s < 4; s++) {
-                double a0 = ang + s * Math.PI / 2, a1 = a0 + Math.PI / 2;
-                float x0 = (float) Math.cos(a0) * r, y0r = (float) Math.sin(a0) * r, x1 = (float) Math.cos(a1) * r, y1 = (float) Math.sin(a1) * r;
-                float ix0 = x0 * (1 - th), iy0 = y0r * (1 - th), ix1 = x1 * (1 - th), iy1 = y1 * (1 - th);
-                quad(vc, m, cx, y0 + cy, z, new float[]{x0, x1, ix1, ix0}, new float[]{y0r, y1, iy1, iy0}, rgb, alpha);
-            }
-        }
-        float band = (t * 0.6f % 1f) * h;
-        quad(vc, m, cx, y0, z, new float[]{-hw, hw, hw, -hw}, new float[]{band, band, Math.min(h, band + 0.5f), Math.min(h, band + 0.5f)}, 0xFFFFFF, 0.18f);
+    // ------------------------------------------------------------------ geometry helpers
+
+    static void vtx(float x, float y, float z, int rgb, float a) { VC.addVertex(M, x, y, z).setColor((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f, a); }
+
+    /** Quad from 4 world points, both windings. */
+    static void quad(float[] p, int rgb, float a) {
+        for (int k = 0; k < 4; k++) vtx(p[k * 3], p[k * 3 + 1], p[k * 3 + 2], rgb, a);
+        for (int k = 3; k >= 0; k--) vtx(p[k * 3], p[k * 3 + 1], p[k * 3 + 2], rgb, a);
     }
 
-    /** Neon text: per-letter color wave, rare flicker, faint glow copy behind. yaw 0 faces south, 270 faces west. */
-    static void neon(PoseStack ps, MultiBufferSource buf, Font font, String text, float x, float y, float z, float yaw, float scale, int rgb, float t) {
-        ps.pushPose();
-        ps.translate(x, y, z);
-        if (yaw != 0) ps.mulPose(Axis.YP.rotationDegrees(yaw));
-        ps.scale(scale, -scale, scale);
-        float flick = (Mth.sin(t * 13) > 0.97f || (t % 7f) < 0.12f) ? 0.35f : 1f;   // the odd stutter, like a real tube
-        int total = font.width(ClientEvents.vt(text));
-        float cx = -total / 2f;
-        for (int i = 0; i < text.length(); i++) {
-            Component c = ClientEvents.vt(String.valueOf(text.charAt(i)));
-            float wave = 0.75f + 0.25f * Mth.sin(t * 3 - i * 0.45f);
-            int col = mul(rgb, wave * flick);
-            font.drawInBatch(c, cx, 0, 0xFF000000 | col, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, 0xF000F0);
-            ps.pushPose();
-            ps.translate(0, 0, -0.1f);   // soft glow just behind, toward the board
-            font.drawInBatch(c, cx + 0.5f, 0.5f, 0x55000000 | col, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, 0xF000F0);
-            ps.popPose();
-            cx += font.width(c);
-        }
-        ps.popPose();
+    /** World position of screen-local (u along the face as the viewer reads it, v up). */
+    static float[] at(CityPlan.Screen s, float u, float v) {
+        float y = s.y0() + v;
+        return switch (s.face()) {
+            case 'S' -> new float[]{s.x0() + u, y, s.z0() + 1.03f};
+            case 'N' -> new float[]{s.x0() + s.w() - u, y, s.z0() - 0.03f};
+            case 'E' -> new float[]{s.z0() + 1.03f, y, s.x0() + s.w() - u};
+            default -> new float[]{s.z0() - 0.03f, y, s.x0() + u};
+        };
     }
+
+    static void cell(CityPlan.Screen s, float u0, float v0, float u1, float v1, int rgb, float a) {
+        float[] p0 = at(s, u0, v0), p1 = at(s, u1, v0), p2 = at(s, u1, v1), p3 = at(s, u0, v1);
+        quad(new float[]{p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], p3[0], p3[1], p3[2]}, rgb, a);
+    }
+
+    static int hsv(float h, float s, float v) { return Mth.hsvToRgb(((h % 1) + 1) % 1, s, v); }
+
+    static float hue(int rgb) { return java.awt.Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null)[0]; }
 
     static int mul(int rgb, float k) {
         int r = Math.min(255, (int) ((rgb >> 16 & 255) * k)), g = Math.min(255, (int) ((rgb >> 8 & 255) * k)), b = Math.min(255, (int) ((rgb & 255) * k));
         return r << 16 | g << 8 | b;
     }
 
-    /** Sparks drifting off the portals. */
-    @SubscribeEvent
-    static void tick(ClientTickEvent.Post e) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.isPaused() || mc.level.dimension() != Lobby.WORLD) return;
-        var r = mc.level.random;
-        for (int i = 0; i < 3; i++) for (int k = 0; k < 1; k++)
-            mc.level.addParticle(i == 1 ? ParticleTypes.CRIMSON_SPORE : ParticleTypes.END_ROD,
-                Lobby.PORTALS[i][0] + 0.5 + (r.nextDouble() - 0.5) * 5, Lobby.FLOOR + 1 + r.nextDouble() * 5, Lobby.PORTALS[i][1] + 0.5 + (r.nextDouble() - 0.5) * 0.4,
-                0, 0.01, (r.nextDouble() - 0.5) * 0.06);
+    // ------------------------------------------------------------------ billboards
+
+    static void pixels(CityPlan.Screen s, float t) {
+        int w = s.w(), h = s.h();
+        float baseHue = hue(s.rgb());
+        switch (s.kind()) {
+            case CityPlan.WAVE -> {
+                for (int u = 0; u < w; u++) for (int v = 0; v < h; v++) {
+                    float k = baseHue + 0.18f * Mth.sin(u * 0.35f + t * 1.6f) + 0.08f * Mth.sin(v * 0.5f - t * 2.1f);
+                    cell(s, u + 0.05f, v + 0.05f, u + 0.95f, v + 0.95f, hsv(k, 0.85f, 1f), 0.85f);
+                }
+            }
+            case CityPlan.MOSAIC -> {
+                int bucket = (int) (t / 1.6f);
+                for (int u = 0; u < w; u++) for (int v = 0; v < h; v++) {
+                    int c = CityPlan.hash(u / 3, v / 2, bucket + s.x0());
+                    float shimmer = 0.75f + 0.25f * Mth.sin(t * 4 + u * 0.7f + v);
+                    int rgb = c % 4 == 0 ? s.rgb() : hsv((c % 360) / 360f, 0.75f, 1f);
+                    cell(s, u + 0.05f, v + 0.05f, u + 0.95f, v + 0.95f, rgb, 0.8f * shimmer);
+                }
+            }
+            case CityPlan.TEXT -> {
+                for (int u = 0; u < w; u++) {   // moving color bars top and bottom, faint scanlines between
+                    cell(s, u, h - 1.6f, u + 1, h - 0.4f, hsv(baseHue + u * 0.01f + t * 0.1f, 0.8f, 1f), 0.9f);
+                    cell(s, u, 0.4f, u + 1, 1.6f, hsv(baseHue - u * 0.01f + t * 0.1f, 0.8f, 1f), 0.9f);
+                }
+                for (int v = 2; v < h - 2; v += 2) cell(s, 0.2f, v, w - 0.2f, v + 0.1f, s.rgb(), 0.08f);
+            }
+            default -> {   // DEST: pulsing frame + chevrons falling toward the door
+                float pulse = 0.6f + 0.4f * Mth.sin(t * 3);
+                for (int u = 0; u < w; u++) { cell(s, u, 0, u + 1, 0.7f, s.rgb(), pulse); cell(s, u, h - 0.7f, u + 1, h, s.rgb(), pulse); }
+                for (int v = 0; v < h; v++) { cell(s, 0, v, 0.7f, v + 1, s.rgb(), pulse); cell(s, w - 0.7f, v, w, v + 1, s.rgb(), pulse); }
+                float mid = w / 2f;
+                for (int k = 0; k < 3; k++) {
+                    float y = (t * 2.5f + k * 1.3f) % 4f, vy = 3.2f - y * 0.7f, a = 1 - y / 4f;
+                    for (int d = 0; d < 3; d++) {   // a "v" shape
+                        cell(s, mid - 2.5f + d * 0.9f, vy + 1.2f - d * 0.6f, mid - 1.7f + d * 0.9f, vy + 1.8f - d * 0.6f, s.rgb(), a);
+                        cell(s, mid + 1.7f - d * 0.9f, vy + 1.2f - d * 0.6f, mid + 2.5f - d * 0.9f, vy + 1.8f - d * 0.6f, s.rgb(), a);
+                    }
+                }
+            }
+        }
+    }
+
+    /** Big text: DEST centered and steady, TEXT scrolling across the screen. */
+    static void text(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s, float t) {
+        boolean dest = s.kind() == CityPlan.DEST;
+        int tw = Math.max(1, font.width(ClientEvents.vt(s.text())));
+        float scale = dest ? Math.min(s.h() * 0.42f / 8f, s.w() * 0.9f / tw) : s.h() * 0.5f / 8f;
+        float textW = tw * scale;
+        float vTop = dest ? s.h() * 0.88f : s.h() / 2f + 4 * scale;
+        float start = dest ? (s.w() - textW) / 2 : s.w() - ((t * 4f) % (s.w() + textW));
+        float flick = Mth.sin(t * 11 + s.x0()) > 0.985f ? 0.4f : 1f;
+        float u = start;
+        for (int i = 0; i < s.text().length(); i++) {
+            Component c = ClientEvents.vt(String.valueOf(s.text().charAt(i)));
+            float cw = font.width(c) * scale;
+            if (u >= 0 && u + cw <= s.w()) {
+                float[] p = at(s, u, vTop);
+                ps.pushPose();
+                ps.translate(p[0], p[1], p[2]);
+                switch (s.face()) { case 'N' -> ps.mulPose(Axis.YP.rotationDegrees(180)); case 'E' -> ps.mulPose(Axis.YP.rotationDegrees(90)); case 'W' -> ps.mulPose(Axis.YP.rotationDegrees(270)); default -> { } }
+                ps.scale(scale, -scale, scale);
+                int col = mul(s.rgb(), flick * (0.8f + 0.2f * Mth.sin(t * 3 - i * 0.4f)));
+                font.drawInBatch(c, 0, 0, 0xFF000000 | col, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, 0xF000F0);
+                ps.popPose();
+            }
+            u += cw;
+        }
+    }
+
+    // ------------------------------------------------------------------ sky life
+
+    /** Small cube of light, visible from any side. */
+    static void lamp(float x, float y, float z, float r, int rgb, float a) {
+        float[][] f = {
+            {x - r, y - r, z + r, x + r, y - r, z + r, x + r, y + r, z + r, x - r, y + r, z + r},
+            {x - r, y - r, z - r, x + r, y - r, z - r, x + r, y + r, z - r, x - r, y + r, z - r},
+            {x + r, y - r, z - r, x + r, y - r, z + r, x + r, y + r, z + r, x + r, y + r, z - r},
+            {x - r, y - r, z - r, x - r, y - r, z + r, x - r, y + r, z + r, x - r, y + r, z - r},
+            {x - r, y + r, z - r, x + r, y + r, z - r, x + r, y + r, z + r, x - r, y + r, z + r},
+            {x - r, y - r, z - r, x + r, y - r, z - r, x + r, y - r, z + r, x - r, y - r, z + r}};
+        for (float[] q : f) quad(q, rgb, a);
+    }
+
+    /** Two airliners on long straight paths: red/green wingtips, white strobe, red beacon. */
+    static void planes(float t) {
+        float[][] paths = {{-700, 190, CityPlan.OZ - 120, 1, 0.15f}, {500, 175, CityPlan.OZ + 260, -0.6f, -0.8f}};
+        for (int i = 0; i < paths.length; i++) {
+            float[] p = paths[i];
+            float dist = (t * 14 + i * 500) % 1400;
+            float n = Mth.sqrt(p[3] * p[3] + p[4] * p[4]), dx = p[3] / n, dz = p[4] / n;
+            float x = p[0] + dx * dist, z = p[2] + dz * dist, y = p[1] + Mth.sin(t * 0.2f + i) * 2;
+            float lx = -dz * 6, lz = dx * 6;
+            lamp(x + lx, y, z + lz, 0.35f, 0xFF2020, 1);
+            lamp(x - lx, y, z - lz, 0.35f, 0x20FF40, 1);
+            if ((t * 1.1f + i) % 1.2f < 0.08f) { lamp(x + lx, y, z + lz, 0.6f, 0xFFFFFF, 1); lamp(x - lx, y, z - lz, 0.6f, 0xFFFFFF, 1); }
+            if ((t + i * 0.4f) % 1.6f < 0.5f) lamp(x, y + 0.8f, z, 0.35f, 0xFF1010, 1);
+            lamp(x - dx * 8, y + 1, z - dz * 8, 0.25f, 0xFFFFFF, 0.6f);   // tail light
+        }
+    }
+
+    /** Slow sweeping beams from a few rooftops. */
+    static void searchlights(float t) {
+        int i = 0;
+        for (int[] b : CityPlan.SEARCHLIGHTS) {
+            float ang = t * 0.25f + i * 1.7f, tilt = 0.35f + 0.1f * Mth.sin(t * 0.3f + i);
+            float len = 220, dx = Mth.sin(ang) * Mth.sin(tilt), dy = Mth.cos(tilt), dz = Mth.cos(ang) * Mth.sin(tilt);
+            float x0 = b[0] + 0.5f, y0 = b[1], z0 = b[2] + 0.5f, x1 = x0 + dx * len, y1 = y0 + dy * len, z1 = z0 + dz * len;
+            int rgb = i % 3 == 0 ? 0xBFD8FF : i % 3 == 1 ? 0xFFE0B0 : 0xD0C0FF;
+            for (int k = 0; k < 2; k++) {   // two crossed planes make a volume
+                float ox = k == 0 ? 1 : 0, oz = k == 0 ? 0 : 1;
+                vtx(x0 - ox * 0.6f, y0, z0 - oz * 0.6f, rgb, 0.22f); vtx(x0 + ox * 0.6f, y0, z0 + oz * 0.6f, rgb, 0.22f);
+                vtx(x1 + ox * 7, y1, z1 + oz * 7, rgb, 0f); vtx(x1 - ox * 7, y1, z1 - oz * 7, rgb, 0f);
+                vtx(x1 - ox * 7, y1, z1 - oz * 7, rgb, 0f); vtx(x1 + ox * 7, y1, z1 + oz * 7, rgb, 0f);
+                vtx(x0 + ox * 0.6f, y0, z0 + oz * 0.6f, rgb, 0.22f); vtx(x0 - ox * 0.6f, y0, z0 - oz * 0.6f, rgb, 0.22f);
+            }
+            i++;
+        }
     }
 }

@@ -55,11 +55,11 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 14, OZ = StationPlan.OZ, FLOOR = StationPlan.FLOOR, TOP = FLOOR, PW = StationPlan.PW, PH = StationPlan.PH;
-    static final int[][] PORTALS = StationPlan.PORTALS;
+    static final int VERSION = 15, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
+    /** Entrance trigger centers; kept under this name for the HUD and menu. */
+    static final int[][] PORTALS = CityPlan.DOORS;
     static final int MUNDO = 0, PVP = 1, PARCELAS = 2;
     static final Block[] LINE = {Blocks.LIME_CONCRETE, Blocks.RED_CONCRETE, Blocks.YELLOW_CONCRETE};
-    static final int TRACK_Z = StationPlan.TRACK_Z, X0 = StationPlan.X0, X1 = StationPlan.X1;
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built;
 
@@ -74,7 +74,7 @@ public final class Lobby extends SavedData {
         ServerLevel l = p.server.getLevel(WORLD);
         if (l == null) return;
         if (p.level() != l) Fx.travel(p);
-        p.teleportTo(l, StationPlan.SPAWN_X, FLOOR + 1, StationPlan.SPAWN_Z, 180, 0);
+        p.teleportTo(l, CityPlan.SPAWN_X, FLOOR + 1, CityPlan.SPAWN_Z, 180, 0);
     }
 
     static BlockState b(Block blk) { return blk.defaultBlockState(); }
@@ -86,14 +86,14 @@ public final class Lobby extends SavedData {
 
     // ---------------------------------------------------------------- build
 
-    /** Builds StationPlan (the same data the offline preview renders), a slice of blocks per task. */
+    /** Builds CityPlan (the same data the offline preview renders), a slice of blocks per task. */
     static void build(ServerLevel l) {
-        for (int cx = -4; cx <= 3; cx++) for (int cz = (3000 - 40) >> 4; cz <= (3000 + 40) >> 4; cz++) l.setChunkForced(cx, cz, false);  // previous lobby
-        for (int cx = -10; cx <= 12; cx++) for (int cz = (OZ - 14) >> 4; cz <= (OZ + 14) >> 4; cz++) l.setChunkForced(cx, cz, true);
+        for (int cx = -10; cx <= 12; cx++) for (int cz = (4000 - 32) >> 4; cz <= (4000 + 16) >> 4; cz++) l.setChunkForced(cx, cz, false);  // previous station
+        for (int cx = -13; cx <= 12; cx++) for (int cz = (OZ - 16) >> 4; cz <= (OZ + 48) >> 4; cz++) l.setChunkForced(cx, cz, true);   // avenue (cars) + plaza
         var blocks = l.registryAccess().lookupOrThrow(Registries.BLOCK);
         java.util.Map<String, BlockState> cache = new java.util.HashMap<>();
         List<Runnable> batch = new ArrayList<>();
-        StationPlan.build((x, y, z, st) -> {
+        CityPlan.build((x, y, z, st) -> {
             BlockState bs = cache.computeIfAbsent(st, k -> {
                 try { return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(blocks, k, false).blockState(); }
                 catch (Exception ex) { NetworkMod.LOG.error("bad block in plan: " + k); return b(Blocks.AIR); }
@@ -106,14 +106,15 @@ public final class Lobby extends SavedData {
 
     // ---------------------------------------------------------------- train
 
-    static final List<Display.BlockDisplay> TRAIN = new ArrayList<>();
-    static final List<float[]> OFFSETS = new ArrayList<>();      // x, y, z offset and door slide direction (0 = fixed)
-    static final int CAR = 13, CARS = 3, CYCLE = 1000;
-    static final float STOP_X = -(CARS * (CAR + 1) - 1) / 2f, FAR_W = -130, FAR_E = 180;
+    static final List<Display.BlockDisplay> TRAIN = new ArrayList<>();   // every moving display (cars)
+    static final List<float[]> OFFSETS = new ArrayList<>();                // per display: car index, x/y/z offset
+    static final List<int[]> CARS = new ArrayList<>();                      // per car: lane (+1 east, -1 west), start offset
+    static final int SPAN = 400;   // cars loop over x in [-200, 200]
+    static final Block[] PAINT = {Blocks.WHITE_CONCRETE, Blocks.RED_CONCRETE, Blocks.BLUE_CONCRETE, Blocks.BLACK_CONCRETE, Blocks.YELLOW_CONCRETE, Blocks.LIGHT_GRAY_CONCRETE};
 
     static ListTag floats(float... v) { ListTag t = new ListTag(); for (float f : v) t.add(FloatTag.valueOf(f)); return t; }
 
-    static void part(ServerLevel l, BlockState st, float ox, float oy, float oz, float sx, float sy, float sz, float slide) {
+    static void part(ServerLevel l, int car, BlockState st, float ox, float oy, float oz, float sx, float sy, float sz) {
         Display.BlockDisplay d = EntityType.BLOCK_DISPLAY.create(l);
         if (d == null) return;
         CompoundTag t = new CompoundTag();
@@ -123,52 +124,42 @@ public final class Lobby extends SavedData {
         t.put("transformation", tr);
         t.putInt("teleport_duration", 2);
         CompoundTag br = new CompoundTag(); br.putInt("sky", 15); br.putInt("block", 15); t.put("brightness", br);
-        t.putFloat("view_range", 3f);
+        t.putFloat("view_range", 4f);
         d.load(t);
         d.addTag("network_train");
-        d.setPos(FAR_W + ox, FLOOR - 1 + oy, TRACK_Z - 1.5 + oz);
+        d.setPos(0, FLOOR + 1 + oy, OZ);
         TRAIN.add(d);
-        OFFSETS.add(new float[]{ox, oy, oz, slide});
+        OFFSETS.add(new float[]{car, ox, oy, oz});
         l.addFreshEntity(d);
     }
 
-    /** Three cars, one stripe color each, sliding doors on the platform side. */
+    /** Ten cars on the main avenue, five each way, lights at the right ends. */
     static void spawnTrain(ServerLevel l) {
-        for (int c = 0; c < CARS; c++) {
-            float x = c * (CAR + 1);
-            part(l, b(Blocks.BLACK_CONCRETE), x + 0.3f, 0, 0.3f, CAR - 0.6f, 0.45f, 2.4f, 0);
-            part(l, b(Blocks.WHITE_CONCRETE), x, 0.45f, 0, CAR, 1.0f, 3, 0);
-            part(l, b(LINE[c]), x - 0.01f, 1.45f, -0.01f, CAR + 0.02f, 0.3f, 3.02f, 0);
-            part(l, b(Blocks.GRAY_STAINED_GLASS), x, 1.75f, 0, CAR, 1.05f, 3, 0);
-            part(l, b(Blocks.WHITE_CONCRETE), x, 2.8f, 0, CAR, 0.5f, 3, 0);
-            part(l, b(Blocks.LIGHT_GRAY_CONCRETE), x + 0.1f, 3.3f, 0.1f, CAR - 0.2f, 0.25f, 2.8f, 0);
-            for (float dpos : new float[]{CAR * 0.3f, CAR * 0.7f}) {
-                part(l, b(Blocks.LIGHT_GRAY_CONCRETE), x + dpos - 0.7f, 0.5f, -0.04f, 0.7f, 2.4f, 0.05f, -1);
-                part(l, b(Blocks.LIGHT_GRAY_CONCRETE), x + dpos, 0.5f, -0.04f, 0.7f, 2.4f, 0.05f, 1);
-            }
+        for (int i = 0; i < 10; i++) {
+            int lane = i % 2 == 0 ? 1 : -1;
+            CARS.add(new int[]{lane, i * 41});
+            float front = lane > 0 ? 4.05f : -0.15f, back = lane > 0 ? -0.15f : 4.05f;
+            part(l, i, b(PAINT[i % PAINT.length]), 0, 0.2f, 0, 4.0f, 1.0f, 2.0f);
+            part(l, i, b(Blocks.BLACK_STAINED_GLASS), lane > 0 ? 0.9f : 0.7f, 1.2f, 0.1f, 2.4f, 0.75f, 1.8f);
+            part(l, i, b(Blocks.OCHRE_FROGLIGHT), front, 0.45f, 0.2f, 0.1f, 0.35f, 0.4f);
+            part(l, i, b(Blocks.OCHRE_FROGLIGHT), front, 0.45f, 1.4f, 0.1f, 0.35f, 0.4f);
+            part(l, i, b(Blocks.REDSTONE_BLOCK), back, 0.5f, 0.2f, 0.1f, 0.3f, 0.4f);
+            part(l, i, b(Blocks.REDSTONE_BLOCK), back, 0.5f, 1.4f, 0.1f, 0.3f, 0.4f);
         }
-        float front = CARS * (CAR + 1) - 1;
-        part(l, b(Blocks.BLACK_CONCRETE), front, 1.75f, 0.2f, 0.06f, 1.05f, 2.6f, 0);
-        part(l, b(Blocks.OCHRE_FROGLIGHT), front, 0.7f, 0.3f, 0.12f, 0.4f, 0.5f, 0);
-        part(l, b(Blocks.OCHRE_FROGLIGHT), front, 0.7f, 2.2f, 0.12f, 0.4f, 0.5f, 0);
-        part(l, b(Blocks.REDSTONE_BLOCK), -0.06f, 0.7f, 0.3f, 0.08f, 0.35f, 0.4f, 0);
-        part(l, b(Blocks.REDSTONE_BLOCK), -0.06f, 0.7f, 2.3f, 0.08f, 0.35f, 0.4f, 0);
     }
 
-    /** Arrive (ease out), stop with doors open, depart (ease in), then wait out of sight. */
+    /** Constant speed, looping; each lane on its side of the yellow line. */
     static void moveTrain(ServerLevel l, long tick) {
-        int t = (int) (tick % CYCLE);
-        float x, door = 0;
-        if (t < 160) x = STOP_X + (FAR_W - STOP_X) * (float) Math.pow(1 - t / 160f, 2);
-        else if (t < 340) { x = STOP_X; door = Math.min(1, Math.min((t - 175) / 12f, (325 - t) / 12f)); door = Math.max(0, door); }
-        else if (t < 520) x = STOP_X + (FAR_E - STOP_X) * (float) Math.pow((t - 340) / 180f, 2);
-        else x = FAR_W;
-        if (t == 0) l.playSound(null, 0, FLOOR + 3, OZ + 6, net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), net.minecraft.sounds.SoundSource.AMBIENT, 2f, 1.2f);
-        if (t == 175 || t == 313) l.playSound(null, 0, FLOOR + 2, OZ + 8, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, net.minecraft.sounds.SoundSource.AMBIENT, 1f, 1.4f);
-        if (t >= 520 && t != 520) return;   // parked: nothing to send
         for (int i = 0; i < TRAIN.size(); i++) {
             float[] o = OFFSETS.get(i);
-            TRAIN.get(i).setPos(x + o[0] + o[3] * door * 0.7f, FLOOR - 1 + o[1], TRACK_Z - 1.5 + o[2]);
+            int[] car = CARS.get((int) o[0]);
+            float x = Math.floorMod(tick / 2 + car[1] * 2L, SPAN * 2) / 2f;          // 0.25 block/tick
+            x = car[0] > 0 ? x - SPAN / 2f : SPAN / 2f - x;
+            float z = OZ + (car[0] > 0 ? 3 : -5);
+            Display.BlockDisplay d = TRAIN.get(i);
+            float nx = x + o[1];
+            if (Math.abs(nx - d.getX()) > 10) d.setPos(nx, FLOOR + 1 + o[2], z + o[3]);  // wrap: jump without interpolation
+            else d.setPos(nx, FLOOR + 1 + o[2], z + o[3]);
         }
     }
 
@@ -183,7 +174,7 @@ public final class Lobby extends SavedData {
     /** Standing inside a gate opening? */
     static int portalAt(ServerPlayer p) {
         for (int i = 0; i < 3; i++)
-            if (Math.abs(p.getX() - PORTALS[i][0] - 0.5) <= PW + 0.5 && Math.abs(p.getZ() - PORTALS[i][1] - 0.5) <= 1.2 && p.getY() > FLOOR && p.getY() < FLOOR + PH) return i;
+            if (Math.abs(p.getX() - PORTALS[i][0] - 0.5) <= 2.5 && Math.abs(p.getZ() - PORTALS[i][1] - 0.5) <= 1.5 && p.getY() > FLOOR && p.getY() < FLOOR + 6) return i;
         return -1;
     }
 
@@ -193,7 +184,7 @@ public final class Lobby extends SavedData {
         switch (route) {
             case MUNDO -> Plots.handle(p, NetworkMod.GO_WORLD, "");
             case PARCELAS -> Plots.handle(p, NetworkMod.GO_PLOT, "");
-            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo."); p.teleportTo(p.getX(), FLOOR + 1, PORTALS[PVP][1] + 3.5); }
+            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo."); p.teleportTo(p.getX(), FLOOR + 1, PORTALS[PVP][1] + 6.5); }
         }
     }
 
@@ -229,8 +220,13 @@ public final class Lobby extends SavedData {
                 for (ServerPlayer p : java.util.List.copyOf(l.players())) { int r = portalAt(p); if (r >= 0) enter(p, r); else if (p.getY() < FLOOR - 20) send(p); }
             if (PENDING.isEmpty() && !l.players().isEmpty()) {
                 TRAIN.removeIf(Entity::isRemoved);
-                if (TRAIN.isEmpty()) { OFFSETS.clear(); spawnTrain(l); }
+                if (TRAIN.isEmpty()) { OFFSETS.clear(); CARS.clear(); spawnTrain(l); }
                 moveTrain(l, s.getTickCount());
+                if (s.getTickCount() % 20 == 0) {   // rooftop aviation lights blink together
+                    boolean on = s.getTickCount() % 40 == 0;
+                    BlockState lamp = b(Blocks.REDSTONE_LAMP).setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, on);
+                    for (int[] bp : CityPlan.BEACONS) { BlockPos pos = new BlockPos(bp[0], bp[1], bp[2]); if (l.isLoaded(pos)) l.setBlock(pos, lamp, 2); }
+                }
             }
         }
         if (s.getTickCount() % 600 == 0) ranking(s);

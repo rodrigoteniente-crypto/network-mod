@@ -1,0 +1,269 @@
+package com.rodsquare.network;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+/**
+ * The lobby as a night city, as pure data (no Minecraft classes): the server builds it, the client reads
+ * the screen list to animate the LED billboards, and tools/preview renders it offline.
+ *
+ * Layout: a grid of streets every 64 blocks. You come up out of a subway exit in a pedestrian plaza south
+ * of the main crossing. Across the crossing: MUNDO (green, left), PARCELAS (yellow, right) and, straight up
+ * the promenade, the PVP arena (red). Colored lines on the ground lead to each entrance.
+ */
+public final class CityPlan {
+    public interface Sink { void set(int x, int y, int z, String state); }
+
+    public static final int OZ = 6000, G = 64, CELL = 64, R = 3;   // R streets each side of the center
+    public static final double SPAWN_X = 0.5, SPAWN_Z = OZ + 34.5;
+    public static final String[] LINE = {"lime_concrete", "red_concrete", "yellow_concrete"};
+    public static final int[] RGB = {0x53FC18, 0xFF1F3D, 0xFFD23F};
+    /** Entrance trigger centers (x, z) and the facade z; index = route (0 MUNDO, 1 PVP, 2 PARCELAS). */
+    public static final int[][] DOORS = {{-20, OZ - 14}, {0, OZ - 76}, {20, OZ - 14}};
+
+    /** An LED billboard on a facade: x0..x0+w along the face, y0..y0+h, at plane z (or x); face = direction it looks at. */
+    public record Screen(int x0, int y0, int z0, int w, int h, char face, int kind, int rgb, String text) {}
+    public static final int WAVE = 0, MOSAIC = 1, TEXT = 2, DEST = 3;
+    /** Tower tops that blink red. */
+    public static final List<int[]> BEACONS = new ArrayList<>();
+    public static final List<Screen> SCREENS = new ArrayList<>();
+    /** Rooftop searchlight bases. */
+    public static final List<int[]> SEARCHLIGHTS = new ArrayList<>();
+
+    final Sink s;
+    final Random rnd = new Random(6000);
+    CityPlan(Sink s) { this.s = s; }
+
+    static int hw(int center) { return center == 0 ? 8 : 6; }   // half width of a street by its center offset
+
+    /** Screens, beacons and searchlights are computed without building, so the client knows them too. */
+    static void layout() {
+        new CityPlan((x, y, z, st) -> { }).build(false);
+    }
+
+    public static void build(Sink sink) { new CityPlan(sink).build(true); }
+
+    boolean real;
+    void build(boolean real) {
+        this.real = real;
+        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); }
+        ground();
+        for (int bi = -R; bi < R; bi++) for (int bj = -R; bj < R; bj++) block(bi, bj);
+        plaza();
+        lines();
+        lamps();
+    }
+
+    void set(int x, int y, int z, String st) { if (real) s.set(x, y, z, st.contains(":") ? st : "minecraft:" + st); }
+    void fill(int x0, int y0, int z0, int x1, int y1, int z1, String st) {
+        if (!real) return;
+        for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) set(x, y, z, st);
+    }
+    void screen(int x0, int y0, int z0, int w, int h, char face, int kind, int rgb, String text) {
+        if (!real) SCREENS.add(new Screen(x0, y0, z0, w, h, face, kind, rgb, text));
+        // dark backing panel so the light reads as a screen
+        if (face == 'S' || face == 'N') fill(x0, y0, z0, x0 + w - 1, y0 + h - 1, z0, "black_concrete");
+        else fill(z0, y0, x0, z0, y0 + h - 1, x0 + w - 1, "black_concrete");   // for E/W: z0 is the x plane, x0 the z start
+    }
+
+    // ------------------------------------------------------------------ streets
+
+    /** Distance across the nearest street along one axis (0 = center line) and that street's center. */
+    static int[] street(int v) { int c = Math.floorDiv(v + CELL / 2, CELL) * CELL; return new int[]{Math.abs(v - c), c}; }
+
+    void ground() {
+        int lim = R * CELL;
+        for (int x = -lim; x <= lim; x++) for (int dz = -lim; dz <= lim; dz++) {
+            int z = OZ + dz;
+            int[] sx = street(x), sz = street(dz);
+            boolean promenade = sx[1] == 0 && dz < -8 && dz > -70 || sx[1] == 0 && dz > 8 && dz < 58;   // pedestrian stretches of the boulevard
+            boolean arena = dz <= -71 && dz >= -124 && Math.abs(x) <= 40;
+            boolean roadX = sx[0] <= hw(sx[1]) && !promenade && !arena;       // street running along z
+            boolean roadZ = sz[0] <= hw(sz[1]);                                // street running along x
+            boolean walk = !roadX && !roadZ && (sx[0] <= hw(sx[1]) + 3 && !arena || sz[0] <= hw(sz[1]) + 3);
+            String b;
+            if (roadX || roadZ) {
+                b = "gray_concrete";
+                boolean cross = roadX && roadZ;
+                // zebra crossings at the edges of every intersection; the main one is a scramble with diagonals
+                if (!cross && roadX && sz[0] <= hw(sz[1]) + 3 && sz[0] > hw(sz[1]) && Math.floorMod(x, 2) == 0) b = "white_concrete";
+                if (!cross && roadZ && sx[0] <= hw(sx[1]) + 3 && sx[0] > hw(sx[1]) && Math.floorMod(dz, 2) == 0) b = "white_concrete";
+                if (cross && sx[1] == 0 && sz[1] == 0 && (Math.abs(Math.abs(x) - Math.abs(dz)) <= 1) && Math.floorMod(x + dz, 3) == 0) b = "white_concrete";
+                if (!cross && roadZ && sz[0] == 0 && (sz[1] != 0 || true)) b = sz[1] == 0 ? "yellow_concrete" : Math.floorMod(x, 6) < 3 ? "white_concrete" : b;
+                if (!cross && roadX && sx[0] == 0) b = Math.floorMod(dz, 6) < 3 ? "white_concrete" : b;
+                if (!cross && roadZ && sz[1] == 0 && sz[0] == 4 && Math.floorMod(x, 8) == 0) b = "white_concrete";   // lane marks
+            } else if (walk || promenade) {
+                b = Math.floorMod(x + dz, 4) == 0 ? "polished_andesite" : "smooth_stone";
+                if (promenade) b = Math.floorMod(x, 4) == 0 || Math.floorMod(dz, 4) == 0 ? "polished_andesite" : "light_gray_concrete";
+            } else b = "polished_andesite";
+            set(x, G, z, b);
+            set(x, G - 1, z, "black_concrete");
+            if (walk && (sx[0] == hw(sx[1]) + 1 || sz[0] == hw(sz[1]) + 1)) set(x, G, z, "light_gray_concrete");   // curb line
+        }
+    }
+
+    // ------------------------------------------------------------------ blocks
+
+    /** Interior of the block between streets bi..bi+1 (x) and bj..bj+1 (z). */
+    void block(int bi, int bj) {
+        int cx0 = bi * CELL, cx1 = (bi + 1) * CELL, cz0 = bj * CELL, cz1 = (bj + 1) * CELL;
+        int x0 = cx0 + hw(cx0) + 4, x1 = cx1 - hw(cx1) - 4, z0 = OZ + cz0 + hw(cz0) + 4, z1 = OZ + cz1 - hw(cz1) - 4;
+        if (bj == -1 && bi == -1) { landmark(x0, z0, x1, z1, 0); return; }
+        if (bj == -1 && bi == 0) { landmark(x0, z0, x1, z1, 2); return; }
+        if (bj == -2 && (bi == -1 || bi == 0)) { if (bi == 0) arena(); return; }
+        if (bj == 0 && (bi == -1 || bi == 0)) { shibuya(x0, z0, x1, z1, bi == -1); return; }
+        boolean outer = Math.abs(bi + 0.5) > 2 || Math.abs(bj + 0.5) > 2;
+        int n = outer ? 2 : 2;
+        int wx = (x1 - x0 + 1) / n, wz = (z1 - z0 + 1) / n;
+        for (int a = 0; a < n; a++) for (int c = 0; c < n; c++) {
+            int fx = 12 + rnd.nextInt(Math.max(1, wx - 13)), fz = 12 + rnd.nextInt(Math.max(1, wz - 13));
+            int tx = x0 + a * wx + (wx - fx) / 2, tz = z0 + c * wz + (wz - fz) / 2;
+            int h = outer ? 40 + rnd.nextInt(70) : 25 + rnd.nextInt(55);
+            tower(tx, tz, tx + fx - 1, tz + fz - 1, h, rnd.nextInt(3), rnd.nextInt(4) == 0);
+        }
+    }
+
+    static final String[][] SKINS = {
+        {"black_concrete", "black_stained_glass", "sea_lantern"},              // glass curtain with light bands
+        {"light_gray_terracotta", "black_stained_glass", "ochre_froglight"},   // punched windows, warm
+        {"bricks", "black_stained_glass", "ochre_froglight"},                  // brick, warm
+    };
+
+    /** A tower shell: lit window grid or glass with light bands, rooftop with AC boxes and a blinking light. */
+    void tower(int x0, int z0, int x1, int z1, int h, int skin, boolean ad) {
+        String[] k = SKINS[skin];
+        int top = G + h;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
+            if (!edge) { set(x, top, z, "smooth_stone"); continue; }
+            boolean corner = (x == x0 || x == x1) && (z == z0 || z == z1);
+            int along = (x == x0 || x == x1) ? z : x;
+            for (int y = G + 1; y <= top; y++) {
+                String b = k[0];
+                int fy = y - G;
+                if (!corner && y < top - 1 && fy > 4) {
+                    if (skin == 0) b = fy % 5 == 0 ? (hash(x, y, z) % 3 == 0 ? "black_concrete" : k[2]) : k[1];
+                    else if (Math.floorMod(along, 3) != 0 && fy % 4 != 0) b = hash(x, y / 4, z) % 5 < 2 ? k[2] : k[1];
+                }
+                if (fy <= 4 && !corner) b = fy == 4 ? "black_concrete" : Math.floorMod(along, 4) == 0 ? k[0] : (hash(x, 1, z) % 2 == 0 ? "ochre_froglight" : "glass");
+                set(x, y, z, b);
+            }
+            set(x, top + 1, z, "smooth_stone_slab");
+        }
+        // AC boxes and a beacon
+        set(x0 + 2, top + 1, z0 + 2, "iron_block"); set(x0 + 3, top + 1, z0 + 2, "iron_block");
+        int bx = (x0 + x1) / 2, bz = (z0 + z1) / 2;
+        set(bx, top + 1, bz, "redstone_lamp[lit=true]");
+        if (!real) BEACONS.add(new int[]{bx, top + 1, bz});
+        if (h > 80 && !real && hash(x0, h, z0) % 3 == 0) SEARCHLIGHTS.add(new int[]{bx, top + 2, bz});
+        if (ad && h > 30) {   // a facade ad facing the nearest street
+            int w = Math.min(x1 - x0 - 3, 14), hh = Math.min(10, h / 3);
+            screen(x0 + 2, top - hh - 3, z1 + 1, w, hh, 'S', hash(x0, z0, h) % 2 == 0 ? MOSAIC : WAVE, hash(x1, z1, h) % 0xFFFFFF, "");
+        }
+    }
+
+    static int hash(int a, int b, int c) { int h = a * 73856093 ^ b * 19349663 ^ c * 83492791; return Math.abs(h ^ (h >>> 13)); }
+
+    /** MUNDO (0) or PARCELAS (2): a tall tower with an entrance on the crossing and a big destination screen. */
+    void landmark(int x0, int z0, int x1, int z1, int route) {
+        String c = LINE[route];
+        int h = route == 0 ? 120 : 105;
+        tower(x0, z0, x1, z1, h, 0, false);
+        int dx = DOORS[route][0], fz = z1;   // south facade faces the avenue
+        // colored base band and entrance recess
+        for (int x = x0; x <= x1; x++) set(x, G + 5, fz, c);
+        for (int x = dx - 3; x <= dx + 3; x++) for (int y = G + 1; y <= G + 7; y++) for (int d = 0; d <= 4; d++) {
+            boolean frame = Math.abs(x - dx) == 3 || y == G + 7;
+            set(x, y, fz - d, frame ? c : d == 4 ? "sea_lantern" : "air");
+        }
+        for (int x = dx - 2; x <= dx + 2; x++) for (int d = 0; d <= 4; d++) set(x, G, fz - d, c);
+        // destination screen over the entrance + a side screen toward the crossing
+        screen(dx - 11, G + 10, fz + 1, 23, 13, 'S', DEST, RGB[route], route == 0 ? "MUNDO" : "PARCELAS");
+        int sideX = route == 0 ? x1 + 1 : x0 - 1;
+        if (route == 0) screen(z0 + 4, G + 30, sideX, 20, 30, 'E', TEXT, 0xF4F4F2, "RODSQUARE.NETWORK");
+        else screen(z0 + 4, G + 30, sideX, 20, 30, 'W', TEXT, 0x53FC18, "KICK.COM/RODSQUARE");
+        if (!real) SEARCHLIGHTS.add(new int[]{(x0 + x1) / 2, G + h + 2, (z0 + z1) / 2});
+    }
+
+    /** PVP arena at the end of the promenade: wide, low, red. */
+    void arena() {
+        int x0 = -40, x1 = 40, z0 = OZ - 124, z1 = OZ - 75, top = G + 22;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
+            if (!edge) { set(x, top, z, "black_concrete"); continue; }
+            for (int y = G + 1; y <= top; y++) set(x, y, z, y % 6 == 0 ? "red_concrete" : y == top ? "red_concrete" : "black_concrete");
+        }
+        int dx = DOORS[1][0];
+        for (int x = dx - 4; x <= dx + 4; x++) for (int y = G + 1; y <= G + 8; y++) for (int d = 0; d <= 4; d++) {
+            boolean frame = Math.abs(x - dx) == 4 || y == G + 8;
+            set(x, y, z1 - d, frame ? "red_concrete" : d == 4 ? "redstone_lamp[lit=true]" : "air");
+        }
+        for (int x = dx - 3; x <= dx + 3; x++) for (int d = 0; d <= 4; d++) set(x, G, z1 - d, "red_concrete");
+        screen(-20, G + 10, z1 + 1, 41, 11, 'S', DEST, RGB[1], "PVP · PRÓXIMAMENTE");
+        if (!real) { SEARCHLIGHTS.add(new int[]{-36, top + 1, z1 - 4}); SEARCHLIGHTS.add(new int[]{36, top + 1, z1 - 4}); }
+    }
+
+    /** The two blocks around the plaza: towers wrapped in screens, like a big crossing at night. */
+    void shibuya(int x0, int z0, int x1, int z1, boolean west) {
+        tower(x0, z0, x1, z1, west ? 60 : 75, 0, false);
+        int face = west ? x1 + 1 : x0 - 1;   // toward the plaza
+        char f = west ? 'E' : 'W';
+        screen(z0 + 2, G + 8, face, 18, 12, f, MOSAIC, 0xFF3DB0, "");
+        screen(z0 + 22, G + 8, face, 14, 22, f, TEXT, 0xF4F4F2, west ? "RODSQUARE.ONLINE" : "RODSQUARE.NETWORK");
+        screen(x0 + 3, G + 10, z0 - 1, x1 - x0 - 5, 16, 'N', west ? WAVE : MOSAIC, west ? 0x00E5FF : 0xFFD23F, "");
+        screen(x0 + 6, G + 34, z0 - 1, x1 - x0 - 11, 12, 'N', TEXT, 0x53FC18, west ? "KICK.COM/RODSQUARE" : "RODSQUARE.NETWORK");
+    }
+
+    // ------------------------------------------------------------------ plaza, lines, lamps
+
+    /** Pedestrian plaza: subway exit, planters with trees, benches. */
+    void plaza() {
+        int ez = OZ + 40;
+        for (int x = -3; x <= 3; x++) for (int z = ez; z <= ez + 6; z++) {   // subway exit: glass canopy over stairs going down
+            boolean wall = Math.abs(x) == 3 || z == ez + 6;
+            for (int y = G + 1; y <= G + 3; y++) set(x, y, z, wall ? "glass" : "air");
+            set(x, G + 4, z, Math.abs(x) == 3 || z == ez || z == ez + 6 ? "black_concrete" : "glass");
+        }
+        for (int x = -2; x <= 2; x++) for (int z = ez + 1; z <= ez + 5; z++) set(x, G, z, "polished_deepslate_stairs[facing=north]");
+        set(-3, G + 5, ez, "sea_lantern"); set(3, G + 5, ez, "sea_lantern");
+        for (int x = -2; x <= 2; x++) set(x, G + 5, ez, "yellow_concrete");
+        for (int z = OZ + 14; z <= OZ + 54; z += 10) for (int side = -1; side <= 1; side += 2) {
+            int x = side * 6;
+            set(x, G + 1, z, "polished_andesite"); set(x, G + 2, z, "moss_block");
+            set(x, G + 1, z + 3, "smooth_quartz_stairs[facing=" + (side < 0 ? "east" : "west") + "]");
+        }
+    }
+
+    /** Colored lines from the plaza to each entrance. */
+    void lines() {
+        for (int i = 0; i < 3; i++) {
+            int sx = i - 1, gx = DOORS[i][0], gz = DOORS[i][1];
+            for (int z = OZ + 33; z >= OZ - 10; z--) set(sx, G, z, LINE[i]);
+            if (i == 1) { for (int z = OZ - 10; z >= gz + 2; z--) set(0, G, z, LINE[i]); continue; }
+            for (int x = Math.min(sx, gx); x <= Math.max(sx, gx); x++) set(x, G, OZ - 10, LINE[i]);
+        }
+    }
+
+    /** Street lamps along every sidewalk. */
+    void lamps() {
+        int lim = R * CELL;
+        for (int x = -lim; x <= lim; x += 12) for (int dz = -lim; dz <= lim; dz++) {
+            int[] sz = street(dz);
+            if (sz[0] != hw(sz[1]) + 2 || street(x)[0] <= hw(street(x)[1]) + 3) continue;
+            int z = OZ + dz;
+            for (int y = G + 1; y <= G + 4; y++) set(x, y, z, "polished_blackstone_wall");
+            set(x, G + 5, z, "sea_lantern");
+        }
+    }
+
+    /** Dumps the plan as "x y z state" lines for the preview renderer, then the screens as "# screen" lines. */
+    public static void main(String[] a) {
+        StringBuilder b = new StringBuilder();
+        build((x, y, z, st) -> b.append(x).append(' ').append(y).append(' ').append(z).append(' ').append(st).append('\n'));
+        for (Screen sc : SCREENS) b.append("# screen ").append(sc.x0()).append(' ').append(sc.y0()).append(' ').append(sc.z0()).append(' ')
+            .append(sc.w()).append(' ').append(sc.h()).append(' ').append(sc.face()).append(' ').append(sc.kind()).append(' ').append(sc.rgb()).append('\n');
+        System.out.print(b);
+    }
+    static { layout(); }   // last, after every other static field is set
+}

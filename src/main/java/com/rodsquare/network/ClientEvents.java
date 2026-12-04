@@ -40,7 +40,7 @@ public final class ClientEvents {
 
     static String route(Minecraft mc) {
         var d = mc.level.dimension();
-        return d == Lobby.WORLD ? "LOBBY // ESTACIÓN" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
+        return d == Lobby.WORLD ? "LOBBY // CIUDAD" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
     }
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
@@ -105,7 +105,7 @@ public final class ClientEvents {
             box(g, cx - 7, cy - 5, tw + 14, 17, alpha(YELLOW, pulse));
             g.drawString(mc.font, c, cx, cy, YELLOW, false);
         }
-        if (WorldMap.usable(mc)) { minimap(g, mc, in); compass(g, mc, in); }
+        if (WorldMap.usable(mc)) { minimap(g, mc, in); compass(g, mc, in); } else if (mc.level.dimension() == Lobby.WORLD) compass(g, mc, in);
         hint(g, mc, now);
         placeCard(g, mc, now);
         toasts(g, mc, now);
@@ -156,13 +156,16 @@ public final class ClientEvents {
             Component lbl = vt(names[i]);
             g.drawString(mc.font, lbl, px - mc.font.width(lbl) / 2, y + 3, alpha(i == 4 ? RED : i % 2 == 0 ? TEXT : MUTED, in), false);
         }
+        java.util.List<WorldMap.Mark> marks = WorldMap.usable(mc) ? WorldMap.marksHere() : new java.util.ArrayList<>();
+        if (!WorldMap.usable(mc)) for (int i = 0; i < 3; i++)   // in the lobby the compass points at the three destinations
+            marks.add(new WorldMap.Mark("", Lobby.PORTALS[i][0], Lobby.PORTALS[i][1], 0xFF000000 | CityPlan.RGB[i], PLACES[i][0]));
         WorldMap.Mark best = null; float bestRel = 12;
-        for (WorldMap.Mark m : WorldMap.marksHere()) {
+        for (WorldMap.Mark m : marks) {
             double dx0 = m.x() + 0.5 - mc.player.getX(), dz0 = m.z() + 0.5 - mc.player.getZ();
             float r0 = Math.abs(net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(dz0, dx0)) - 90 - yaw));
             if (r0 < bestRel) { bestRel = r0; best = m; }
         }
-        for (WorldMap.Mark m : WorldMap.marksHere()) {
+        for (WorldMap.Mark m : marks) {
             double dx = m.x() + 0.5 - mc.player.getX(), dz = m.z() + 0.5 - mc.player.getZ();
             float target = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90;
             float rel = net.minecraft.util.Mth.wrapDegrees(target - yaw);
@@ -190,7 +193,7 @@ public final class ClientEvents {
         int near = -1;
         for (int i = 0; i < 3; i++) {
             double dx = mc.player.getX() - Lobby.PORTALS[i][0], dz = mc.player.getZ() - Lobby.PORTALS[i][1];
-            if (dx * dx + dz * dz < 5 * 5 && mc.player.getY() > Lobby.FLOOR - 2) near = i;
+            if (dx * dx + dz * dz < 12 * 12 && mc.player.getY() > Lobby.FLOOR - 2) near = i;
         }
         if (near != place) { place = near; placeAt = now; }
         if (place < 0) return;
@@ -199,7 +202,7 @@ public final class ClientEvents {
         int accent = PLACE_COLORS[place];
         centered(g, mc, vt(PLACES[place][0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(PLACES[place][1]), y + 24, 1f, alpha(BONE, a));
-        centered(g, mc, vt("ATRAVESÁ EL PORTAL"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
+        centered(g, mc, vt("ENTRÁ POR LA PUERTA"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
     }
 
     static long introAt;

@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 OZ, FLOOR = 4000, 64
+FOG, SKY = 70.0, (0, 0, 0)
 COL = {  # approximate average texture colors
     "polished_deepslate": (72, 72, 74), "deepslate_tiles": (54, 54, 56), "white_concrete": (207, 213, 214),
     "gravel": (131, 127, 126), "smooth_quartz": (235, 229, 222), "smooth_quartz_slab": (235, 229, 222),
@@ -18,13 +19,14 @@ COL = {  # approximate average texture colors
     "flowering_azalea": (110, 140, 60), "azalea_leaves": (95, 125, 45), "purple_concrete": (100, 32, 156),
     "orange_stained_glass": (230, 130, 40), "ochre_froglight": (250, 230, 170), "light_blue_stained_glass": (100, 160, 220),
     "cyan_concrete": (21, 119, 136), "light_gray_concrete": (125, 125, 115), "gray_stained_glass": (70, 70, 70),
-    "redstone_block": (175, 24, 5), "gray_concrete": (54, 57, 61), "black_stained_glass": (25, 25, 30),
+    "redstone_block": (175, 24, 5), "bricks": (150, 97, 83), "light_gray_terracotta": (135, 107, 98),
+    "smooth_stone_slab": (159, 159, 159), "glass": (150, 170, 180), "moss_block": (89, 109, 45), "polished_deepslate_stairs": (72, 72, 74), "gray_concrete": (54, 57, 61), "black_stained_glass": (25, 25, 30),
     "smooth_quartz_stairs": (235, 229, 222), "diorite_wall": (190, 190, 192),
 }
 EMIT = {"sea_lantern": 15, "ochre_froglight": 15, "redstone_lamp": 15, "lantern": 15, "light": 15}
 CLEAR = {"air", "light"}            # not drawn, light passes
 SEE = {"glass_pane", "rail", "potted_fern", "lantern", "polished_blackstone_wall", "flowering_azalea", "cauldron", "orange_stained_glass",
-       "light_blue_stained_glass", "gray_stained_glass", "azalea_leaves", "spruce_stairs", "smooth_quartz_stairs", "diorite_wall", "smooth_quartz_slab", "dark_oak_slab"}  # drawn, light passes
+       "light_blue_stained_glass", "gray_stained_glass", "azalea_leaves", "spruce_stairs", "glass", "black_stained_glass", "smooth_quartz_stairs", "diorite_wall", "smooth_quartz_slab", "dark_oak_slab"}  # drawn, light passes
 
 
 def load(path, x0=-40, x1=40, y0=58, y1=78, z0=OZ - 16, z1=OZ + 16):
@@ -110,12 +112,14 @@ def cast(vol, names, L, org, eye, dirs, maxsteps=160, skip_above=None):
             lp = np.clip(prev - o, 0, shp - 1)
             lv = L[lp[:, 0], lp[:, 1], lp[:, 2]].astype(float)
             bright = np.where(emitv[ids] == 1, 1.15, 0.08 + 0.92 * (lv / 15) ** 1.4) * shade[face]
-            fog = np.exp(-t / 70)
+            fog = np.exp(-t / FOG)
             c = lut[ids] * bright[:, None] * fog[:, None]
             k = np.where(see[ids], 0.55, 1.0)
             out[hit] += (c * (trans * k)[:, None])[hit]
             trans[hit] *= (1 - k[hit])
             alive &= ~(hit & (trans < 0.05))
+    sky = np.array(SKY, float) * (0.6 + 0.4 * np.clip(dirs[:, 1] * 3, 0, 1))[:, None] if np.any(SKY) else 0
+    out += trans[:, None] * sky
     return np.clip(out, 0, 255)
 
 
