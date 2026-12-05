@@ -61,7 +61,22 @@ public final class Plots extends SavedData {
     int level(UUID u) { return level.getOrDefault(u, 0); }
     /** Exponential: 10, 20, 40, 80 ... secured diamonds. */
     static int levelCost(int lvl) { return 10 << lvl; }
-    int maxLots(UUID u) { return 1 + 2 * level(u); }
+    /** Levels 1-4 grow the house's square (8 → 16 blocks); from level 5 each level adds a neighbouring lot. */
+    int maxLots(UUID u) { return 1 + Math.max(0, level(u) - 4); }
+
+    /** Side of the buildable square on lot k: the home lot starts at 8×8 and grows 2 per level; extra lots are whole. */
+    int area(UUID owner, long k) {
+        Long home = homes.get(owner);
+        return home != null && home == k ? Math.min(LOT, 8 + 2 * level(owner)) : LOT;
+    }
+
+    static int areaFor(int level) { return Math.min(LOT, 8 + 2 * level); }
+
+    boolean inArea(UUID owner, long k, BlockPos pos) {
+        int a = area(owner, k), m = (LOT - a) / 2;
+        int lx = pos.getX() - lotX(ki(k)), lz = pos.getZ() - lotZ(kj(k));
+        return lx >= m && lx < m + a && lz >= m && lz < m + a;
+    }
 
     static long key(int i, int j) { return ((long) i << 32) | (j & 0xFFFFFFFFL); }
     static int ki(long k) { return (int) (k >> 32); }
@@ -247,7 +262,7 @@ public final class Plots extends SavedData {
     static void floor(ServerLevel l, long k, boolean owned) {
         if (l == null) return;
         int x = lotX(ki(k)), z = lotZ(kj(k));
-        for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) set(l, x + a, GROUND, z + c, (owned ? Blocks.GRASS_BLOCK : Blocks.COARSE_DIRT).defaultBlockState());
+        for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) set(l, x + a, GROUND, z + c, Blocks.GRASS_BLOCK.defaultBlockState());
         // a yellow flag on the corner of every lot for sale
         set(l, x + 1, GROUND + 1, z + 1, owned ? Blocks.AIR.defaultBlockState() : Blocks.YELLOW_BANNER.defaultBlockState());
     }
@@ -314,10 +329,20 @@ public final class Plots extends SavedData {
         if (!Loot.paySafe(p, cost)) { no(p, "Nivel " + (lvl + 1) + " cuesta " + cost + " diamantes ASEGURADOS."); return; }
         d.level.put(u, lvl + 1);
         d.setDirty();
+        long home = d.homes.get(u);
+        int from = areaFor(lvl), to = areaFor(lvl + 1);
+        // the border of the house's square grows outward: sparks along the new edge for everyone around
+        ServerLevel l = (ServerLevel) p.level();
+        int x0 = lotX(ki(home)), z0 = lotZ(kj(home)), m = (LOT - to) / 2;
+        for (int t = 0; t < to; t++) for (int[] c : new int[][]{{m + t, m}, {m + t, m + to - 1}, {m, m + t}, {m + to - 1, m + t}})
+            l.sendParticles(net.minecraft.core.particles.ParticleTypes.WAX_ON, x0 + c[0] + 0.5, GROUND + 1.2, z0 + c[1] + 0.5, 3, 0.2, 0.3, 0.2, 0.02);
         Fx.burst(p, net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, 60);
         Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 0.8f);
-        Fx.toast(p, Fx.YELLOW, "CASA MEJORADA", "NIVEL " + (lvl + 1) + "|Hasta " + d.maxLots(u) + " lotes y " + d.limit(u) + " invitados. Próximo nivel: " + levelCost(lvl + 1) + " diamantes.");
+        Net.send(p, "grow", java.util.Map.of("i", ki(home), "j", kj(home), "from", from, "to", to, "level", lvl + 1));
+        String what = to > from ? "Tu casa ahora mide " + to + "×" + to + "." : "Ya podés sumar " + (d.maxLots(u) - 1) + (d.maxLots(u) == 2 ? " lote vecino." : " lotes vecinos.");
+        Fx.toast(p, Fx.YELLOW, "CASA MEJORADA · NIVEL " + (lvl + 1), what + "|" + (lvl + 1 < MAX_LEVEL ? "Próximo nivel: " + levelCost(lvl + 1) + " diamantes asegurados." : "Llegaste al máximo."));
         sync(p);
+        lotMap(p);
     }
 
     /** The plot city is there from the start: streets and every lot for sale, around the center. */
@@ -390,6 +415,7 @@ public final class Plots extends SavedData {
         me.put("exp", pr[0]); me.put("secured", pr[1]); me.put("lost", pr[2]);
         me.put("lots", d.lotsOf(p.getUUID())); me.put("maxLots", d.maxLots(p.getUUID())); me.put("guests", d.limit(p.getUUID()));
         me.put("house", homeK == null ? -1 : d.houses.getOrDefault(homeK, 0));
+        me.put("area", areaFor(lvl)); me.put("nextArea", lvl >= MAX_LEVEL ? 0 : areaFor(lvl + 1));
         me.put("safe", Loot.safeDiamonds(p));
         Net.send(p, "me", me);
     }
@@ -403,6 +429,8 @@ public final class Plots extends SavedData {
         Plots d = get(l.getServer());
         Optional<UUID> h = d.hostAt(pos);
         if (h.isEmpty()) return Access.NONE;
+        Long k = lotAt(pos);
+        if (k != null && !d.inArea(h.get(), k, pos)) return Access.NONE;   // outside the house's square until it grows
         if (h.get().equals(pl.getUUID())) return Access.OWNER;
         return d.guestsOf(h.get()).contains(pl.getUUID()) ? Access.GUEST : Access.NONE;
     }
@@ -447,7 +475,8 @@ public final class Plots extends SavedData {
             UUID o = d.lots.get(k);
             boolean home = d.homes.containsKey(p.getUUID());
             int kind = o == null ? (!home || d.touches(p.getUUID(), k) ? 1 : -1) : o.equals(p.getUUID()) ? 0 : home && d.touches(p.getUUID(), k) ? 3 : 2;
-            if (kind >= 0) b.append(i).append(',').append(j).append(',').append(kind).append(',').append(d.houses.getOrDefault(k, 0)).append(';');
+            int area = o == null ? areaFor(0) : d.area(o, k);
+            if (kind >= 0) b.append(i).append(',').append(j).append(',').append(kind).append(',').append(d.houses.getOrDefault(k, 0)).append(',').append(area).append(';');
         }
         Long home = d.homes.get(p.getUUID());
         b.append("H").append(home == null ? "" : ki(home) + "," + kj(home));

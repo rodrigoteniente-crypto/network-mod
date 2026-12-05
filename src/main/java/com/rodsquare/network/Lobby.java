@@ -239,7 +239,8 @@ public final class Lobby extends SavedData {
         if (d.built < VERSION) { build(l); d.built = VERSION; d.setDirty(); }
         ServerLevel pl = e.getServer().getLevel(Plots.WORLD);
         if (pl != null && d.plotCity < 1) { Plots.prefill(pl); d.plotCity = 1; d.setDirty(); }
-        if (pl != null && d.plotCity < 2) { PlotTown.build(pl); d.plotCity = 2; d.setDirty(); }
+        if (pl != null && d.plotCity < 2) { PlotTown.build(pl); d.plotCity = 3; d.setDirty(); }   // a new town is built small already
+        if (pl != null && d.plotCity < 3) { PlotTown.refresh(pl); d.plotCity = 3; d.setDirty(); }
     }
 
     @SubscribeEvent

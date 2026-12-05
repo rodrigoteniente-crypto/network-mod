@@ -83,7 +83,8 @@ public final class ShotRunner {
         })),
         new Shot("11_clan", 60, (s, p) -> { Social.msg(p, "clanCreate", com.google.gson.JsonParser.parseString("{\"name\":\"LOS DEL POZO\",\"color\":1}").getAsJsonObject()); client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CLAN))); }),
         new Shot("11b_admin", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.ADMIN)))),
-        new Shot("12_fabricar", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new CraftScreen()))),
+        new Shot("12_fabricar", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.CraftingScreen(
+            new net.minecraft.world.inventory.CraftingMenu(0, Minecraft.getInstance().player.getInventory()), Minecraft.getInstance().player.getInventory(), net.minecraft.network.chat.Component.literal("Crafting"))))),
         new Shot("13_tutorial", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new TutorialScreen()))),
         new Shot("14_spawns", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new SpawnScreen(com.google.gson.JsonParser.parseString(
             "[{\"key\":0,\"num\":0,\"x\":0,\"z\":0},{\"key\":5,\"num\":4821,\"x\":210,\"z\":-140,\"fav\":true},{\"key\":6,\"num\":1307,\"x\":-380,\"z\":95},{\"key\":7,\"num\":7764,\"x\":60,\"z\":420}]").getAsJsonArray())))),

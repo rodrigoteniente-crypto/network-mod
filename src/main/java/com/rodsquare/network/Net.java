@@ -42,11 +42,29 @@ public final class Net {
                 case "pcExtract" -> Computers.extract(p);
                 case "pcFav" -> Computers.favorite(p, l(o, "key", 0));
                 case "houseUp" -> Plots.levelUp(p);
-                case "craft" -> Craft.craft(p, s(o, "id", ""), i(o, "times", 1));
+                case "rank" -> rank(p);
                 default -> Social.msg(p, m.kind(), o);
             }
         } catch (Exception e) {
             NetworkMod.LOG.warn("bad message {} from {}: {}", m.kind(), p.getGameProfile().getName(), e.toString());
         }
+    }
+
+    /** Ranking: diamonds brought back and secured, deaths and house level, for everyone the server knows. */
+    static void rank(ServerPlayer p) {
+        net.minecraft.server.MinecraftServer s = p.server;
+        Loot l = Loot.get(s);
+        Plots d = Plots.get(s);
+        java.util.Set<java.util.UUID> all = new java.util.HashSet<>(l.progress.keySet());
+        all.addAll(d.homes.keySet());
+        java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
+        for (java.util.UUID u : all) {
+            int[] pr = l.of(u);
+            java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("name", Plots.name(s, u)); m.put("diamonds", pr[3]); m.put("deaths", pr[4]); m.put("level", d.level(u)); m.put("me", u.equals(p.getUUID()));
+            out.add(m);
+        }
+        out.sort((a, b) -> Integer.compare((Integer) b.get("diamonds"), (Integer) a.get("diamonds")));
+        send(p, "rank", out.size() > 60 ? out.subList(0, 60) : out);
     }
 }

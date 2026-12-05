@@ -420,12 +420,37 @@ public final class MapData {
         }
     }
 
-    /** Terminals you discovered: a small monitor and its number. */
+    /**
+     * Terminals: the ones around you (on = red and pulsing, off = grey, each with its countdown) and the ones you
+     * discovered further away (bone, with their number).
+     */
     static void drawPcs(GuiGraphics g, int x, int y, int w, int h, double cx, double cz, float scale, String dim, boolean labels) {
         if (!dim.equals("minecraft:overworld")) return;
         var font = Minecraft.getInstance().font;
+        long now = Util.getMillis();
+        Set<Long> drawn = new HashSet<>();
+        for (var e : NetClient.near) {
+            JsonObject o = e.getAsJsonObject();
+            drawn.add(NetClient.l(o, "key", 0));
+            boolean on = NetClient.b(o, "on");
+            int left = Math.max(0, NetClient.i(o, "left", 0) - (int) ((now - NetClient.nearAt) / 1000));
+            int sx = Math.round(x + w / 2f + (float) ((NetClient.d(o, "x", 0) + 0.5 - cx) * scale)), sy = Math.round(y + h / 2f + (float) ((NetClient.d(o, "z", 0) + 0.5 - cz) * scale));
+            if (sx < x - 10 || sy < y - 10 || sx > x + w + 10 || sy > y + h + 10) continue;
+            int c = on ? Ui.alpha(Ui.RED, 0.6f + 0.4f * (float) Math.sin(now / 160.0)) : 0xFF6A6A6A;
+            if (on) { int r = 7 + (int) ((now / 60) % 8); g.renderOutline(sx - r, sy - r, r * 2, r * 2, Ui.alpha(Ui.RED, 0.5f)); }
+            g.fill(sx - 5, sy - 4, sx + 5, sy + 3, 0xFF070707);
+            g.renderOutline(sx - 5, sy - 4, 10, 7, c);
+            g.fill(sx - 3, sy - 2, sx + 3, sy + 1, Ui.alpha(c, 0.5f));
+            g.fill(sx - 1, sy + 3, sx + 1, sy + 5, c);
+            if (labels) {
+                int num = NetClient.i(o, "num", 0);
+                String t = (num > 0 ? "#" + num : "?") + (on ? " · SE APAGA " : " · SE PRENDE ") + Computers.mmss(left);
+                g.drawString(font, ClientEvents.vt(t), sx + 8, sy - 4, on ? Ui.RED : 0xFF8A8A8A, true);
+            }
+        }
         for (var e : NetClient.pcs) {
             JsonObject o = e.getAsJsonObject();
+            if (drawn.contains(NetClient.l(o, "key", 0))) continue;
             int sx = Math.round(x + w / 2f + (float) ((NetClient.d(o, "x", 0) + 0.5 - cx) * scale)), sy = Math.round(y + h / 2f + (float) ((NetClient.d(o, "z", 0) + 0.5 - cz) * scale));
             if (sx < x - 10 || sy < y - 10 || sx > x + w + 10 || sy > y + h + 10) continue;
             int c = Ui.BONE;

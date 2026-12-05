@@ -19,7 +19,15 @@ import static com.rodsquare.network.Ui.*;
  * Opens once the first time you enter PARCELAS; again from N → PARCELAS or AYUDA.
  */
 public class TutorialScreen extends Screen {
-    static final String[] TOPICS = {"RECLAMAR", "DIAMANTES", "ASEGURAR", "MEJORAR", "PROGRESIÓN", "MUERTE", "VOLVER AL POZO"};
+    static final String[] TOPICS_CASA = {"RECLAMAR", "DIAMANTES", "ASEGURAR", "MEJORAR", "PROGRESIÓN", "MUERTE", "VOLVER AL POZO"};
+    static final String[] TOPICS_POZO = {"CÓMO VOLVER", "SE PRENDEN Y APAGAN", "SEGUÍ EL PITIDO", "EN RIESGO"};
+    static final String[][] PAGES_POZO = {
+        {"Buscá una terminal", "Para volver a NETWORK buscá una computadora en el mapa (M) y usala: te chupa adentro y aparecés en la ciudad.", "Tocá la terminal prendida en el mapa."},
+        {"Tienen horario", "Cada terminal está prendida 3 minutos y apagada 5, cada una a su hora. Solo podés volver desde una prendida: en el mapa ves cuánto le falta.", "Tocala cuando se prenda."},
+        {"El sonido te guía", "Cerca de una terminal prendida escuchás un pitido: más rápido y más agudo cuanto más cerca. En el HUD aparece la señal.", "Encontrá la terminal moviendo el mouse."},
+        {"Lo que llevás", "Todo lo que juntás acá está EN RIESGO hasta asegurarlo en tu casa (5 diamantes). Si morís en el pozo, se cae donde caíste.", "Tocá ENTENDIDO."}};
+    final int kind;
+    String[] TOPICS;
     static final String[][] PAGES = {
         {"Tu casa en la ciudad", "Hay 30 casas listas con bandera amarilla. Entrá a una y MANTENÉ [E]: es tuya por 5 diamantes. Ahí asegurás el botín y mejorás.", "Mantené apretado el click en una casa en venta."},
         {"La moneda escasa", "Los diamantes salen en EL POZO y son un 80% más raros que antes. Todo lo que juntás allá abajo está EN RIESGO.", "Picá la mena de diamante (3 clicks)."},
@@ -28,18 +36,29 @@ public class TutorialScreen extends Screen {
         {"El ciclo", "Explorar, lootear, conseguir diamantes, regresar, asegurar y mejorar la base. Cada vuelta te deja más fuerte.", "Tocá los seis pasos en orden."},
         {"Morir tiene precio", "Si morís en el pozo perdés lo que no aseguraste: queda tirado donde caíste. Lo ASEGURADO vuelve con vos.", "Tocá MORIR y mirá qué se salva."},
         {"Volver a bajar", "En el callejón, tirate al pozo y elegí dónde aparecer: el inicio o cualquier terminal que descubriste. Desde una terminal podés volver a NETWORK sin morir.", "Elegí una terminal en el radar."}};
-    static Path file() { return Minecraft.getInstance().gameDirectory.toPath().resolve("network-tutorial-casa.txt"); }
-    static boolean seen() { return Files.exists(file()); }
+    static Path file() { return file(0); }
+    static Path file(int kind) { return Minecraft.getInstance().gameDirectory.toPath().resolve(kind == 1 ? "network-tutorial-pozo.txt" : "network-tutorial-casa.txt"); }
+    static boolean seen() { return seen(0); }
+    static boolean seen(int kind) { return Files.exists(file(kind)); }
 
     int page;
-    final boolean[] done = new boolean[TOPICS.length];
+    final boolean[] done;
     long pageAt = Util.getMillis(), actAt;
     // page state
     int claimed = -1, holdHouse = -1, hits, loopStep, picked = -1;
     long holdAt;
     boolean secured, upgraded, died;
 
-    TutorialScreen() { super(Component.literal("TUTORIAL")); }
+    TutorialScreen() { this(0); }
+
+    TutorialScreen(int kind) {
+        super(Component.literal("TUTORIAL"));
+        this.kind = kind;
+        TOPICS = kind == 1 ? TOPICS_POZO : TOPICS_CASA;
+        done = new boolean[TOPICS.length];
+    }
+
+    String[] page() { return kind == 1 ? PAGES_POZO[page] : PAGES[page]; }
 
     @Override
     protected void init() {
@@ -67,7 +86,7 @@ public class TutorialScreen extends Screen {
     }
 
     void finish() {
-        try { Files.writeString(file(), "ok"); } catch (Exception ignored) { }
+        try { Files.writeString(file(kind), "ok"); } catch (Exception ignored) { }
         onClose();
     }
 
@@ -84,8 +103,8 @@ public class TutorialScreen extends Screen {
         g.fill(0, 0, width, height, 0xF4070707);
         Loading.grain(g, width, height, 0.45f);
         g.fill(0, 0, 112, height, SIDEBAR);
-        label(g, "TU CASA", 10, 10, 2f, YELLOW);
-        body(g, "tutorial de parcelas", 10, 28, MUTED);
+        label(g, kind == 1 ? "EL POZO" : "TU CASA", 10, 10, 2f, kind == 1 ? BONE : YELLOW);
+        body(g, kind == 1 ? "cómo volver" : "tutorial de parcelas", 10, 28, MUTED);
         for (int i = 0; i < TOPICS.length; i++) {
             int y = 46 + i * 18;
             if (i == page) g.fill(4, y - 3, 108, y + 12, ACTIVE);
@@ -93,13 +112,14 @@ public class TutorialScreen extends Screen {
             label(g, (i + 1) + ". " + TOPICS[i], 22, y - 1, 1f, i == page ? TEXT : done[i] ? SOFT : MUTED);
         }
         int x = 124, slide = Math.round((1 - in) * 12);
-        label(g, TOPICS[page], x + slide, 12, 2.2f, alpha(YELLOW, in));
-        label(g, PAGES[page][0].toUpperCase(), x + slide, 36, 1.2f, alpha(TEXT, in));
+        label(g, TOPICS[page], x + slide, 12, 2.2f, alpha(kind == 1 ? BONE : YELLOW, in));
+        label(g, page()[0].toUpperCase(), x + slide, 36, 1.2f, alpha(TEXT, in));
         int ty = 50;
-        for (String l : NHudWrap.wrap(font, PAGES[page][1], width - x - 20)) { g.drawString(font, ClientEvents.mono(l), x + slide, ty, alpha(SOFT, in), false); ty += 10; }
+        for (String l : NHudWrap.wrap(font, page()[1], width - x - 20)) { g.drawString(font, ClientEvents.mono(l), x + slide, ty, alpha(SOFT, in), false); ty += 10; }
         panel(g, sx(), sy(), sw(), sh(), in);
-        String task = done[page] ? "¡BIEN! SEGUÍ CUANDO QUIERAS." : "PROBALO: " + PAGES[page][2].toUpperCase();
+        String task = done[page] ? "¡BIEN! SEGUÍ CUANDO QUIERAS." : "PROBALO: " + page()[2].toUpperCase();
         label(g, task, sx() + 8, sy() + sh() - 14, 1f, done[page] ? GREEN : alpha(TEXT, 0.6f + 0.4f * (float) Math.sin(now / 300.0)));
+        if (kind == 1) { pozo(g, mx, my, now); super.render(g, mx, my, pt); return; }
         switch (page) {
             case 0 -> claim(g, mx, my, now);
             case 1 -> mine(g, mx, my, now);
@@ -280,9 +300,82 @@ public class TutorialScreen extends Screen {
 
     // ---------------------------------------------------------------- input
 
+    // ---------------------------------------------------------------- EL POZO pages
+
+    long cycleAt = Util.getMillis();
+    int[][] MAP_PCS = {{-46, -18, 0}, {38, -26, 1}, {12, 34, 0}};
+    double seekX = 0.73, seekY = 0.31;
+
+    /** Accelerated terminal clock for the demo: 3 s on, 5 s off. */
+    boolean demoOn(long now) { return (now - cycleAt) % 8000 < 3000; }
+
+    void pozo(GuiGraphics g, int mx, int my, long now) {
+        int cx = sx() + sw() / 2, cy = sy() + (sh() - 20) / 2;
+        switch (page) {
+            case 0 -> {   // a little map with terminals: only one is on
+                int size = Math.min(sw() - 40, sh() - 34);
+                g.fill(cx - size / 2, cy - size / 2, cx + size / 2, cy + size / 2, 0xFF0A0A0A);
+                for (int k = 0; k < 40; k++) { int px = cx - size / 2 + (k * 37) % size, py = cy - size / 2 + (k * 53) % size; g.fill(px, py, px + 3, py + 2, 0xFF2A0A0E); }
+                g.renderOutline(cx - size / 2, cy - size / 2, size, size, LINE);
+                g.fill(cx - 2, cy - 2, cx + 3, cy + 3, TEXT);
+                for (int[] p : MAP_PCS) {
+                    int px = cx + p[0] * size / 120, py = cy + p[1] * size / 120;
+                    boolean on = p[2] == 1;
+                    int c = on ? alpha(RED, 0.6f + 0.4f * (float) Math.sin(now / 150.0)) : 0xFF444444;
+                    SpawnScreen.monitor(g, px - 7, py - 6, c);
+                    label(g, on ? "PRENDIDA" : "APAGADA · 3:12", px + 9, py - 4, 1f, on ? RED : MUTED);
+                }
+            }
+            case 1 -> {   // one terminal cycling fast
+                boolean on = demoOn(now);
+                long ph = (now - cycleAt) % 8000;
+                int left = (int) Math.ceil((on ? 3000 - ph : 8000 - ph) / 1000.0);
+                g.pose().pushPose(); g.pose().translate(cx - 21, cy - 24, 0); g.pose().scale(3, 3, 1);
+                SpawnScreen.monitor(g, 0, 0, on ? RED : 0xFF444444);
+                g.pose().popPose();
+                label(g, on ? "PRENDIDA · SE APAGA EN " + left : "APAGADA · SE PRENDE EN " + left, cx - width(on ? "PRENDIDA · SE APAGA EN 0" : "APAGADA · SE PRENDE EN 0", 1.2f) / 2, cy + 22, 1.2f, on ? RED : MUTED);
+            }
+            case 2 -> {   // move the mouse: the signal grows, find the spot
+                int size = Math.min(sw() - 40, sh() - 34), x0 = cx - size / 2, y0 = cy - size / 2;
+                g.fill(x0, y0, x0 + size, y0 + size, 0xFF070707);
+                g.renderOutline(x0, y0, size, size, LINE);
+                double tx = x0 + seekX * size, ty = y0 + seekY * size;
+                double d = Math.hypot(mx - tx, my - ty) / size;
+                float sig = (float) Math.max(0, 1 - d * 2.2);
+                for (int k = 0; k < 5; k++) { int bh = 6 + k * 4, bx = x0 + size + 8 + k * 7; g.fill(bx, y0 + 30 - bh, bx + 5, y0 + 30, sig > k / 5f ? RED : LINE); }
+                if (sig > 0.1f && (now / Math.max(60, (long) (600 * (1 - sig)))) % 2 == 0) g.renderOutline(mx - 6, my - 6, 12, 12, alpha(RED, sig));
+                if (done[page]) SpawnScreen.monitor(g, (int) tx - 7, (int) ty - 6, RED);
+            }
+            default -> {
+                int bx = cx - 50, by = cy + 10;
+                g.fill(bx, by, bx + 100, by + 20, done[page] ? LINE : alpha(BONE, 0.9f));
+                label(g, "ENTENDIDO", bx + 22, by + 6, 1f, INK);
+                for (int k = 0; k < 6; k++) { int x = cx - 72 + k * 24; g.renderOutline(x - 2, cy - 28, 20, 20, RED); g.renderItem(new ItemStack(k % 3 == 0 ? Items.DIAMOND : k % 3 == 1 ? Items.IRON_INGOT : Items.GOLD_INGOT), x, cy - 26); }
+            }
+        }
+    }
+
+    boolean pozoClick(double mx, double my) {
+        int cx = sx() + sw() / 2, cy = sy() + (sh() - 20) / 2;
+        switch (page) {
+            case 0 -> {
+                int size = Math.min(sw() - 40, sh() - 34);
+                for (int[] p : MAP_PCS) { int px = cx + p[0] * size / 120, py = cy + p[1] * size / 120; if (p[2] == 1 && Math.abs(mx - px) < 10 && Math.abs(my - py) < 10) complete(); }
+            }
+            case 1 -> { if (Math.abs(mx - cx) < 30 && Math.abs(my - cy) < 30 && demoOn(Util.getMillis())) complete(); }
+            case 2 -> {
+                int size = Math.min(sw() - 40, sh() - 34), x0 = cx - size / 2, y0 = cy - size / 2;
+                if (Math.hypot(mx - (x0 + seekX * size), my - (y0 + seekY * size)) < 14) complete();
+            }
+            default -> { if (Math.abs(mx - cx) < 50 && my >= cy + 10 && my < cy + 30) complete(); }
+        }
+        return true;
+    }
+
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (super.mouseClicked(mx, my, button)) return true;
+        if (kind == 1) return pozoClick(mx, my);
         long now = Util.getMillis();
         switch (page) {
             case 0 -> { for (int i = 0; i < 6; i += 2) { int[] r = house(i); if (claimed < 0 && mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) { holdHouse = i; holdAt = now; } } }

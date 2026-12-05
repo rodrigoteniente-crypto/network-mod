@@ -137,17 +137,26 @@ public final class WorldMap {
     static void paint(NativeImage img, int cx, int cz, int[] c) {
         int bx = (cx << 4) - ox, bz = (cz << 4) - oz;
         if (bx < 0 || bz < 0 || bx + 16 > SIZE || bz + 16 > SIZE) return;
-        float hue = (float) MenuScreen.parse(NetClient.cfg.get("mapHue"), 0), sat = (float) MenuScreen.parse(NetClient.cfg.get("mapSat"), 1), con = (float) MenuScreen.parse(NetClient.cfg.get("mapCon"), 1);
-        boolean plain = Math.abs(hue) < 0.5f && Math.abs(sat - 1) < 0.01f && Math.abs(con - 1) < 0.01f;
+        // the admin's look, per zone: each map keeps its own colours
+        float hue = (float) MenuScreen.parse(NetClient.cfg.get("mapHue@" + dim), 0), sat = (float) MenuScreen.parse(NetClient.cfg.get("mapSat@" + dim), 1), con = (float) MenuScreen.parse(NetClient.cfg.get("mapCon@" + dim), 1);
+        boolean plain = Math.abs(hue) < 0.5f && Math.abs(sat - 1) < 0.01f && Math.abs(con - 1) < 0.01f, pozo = dim.equals("minecraft:overworld");
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             int v = c[z * 16 + x];
-            if (!plain && v != 0) {   // the admin's look for the map: ABGR -> ARGB, tint, back
-                int argb = (v & 0xFF00FF00) | (v >> 16 & 0xFF) | (v & 0xFF) << 16;
-                int t = Images.tint(new int[]{argb}, hue, sat, con)[0];
-                v = (t & 0xFF00FF00) | (t >> 16 & 0xFF) | (t & 0xFF) << 16;
-            }
-            img.setPixelRGBA(bx + x, bz + z, v);
+            if (v == 0) { img.setPixelRGBA(bx + x, bz + z, 0); continue; }
+            int argb = (v & 0xFF00FF00) | (v >> 16 & 0xFF) | (v & 0xFF) << 16;   // ABGR -> ARGB
+            if (pozo) argb = blackRed(argb);
+            if (!plain) argb = Images.tint(new int[]{argb}, hue, sat, con)[0];
+            img.setPixelRGBA(bx + x, bz + z, (argb & 0xFF00FF00) | (argb >> 16 & 0xFF) | (argb & 0xFF) << 16);
         }
+    }
+
+    /** EL POZO's map: black to red by brightness; water goes almost black so the land reads at a glance. */
+    static int blackRed(int argb) {
+        int r = argb >> 16 & 255, g = argb >> 8 & 255, b = argb & 255;
+        if (b > r + 20 && b > g) return 0xFF120306;
+        float t = (0.3f * r + 0.59f * g + 0.11f * b) / 255f;
+        t = Math.min(1, t * 1.15f);
+        return 0xFF000000 | Math.round(7 + t * 248) << 16 | Math.round(7 + t * t * 24) << 8 | Math.round(7 + t * t * 54);
     }
 
     /** The admin changed the map's colours: repaint everything we have. */

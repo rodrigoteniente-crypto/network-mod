@@ -1,0 +1,59 @@
+package com.rodsquare.network;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+
+/** The two halves of the title, shown one after the other: "RODSQUARE.ONLINE PRESENTA:" and then NETWORK. */
+final class Brand {
+    static final ResourceLocation NETWORK = ResourceLocation.fromNamespaceAndPath("network", "textures/network.png");
+    static final int NW = 599, NH = 114;
+
+    /** RODSQUARE.ONLINE in white and PRESENTA: in a white box, like the logo's top line. Centred on cx. */
+    static void presenta(GuiGraphics g, float cx, float y, float scale, float alpha, float spread) {
+        if (alpha <= 0.01f) return;
+        var font = Minecraft.getInstance().font;
+        String a = "RODSQUARE.ONLINE", b = "PRESENTA:";
+        float wa = font.width(ClientEvents.vt(a)) + spread * a.length(), wb = font.width(ClientEvents.vt(b)) + 6, gap = 5;
+        float total = (wa + gap + wb) * scale;
+        g.pose().pushPose();
+        g.pose().translate(cx - total / 2, y, 0);
+        g.pose().scale(scale, scale, 1);
+        float x = 0;
+        for (char c : a.toCharArray()) {   // letter by letter so the line can open up
+            String s = String.valueOf(c);
+            g.drawString(font, ClientEvents.vt(s), Math.round(x), 0, Ui.alpha(0xFFF4F4F2, alpha), false);
+            x += font.width(ClientEvents.vt(s)) + spread;
+        }
+        x += gap;
+        g.fill(Math.round(x), -2, Math.round(x + wb), 10, Ui.alpha(0xFFF4F4F2, alpha));
+        g.drawString(font, ClientEvents.vt(b), Math.round(x) + 3, 0, Ui.alpha(0xFF070707, alpha), false);
+        g.pose().popPose();
+    }
+
+    static float presentaWidth(float scale) {
+        var font = Minecraft.getInstance().font;
+        return (font.width(ClientEvents.vt("RODSQUARE.ONLINE")) + 5 + font.width(ClientEvents.vt("PRESENTA:")) + 6) * scale;
+    }
+
+    /** The NETWORK wordmark, w pixels wide, centred on cx; a few horizontal slices slip sideways while it lands. */
+    static void network(GuiGraphics g, float cx, float y, float w, float alpha, float glitch) {
+        if (alpha <= 0.01f) return;
+        float h = w * NH / NW;
+        RenderSystem.enableBlend();
+        g.setColor(1, 1, 1, alpha);
+        if (glitch <= 0.01f) g.blit(NETWORK, Math.round(cx - w / 2), Math.round(y), Math.round(w), Math.round(h), 0, 0, NW, NH, NW, NH);
+        else {
+            int slices = 6;
+            for (int i = 0; i < slices; i++) {
+                float v0 = NH * i / (float) slices, v1 = NH * (i + 1) / (float) slices;
+                int off = Math.round((float) Math.sin(i * 12.9898 + System.nanoTime() / 4e7) * glitch * w * 0.03f);
+                int sy = Math.round(y + h * i / slices), sh = Math.round(y + h * (i + 1) / slices) - sy;
+                g.blit(NETWORK, Math.round(cx - w / 2) + off, sy, Math.round(w), sh, 0, v0, NW, Math.round(v1 - v0), NW, NH);
+            }
+        }
+        g.setColor(1, 1, 1, 1);
+        RenderSystem.disableBlend();
+    }
+}

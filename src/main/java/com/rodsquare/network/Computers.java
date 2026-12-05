@@ -37,6 +37,32 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Computers extends SavedData {
     static final int REGION = 320;
     final Set<Long> placed = new HashSet<>();
+    /** Height of each built terminal's block (older ones are found by scanning their column once). */
+    final Map<Long, Integer> ys = new HashMap<>();
+
+    // ------------------------------------------------------------------ on / off: 3 minutes on, 5 off, each on its own clock
+    static final int PERIOD = 480, ON = 180;
+
+    static long sec(MinecraftServer s) { return s.overworld().getGameTime() / 20; }
+    static int phase(long key, long sec) { return (int) Math.floorMod(sec + Math.floorMod((key * 0x9E3779B97F4A7C15L) >>> 33, (long) PERIOD), (long) PERIOD); }
+    static boolean on(long key, long sec) { return phase(key, sec) < ON; }
+    /** Seconds until it switches (off if on, on if off). */
+    static int left(long key, long sec) { int ph = phase(key, sec); return ph < ON ? ON - ph : PERIOD - ph; }
+    static String mmss(int s) { return s / 60 + ":" + String.format("%02d", s % 60); }
+
+    /** The terminal block, if its chunk is loaded. */
+    BlockPos blockOf(ServerLevel l, Pc pc) {
+        if (!placed.contains(pc.key()) || !l.hasChunk(pc.x() >> 4, pc.z() >> 4)) return null;
+        Integer y = ys.get(pc.key());
+        if (y == null) {
+            int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pc.x(), pc.z());
+            for (int yy = top + 2; yy > top - 10 && y == null; yy--) if (l.getBlockState(new BlockPos(pc.x(), yy, pc.z())).getBlock() instanceof ComputerBlock) y = yy;
+            if (y == null) return null;
+            ys.put(pc.key(), y);
+            setDirty();
+        }
+        return new BlockPos(pc.x(), y, pc.z());
+    }
     final Map<UUID, Set<Long>> found = new HashMap<>();
     final Map<UUID, Long> fav = new HashMap<>();
 
@@ -49,6 +75,8 @@ public final class Computers extends SavedData {
         return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Computers::new, (t, p) -> {
             Computers d = new Computers();
             for (long k : t.getLongArray("placed")) d.placed.add(k);
+            CompoundTag ys = t.getCompound("ys");
+            for (String k : ys.getAllKeys()) d.ys.put(Long.parseLong(k), ys.getInt(k));
             CompoundTag f = t.getCompound("found"), v = t.getCompound("fav");
             for (String u : f.getAllKeys()) { Set<Long> s2 = new HashSet<>(); for (long k : f.getLongArray(u)) s2.add(k); d.found.put(UUID.fromString(u), s2); }
             for (String u : v.getAllKeys()) d.fav.put(UUID.fromString(u), v.getLong(u));
@@ -59,6 +87,9 @@ public final class Computers extends SavedData {
     @Override
     public CompoundTag save(CompoundTag t, net.minecraft.core.HolderLookup.Provider p) {
         t.putLongArray("placed", placed.stream().mapToLong(Long::longValue).toArray());
+        CompoundTag yt = new CompoundTag();
+        ys.forEach((k, v) -> yt.putInt(Long.toString(k), v));
+        t.put("ys", yt);
         CompoundTag f = new CompoundTag(), v = new CompoundTag();
         found.forEach((u, s) -> f.put(u.toString(), new LongArrayTag(s.stream().mapToLong(Long::longValue).toArray())));
         fav.forEach((u, k) -> v.putLong(u.toString(), k));
@@ -118,7 +149,9 @@ public final class Computers extends SavedData {
         }
         Direction face = Direction.from2DDataValue(Math.floorMod(CityPlan.hash(x, 3, z), 4));
         l.setBlock(new BlockPos(x, y, z), Blocks.POLISHED_BLACKSTONE.defaultBlockState(), 3);
-        l.setBlock(new BlockPos(x, y + 1, z), NetworkMod.COMPUTER.get().defaultBlockState().setValue(ComputerBlock.FACING, face), 3);
+        l.setBlock(new BlockPos(x, y + 1, z), NetworkMod.COMPUTER.get().defaultBlockState().setValue(ComputerBlock.FACING, face)
+            .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, on(pc.key(), sec(l.getServer()))), 3);
+        d.ys.put(pc.key(), y + 1);
         l.setBlock(new BlockPos(x + 1, y, z + 1), Blocks.LANTERN.defaultBlockState(), 3);
         l.setBlock(new BlockPos(x - 2, y, z - 2), Blocks.DEEPSLATE_TILE_WALL.defaultBlockState(), 3);
         l.setBlock(new BlockPos(x - 2, y + 1, z - 2), Blocks.DEEPSLATE_TILE_WALL.defaultBlockState(), 3);
@@ -148,9 +181,12 @@ public final class Computers extends SavedData {
         });
         if (now % 2 != 0) return;
         Computers d = get(s);
+        long sec = sec(s);
+        if (now % 20 == 0) switches(s, d, sec);
         for (ServerPlayer p : s.getPlayerList().getPlayers()) {
             if (p.level().dimension() != Level.OVERWORLD || SUCKING.containsKey(p.getUUID())) continue;
-            Pc pc = nearest(p.getX(), p.getZ(), d.foundBy(p.getUUID()));
+            if (now % 100 == 0) near(p, d, sec);
+            Pc pc = nearestOn(p.getX(), p.getZ(), sec);   // the beep leads to the closest terminal that is on
             double dist = pc == null ? 999 : Math.sqrt((pc.x() + 0.5 - p.getX()) * (pc.x() + 0.5 - p.getX()) + (pc.z() + 0.5 - p.getZ()) * (pc.z() + 0.5 - p.getZ()));
             if (now % 20 == 0) {   // signal strength for the HUD meter (0 when out of range, sent once)
                 float sig = dist > 110 ? 0 : (float) (1 - dist / 110);
@@ -169,6 +205,56 @@ public final class Computers extends SavedData {
         }
     }
 
+    /** Terminals around a point (3x3 regions). */
+    static List<Pc> around(double x, double z) {
+        List<Pc> out = new ArrayList<>();
+        int rx = Math.floorDiv((int) Math.floor(x), REGION), rz = Math.floorDiv((int) Math.floor(z), REGION);
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) out.add(at(rx + i, rz + j));
+        return out;
+    }
+
+    static Pc nearestOn(double x, double z, long sec) {
+        Pc best = null;
+        double bd = Double.MAX_VALUE;
+        for (Pc pc : around(x, z)) {
+            if (!on(pc.key(), sec)) continue;
+            double dd = (pc.x() - x) * (pc.x() - x) + (pc.z() - z) * (pc.z() - z);
+            if (dd < bd) { bd = dd; best = pc; }
+        }
+        return best;
+    }
+
+    /** Every second: terminals near players light up or go dark with their clock. */
+    static void switches(MinecraftServer s, Computers d, long sec) {
+        ServerLevel ow = s.overworld();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        for (ServerPlayer p : ow.players()) for (Pc pc : around(p.getX(), p.getZ())) {
+            if (!seen.add(pc.key())) continue;
+            BlockPos pos = d.blockOf(ow, pc);
+            if (pos == null) continue;
+            var st = ow.getBlockState(pos);
+            if (!(st.getBlock() instanceof ComputerBlock)) continue;
+            boolean on = on(pc.key(), sec);
+            if (st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT) == on) continue;
+            ow.setBlock(pos, st.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, on), 3);
+            ow.playSound(null, pos, on ? SoundEvents.BEACON_ACTIVATE : SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 1.2f, on ? 1.4f : 0.8f);
+        }
+    }
+
+    /** Every 5 s: the terminals around you for the map, on or off, with their countdown. */
+    static void near(ServerPlayer p, Computers d, long sec) {
+        Set<Long> found = d.foundBy(p.getUUID());
+        List<Map<String, Object>> list = new ArrayList<>();
+        for (Pc pc : around(p.getX(), p.getZ())) {
+            if (Math.hypot(pc.x() - p.getX(), pc.z() - p.getZ()) > 480) continue;
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("key", pc.key()); m.put("x", pc.x()); m.put("z", pc.z()); m.put("num", found.contains(pc.key()) ? pc.num() : 0);
+            m.put("on", on(pc.key(), sec)); m.put("left", left(pc.key(), sec));
+            list.add(m);
+        }
+        Net.send(p, "pcsNear", list);
+    }
+
     // ------------------------------------------------------------------ actions
 
     /** Right-click on a terminal: discover it (spawnpoint), then open its screen. */
@@ -184,8 +270,12 @@ public final class Computers extends SavedData {
             syncList(p);
         }
         LAST_USED.put(p.getUUID(), pc.key());
-        Net.send(p, "pc", java.util.Map.of("key", pc.key(), "num", pc.num(), "x", pos.getX(), "y", pos.getY(), "z", pos.getZ(),
-            "fresh", fresh, "fav", pc.key() == d.fav.getOrDefault(p.getUUID(), 0L), "found", d.foundBy(p.getUUID()).size()));
+        long sec = sec(p.server);
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("key", pc.key()); m.put("num", pc.num()); m.put("x", pos.getX()); m.put("y", pos.getY()); m.put("z", pos.getZ());
+        m.put("fresh", fresh); m.put("fav", pc.key() == d.fav.getOrDefault(p.getUUID(), 0L)); m.put("found", d.foundBy(p.getUUID()).size());
+        m.put("on", on(pc.key(), sec)); m.put("left", left(pc.key(), sec));
+        Net.send(p, "pc", m);
     }
 
     /** Extract: you get pulled into the screen, then you're back in the city with your (still at-risk) haul. */
@@ -194,6 +284,8 @@ public final class Computers extends SavedData {
         if (k == null) return;
         Pc pc = byKey(k);
         if (p.distanceToSqr(pc.x() + 0.5, p.getY(), pc.z() + 0.5) > 64) { Fx.err(p, "TERMINAL", "Alejaste demasiado de la terminal."); return; }
+        long sec = sec(p.server);
+        if (!on(k, sec)) { Fx.err(p, "TERMINAL APAGADA", "Se prende en " + mmss(left(k, sec)) + ". Buscá otra prendida en el mapa."); return; }
         SUCKING.put(p.getUUID(), (long) p.server.getTickCount() + 34);
         Net.send(p, "suck", java.util.Map.of("x", pc.x() + 0.5, "z", pc.z() + 0.5, "y", p.getEyeY()));
         Fx.sound(p, SoundEvents.PORTAL_TRIGGER, 0.5f, 1.8f);

@@ -133,24 +133,12 @@ public final class NHud {
         hotbar();
         avatar();
         friends(now);
-        Lots.draw(g, mc, now);
+        PlotHolo.hud(g, mc, now);
         if (tutorialAt > 0 && now > tutorialAt && mc.screen == null && ClientEvents.appear(now) >= 1) { tutorialAt = 0; mc.setScreen(new TutorialScreen()); }
-        if (TitleScreen2.intent != null && ClientEvents.appear(now) >= 1 && mc.screen == null) intent();
+        if (pozoTutorialAt > 0 && now > pozoTutorialAt && mc.screen == null && ClientEvents.appear(now) >= 1) { pozoTutorialAt = 0; mc.setScreen(new TutorialScreen(1)); }
     }
 
-    static long tutorialAt;
-
-    /** What the title screen asked for, once we've landed. */
-    static void intent() {
-        String i = TitleScreen2.intent;
-        TitleScreen2.intent = null;
-        switch (i) {
-            case "pozo" -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new NetworkMod.Action(NetworkMod.GO_WORLD, ""));
-            case "parcelas" -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new NetworkMod.Action(NetworkMod.GO_PLOT, ""));
-            case "amigos" -> mc.setScreen(MenuScreen.open(MenuScreen.AMIGOS));
-            default -> { }
-        }
-    }
+    static long tutorialAt, pozoTutorialAt;
 
     static void claimed(int house) {
         if (mc == null) mc = Minecraft.getInstance();
@@ -205,11 +193,11 @@ public final class NHud {
         // info box
         String route = ClientEvents.route(mc).replace(" // ", " · ");
         String coords = "X " + mc.player.getBlockX() + "  Y " + mc.player.getBlockY() + "  Z " + mc.player.getBlockZ();
-        float by = y + s + p(8), bw = Math.max(w(route, 20), Math.max(w(coords, 20), w("N MENÚ · M MAPA · K FABRICAR", 20))) + p(16);
+        float by = y + s + p(8), bw = Math.max(w(route, 20), Math.max(w(coords, 20), w("N MENÚ · M MAPA", 20))) + p(16);
         fill(x, by, bw, p(4 + 22 * 3 + 4), a(INK, 0.72f));
         t(route, x + p(8), by + p(4), 20, TEXT);
         t(coords, x + p(8), by + p(26), 20, SOFT);
-        t("N MENÚ · M MAPA · K FABRICAR", x + p(8), by + p(48), 20, DIM);
+        t("N MENÚ · M MAPA", x + p(8), by + p(48), 20, DIM);
     }
 
     /** The design's stylised plan of the lobby, with the three destinations and you. */
@@ -270,11 +258,11 @@ public final class NHud {
         if (mc == null) mc = Minecraft.getInstance();
         advance(0);
         if (section == MenuScreen.MAPA) advance(1);
-        if (section == MenuScreen.POZO || section == MenuScreen.ECONOMIA) advance(2);
+        if (section == MenuScreen.POZO) advance(2);
     }
     static void dimension() {
         if (mc.level.dimension() == Plots.WORLD) { advance(3); plotAt = Util.getMillis(); if (!TutorialScreen.seen()) tutorialAt = Util.getMillis() + 2800; }
-        if (mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { advance(3); advance(4); }
+        if (mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { advance(3); advance(4); if (!TutorialScreen.seen(1)) pozoTutorialAt = Util.getMillis() + 2800; }
     }
 
     /** Left card: tutorial step, or the lot under your feet once the tutorial is done. */
@@ -284,7 +272,7 @@ public final class NHud {
         String head, title, body, chip, action, foot, foot2;
         int accent = RED;
         float alpha;
-        if (mc.level.dimension() == Plots.WORLD && NetworkMod.clientPlot.myLots() == 0 && !Lots.showing) {
+        if (mc.level.dimension() == Plots.WORLD && NetworkMod.clientPlot.myLots() == 0 && !PlotHolo.visible) {
             Step s = NO_LOT;
             head = "PARCELAS · SIN CASA"; title = s.title(); body = s.body(); chip = s.chip(); action = s.action();
             foot = "BUSCÁ LA BANDERA AMARILLA"; foot2 = "";
@@ -409,7 +397,7 @@ public final class NHud {
             pin(m.name() + " · " + Math.round(at.distanceTo(me)) + " M", at, m.color(), pulse);
             }
             String dim = mc.level.dimension().location().toString();
-            for (MapData.El e : MapData.near(dim, me.x, me.z, 700, 6)) imagePin(e, me, pulse);
+            for (MapData.El e : MapData.near(dim, me.x, me.z, 700, 6)) if (e.type.equals("mark")) imagePin(e, me, pulse);   // images stay on the map only
             if (MapScreen.ping != null && now - MapScreen.pingAt < 60000 && dim.equals(NetClient.s(MapScreen.ping, "dim", ""))) {   // a friend who sent where they are
                 MapData.Track tr = MapData.TRACKS.get(NetClient.s(MapScreen.ping, "uuid", ""));
                 double px = NetClient.d(MapScreen.ping, "x", 0), pz = NetClient.d(MapScreen.ping, "z", 0);
@@ -417,11 +405,19 @@ public final class NHud {
                 Vec3 at = new Vec3(px, NetClient.d(MapScreen.ping, "y", me.y), pz);
                 pin(NetClient.s(MapScreen.ping, "name", "?").toUpperCase() + " · " + Math.round(at.distanceTo(me)) + " M", at, CYAN, pulse);
             }
-            if (dim.equals("minecraft:overworld")) for (var e : NetClient.pcs) {   // terminals you found, when close
-                var o = e.getAsJsonObject();
-                Vec3 at = new Vec3(NetClient.d(o, "x", 0) + 0.5, me.y, NetClient.d(o, "z", 0) + 0.5);
-                double d = at.distanceTo(me);
-                if (d < 160 && d > 4) pin("TERMINAL #" + NetClient.i(o, "num", 0) + " · " + Math.round(d) + " M", at, Ui.BONE, pulse * 0.8f);
+            if (dim.equals("minecraft:overworld")) {   // the closest terminal that is on, with how long it stays on
+                com.google.gson.JsonObject best = null;
+                double bd = 1e9;
+                for (var e : NetClient.near) {
+                    var o = e.getAsJsonObject();
+                    if (!NetClient.b(o, "on")) continue;
+                    double d = Math.hypot(NetClient.d(o, "x", 0) + 0.5 - me.x, NetClient.d(o, "z", 0) + 0.5 - me.z);
+                    if (d < bd) { bd = d; best = o; }
+                }
+                if (best != null && bd > 3) {
+                    int left = Math.max(0, NetClient.i(best, "left", 0) - (int) ((now - NetClient.nearAt) / 1000));
+                    pin("TERMINAL PRENDIDA · " + Math.round(bd) + " M · " + Computers.mmss(left), new Vec3(NetClient.d(best, "x", 0) + 0.5, me.y, NetClient.d(best, "z", 0) + 0.5), Ui.RED, pulse);
+                }
             }
         }
     }

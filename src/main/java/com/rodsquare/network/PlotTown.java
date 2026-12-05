@@ -64,63 +64,78 @@ public final class PlotTown {
         {Blocks.SMOOTH_SANDSTONE, Blocks.CUT_SANDSTONE, Blocks.RED_SANDSTONE_STAIRS, Blocks.RED_SANDSTONE_SLAB, Blocks.ACACIA_DOOR},
         {Blocks.LIGHT_GRAY_CONCRETE, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICK_SLAB, Blocks.IRON_DOOR}};
 
-    /** A small two-storey house with a gabled roof, lit windows, a garden path and a numbered post. */
+    /**
+     * A small cabin that fits the starting 8×8 square (the lot's centre): one room with bed, chest, table and furnace,
+     * lit windows, a gabled roof, stepping stones to the street and a garden around that becomes buildable as the
+     * house levels up.
+     */
     static void house(ServerLevel l, long k, int num) {
         int x0 = Plots.lotX(Plots.ki(k)), z0 = Plots.lotZ(Plots.kj(k)), g = Plots.GROUND;
         Block[] st = STYLES[num % STYLES.length];
-        int w = 9, dpt = 7, hx = x0 + 3, hz = z0 + 3, wallTop = g + 7;
         for (int x = x0; x < x0 + 16; x++) for (int z = z0; z < z0 + 16; z++) {
             set(l, x, g, z, b(Blocks.GRASS_BLOCK));
-            for (int y = g + 1; y <= g + 14; y++) set(l, x, y, z, b(Blocks.AIR));
+            for (int y = g + 1; y <= g + 12; y++) set(l, x, y, z, b(Blocks.AIR));
         }
-        for (int x = hx; x < hx + w; x++) for (int z = hz; z < hz + dpt; z++) for (int y = g + 1; y <= wallTop; y++) {
-            boolean edgeX = x == hx || x == hx + w - 1, edgeZ = z == hz || z == hz + dpt - 1;
-            boolean corner = edgeX && edgeZ;
-            if (y == g + 4) { set(l, x, y, z, b(st[0])); continue; }   // floor between storeys
-            if (!edgeX && !edgeZ) { set(l, x, y, z, y == g + 1 ? b(Blocks.SPRUCE_PLANKS) : b(Blocks.AIR)); continue; }
-            BlockState s = corner ? b(st[1]) : b(st[0]);
-            int along = edgeZ ? x - hx : z - hz;
-            if (!corner && (y == g + 2 || y == g + 3 || y == g + 5 || y == g + 6) && along % 3 == 1) s = b(Blocks.GLASS_PANE);
-            set(l, x, y, z, s);
+        int hx = x0 + 5, hz = z0 + 5;   // walls from (5,5) to (10,9)
+        for (int x = hx; x <= hx + 5; x++) for (int z = hz; z <= hz + 4; z++) {
+            boolean edge = x == hx || x == hx + 5 || z == hz || z == hz + 4;
+            boolean corner = (x == hx || x == hx + 5) && (z == hz || z == hz + 4);
+            set(l, x, g, z, b(Blocks.SPRUCE_PLANKS));
+            for (int y = g + 1; y <= g + 3; y++) set(l, x, y, z, edge ? b(corner ? st[1] : st[0]) : b(Blocks.AIR));
+            if (!edge) set(l, x, g + 4, z, b(Blocks.SPRUCE_PLANKS));   // ceiling
         }
-        for (int x = hx + 1; x < hx + w - 1; x++) for (int z = hz + 1; z < hz + dpt - 1; z++) set(l, x, g + 1, z, b(Blocks.SPRUCE_PLANKS));
-        // gabled roof along x
-        for (int step = 0; step <= dpt / 2; step++) {
-            int y = wallTop + 1 + step;
-            for (int x = hx - 1; x <= hx + w; x++) {
-                set(l, x, y, hz - 1 + step, b(st[2]).setValue(StairBlock.FACING, Direction.SOUTH));
-                set(l, x, y, hz + dpt - step, b(st[2]).setValue(StairBlock.FACING, Direction.NORTH));
-            }
-            if (hz - 1 + step >= hz + dpt - step - 1) for (int x = hx - 1; x <= hx + w; x++) set(l, x, y, hz + dpt / 2, b(st[3]).setValue(net.minecraft.world.level.block.SlabBlock.TYPE, SlabType.BOTTOM));
-        }
-        for (int step = 0; step < dpt / 2; step++) for (int z = hz + step; z <= hz + dpt - 1 - step; z++) {   // gable ends
-            set(l, hx, wallTop + 1 + step, z, b(st[0])); set(l, hx + w - 1, wallTop + 1 + step, z, b(st[0]));
-        }
-        // door on the south side, path to the lot edge, lamp post with the house number's light
-        int dx = hx + w / 2, dz = hz + dpt - 1;
+        // windows (the room is lit, so they glow at night) and the door
+        for (int[] w : new int[][]{{hx, hz + 2}, {hx + 5, hz + 2}, {hx + 2, hz}, {hx + 3, hz}, {hx + 4, hz + 4}}) set(l, w[0], g + 2, w[1], b(Blocks.GLASS_PANE));
+        int dx = hx + 2, dz = hz + 4;
         set(l, dx, g + 1, dz, b(st[4]).setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
         set(l, dx, g + 2, dz, b(st[4]).setValue(DoorBlock.FACING, Direction.SOUTH).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
-        for (int z = dz + 1; z < z0 + 16; z++) set(l, dx, g, z, b(Blocks.DIRT_PATH));
-        set(l, dx + 1, g + 1, dz + 1, b(Blocks.LANTERN));
-        set(l, dx - 2, g + 1, z0 + 14, b(Blocks.SPRUCE_FENCE)); set(l, dx - 2, g + 2, z0 + 14, b(Blocks.SPRUCE_FENCE)); set(l, dx - 2, g + 3, z0 + 14, b(Blocks.LANTERN));
-        // inside: bed, table, empty chest, furnace, light
-        set(l, hx + 1, g + 2, hz + 1, b(Blocks.CRAFTING_TABLE));
-        set(l, hx + 2, g + 2, hz + 1, b(Blocks.CHEST));
-        set(l, hx + 3, g + 2, hz + 1, b(Blocks.FURNACE));
-        set(l, hx + w - 2, g + 3, hz + 1, b(Blocks.LANTERN));
-        set(l, hx + 1, g + 5, hz + 1, b(Blocks.RED_BED).setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.SOUTH)
+        // gabled roof along x with a one-block overhang (stays inside the 8×8 square)
+        for (int x = hx - 1; x <= hx + 6; x++) {
+            set(l, x, g + 4, hz - 1, b(st[2]).setValue(StairBlock.FACING, Direction.SOUTH));
+            set(l, x, g + 4, hz + 5, b(st[2]).setValue(StairBlock.FACING, Direction.NORTH));
+            set(l, x, g + 5, hz, b(st[2]).setValue(StairBlock.FACING, Direction.SOUTH));
+            set(l, x, g + 5, hz + 4, b(st[2]).setValue(StairBlock.FACING, Direction.NORTH));
+            set(l, x, g + 6, hz + 1, b(st[2]).setValue(StairBlock.FACING, Direction.SOUTH));
+            set(l, x, g + 6, hz + 3, b(st[2]).setValue(StairBlock.FACING, Direction.NORTH));
+            set(l, x, g + 6, hz + 2, b(st[3]).setValue(net.minecraft.world.level.block.SlabBlock.TYPE, SlabType.BOTTOM));
+        }
+        for (int x : new int[]{hx, hx + 5}) {   // gable ends
+            for (int z = hz + 1; z <= hz + 3; z++) set(l, x, g + 5, z, b(st[0]));
+            set(l, x, g + 6, hz + 2, b(st[0]));
+        }
+        // inside: bed, chest, crafting table, furnace and a hanging lamp
+        set(l, hx + 1, g + 1, hz + 1, b(Blocks.RED_BED).setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.NORTH)
             .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD));
-        set(l, hx + 1, g + 5, hz + 2, b(Blocks.RED_BED).setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.SOUTH)
+        set(l, hx + 1, g + 1, hz + 2, b(Blocks.RED_BED).setValue(net.minecraft.world.level.block.BedBlock.FACING, Direction.NORTH)
             .setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT));
-        set(l, hx + w / 2, g + 6, hz + dpt / 2, b(Blocks.LANTERN));
-        set(l, hx + w - 2, g + 5, hz + 1, b(Blocks.LADDER).setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.SOUTH));
-        for (int y = g + 2; y <= g + 3; y++) set(l, hx + w - 2, y, hz + 1, b(Blocks.LADDER).setValue(net.minecraft.world.level.block.LadderBlock.FACING, Direction.SOUTH));
-        set(l, hx + w - 2, g + 4, hz + 1, b(Blocks.AIR));
-        // garden: flowers and a hedge
-        Block[] flowers = {Blocks.POPPY, Blocks.DANDELION, Blocks.CORNFLOWER, Blocks.OXEYE_DAISY};
-        for (int i = 0; i < 6; i++) set(l, x0 + 1 + i * 2, g + 1, z0 + 1, b(flowers[(i + num) % flowers.length]));
-        for (int z = z0 + 11; z < z0 + 16; z++) set(l, x0, g + 1, z, b(Blocks.AZALEA_LEAVES).setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+        set(l, hx + 3, g + 1, hz + 1, b(Blocks.CHEST));
+        set(l, hx + 4, g + 1, hz + 1, b(Blocks.CRAFTING_TABLE));
+        set(l, hx + 4, g + 1, hz + 2, b(Blocks.FURNACE).setValue(net.minecraft.world.level.block.FurnaceBlock.FACING, Direction.WEST));
+        set(l, hx + 3, g + 3, hz + 2, b(Blocks.LANTERN).setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
+        // stepping stones to the street and a lamp post at the edge of the square
+        for (int z = dz + 1; z < z0 + 16; z += 1) if ((z - dz) % 2 == 1) set(l, dx, g, z, b(Blocks.POLISHED_ANDESITE));
+        set(l, dx + 2, g + 1, z0 + 11, b(Blocks.SPRUCE_FENCE)); set(l, dx + 2, g + 2, z0 + 11, b(Blocks.SPRUCE_FENCE)); set(l, dx + 2, g + 3, z0 + 11, b(Blocks.LANTERN));
+        // garden around the square: flowers, a hedge and a small tree; it becomes yours as the house grows
+        Block[] flowers = {Blocks.POPPY, Blocks.DANDELION, Blocks.CORNFLOWER, Blocks.OXEYE_DAISY, Blocks.ALLIUM};
+        for (int i = 0; i < 16; i += 3) { set(l, x0 + i, g + 1, z0 + 1, b(flowers[(i + num) % flowers.length])); set(l, x0 + 1, g + 1, z0 + i, b(flowers[(i + num + 2) % flowers.length])); }
+        for (int z = z0 + 3; z < z0 + 13; z++) set(l, x0 + 14, g + 1, z, b(Blocks.AZALEA_LEAVES).setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+        set(l, x0 + 2, g + 1, z0 + 13, b(Blocks.SPRUCE_LOG)); set(l, x0 + 2, g + 2, z0 + 13, b(Blocks.SPRUCE_LOG));
+        for (int ax = -1; ax <= 1; ax++) for (int az = -1; az <= 1; az++) set(l, x0 + 2 + ax, g + 3, z0 + 13 + az, b(Blocks.FLOWERING_AZALEA_LEAVES).setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
         set(l, x0 + 1, g + 1, z0 + 1, b(Blocks.YELLOW_BANNER));   // for sale until someone claims it
+    }
+
+    /** 0.24: lots for sale get grass instead of dirt, and unclaimed houses become the small cabins. */
+    static void refresh(ServerLevel l) {
+        Plots d = Plots.get(l.getServer());
+        for (int bi = -3; bi <= 3; bi++) for (int bj = -3; bj <= 3; bj++) for (int i = 0; i < Plots.PER; i++) for (int j = 0; j < Plots.PER; j++) {
+            long k = Plots.key(bi * Plots.PER + i, bj * Plots.PER + j);
+            if (d.lots.containsKey(k)) continue;
+            Lobby.PENDING.add(() -> {
+                if (d.lots.containsKey(k)) return;
+                Integer num = d.houses.get(k);
+                if (num != null) house(l, k, num); else Plots.floor(l, k, false);
+            });
+        }
     }
 
     /** The market: stalls with awnings, crates and people walking between them. */

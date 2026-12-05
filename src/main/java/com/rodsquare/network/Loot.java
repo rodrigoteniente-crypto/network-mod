@@ -37,7 +37,7 @@ public final class Loot extends SavedData {
     static final String RISK = "network_risk", SAFE = "network_safe";
     static final int FEE = 5;
 
-    final Map<UUID, int[]> progress = new HashMap<>();   // expeditions secured, items secured, items lost
+    final Map<UUID, int[]> progress = new HashMap<>();   // expeditions secured, items secured, items lost, diamonds secured, deaths
     static final Map<UUID, List<ItemStack>> KEPT = new HashMap<>();
 
     static Loot get(net.minecraft.server.MinecraftServer s) {
@@ -57,7 +57,11 @@ public final class Loot extends SavedData {
         return t;
     }
 
-    int[] of(UUID u) { return progress.computeIfAbsent(u, k -> new int[3]); }
+    int[] of(UUID u) {
+        int[] a = progress.computeIfAbsent(u, k -> new int[5]);
+        if (a.length < 5) { a = java.util.Arrays.copyOf(a, 5); progress.put(u, a); }   // older saves had three counters
+        return a;
+    }
 
     // ------------------------------------------------------------------ tags
 
@@ -110,10 +114,11 @@ public final class Loot extends SavedData {
         int n = atRisk(p);
         if (n == 0) { Fx.err(p, "BOTÍN", "No tenés nada en riesgo: todo lo que llevás ya está asegurado."); return; }
         if (!Plots.pay(p, FEE)) { Fx.err(p, "BOTÍN", "Asegurar cuesta " + FEE + " diamantes. Traelos del pozo."); return; }
-        for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && has(s, RISK)) mark(s, SAFE, RISK);
+        int dia = 0;
+        for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && has(s, RISK)) { if (s.is(net.minecraft.world.item.Items.DIAMOND)) dia += s.getCount(); mark(s, SAFE, RISK); }
         Loot l = get(p.server);
         int[] pr = l.of(p.getUUID());
-        pr[0]++; pr[1] += n;
+        pr[0]++; pr[1] += n; pr[3] += dia;
         l.setDirty();
         Net.send(p, "secured", java.util.Map.of("n", n, "exp", pr[0]));
         Fx.toast(p, Fx.BONE, "BOTÍN ASEGURADO", n + (n == 1 ? " objeto" : " objetos") + " a salvo. Expedición " + pr[0] + " completa: ya podés mejorar tu casa.");
@@ -141,7 +146,8 @@ public final class Loot extends SavedData {
         int lost = 0;
         for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && !has(s, SAFE)) lost += s.getCount();
         Loot l = get(p.server);
-        l.of(p.getUUID())[2] += lost;
+        int[] pr = l.of(p.getUUID());
+        pr[2] += lost; pr[4]++;
         l.setDirty();
         Net.send(p, "died", java.util.Map.of("lost", lost, "pozo", inPozo(p.level())));
     }

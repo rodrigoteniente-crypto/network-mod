@@ -72,15 +72,17 @@ public final class Ui {
             boolean hot = isHoveredOrFocused() && isActive();
             var font = Minecraft.getInstance().font;
             int x = getX(), y = getY();
+            float A = this.alpha;   // fades with the screen that owns it
+            if (A <= 0.01f) return;
             if (primary) {
-                g.fill(x, y, x + width, y + height, isActive() ? (hot ? alpha(accent, 1) : alpha(accent, 0.88f)) : 0xFF2E2E2E);
-                if (hot) g.renderOutline(x - 1, y - 1, width + 2, height + 2, TEXT);
+                g.fill(x, y, x + width, y + height, alpha(isActive() ? (hot ? accent : alpha(accent, 0.88f)) : 0xFF2E2E2E, A));
+                if (hot) g.renderOutline(x - 1, y - 1, width + 2, height + 2, alpha(TEXT, A));
             } else if (on) {
-                g.fill(x, y, x + width, y + height, ACTIVE);
-                g.fill(x + 3, y + height / 2 - 2, x + 7, y + height / 2 + 2, accent);
+                g.fill(x, y, x + width, y + height, alpha(ACTIVE, A));
+                g.fill(x + 3, y + height / 2 - 2, x + 7, y + height / 2 + 2, alpha(accent, A));
             } else {
-                g.fill(x, y, x + width, y + height, hot ? ACTIVE : alpha(PANEL, 0.9f));
-                g.renderOutline(x, y, width, height, hot ? accent : LINE);
+                g.fill(x, y, x + width, y + height, alpha(hot ? ACTIVE : alpha(PANEL, 0.9f), A));
+                g.renderOutline(x, y, width, height, alpha(hot ? accent : LINE, A));
             }
             int tx = x + (on && !primary ? 11 : 7);
             if (!icon.isEmpty()) {
@@ -96,7 +98,7 @@ public final class Ui {
                 int cw = font.width(getMessage());
                 if (primary || icon.isEmpty()) tx = x + (width - cw) / 2;
             }
-            g.drawString(font, getMessage(), tx, y + (height - 8) / 2 + 1, color, false);
+            g.drawString(font, getMessage(), tx, y + (height - 8) / 2 + 1, alpha(color, A), false);
         }
     }
 

@@ -20,7 +20,8 @@ public final class NetClient {
     static final Gson G = new Gson();
 
     static JsonObject social = new JsonObject(), me = new JsonObject();
-    static JsonArray pcs = new JsonArray();
+    static JsonArray pcs = new JsonArray(), near = new JsonArray(), rank = new JsonArray();
+    static long nearAt;
     static final Map<String, String> screens = new HashMap<>(), cfg = new HashMap<>();
     static float signal;
     static long signalAt;
@@ -58,6 +59,9 @@ public final class NetClient {
             case "social" -> { social = o; MapData.track(o); }
             case "me" -> me = o;
             case "pcs" -> pcs = e.getAsJsonArray();
+            case "pcsNear" -> { near = e.getAsJsonArray(); nearAt = now; }
+            case "grow" -> PlotHolo.grow(i(o, "i", 0), i(o, "j", 0), i(o, "from", 8), i(o, "to", 10));
+            case "rank" -> { rank = e.getAsJsonArray(); }
             case "sig" -> { signal = (float) d(o, "s", 0); signalAt = now; }
             case "screens" -> { screens.clear(); o.entrySet().forEach(en -> screens.put(en.getKey(), en.getValue().getAsString())); }
             case "cfg" -> { cfg.clear(); o.entrySet().forEach(en -> cfg.put(en.getKey(), en.getValue().getAsString())); WorldMap.recolor(); }

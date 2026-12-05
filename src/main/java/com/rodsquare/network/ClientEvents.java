@@ -29,7 +29,6 @@ public final class ClientEvents {
     static final ResourceLocation VT323 = ResourceLocation.fromNamespaceAndPath("network", "vt323"), MONO = ResourceLocation.fromNamespaceAndPath("network", "mono");
     static final KeyMapping MAP = new KeyMapping("key.network.map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, "key.categories.network");
     static final KeyMapping MENU = new KeyMapping("key.network.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.network");
-    static final KeyMapping CRAFT = new KeyMapping("key.network.craft", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.network");
     static final long TOAST_MS = 4200, FADE_MS = 650;
 
     // animation state (render thread only)
@@ -199,15 +198,31 @@ public final class ClientEvents {
         long t = now - shaftAt;
         int W = g.guiWidth(), H = g.guiHeight();
         if (t < 1800) g.fill(0, 0, W, H, alpha(0xFF070707, 1 - easeOut(t / 1800f)));
-        float a = Math.max(0, Math.min(1, (t - 1500) / 5000f));
-        a = a * a * (3 - 2 * a);   // smoothstep: slow at both ends
-        int lw = Math.round(W * 0.56f), lh = Math.round(lw * 170f / 600f);
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        g.setColor(1, 1, 1, a);
-        g.blit(LOGO, W / 2 - lw / 2, H / 2 - lh / 2, lw, lh, 0, 0, 600, 170, 600, 170);
-        g.setColor(1, 1, 1, 1);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        // cinematic bars and a dark vignette while falling
+        int bar = Math.round(H * 0.09f * easeOut(t / 900f));
+        g.fill(0, 0, W, bar, 0xFF070707);
+        g.fill(0, H - bar, W, H, 0xFF070707);
+        g.fillGradient(0, bar, W, bar + H / 5, 0x99070707, 0);
+        g.fillGradient(0, H - bar - H / 5, W, H - bar, 0, 0x99070707);
+        // first RODSQUARE.ONLINE PRESENTA: (fades in, opens up, fades out), then NETWORK lands
+        float pIn = smooth((t - 1500) / 1500f), pOut = 1 - smooth((t - 5000) / 1000f);
+        float sc = Math.max(1f, W / 260f);
+        Brand.presenta(g, W / 2f, H / 2f - 6 * sc - (1 - pOut) * 10, sc, pIn * pOut, (1 - pOut) * 3 + pIn * 0.5f);
+        if (t > 6400 && !revealSounded) { revealSounded = true; mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, 0.6f, 0.7f)); }
+        if (t < 6400) revealSounded = false;
+        float n = smooth((t - 6400) / 1600f);
+        float lw = W * 0.56f * (1.06f - 0.06f * easeOut((t - 6400) / 1800f));
+        Brand.network(g, W / 2f, H / 2f - lw * Brand.NH / Brand.NW / 2, lw, n, Math.max(0, 1 - (t - 6400) / 900f));
+        if (n > 0.05f) {   // the three colours settle under the word
+            int[] three = {BONE, RED, YELLOW};
+            float by = H / 2f + lw * Brand.NH / Brand.NW / 2 + 8;
+            for (int i = 0; i < 3; i++) g.fill(W / 2 - 25 + i * 18, Math.round(by), W / 2 - 25 + i * 18 + 14, Math.round(by) + 3, alpha(three[i], n));
+        }
     }
+
+    static boolean revealSounded;
+
+    static float smooth(float x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
 
     /** A subway door leaf (unused since the shaft intro): dark panel, tall window, rubber edge, yellow warning strip. */
     static void door(GuiGraphics g, int x, int y, int w, int h, boolean right) {
@@ -250,7 +265,7 @@ public final class ClientEvents {
     @EventBusSubscriber(modid = "network", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static final class Mod {
         @SubscribeEvent
-        static void keys(RegisterKeyMappingsEvent e) { e.register(MENU); e.register(MAP); e.register(CRAFT); }
+        static void keys(RegisterKeyMappingsEvent e) { e.register(MENU); e.register(MAP); }
 
         @SubscribeEvent
         static void effects(net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent e) {
@@ -282,14 +297,13 @@ public final class ClientEvents {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null && mc.screen == null && prompt(mc) != null && mc.options.keyInventory.consumeClick())
                 PacketDistributor.sendToServer(new NetworkMod.Action(NetworkMod.INTERACT, ""));
-            else if (mc.player != null) Lots.holdE(mc);
+            else if (mc.player != null) PlotHolo.input(mc);
         }
 
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
             while (MENU.consumeClick()) Minecraft.getInstance().setScreen(new MenuScreen());
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(new MapScreen());
-            while (CRAFT.consumeClick()) Minecraft.getInstance().setScreen(new CraftScreen());
             WorldMap.tick(Minecraft.getInstance());
             MapData.tick();
             Suck.tick(Minecraft.getInstance());
@@ -425,11 +439,11 @@ public final class ClientEvents {
             }
         }
 
-        /** The crafting list from the inventory too. */
+        /** The N menu, reachable from the inventory. */
         @SubscribeEvent
         static void inventoryButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
             if (e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv) {
-                e.addListener(new Ui.NButton(inv.width / 2 - 44, inv.height / 2 - 83 - 20, 88, 16, vt("FABRICAR  [K]"), b -> Minecraft.getInstance().setScreen(new CraftScreen()), false).accent(YELLOW));
+                e.addListener(new Ui.NButton(inv.width / 2 - 40, inv.height / 2 - 83 - 20, 80, 16, vt("MENÚ  [N]"), b -> Minecraft.getInstance().setScreen(new MenuScreen()), false).accent(RED));
             }
         }
 

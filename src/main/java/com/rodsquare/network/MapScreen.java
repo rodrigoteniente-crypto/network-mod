@@ -84,6 +84,7 @@ public class MapScreen extends Screen {
         k = Math.min(1f, Math.min(rw / 520f, rh / 300f));
         width = Math.round(rw / k); height = Math.round(rh / k);
         MapData.load();
+        NHud.menuOpened(MenuScreen.MAPA);
         if (Double.isNaN(camX) || ping != null && Util.getMillis() - pingAt < 1000) {
             camX = camXT = minecraft.player.getX(); camZ = camZT = minecraft.player.getZ();
         }
@@ -245,10 +246,6 @@ public class MapScreen extends Screen {
         label(g, place + (clanLayer ? " · CLAN" : " · PRIVADO"), 8, 26, 1f, clanLayer ? YELLOW : MUTED);
         if (tool == PENCIL) wheel(g, 8, 166, mx, my);
         if (importPanel) { label(g, "IMÁGENES DE LA CARPETA", 8, 112, 1f, SOFT); body(g, "o arrastrá archivos acá", 8, height - 82, MUTED); }
-        if (tool == HAND && MapData.selected == null && !importPanel) {
-            String[] help = {"Click: marca / borrar marca", "Arrastrar: mover el mapa", "Rueda: zoom", "Click en imagen: elegirla", "Esquinas: estirar (SHIFT:", "  proporcional) · perilla:", "  rotar · click + rueda:", "  agrandar · SUPR: borrar", "Soltá imágenes del PC", "  sobre el mapa."};
-            for (int i = 0; i < help.length; i++) body(g, help[i], 8, 122 + i * 10, MUTED);
-        }
         // the map
         int bx = bx(), by = by(), bw = bw(), bh = bh();
         if (!WorldMap.usable(minecraft)) {
@@ -265,6 +262,11 @@ public class MapScreen extends Screen {
         if (inMap(mx, my) && WorldMap.usable(minecraft)) {
             String c = (int) Math.floor(wx(mx)) + ", " + (int) Math.floor(wz(my));
             g.drawString(font, ClientEvents.mono(c), bx + 6, by + bh - 12, TEXT, true);
+        }
+        if (WorldMap.usable(minecraft) && tool == HAND && MapData.selected == null) {   // one quiet line instead of a manual
+            String hint = "CLICK: MARCA  ·  RUEDA: ZOOM  ·  SOLTÁ IMÁGENES DEL PC ACÁ";
+            g.fill(bx + 4, by + 4, bx + 10 + width(hint, 1), by + 15, 0xC0070707);
+            label(g, hint, bx + 7, by + 6, 1f, MUTED);
         }
         String z = "ZOOM " + Math.round(zoom * 100) + "%";
         label(g, z, bx + bw - 6 - width(z, 1), by + bh - 12, 1f, MUTED);

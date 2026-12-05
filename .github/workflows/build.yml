@@ -33,7 +33,7 @@ jobs:
       - run: gradle compileJava --no-daemon
       - name: publish vanilla gui textures
         run: |
-          jar=$(find build ~/.gradle -name '*client-extra*.jar' | head -1); echo "jar=$jar"
+          jar=$(readlink -f $(find build ~/.gradle -name '*client-extra*.jar' | head -1)); echo "jar=$jar"
           mkdir v && cd v && unzip -q -o "$jar" 'assets/minecraft/textures/gui/recipe_book.png' 'assets/minecraft/textures/gui/sprites/recipe_book/*' 'assets/minecraft/textures/gui/container/crafting_table.png' 'assets/minecraft/textures/gui/container/inventory.png' || true
           find . -type f | head -80
           git init -q && git checkout -q -b vanilla && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "vanilla gui ${GITHUB_SHA}"

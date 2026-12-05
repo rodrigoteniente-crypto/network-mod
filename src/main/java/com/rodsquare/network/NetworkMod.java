@@ -100,7 +100,8 @@ public class NetworkMod {
     public static final net.neoforged.neoforge.registries.DeferredRegister.Items ITEMS = net.neoforged.neoforge.registries.DeferredRegister.createItems("network");
     public static final net.neoforged.neoforge.registries.DeferredBlock<ComputerBlock> COMPUTER = BLOCKS.register("computer",
         () -> new ComputerBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(-1f, 3600000f).lightLevel(s -> 10)
-            .sound(net.minecraft.world.level.block.SoundType.METAL).noLootTable().noOcclusion()));
+            .sound(net.minecraft.world.level.block.SoundType.METAL).noLootTable().noOcclusion()
+        .lightLevel(s -> s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT) ? 10 : 1)));
     static { ITEMS.registerSimpleBlockItem(COMPUTER); }
 
     /** Client UI queues; filled on the main thread by the payload handlers. */
