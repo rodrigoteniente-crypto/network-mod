@@ -62,6 +62,7 @@ public class CityMapScreen extends Screen {
         if (mine != null && inCity) addRenderableWidget(new NButton(x, height - 92, w, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).accent(YELLOW));
         if (!NetClient.s(NetClient.cityMap, "clanName", "").isEmpty())
             addRenderableWidget(new NButton(x, height - 70, w, 18, ClientEvents.vt(forClan ? "COMPRO PARA MI CLAN: SÍ" : "COMPRO PARA MI CLAN: NO"), b -> { forClan = !forClan; rebuildWidgets(); }, forClan).accent(0xFF000000 | NetClient.i(NetClient.cityMap, "clanColor", 0xFFD23F)));
+        if (inCity) addRenderableWidget(new NButton(x, height - 114, w, 18, ClientEvents.vt("MARCAS Y DIBUJOS"), b -> minecraft.setScreen(new MapScreen()), false).icon(Items.FEATHER));
         addRenderableWidget(new NButton(x, height - 48, w / 2 - 2, 18, ClientEvents.vt("CÓMO ES"), b -> minecraft.setScreen(new TutorialScreen()), false));
         addRenderableWidget(new NButton(x + w / 2 + 2, height - 48, w / 2 - 2, 18, ClientEvents.vt("CERRAR [M]"), b -> onClose(), false));
         NHud.menuOpened(MenuScreen.MAPA);
