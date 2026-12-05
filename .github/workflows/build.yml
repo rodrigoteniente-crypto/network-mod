@@ -34,7 +34,7 @@ jobs:
       - name: publish vanilla gui textures
         run: |
           jar=$(readlink -f $(find build ~/.gradle -name '*client-extra*.jar' | head -1)); echo "jar=$jar"
-          mkdir v && cd v && unzip -q -o "$jar" 'assets/minecraft/textures/gui/recipe_book.png' 'assets/minecraft/textures/gui/sprites/recipe_book/*' 'assets/minecraft/textures/gui/container/crafting_table.png' 'assets/minecraft/textures/gui/container/inventory.png' || true
+          mkdir v && cd v && unzip -q -o "$jar" 'assets/minecraft/textures/gui/recipe_book.png' 'assets/minecraft/textures/gui/sprites/recipe_book/*' 'assets/minecraft/textures/gui/container/crafting_table.png' 'assets/minecraft/textures/gui/container/inventory.png' 'assets/minecraft/textures/gui/sprites/widget/*' 'assets/minecraft/textures/gui/menu_background.png' 'assets/minecraft/textures/gui/inworld_menu_background.png' || true
           find . -type f | head -80
           git init -q && git checkout -q -b vanilla && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "vanilla gui ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" vanilla
