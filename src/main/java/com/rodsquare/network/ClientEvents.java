@@ -370,7 +370,7 @@ public final class ClientEvents {
             var s = e.getScreen();
             if (s instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen || s instanceof net.minecraft.client.gui.screens.LevelLoadingScreen
                 || s instanceof net.minecraft.client.gui.screens.ConnectScreen || s instanceof net.minecraft.client.gui.screens.ProgressScreen
-                || s instanceof net.minecraft.client.gui.screens.GenericMessageScreen) Loading.overlay(e.getGuiGraphics(), s);
+                || s instanceof net.minecraft.client.gui.screens.GenericMessageScreen) Loading.overlay(e.getGuiGraphics(), s, e.getMouseX(), e.getMouseY(), e.getPartialTick());
         }
 
         /** Loot state on every item: what you can lose and what is yours for good. */

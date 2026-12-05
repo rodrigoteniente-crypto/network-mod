@@ -125,9 +125,15 @@ public final class Loading {
         if (sub != null) center(g, mc, ClientEvents.mono(sub), cx - mc.font.width(ClientEvents.mono(sub)) / 2f, cy + 26, 1f, Ui.alpha(0xFFC9C9C4, a));
         int bw = Math.min(260, W / 2), by = cy + (sub != null ? 42 : 32);
         g.fill(cx - bw / 2, by, cx + bw / 2, by + 2, Ui.alpha(0xFF2E2E2E, a));
-        g.fill(cx - bw / 2, by, cx - bw / 2 + Math.round(bw * prog), by + 2, Ui.alpha(accent, a));
-        String pct = Math.round(prog * 100) + "%";
-        g.drawString(mc.font, ClientEvents.vt(pct), cx + bw / 2 - mc.font.width(ClientEvents.vt(pct)), by + 6, Ui.alpha(0xFF9A9A96, a), false);
+        if (prog < 0) {   // no real progress to show (connecting): a segment sweeps back and forth
+            float f = (float) (0.5 + 0.5 * Math.sin(now / 350.0));
+            int seg = bw / 4, sx = cx - bw / 2 + Math.round((bw - seg) * f);
+            g.fill(sx, by, sx + seg, by + 2, Ui.alpha(accent, a));
+        } else {
+            g.fill(cx - bw / 2, by, cx - bw / 2 + Math.round(bw * prog), by + 2, Ui.alpha(accent, a));
+            String pct = Math.round(prog * 100) + "%";
+            g.drawString(mc.font, ClientEvents.vt(pct), cx + bw / 2 - mc.font.width(ClientEvents.vt(pct)), by + 6, Ui.alpha(0xFF9A9A96, a), false);
+        }
         if (tip != null && !tip.isEmpty()) {
             Component c = ClientEvents.vt("CONSEJO · " + tip.toUpperCase());
             int tw = mc.font.width(c);
@@ -149,7 +155,7 @@ public final class Loading {
     static long overlayAt;
 
     /** Over vanilla's connect / terrain / world-generation screens. */
-    static void overlay(GuiGraphics g, net.minecraft.client.gui.screens.Screen s) {
+    static void overlay(GuiGraphics g, net.minecraft.client.gui.screens.Screen s, int mx, int my, float pt) {
         Minecraft mc = Minecraft.getInstance();
         long now = Util.getMillis();
         String t; int c = Ui.BONE;
@@ -159,6 +165,13 @@ public final class Loading {
         else t = "CARGANDO";
         if (s != overlayScreen) { overlayScreen = s; overlayAt = now; }
         float prog = 1 - (float) Math.exp(-(now - overlayAt) / 2500.0);
-        screen(g, mc, t, c, Math.max(0.05f, Math.min(0.95f, prog)), null, tips(t)[(int) (now / 6000 % tips(t).length)], 1, now);
+        boolean connecting = s instanceof net.minecraft.client.gui.screens.ConnectScreen;
+        String sub = connecting ? "verificando tu cuenta con Mojang · " + (now - overlayAt) / 1000 + " s" : null;
+        screen(g, mc, t, c, connecting ? -1 : Math.max(0.05f, Math.min(0.95f, prog)), sub, tips(t)[(int) (now / 6000 % tips(t).length)], 1, now);
+        // vanilla's own buttons (CANCELAR) stay usable and visible on top
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 500);
+        for (var w : s.children()) if (w instanceof net.minecraft.client.gui.components.Renderable r) r.render(g, mx, my, pt);
+        g.pose().popPose();
     }
 }
