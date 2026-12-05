@@ -235,9 +235,9 @@ public class CraftScreen extends Screen {
             if (ly > height - 90) break;
         }
         int can = max(rec);
-        String note = big(rec) && !nearTable() ? "Necesita una mesa de crafteo cerca." : can > 0 ? "Podés hacer " + can + (can == 1 ? " vez." : " veces.") : "Te faltan materiales.";
+        String note = big(rec) && !nearTable() ? "Necesita mesa de crafteo." : can > 0 ? "Podés hacer " + can + (can == 1 ? " vez." : " veces.") : "Te faltan materiales.";
         body(g, note, x + 10, height - 56, big(rec) && !nearTable() ? YELLOW : can > 0 ? GREEN : MUTED);
-        if (r.cat() == 0) body(g, "Ideal para tu casa en PARCELAS.", x + 10, height - 66, YELLOW);
+        if (r.cat() == 0) body(g, "Ideal para tu casa.", x + 10, height - 66, YELLOW);
         if (now - craftedAt < 600) g.renderOutline(x, y, w, height - y - 40, alpha(YELLOW, 1 - (now - craftedAt) / 600f));
     }
 
