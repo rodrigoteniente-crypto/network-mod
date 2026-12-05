@@ -55,7 +55,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 21, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
+    static final int VERSION = 22, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
     /** Entrance trigger centers; kept under this name for the HUD and menu. */
     static final int[][] PORTALS = CityPlan.DOORS;
     static final int MUNDO = 0, PVP = 1, PARCELAS = 2;   // MUNDO is EL POZO: the hole in the middle of the alley
@@ -91,6 +91,12 @@ public final class Lobby extends SavedData {
         for (int cx = -10; cx <= 12; cx++) for (int cz = (4000 - 32) >> 4; cz <= (4000 + 16) >> 4; cz++) l.setChunkForced(cx, cz, false);  // previous station
         for (int cx = -13; cx <= 12; cx++) for (int cz = (OZ - 16) >> 4; cz <= (OZ + 48) >> 4; cz++) l.setChunkForced(cx, cz, true);   // avenue (cars) + plaza
         for (int cx = -1; cx <= 0; cx++) for (int cz = (CityPlan.SHAFT_Z - 8) >> 4; cz <= (CityPlan.SHAFT_Z + 8) >> 4; cz++) l.setChunkForced(cx, cz, true);   // intro shaft
+        // the old city goes first: every non-air block above the ground, chunk by chunk (empty sections are skipped)
+        int lim = CityPlan.R * CityPlan.CELL + 8;
+        for (int cx = (-lim) >> 4; cx <= lim >> 4; cx++) for (int cz = (OZ - lim) >> 4; cz <= (OZ + lim) >> 4; cz++) {
+            int fcx = cx, fcz = cz;
+            PENDING.add(() -> wipe(l, fcx, fcz));
+        }
         var blocks = l.registryAccess().lookupOrThrow(Registries.BLOCK);
         java.util.Map<String, BlockState> cache = new java.util.HashMap<>();
         List<Runnable> batch = new ArrayList<>();
@@ -103,6 +109,26 @@ public final class Lobby extends SavedData {
             if (batch.size() == 4000) { List<Runnable> run = new ArrayList<>(batch); PENDING.add(() -> run.forEach(Runnable::run)); batch.clear(); }
         });
         List<Runnable> run = new ArrayList<>(batch); PENDING.add(() -> run.forEach(Runnable::run));
+    }
+
+    /** Clears a chunk above the lobby floor (the shaft of the intro is far away and untouched). */
+    static void wipe(ServerLevel l, int cx, int cz) {
+        var chunk = l.getChunk(cx, cz);
+        BlockState air = b(Blocks.AIR);
+        var sections = chunk.getSections();
+        for (int si = 0; si < sections.length; si++) {
+            var sec = sections[si];
+            if (sec == null || sec.hasOnlyAir()) continue;
+            int baseY = l.getSectionYFromSectionIndex(si) << 4;
+            for (int y = 0; y < 16; y++) {
+                int wy = baseY + y;
+                if (wy <= FLOOR) continue;
+                for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                    if (sec.getBlockState(x, y, z).isAir()) continue;
+                    l.setBlock(new BlockPos((cx << 4) + x, wy, (cz << 4) + z), air, 2 | 16);
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- train

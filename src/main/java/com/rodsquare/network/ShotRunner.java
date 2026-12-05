@@ -68,6 +68,8 @@ public final class ShotRunner {
             NetworkMod.LOG.info("RELOCATE_CHECK " + (ok ? "OK" : "FAIL") + " to=" + Plots.ki(to) + "," + Plots.kj(to));
             tp(p, Plots.WORLD, Plots.lotX(2) + 8, Plots.GROUND + 30, Plots.lotZ(1) + 30, 180, 50);
         }),
+        new Shot("5d_casa_crece", 26, (s, p) -> { tp(p, Plots.WORLD, Plots.lotX(1) + 8.5, Plots.GROUND + 1, Plots.lotZ(1) + 13.5, 180, 20); p.getAbilities().flying = false; p.onUpdateAbilities(); Plots.levelUp(p); }),
+        new Shot("5e_casa_grande", 60, (s, p) -> { }),
         new Shot("6_parcela_arriba", 100, (s, p) -> tp(p, Plots.WORLD, p.getX(), Plots.GROUND + 25, p.getZ() + 18, 180, 45)),
         new Shot("6b_casas", 160, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(0) + 30, Plots.GROUND + 34, Plots.lotZ(0) - 26, 200, 42)),
         new Shot("6c_mercado", 120, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(PlotTown.MARKET_BI * Plots.PER) + 32, Plots.GROUND + 14, Plots.lotZ(PlotTown.MARKET_BJ * Plots.PER) + 72, 180, 25)),
@@ -93,8 +95,12 @@ public final class ShotRunner {
         new Shot("16_carga", 40, (s, p) -> client(() -> { Minecraft.getInstance().setScreen(null); Loading.start("ENTRANDO AL POZO", Ui.BONE, 4000, "terminal #4821"); })),
         new Shot("17_muerte_a", 26, (s, p) -> client(() -> { NetClient.lastLost = 7; NetClient.lastPozo = true; Minecraft.getInstance().setScreen(new TunnelScreen()); })),
         new Shot("17_muerte_b", 36, (s, p) -> { }),
-        new Shot("18_titulo", 60, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new TitleScreen2()))),
+        new Shot("18a_titulo_presenta", 34, (s, p) -> client(() -> { TitleScreen2.played = false; Minecraft.getInstance().setScreen(new TitleScreen2()); })),
+        new Shot("18b_titulo", 90, (s, p) -> { }),
+        new Shot("18c_tutorial_pozo", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new TutorialScreen(1)))),
+        new Shot("18d_ranking", 50, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.RANKING)))),
         new Shot("19_computadora", 220, (s, p) -> {
+            try { java.nio.file.Files.writeString(TutorialScreen.file(1), "ok"); } catch (Exception ignored) { }   // its own shot already
             client(() -> Minecraft.getInstance().setScreen(null));
             ServerLevel ow = s.overworld();
             Computers.Pc pc = Computers.at(0, 0);
@@ -105,7 +111,8 @@ public final class ShotRunner {
             Loot.mark(loot, Loot.RISK, Loot.SAFE);
             p.getInventory().add(loot);
         }),
-        new Shot("19b_hud_pozo", 40, (s, p) -> { p.getAbilities().flying = false; p.onUpdateAbilities(); }),
+        new Shot("19b_hud_pozo", 120, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); p.getAbilities().flying = false; p.onUpdateAbilities(); }),
+        new Shot("19c_mapa_pozo", 60, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new MapScreen()))),
     };
 
     @SubscribeEvent

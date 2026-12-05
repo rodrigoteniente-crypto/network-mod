@@ -62,8 +62,7 @@ public final class CityPlan {
         this.real = real;
         if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); }
         ground();
-        for (int bi = -R; bi < R; bi++) for (int bj = -R; bj < R; bj++) block(bi, bj);
-        lamps();
+        monoliths();
         alley();
         plaza();
         lines();
@@ -87,40 +86,88 @@ public final class CityPlan {
     /** Distance across the nearest street along one axis (0 = center line) and that street's center. */
     static int[] street(int v) { int c = Math.floorDiv(v + CELL / 2, CELL) * CELL; return new int[]{Math.abs(v - c), c}; }
 
+    /** Dark stone everywhere and a single avenue east-west (where the cars run), with sidewalks and lamps. */
     void ground() {
         int lim = R * CELL;
         for (int x = -lim; x <= lim; x++) for (int dz = -lim; dz <= lim; dz++) {
-            int z = OZ + dz;
-            int[] sx = street(x), sz = street(dz);
-            boolean promenade = sx[1] == 0 && dz < -8 && dz > -70 || sx[1] == 0 && dz > 8 && dz < 58;   // pedestrian stretches of the boulevard
-            boolean arena = dz <= -71 && dz >= -124 && Math.abs(x) <= 40;
-            boolean roadX = sx[0] <= hw(sx[1]) && !promenade && !arena;       // street running along z
-            boolean roadZ = sz[0] <= hw(sz[1]);                                // street running along x
-            boolean walk = !roadX && !roadZ && (sx[0] <= hw(sx[1]) + 3 && !arena || sz[0] <= hw(sz[1]) + 3);
+            int z = OZ + dz, a = Math.abs(dz);
             String b;
-            if (roadX || roadZ) {
+            if (a <= 8) {
                 b = "gray_concrete";
-                boolean cross = roadX && roadZ;
-                // zebra crossings at the edges of every intersection; the main one is a scramble with diagonals
-                if (!cross && roadX && sz[0] <= hw(sz[1]) + 3 && sz[0] > hw(sz[1]) && Math.floorMod(x, 2) == 0) b = "white_concrete";
-                if (!cross && roadZ && sx[0] <= hw(sx[1]) + 3 && sx[0] > hw(sx[1]) && Math.floorMod(dz, 2) == 0) b = "white_concrete";
-                if (cross && sx[1] == 0 && sz[1] == 0 && (Math.abs(Math.abs(x) - Math.abs(dz)) <= 1) && Math.floorMod(x + dz, 3) == 0) b = "white_concrete";
-                if (!cross && roadZ && sz[0] == 0 && (sz[1] != 0 || true)) b = sz[1] == 0 ? "yellow_concrete" : Math.floorMod(x, 6) < 3 ? "white_concrete" : b;
-                if (!cross && roadX && sx[0] == 0) b = Math.floorMod(dz, 6) < 3 ? "white_concrete" : b;
-                if (!cross && roadZ && sz[1] == 0 && sz[0] == 4 && Math.floorMod(x, 8) == 0) b = "white_concrete";   // lane marks
-            } else if (walk || promenade) {
-                b = Math.floorMod(x + dz, 4) == 0 ? "polished_andesite" : "smooth_stone";
-                if (promenade) b = Math.floorMod(x, 4) == 0 || Math.floorMod(dz, 4) == 0 ? "polished_andesite" : "light_gray_concrete";
-            } else b = "polished_andesite";
+                if (dz == 0 && Math.floorMod(x, 6) < 4) b = "yellow_concrete";
+                else if (a == 4 && Math.floorMod(x, 8) < 3) b = "white_concrete";
+            } else if (a <= 11) b = a == 9 ? "light_gray_concrete" : Math.floorMod(x, 3) == 0 ? "polished_andesite" : "smooth_stone";
+            else b = Math.floorMod(x * 7 + dz * 13, 11) == 0 ? "polished_blackstone" : "blackstone";
             set(x, G, z, b);
             set(x, G - 1, z, "black_concrete");
-            if (walk && (sx[0] == hw(sx[1]) + 1 || sz[0] == hw(sz[1]) + 1)) set(x, G, z, "light_gray_concrete");   // curb line
+        }
+        for (int x = -lim + 6; x <= lim; x += 16) for (int side = -1; side <= 1; side += 2) {   // tall lamps both sides of the avenue
+            if (Math.abs(x) < 14 && side > 0) continue;   // not in front of the alley mouth
+            int z = OZ + side * 10;
+            for (int y = G + 1; y <= G + 6; y++) set(x, y, z, "polished_blackstone_wall");
+            set(x, G + 7, z, "sea_lantern");
+            if (!real) LAMPS.add(new int[]{x, G + 7, z});
         }
     }
 
-    // ------------------------------------------------------------------ blocks
+    // ------------------------------------------------------------------ monoliths
 
-    /** Interior of the block between streets bi..bi+1 (x) and bj..bj+1 (z). */
+    /**
+     * A few huge dark blocks instead of a city grid: heavy silhouettes, thin lit slits, ribs, one red line on top.
+     * Two-block-thick shell so the slits never show an empty inside.
+     */
+    void monolith(int x0, int z0, int x1, int z1, int top, int lit) {
+        if (!real) { TOWERS.add(new int[]{x0, z0, x1, z1, top}); BEACONS.add(new int[]{(x0 + x1) / 2, top + 1, (z0 + z1) / 2}); }
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            boolean edgeX = x == x0 || x == x1, edgeZ = z == z0 || z == z1, shell2 = x == x0 + 1 || x == x1 - 1 || z == z0 + 1 || z == z1 - 1;
+            if (!edgeX && !edgeZ && !shell2) { set(x, top, z, "black_concrete"); continue; }
+            for (int y = G + 1; y <= top; y++) {
+                String b;
+                if (!edgeX && !edgeZ) b = "black_concrete";   // inner shell
+                else {
+                    int along = edgeZ ? x : z, fy = y - G;
+                    boolean rib = Math.floorMod(along, 6) == 0 || edgeX && edgeZ;
+                    boolean band = fy % 9 == 0;
+                    boolean slit = !rib && !band && Math.floorMod(along, 6) == 3 && fy > 6 && y < top - 3;
+                    if (y >= top - 1) b = "red_concrete";
+                    else if (rib) b = "polished_blackstone";
+                    else if (band) b = "deepslate_tiles";
+                    else if (slit) b = hash(x, y / 3, z) % 100 < lit ? (hash(z, y, x) % 3 == 0 ? "pearlescent_froglight" : "ochre_froglight") : "black_stained_glass";
+                    else b = "black_concrete";
+                }
+                set(x, y, z, b);
+            }
+        }
+    }
+
+    void monoliths() {
+        // the tower you see through the bars at the end of the alley: a wall of light with the logo
+        monolith(-26, OZ - 64, 26, OZ - 20, G + 150, 18);
+        screen(-21, G + 16, OZ - 19, 43, 40, 'S', LOGO, 0xF4F4F2, "");
+        screen(-21, G + 60, OZ - 19, 43, 12, 'S', TEXT, 0xF4F4F2, "NETWORK");
+        screen(-21, G + 76, OZ - 19, 43, 8, 'S', TEXT, 0xFF1F3D, "RODSQUARE.ONLINE");
+        // its two shoulders
+        monolith(-86, OZ - 52, -38, OZ - 22, G + 112, 14);
+        screen(-80, G + 22, OZ - 21, 36, 16, 'S', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
+        screen(-80, G + 42, OZ - 21, 36, 22, 'S', WAVE, 0xFF1F3D, "");
+        monolith(38, OZ - 52, 86, OZ - 22, G + 124, 14);
+        screen(45, G + 22, OZ - 21, 36, 26, 'S', MOSAIC, 0xD8C8A8, "");
+        screen(45, G + 52, OZ - 21, 36, 12, 'S', TEXT, 0xFFD23F, "NETWORK");
+        // a back row: very tall and thin, almost black, red lights on top
+        int[][] back = {{-150, -110, 196}, {-96, -128, 176}, {-40, -150, 212}, {32, -136, 188}, {92, -118, 200}, {150, -104, 170}};
+        for (int[] t : back) monolith(t[0] - 9, OZ + t[1] - 9, t[0] + 9, OZ + t[1] + 9, G + t[2] - 64, 6);
+        // mass behind both alley walls and closing the south: the alley is a crack between heavy blocks
+        monolith(-64, OZ + 14, -13, OZ + 70, G + 64, 10);
+        monolith(13, OZ + 14, 64, OZ + 70, G + 72, 10);
+        monolith(-64, OZ + 72, 64, OZ + 110, G + 56, 8);
+        if (!real) {
+            SEARCHLIGHTS.add(new int[]{-20, G + 151, OZ - 40}); SEARCHLIGHTS.add(new int[]{20, G + 151, OZ - 40});
+            SEARCHLIGHTS.add(new int[]{-62, G + 113, OZ - 36}); SEARCHLIGHTS.add(new int[]{62, G + 125, OZ - 36});
+            MANHOLES.add(new int[]{-30, OZ + 2}); MANHOLES.add(new int[]{24, OZ - 3});
+        }
+        set(-30, G, OZ + 2, "iron_block"); set(24, G, OZ - 3, "iron_block");
+    }
+
     void block(int bi, int bj) {
         int cx0 = bi * CELL, cx1 = (bi + 1) * CELL, cz0 = bj * CELL, cz1 = (bj + 1) * CELL;
         int x0 = cx0 + hw(cx0) + 4, x1 = cx1 - hw(cx1) - 4, z0 = OZ + cz0 + hw(cz0) + 4, z1 = OZ + cz1 - hw(cz1) - 4;
@@ -272,20 +319,23 @@ public final class CityPlan {
      * is behind iron bars at the far end, and the three ways out are a door on each side and the pozo in the middle.
      */
     void alley() {
-        int z0 = OZ + 12, z1 = OZ + 58, top = G + 18;
+        int z0 = OZ + 12, z1 = OZ + 58, top = G + 34;   // taller, darker walls: the alley is a crack between heavy blocks
         // buildings that make the alley walls, and the closed south end
         for (int x = -11; x <= 11; x++) for (int z = z0; z <= z1 + 1; z++) {
             boolean inner = Math.abs(x) <= 5 && z < z1;
             if (inner) continue;
             for (int y = G + 1; y <= top; y++) {
                 boolean face = Math.abs(x) == 6 || z == z1;
-                String b = "bricks";
+                String b = "deepslate_bricks";
                 if (face) {
                     int h = hash(x, y, z) % 9;
-                    b = h == 0 ? "cracked_stone_bricks" : h == 1 ? "packed_mud" : h == 2 ? "mud_bricks" : "bricks";
+                    b = y <= G + 5 ? (h < 2 ? "cracked_stone_bricks" : "bricks")   // warm brick at street level, dark above
+                        : h == 0 ? "cracked_deepslate_bricks" : h == 1 ? "polished_blackstone_bricks" : "deepslate_bricks";
+                    if ((y - G) % 9 == 0) b = "deepslate_tiles";   // heavy floor bands
                     int along = Math.abs(x) == 6 ? z : x;
                 }
-                if (y == top) b = "smooth_stone_slab";
+                if (y == top) b = "polished_blackstone_slab";
+                if (y == top - 1 && face) b = "red_concrete";   // one red line along the top edge
                 set(x, y, z, b);
             }
         }
@@ -366,14 +416,11 @@ public final class CityPlan {
             if (!real) LAMPS.add(new int[]{x, G + 5, zz});
         }
         for (int z = z0 + 2; z < z1; z += 3) for (int x = -4; x <= 4; x += 4) { set(x, G + 4, z, "light"); set(x, G + 10, z, "light"); }
-        if (!real) for (int z = z0 + 3; z < z1 - 2; z += 4) for (int lvl = 0; lvl < 2; lvl++)   // bulb strings zig-zagging over the alley
-            STRINGS.add(new float[]{-5, G + 7 + lvl * 4, z + (lvl == 0 ? 0 : 2), 6, G + 7 + lvl * 4 + 0.5f, z + (lvl == 0 ? 2 : 0)});
-        if (!real) {   // signs like the graffiti, lit, all along both walls up high
-            int[] tint = {0xFF1F3D, 0xF4F4F2, 0xFFD23F, 0xD8C8A8};
-            for (int i = 0; i < 6; i++) {
-                DECALS.add(new Decal(OZ + 14 + i * 7, G + 13 + (i % 2), -5f, 5.5f, 1.6f, 'E', "logo", (i % 3 - 1) * 2f, tint[i % 4]));
-                DECALS.add(new Decal(OZ + 17 + i * 7, G + 13 + ((i + 1) % 2), 6f, 5.5f, 1.6f, 'W', "logo", (i % 3 - 1) * -2f, tint[(i + 2) % 4]));
-            }
+        if (!real) {   // two big NETWORK signs high on the walls instead of many small ones
+            DECALS.add(new Decal(OZ + 16, G + 22, -5f, 20f, 5.6f, 'E', "logo", -2f, 0xFF1F3D));
+            DECALS.add(new Decal(OZ + 30, G + 25, 6f, 20f, 5.6f, 'W', "logo", 2f, 0xD8C8A8));
+            TOWERS.add(new int[]{-11, z0, -6, z1 + 1, top});
+            TOWERS.add(new int[]{6, z0, 11, z1 + 1, top});
         }
         // fire escapes on the east wall
         for (int y : new int[]{G + 7, G + 11, G + 15}) for (int z = OZ + 34; z <= OZ + 40; z++) {
@@ -386,8 +433,8 @@ public final class CityPlan {
         // manholes that steam (smoke is drawn by the client)
         for (int[] m : new int[][]{{-2, OZ + 44}, {2, OZ + 33}, {-3, OZ + 16}}) { set(m[0], G, m[1], "iron_block"); if (!real) MANHOLES.add(m); }
         // screens on the walls, posters and graffiti
-        screen(OZ + 36, G + 10, -6, 16, 6, 'E', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
-        screen(OZ + 44, G + 10, 6, 12, 5, 'W', LOGO, 0xF4F4F2, "");
+        screen(OZ + 32, G + 10, -6, 24, 8, 'E', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
+        screen(OZ + 42, G + 10, 6, 16, 9, 'W', LOGO, 0xF4F4F2, "");
         if (!real) {
             for (int i = 0; i < 4; i++) {
                 DECALS.add(new Decal(OZ + 30 + i * 3.2f, G + 1.6f, -5f, 2f, 3f, 'E', "poster", (hash(i, 1, 2) % 7 - 3) * 1.5f, 0xFFFFFF));

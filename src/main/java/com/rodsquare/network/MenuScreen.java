@@ -72,6 +72,7 @@ public class MenuScreen extends Screen {
         k = Math.min(1f, Math.min(realW / 600f, realH / 330f));
         width = Math.round(realW / k); height = Math.round(realH / k);
         if (selected == ADMIN && !op()) selected = INICIO;
+        if (selected == RANKING && NetClient.rank.isEmpty()) NetClient.send("rank", null);
         for (int i = 0; i < count(); i++) {
             int idx = i;
             addRenderableWidget(new NButton(12, 70 + i * 24, 128, 20, ClientEvents.vt(SECTIONS[i]), b -> {

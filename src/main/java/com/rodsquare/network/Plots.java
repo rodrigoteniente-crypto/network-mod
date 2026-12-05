@@ -324,7 +324,7 @@ public final class Plots extends SavedData {
         Long k = p.level().dimension() == WORLD ? lotAt(p.blockPosition()) : null;
         if (k == null || !u.equals(d.lots.get(k))) { no(p, "Para mejorar tenés que estar en tu casa."); return; }
         int exp = Loot.get(p.server).of(u)[0];
-        if (exp < lvl + 1) { no(p, "Nivel " + (lvl + 1) + " pide " + (lvl + 1) + " expediciones aseguradas. Llevás " + exp + "."); return; }
+        if (!p.hasPermissions(2) && exp < lvl + 1) { no(p, "Nivel " + (lvl + 1) + " pide " + (lvl + 1) + " expediciones aseguradas. Llevás " + exp + "."); return; }
         int cost = levelCost(lvl);
         if (!Loot.paySafe(p, cost)) { no(p, "Nivel " + (lvl + 1) + " cuesta " + cost + " diamantes ASEGURADOS."); return; }
         d.level.put(u, lvl + 1);

@@ -401,7 +401,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void containerBg(net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Background e) {
             var s = e.getContainerScreen();
-            if (!(s instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen || s instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen)) return;
+            if (!(s instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen)) return;   // inventory and crafting use the recoloured textures
             GuiGraphics g = e.getGuiGraphics();
             int x = s.getGuiLeft(), y = s.getGuiTop(), w = s.getXSize(), h = s.getYSize();
             g.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xF7101010);
@@ -412,13 +412,6 @@ public final class ClientEvents {
                 g.fill(sx, sy, sx + 18, sy + 18, 0xFF070707);
                 g.renderOutline(sx, sy, 18, 18, 0xFF2E2E2E);
             }
-            if (s instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) {
-                Minecraft mc = Minecraft.getInstance();
-                g.fill(x + 26, y + 8, x + 75, y + 78, 0xFF070707);
-                g.renderOutline(x + 26, y + 8, 49, 70, LINE);
-                if (mc.player != null) net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, x + 26, y + 8, x + 75, y + 78, 30, 0.0625f, e.getMouseX(), e.getMouseY(), mc.player);
-                g.drawString(mc.font, vt("→"), x + 136, y + 30, MUTED, false);
-            }
         }
 
         /** Labels redrawn light on the dark panel. */
@@ -428,8 +421,13 @@ public final class ClientEvents {
             GuiGraphics g = e.getGuiGraphics();
             var font = Minecraft.getInstance().font;
             if (s instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) {
-                g.fill(96, 6, 170, 17, 0xFF101010);
-                g.drawString(font, vt("FABRICAR 2×2"), 97, 8, SOFT, false);
+                g.fill(96, 6, 170, 17, 0xFF141414);
+                g.drawString(font, vt("FABRICAR"), 97, 8, SOFT, false);
+            } else if (s instanceof net.minecraft.client.gui.screens.inventory.CraftingScreen) {
+                g.fill(28, 4, 100, 15, 0xFF141414);
+                g.drawString(font, vt("MESA DE CRAFTEO"), 29, 6, TEXT, false);
+                g.fill(7, 70, 80, 81, 0xFF141414);
+                g.drawString(font, vt("INVENTARIO"), 8, 72, SOFT, false);
             } else if (s instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen) {
                 int h = s.getYSize();
                 g.fill(7, 4, s.getXSize() - 7, 15, 0xFF101010);
