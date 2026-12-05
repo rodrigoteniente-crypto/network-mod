@@ -198,7 +198,7 @@ public final class Lobby extends SavedData {
         switch (route) {
             case MUNDO -> Plots.handle(p, NetworkMod.GO_WORLD, "");
             case PARCELAS -> Plots.handle(p, NetworkMod.GO_PLOT, "");
-            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto."); p.teleportTo(-2.5, FLOOR + 1, PORTALS[PVP][1] + 0.5, 90, 0); }
+            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto."); p.teleportTo((ServerLevel) p.level(), -2.5, FLOOR + 1, PORTALS[PVP][1] + 0.5, 90f, 0f); }
         }
     }
 

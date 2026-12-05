@@ -284,12 +284,44 @@ public final class CityPlan {
                     int h = hash(x, y, z) % 9;
                     b = h == 0 ? "cracked_stone_bricks" : h == 1 ? "packed_mud" : h == 2 ? "mud_bricks" : "bricks";
                     int along = Math.abs(x) == 6 ? z : x;
-                    if (y > G + 5 && y < top - 1 && Math.floorMod(along, 4) == 1 && Math.floorMod(y - G, 4) != 0)
-                        b = hash(x, y / 4, z) % 4 == 0 ? "ochre_froglight" : "black_stained_glass";
                 }
                 if (y == top) b = "smooth_stone_slab";
                 set(x, y, z, b);
             }
+        }
+        // facades: windows two columns wide on every floor, each with a room behind (lamp, shelves, curtain or dark)
+        String[] rooms = {"black_concrete", "bookshelf", "red_wool", "pearlescent_froglight", "ochre_froglight", "ochre_froglight", "verdant_froglight"};
+        for (int side = -1; side <= 1; side += 2) for (int z = z0; z < z1; z++) for (int y = G + 6; y < top - 1; y++) {
+            int fy = y - G, col = Math.floorMod(z, 4);
+            if (fy % 4 == 0 || col == 0 || col == 3) continue;
+            int room = hash(side, y / 4, z / 4) % rooms.length;
+            set(side * 6, y, z, room == 0 ? "black_stained_glass" : "glass");
+            set(side * 7, y, z, rooms[room]);
+            if (fy % 4 == 1 && col == 1 && fy >= 9 && hash(side, y, z) % 4 == 0) set(side * 5, y - 1, z, "smooth_stone");   // AC unit under the window
+            if (fy % 4 == 1 && col == 1 && fy >= 9 && hash(z, y, side) % 6 == 1) {   // a tiny balcony with plants
+                for (int dz = 0; dz <= 1; dz++) { set(side * 5, y - 1, z + dz, "dark_oak_slab[type=top]"); set(side * 4, y, z + dz, "dark_oak_fence"); }
+                set(side * 5, y, z, "potted_fern");
+            }
+        }
+        for (int x = -5; x <= 5; x++) for (int y = G + 6; y < top - 1; y++) {   // the closed south end too
+            int fy = y - G, col = Math.floorMod(x, 4);
+            if (fy % 4 == 0 || col == 0 || col == 3) continue;
+            int room = hash(x, y / 4, z1) % rooms.length;
+            set(x, y, z1, room == 0 ? "black_stained_glass" : "glass");
+            set(x, y, z1 + 1, rooms[room]);
+        }
+        // ground floor: two little shops with lit display windows and striped awnings
+        int[][] shops = {{-1, OZ + 14, OZ + 20}, {1, OZ + 31, OZ + 39}};
+        String[] goods = {"ochre_froglight", "barrel[facing=east]", "shroomlight", "bookshelf", "pearlescent_froglight", "melon"};
+        for (int[] sh : shops) for (int z = sh[1]; z <= sh[2]; z++) {
+            int side = sh[0];
+            boolean pillar = z == sh[1] || z == sh[2] || z == (sh[1] + sh[2]) / 2;
+            for (int y = G + 1; y <= G + 3; y++) {
+                set(side * 6, y, z, pillar ? "polished_blackstone" : y == G + 1 ? "dark_oak_planks" : "glass");
+                if (!pillar) set(side * 7, y, z, goods[hash(z, y, side) % goods.length]);
+            }
+            set(side * 5, G + 4, z, Math.floorMod(z, 2) == 0 ? "red_wool" : "white_wool");
+            if (pillar) set(side * 5, G + 3, z, "lantern[hanging=true]");
         }
         // floor: worn asphalt with cobble patches
         for (int x = -5; x <= 5; x++) for (int z = z0; z < z1; z++) {

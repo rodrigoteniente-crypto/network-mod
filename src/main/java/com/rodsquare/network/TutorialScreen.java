@@ -20,7 +20,7 @@ import static com.rodsquare.network.Ui.*;
  */
 public class TutorialScreen extends Screen {
     static final String[] TOPICS = {"RECLAMAR", "DIAMANTES", "ASEGURAR", "MEJORAR", "PROGRESIÓN", "MUERTE", "VOLVER AL POZO"};
-    static final String[][] TEXT = {
+    static final String[][] PAGES = {
         {"Tu casa en la ciudad", "Hay 30 casas listas con bandera amarilla. Entrá a una y MANTENÉ [E]: es tuya por 5 diamantes. Ahí asegurás el botín y mejorás.", "Mantené apretado el click en una casa en venta."},
         {"La moneda escasa", "Los diamantes salen en EL POZO y son un 80% más raros que antes. Todo lo que juntás allá abajo está EN RIESGO.", "Picá la mena de diamante (3 clicks)."},
         {"Asegurar el botín", "Parado dentro de tu casa, MANTENÉ [E]: pagás 5 diamantes y todo lo que estaba EN RIESGO pasa a estar ASEGURADO. Así se guarda tu progreso.", "Tocá ASEGURAR."},
@@ -94,11 +94,11 @@ public class TutorialScreen extends Screen {
         }
         int x = 124, slide = Math.round((1 - in) * 12);
         label(g, TOPICS[page], x + slide, 12, 2.2f, alpha(YELLOW, in));
-        label(g, TEXT[page][0].toUpperCase(), x + slide, 36, 1.2f, alpha(TEXT, in));
+        label(g, PAGES[page][0].toUpperCase(), x + slide, 36, 1.2f, alpha(TEXT, in));
         int ty = 50;
-        for (String l : NHudWrap.wrap(font, TEXT[page][1], width - x - 20)) { g.drawString(font, ClientEvents.mono(l), x + slide, ty, alpha(SOFT, in), false); ty += 10; }
+        for (String l : NHudWrap.wrap(font, PAGES[page][1], width - x - 20)) { g.drawString(font, ClientEvents.mono(l), x + slide, ty, alpha(SOFT, in), false); ty += 10; }
         panel(g, sx(), sy(), sw(), sh(), in);
-        String task = done[page] ? "¡BIEN! SEGUÍ CUANDO QUIERAS." : "PROBALO: " + TEXT[page][2].toUpperCase();
+        String task = done[page] ? "¡BIEN! SEGUÍ CUANDO QUIERAS." : "PROBALO: " + PAGES[page][2].toUpperCase();
         label(g, task, sx() + 8, sy() + sh() - 14, 1f, done[page] ? GREEN : alpha(TEXT, 0.6f + 0.4f * (float) Math.sin(now / 300.0)));
         switch (page) {
             case 0 -> claim(g, mx, my, now);
