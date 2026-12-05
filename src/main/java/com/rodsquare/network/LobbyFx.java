@@ -78,11 +78,11 @@ public final class LobbyFx {
             if (v.length < 3) continue;
             int i = Integer.parseInt(v[0]), j = Integer.parseInt(v[1]), kind = Integer.parseInt(v[2]);
             float x0 = Plots.lotX(i) + 0.15f, z0 = Plots.lotZ(j) + 0.15f, x1 = x0 + Plots.LOT - 0.3f, z1 = z0 + Plots.LOT - 0.3f;
-            int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : 0x9A9A96;
-            float a = kind == 0 ? 0.65f + 0.25f * Mth.sin(t * 2) : kind == 1 ? 0.8f : 0.25f;
+            int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : kind == 3 ? 0xFF1F3D : 0x9A9A96;
+            float a = kind == 0 ? 0.65f + 0.25f * Mth.sin(t * 2) : kind == 1 || kind == 3 ? 0.8f : 0.25f;
             float w = kind == 0 ? 0.3f : 0.2f;
             for (float s = 0; s < Plots.LOT - 0.3f; s += 1f) {
-                if (kind == 1 && ((int) (s + t * 3)) % 2 == 0) continue;   // marching dashes
+                if ((kind == 1 || kind == 3) && ((int) (s + t * 3)) % 2 == 0) continue;   // marching dashes
                 float e1 = Math.min(s + 1, Plots.LOT - 0.3f);
                 flat(x0 + s, z0, x0 + e1, z0 + w, y, rgb, a); flat(x0 + s, z1 - w, x0 + e1, z1, y, rgb, a);
                 flat(x0, z0 + s, x0 + w, z0 + e1, y, rgb, a); flat(x1 - w, z0 + s, x1, z0 + e1, y, rgb, a);

@@ -61,14 +61,14 @@ public final class Lobby extends SavedData {
     static final int MUNDO = 0, PVP = 1, PARCELAS = 2;
     static final Block[] LINE = {Blocks.LIME_CONCRETE, Blocks.RED_CONCRETE, Blocks.YELLOW_CONCRETE};
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
-    int built;
+    int built, plotCity;
 
     static Lobby of(ServerLevel l) {
-        return l.getServer().overworld().getDataStorage().computeIfAbsent(new Factory<>(Lobby::new, (t, p) -> { Lobby d = new Lobby(); d.built = t.getInt("built"); return d; }, null), "network_lobby");
+        return l.getServer().overworld().getDataStorage().computeIfAbsent(new Factory<>(Lobby::new, (t, p) -> { Lobby d = new Lobby(); d.built = t.getInt("built"); d.plotCity = t.getInt("plotCity"); return d; }, null), "network_lobby");
     }
 
     @Override
-    public CompoundTag save(CompoundTag t, HolderLookup.Provider p) { t.putInt("built", built); return t; }
+    public CompoundTag save(CompoundTag t, HolderLookup.Provider p) { t.putInt("built", built); t.putInt("plotCity", plotCity); return t; }
 
     static void send(ServerPlayer p) {
         ServerLevel l = p.server.getLevel(WORLD);
@@ -230,6 +230,8 @@ public final class Lobby extends SavedData {
         if (l == null) return;
         Lobby d = of(l);
         if (d.built < VERSION) { build(l); d.built = VERSION; d.setDirty(); }
+        ServerLevel pl = e.getServer().getLevel(Plots.WORLD);
+        if (pl != null && d.plotCity < 1) { Plots.prefill(pl); d.plotCity = 1; d.setDirty(); }
     }
 
     @SubscribeEvent

@@ -60,7 +60,7 @@ public class MenuScreen extends Screen {
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
         switch (selected) {
             case INICIO -> {
-                btn(pi.myLots() > 0 ? "IR A MI PARCELA" : "COMPRAR PARCELA", x, y, 130, b -> send(NetworkMod.GO_PLOT, ""));
+                btn(pi.myLots() > 0 ? "IR A MI PARCELA" : "ELEGIR MI LOTE", x, y, 130, b -> send(NetworkMod.GO_PLOT, ""));
                 btn("VOLVER A LA CIUDAD", x + 136, y, 130, b -> send(NetworkMod.GO_SPAWN, ""));
             }
             case MAPA -> {
@@ -69,7 +69,7 @@ public class MenuScreen extends Screen {
             }
             case PARCELAS -> {
                 boolean has = pi.myLots() > 0;
-                btn(has ? "IR A MI PARCELA" : "COMPRAR PARCELA", x, 104, 150, b -> send(NetworkMod.GO_PLOT, ""));
+                btn(has ? "IR A MI PARCELA" : "IR A ELEGIR LOTE", x, 104, 150, b -> send(NetworkMod.GO_PLOT, ""));
                 if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) btn("COMPRAR ESTE LOTE", x, 126, 150, b -> send(NetworkMod.BUY_LOT, ""));
                 if (has) btn("AMPLIAR +5 INVITADOS", x, 148, 150, b -> send(NetworkMod.UPGRADE, ""));
                 List<String> mine = split(pi.myGuests());
@@ -193,8 +193,8 @@ public class MenuScreen extends Screen {
             }
             case PARCELAS -> {
                 text(g, pi.myLots() > 0 ? "Tenés " + pi.myLots() + (pi.myLots() == 1 ? " lote" : " lotes") + ". Invitados: " + split(pi.myGuests()).size() + " / " + pi.limit()
-                    : "Comprá tu parcela en la ciudad y sumá lotes vecinos.", x, y, INK, a);
-                int[][] prices = pi.myLots() > 0 ? new int[][]{{126, Plots.LOT_PRICE}, {148, Plots.UPGRADE_PRICE}} : new int[][]{{104, Plots.HOME_PRICE}};
+                    : "Caminá la ciudad y comprá el lote libre que quieras (bandera amarilla).", x, y, INK, a);
+                int[][] prices = pi.myLots() > 0 ? new int[][]{{126, Plots.LOT_PRICE}, {148, Plots.UPGRADE_PRICE}} : new int[][]{{126, Plots.HOME_PRICE}};
                 for (int[] pr : prices) if (pr[0] != 126 || pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) {
                     ClientEvents.icon(g, Items.DIAMOND, x + 154, pr[0] + 4, 0.6f);
                     text(g, String.valueOf(pr[1]), x + 166, pr[0] + 5, INK_CYAN, a);

@@ -164,26 +164,43 @@ public final class Plots extends SavedData {
             }
             case NetworkMod.GO_PLOT -> {
                 Long k = d.homes.get(p.getUUID());
-                if (k == null) {
-                    if (!pay(p, HOME_PRICE)) { no(p, "Tu parcela cuesta " + HOME_PRICE + " diamantes. Llevalos en el inventario."); return; }
-                    k = d.claimHome(p.getUUID());
-                    d.ensureBuilt(s.getLevel(WORLD), k);
-                    floor(s.getLevel(WORLD), k, true);
-                    Fx.burst(p, net.minecraft.core.particles.ParticleTypes.WAX_ON, 30);
-                    msg(p, "Compraste tu parcela. Guardá tus diamantes en cofres ahí: es el único lugar seguro.");
+                if (k == null) {   // no home yet: drop them on the main street to pick a lot
+                    ServerLevel l = s.getLevel(WORLD);
+                    if (l == null) return;
+                    Fx.travel(p);
+                    p.teleportTo(l, OX - ROAD / 2.0, GROUND + 1, OZ + LOT * 2 + 0.5, 270, 0);
+                    msg(p, "Los lotes con bandera amarilla están en venta. Parate en uno y compralo: N → PARCELAS (" + HOME_PRICE + " diamantes).");
+                    return;
                 }
                 tp(p, k);
             }
             case NetworkMod.BUY_LOT -> {
                 Long k = p.level().dimension() == WORLD ? lotAt(p.blockPosition()) : null;
-                if (k == null) { no(p, "Parate en un lote libre pegado al tuyo."); return; }
-                if (d.lots.containsKey(k)) { no(p, "Ese lote ya tiene dueño."); return; }
-                if (!d.touches(p.getUUID(), k)) { no(p, "Solo podés comprar lotes pegados a los tuyos."); return; }
-                if (!pay(p, LOT_PRICE)) { no(p, "Un lote cuesta " + LOT_PRICE + " diamantes en el inventario."); return; }
+                if (k == null) { no(p, "Parate adentro de un lote."); return; }
+                boolean home = d.homes.containsKey(p.getUUID());
+                UUID owner = d.lots.get(k);
+                if (!home) {   // first lot: any free one, it becomes your house
+                    if (owner != null) { no(p, "Ese lote ya tiene dueño. Buscá uno con bandera amarilla."); return; }
+                    if (!pay(p, HOME_PRICE)) { no(p, "Tu primer lote cuesta " + HOME_PRICE + " diamantes en el inventario."); return; }
+                    d.lots.put(k, p.getUUID()); d.homes.put(p.getUUID(), k); d.setDirty();
+                    floor(s.getLevel(WORLD), k, true);
+                    Fx.burst(p, net.minecraft.core.particles.ParticleTypes.WAX_ON, 30);
+                    msg(p, "¡Es tuyo! Construí tu casa adentro del borde amarillo. Tus cofres acá están a salvo.");
+                    break;
+                }
+                if (p.getUUID().equals(owner)) { no(p, "Ese lote ya es tuyo."); return; }
+                if (!d.touches(p.getUUID(), k)) { no(p, "Para crecer, el lote tiene que estar pegado a los tuyos."); return; }
+                if (!pay(p, LOT_PRICE)) { no(p, "Agrandar cuesta " + LOT_PRICE + " diamantes en el inventario."); return; }
+                if (owner != null) {   // a neighbour: their whole build moves to a free lot nearby
+                    long to = d.relocate(s.getLevel(WORLD), k, owner);
+                    ServerPlayer o = s.getPlayerList().getPlayer(owner);
+                    if (o != null) Fx.toast(o, Fx.YELLOW, "PARCELAS", p.getGameProfile().getName() + " agrandó su casa: la tuya se mudó entera a un lote vecino. Seguí el marcador TU CASA.");
+                    msg(p, "Le hiciste lugar: la casa de " + name(s, owner) + " se mudó a otro lote.");
+                }
                 d.lots.put(k, p.getUUID()); d.setDirty();
                 floor(s.getLevel(WORLD), k, true);
                 Fx.burst(p, net.minecraft.core.particles.ParticleTypes.WAX_ON, 30);
-                msg(p, "Lote comprado. Ya tenés " + d.lotsOf(p.getUUID()) + ".");
+                msg(p, "Tu terreno creció: ya tenés " + d.lotsOf(p.getUUID()) + " lotes.");
             }
             case NetworkMod.INVITE -> {
                 ServerPlayer t = s.getPlayerList().getPlayerByName(arg);
@@ -221,6 +238,67 @@ public final class Plots extends SavedData {
         if (l == null) return;
         int x = lotX(ki(k)), z = lotZ(kj(k));
         for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) set(l, x + a, GROUND, z + c, (owned ? Blocks.GRASS_BLOCK : Blocks.COARSE_DIRT).defaultBlockState());
+        // a yellow flag on the corner of every lot for sale
+        set(l, x + 1, GROUND + 1, z + 1, owned ? Blocks.AIR.defaultBlockState() : Blocks.YELLOW_BANNER.defaultBlockState());
+    }
+
+    /** Nearest free lot to `from`, preferring one that touches the owner's other lots. */
+    long freeNear(long from, UUID owner) {
+        int i0 = ki(from), j0 = kj(from);
+        Long any = null;
+        for (int r = 1; r < 40; r++) for (int i = i0 - r; i <= i0 + r; i++) for (int j = j0 - r; j <= j0 + r; j++) {
+            if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) != r) continue;
+            long k = key(i, j);
+            if (lots.containsKey(k)) continue;
+            if (touches(owner, k)) return k;
+            if (any == null) any = k;
+            if (r > 2 && any != null) return any;
+        }
+        return any;
+    }
+
+    /** Moves everything built on lot `from` (blocks, chest contents, entities) to a free lot; returns where it went. */
+    long relocate(ServerLevel l, long from, UUID owner) {
+        long to = freeNear(from, owner);
+        ensureBuilt(l, to);
+        int fx = lotX(ki(from)), fz = lotZ(kj(from)), tx = lotX(ki(to)), tz = lotZ(kj(to));
+        var reg = l.registryAccess();
+        BlockPos.MutableBlockPos a = new BlockPos.MutableBlockPos(), b = new BlockPos.MutableBlockPos();
+        for (int y = GROUND - 3; y <= GROUND + 100; y++) for (int dx = 0; dx < LOT; dx++) for (int dz = 0; dz < LOT; dz++) {
+            a.set(fx + dx, y, fz + dz); b.set(tx + dx, y, tz + dz);
+            BlockState st = l.getBlockState(a);
+            l.setBlock(b, st, 2 | 16);
+            var be = l.getBlockEntity(a);
+            if (be != null) {
+                var tag = be.saveWithFullMetadata(reg);
+                var nb = l.getBlockEntity(b);
+                if (nb != null) { nb.loadWithComponents(tag, reg); nb.setChanged(); }
+            }
+        }
+        for (var e : l.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(fx, GROUND - 3, fz, fx + LOT, GROUND + 101, fz + LOT), en -> true))
+            e.teleportTo(e.getX() + tx - fx, e.getY(), e.getZ() + tz - fz);
+        for (int y = GROUND + 100; y >= GROUND; y--) for (int dx = 0; dx < LOT; dx++) for (int dz = 0; dz < LOT; dz++) {
+            a.set(fx + dx, y, fz + dz);
+            var be = l.getBlockEntity(a);
+            if (be != null) net.minecraft.world.Clearable.tryClear(be);   // empty containers first so nothing drops
+            l.setBlock(a, y == GROUND ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+        lots.put(to, owner);
+        if (Long.valueOf(from).equals(homes.get(owner))) homes.put(owner, to);
+        setDirty();
+        return to;
+    }
+
+    /** The plot city is there from the start: streets and every lot for sale, around the center. */
+    static void prefill(ServerLevel l) {
+        Plots d = get(l.getServer());
+        for (int bi = -3; bi <= 3; bi++) for (int bj = -3; bj <= 3; bj++) {
+            int fbi = bi, fbj = bj;
+            Lobby.PENDING.add(() -> {
+                d.ensureBuilt(l, key(fbi * PER, fbj * PER));
+                for (int i = 0; i < PER; i++) for (int j = 0; j < PER; j++) { long k = key(fbi * PER + i, fbj * PER + j); floor(l, k, d.lots.containsKey(k)); }
+            });
+        }
     }
 
     /** Streets around a city block: sidewalks, asphalt with a dashed line, street lamps. Built once per block. */
@@ -263,8 +341,12 @@ public final class Plots extends SavedData {
             Long k = lotAt(p.blockPosition());
             if (k != null) {
                 UUID h = d.lots.get(k);
-                if (h == null) here = d.touches(p.getUUID(), k) ? NetworkMod.PlotInfo.HERE_BUYABLE : NetworkMod.PlotInfo.HERE_FREE;
-                else { here = NetworkMod.PlotInfo.HERE_OWNED; host = name(s, h); guestsN = d.guestsOf(h).size(); lim = d.limit(h); }
+                boolean home = d.homes.containsKey(p.getUUID());
+                if (h == null) here = !home || d.touches(p.getUUID(), k) ? NetworkMod.PlotInfo.HERE_BUYABLE : NetworkMod.PlotInfo.HERE_FREE;
+                else {
+                    here = home && !h.equals(p.getUUID()) && d.touches(p.getUUID(), k) ? NetworkMod.PlotInfo.HERE_BUYABLE : NetworkMod.PlotInfo.HERE_OWNED;
+                    host = name(s, h); guestsN = d.guestsOf(h).size(); lim = d.limit(h);
+                }
             }
         }
         PacketDistributor.sendToPlayer(p, new NetworkMod.PlotInfo(host, guestsN, lim, my, to, d.lotsOf(p.getUUID()) * 4 + here));
@@ -321,7 +403,8 @@ public final class Plots extends SavedData {
         for (int i = bi - 6; i <= bi + 6; i++) for (int j = bj - 6; j <= bj + 6; j++) {
             long k = key(i, j);
             UUID o = d.lots.get(k);
-            int kind = o == null ? (d.touches(p.getUUID(), k) ? 1 : -1) : o.equals(p.getUUID()) ? 0 : 2;
+            boolean home = d.homes.containsKey(p.getUUID());
+            int kind = o == null ? (!home || d.touches(p.getUUID(), k) ? 1 : -1) : o.equals(p.getUUID()) ? 0 : home && d.touches(p.getUUID(), k) ? 3 : 2;
             if (kind >= 0) b.append(i).append(',').append(j).append(',').append(kind).append(';');
         }
         Long home = d.homes.get(p.getUUID());

@@ -186,9 +186,9 @@ public final class NHud {
         new Step("MUNDO", "Salí a minar: los diamantes están en MUNDO.", "N", "INICIO → o la línea verde", 0)};
     static final Step[] PLOT_STEPS = {
         new Step("TU LOTE", "El borde amarillo es tuyo: construí adentro, nadie más puede romper nada ahí.", "CAMINÁ", "Seguí el marcador TU CASA", -1),
-        new Step("CRECER", "Los bordes blancos que se mueven se pueden comprar: 16 diamantes cada uno.", "N", "Parado adentro: PARCELAS → COMPRAR", -1),
+        new Step("CRECER", "Bordes blancos: lotes libres pegados al tuyo. Bordes rojos: vecinos que se mudan si comprás su lote. 16 diamantes.", "N", "Parado adentro: PARCELAS → COMPRAR", -1),
         new Step("A SALVO", "Tus cofres solo están seguros dentro de tu lote. Lo que llevás encima se cae si morís.", "N", "PARCELAS → invitar amigos", -1)};
-    static final Step NO_LOT = new Step("SIN LOTE", "Juntá 5 diamantes en MUNDO y comprá tu lote. Hasta entonces nada tuyo está a salvo.", "N", "PARCELAS → COMPRAR PARCELA", -1);
+    static final Step NO_LOT = new Step("ELEGÍ TU LOTE", "Los lotes con bandera amarilla están en venta. Parate en el que quieras y compralo por 5 diamantes.", "N", "PARCELAS → COMPRAR ESTE LOTE", -1);
     static int plotStep = -1;
     static long plotAt;
     static int plotStep() {
@@ -256,7 +256,8 @@ public final class NHud {
             alpha = Ui.easeOut((now - stepAt) / 400f);
         } else {
             NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
-            if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) { head = "PARCELAS · LOTE LIBRE"; title = "SE VENDE"; body = "Pegado a tu terreno: sumalo por 16 diamantes."; chip = "N"; action = "PARCELAS → COMPRAR"; }
+            if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE && !pi.host().isEmpty()) { head = "PARCELAS · VECINO"; title = "HACER LUGAR"; body = "Pagá 16 y la casa de " + pi.host() + " se muda entera a un lote libre: este pasa a ser tuyo."; chip = "N"; action = "PARCELAS → COMPRAR"; }
+            else if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) { boolean first = pi.myLots() == 0; head = "PARCELAS · EN VENTA"; title = "SE VENDE"; body = first ? "Tu primer lote: 5 diamantes. Acá construís tu casa y tus cosas quedan a salvo." : "Pegado a tu terreno: sumalo por 16 diamantes."; chip = "N"; action = "PARCELAS → COMPRAR"; }
             else if (pi.here() == NetworkMod.PlotInfo.HERE_FREE) { head = "PARCELAS · LOTE LIBRE"; title = "BALDÍO"; body = "Solo se compran lotes pegados a los tuyos."; chip = null; action = null; }
             else if (!pi.host().isEmpty()) { head = "PARCELAS · SOCIAL"; title = pi.host().toUpperCase(); body = "Invitados " + pi.guests() + " de " + pi.limit() + "."; chip = null; action = null; }
             else return;
