@@ -88,9 +88,11 @@ public class MenuScreen extends Screen {
                 int by = 238;
                 Button pozo = primary(lobbyOrPlots ? "ENTRAR AL POZO" : "ESTÁS EN EL POZO", x, by, w / 2 - 3, b -> send(NetworkMod.GO_WORLD, ""));
                 pozo.active = lobbyOrPlots;
-                btn(pi.myLots() > 0 ? "IR A MI CASA" : "ELEGIR MI CASA", x + w / 2 + 3, by + 2, w / 2 - 3, b -> send(NetworkMod.GO_PLOT, ""));
-                btn("VOLVER A LA CIUDAD", x, by + 28, w / 2 - 3, b -> send(NetworkMod.GO_SPAWN, ""));
-                btn("ABRIR EL MAPA  [M]", x + w / 2 + 3, by + 28, w / 2 - 3, b -> minecraft.setScreen(new MapScreen()));
+                if (pi.myLots() > 0) btn("IR A MI CASA", x + w / 2 + 3, by + 2, w / 2 - 3, b -> send(NetworkMod.GO_PLOT, ""));
+                else btn("ELEGIR MI CASA EN EL MAPA", x + w / 2 + 3, by + 2, w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
+                Button room = btn("IR A MI HABITACIÓN", x, by + 28, w / 2 - 3, b -> send(NetworkMod.GO_SPAWN, ""));
+                room.active = lobbyOrPlots && minecraft.level.dimension() != Lobby.WORLD;
+                btn("ABRIR EL MAPA  [M]", x + w / 2 + 3, by + 28, w / 2 - 3, b -> minecraft.setScreen(ClientEvents.cityMap() ? new CityMapScreen() : new MapScreen()));
             }
             case POZO -> {
                 Button go = primary("ENTRAR AL POZO", x, 196, w / 2 - 3, b -> send(NetworkMod.GO_WORLD, ""));
@@ -106,20 +108,23 @@ public class MenuScreen extends Screen {
             }
             case CASA -> {
                 boolean has = pi.myLots() > 0;
-                primary(has ? "IR A MI CASA" : "ELEGIR MI CASA", x, 160, w / 2 - 3, b -> send(NetworkMod.GO_PLOT, ""));
-                btn("CÓMO FUNCIONA", x + w / 2 + 3, 162, w / 2 - 3, b -> minecraft.setScreen(new TutorialScreen()));
+                int next = NetClient.i(NetClient.me, "next", 0);
+                if (has && next > 0) primary("MEJORAR · " + next + " ◆ GUARDADOS", x, 204, w / 2 - 3, b -> NetClient.send("houseUp", null));
+                else if (!has) primary("ELEGIR DÓNDE EN EL MAPA", x, 204, w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
+                if (has) btn(lobbyOrPlots ? "IR A MI CASA" : "IR A MI CASA (DESDE NETWORK)", x + w / 2 + 3, 206, w / 4 - 3, b -> send(NetworkMod.GO_PLOT, "")).active = lobbyOrPlots;
+                btn("EL MAPA", x + w / 2 + 3 + (has ? w / 4 : 0), 206, has ? w / 4 - 3 : w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
                 if (has) {
                     List<String> guests = split(pi.myGuests());
                     int i = 0;
                     for (var info : minecraft.getConnection().getOnlinePlayers()) {
                         String n = info.getProfile().getName();
-                        if (n.equals(minecraft.player.getGameProfile().getName()) || i >= 4) continue;
+                        if (n.equals(minecraft.player.getGameProfile().getName()) || i >= 3) continue;
                         boolean in = guests.stream().anyMatch(n::equalsIgnoreCase);
-                        btn((in ? "QUITAR A " : "INVITAR A ") + n, x, 216 + 20 * i++, w / 2 - 3, b -> send(in ? NetworkMod.UNINVITE : NetworkMod.INVITE, n));
+                        btn((in ? "QUITAR A " : "INVITAR A ") + n, x, 252 + 20 * i++, w / 2 - 3, b -> send(in ? NetworkMod.UNINVITE : NetworkMod.INVITE, n));
                     }
                 }
                 int j = 0;
-                for (String host : split(pi.invitedTo())) if (j < 4) btn("VISITAR A " + host, x + w / 2 + 3, 216 + 20 * j++, w / 2 - 3, b -> send(NetworkMod.VISIT, host));
+                for (String host : split(pi.invitedTo())) if (j < 3) btn("VISITAR A " + host, x + w / 2 + 3, 252 + 20 * j++, w / 2 - 3, b -> send(NetworkMod.VISIT, host));
             }
             case AMIGOS -> {
                 addRenderableWidget(new NButton(x, 60, 70, 18, ClientEvents.vt("AMIGOS"), b -> { tab = 0; rebuildWidgets(); }, tab == 0).accent(CYAN));
@@ -142,12 +147,12 @@ public class MenuScreen extends Screen {
                 addRenderableWidget(new Slider(x, y + 84, w, "ANIMACIONES EN PRIMERA PERSONA", 0, 1.5, Settings.anim, v -> Math.round(v * 100) + "%", v -> { Settings.anim = (float) v; Settings.save(); }).accent(SOFT));
                 btn("OPCIONES DE MINECRAFT", x, y + 118, w / 2 - 3, b -> minecraft.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options)));
                 btn("VER TUTORIALES DE NUEVO", x + w / 2 + 3, y + 118, w / 2 - 3, b -> {
-                    for (String f : new String[]{"network-tutorial.txt", "network-tutorial-casa.txt", "network-tutorial-pozo.txt"}) try { Files.deleteIfExists(minecraft.gameDirectory.toPath().resolve(f)); } catch (Exception ignored) { }
+                    for (String f : new String[]{"network-tutorial2.txt", "network-tutorial-casa2.txt", "network-tutorial-pozo.txt"}) try { Files.deleteIfExists(minecraft.gameDirectory.toPath().resolve(f)); } catch (Exception ignored) { }
                     NHud.step = -1; NHud.load();
                 });
             }
             case AYUDA -> {
-                btn("TUTORIAL: TU CASA", x, height - 44, w / 2 - 3, b -> minecraft.setScreen(new TutorialScreen()));
+                btn("TUTORIAL: DIAMANTES Y TU CASA", x, height - 44, w / 2 - 3, b -> minecraft.setScreen(new TutorialScreen()));
                 btn("TUTORIAL: CÓMO VOLVER", x + w / 2 + 3, height - 44, w / 2 - 3, b -> minecraft.setScreen(new TutorialScreen(1)));
             }
             case ADMIN -> admin(x);
@@ -203,8 +208,8 @@ public class MenuScreen extends Screen {
             nameBox = addRenderableWidget(new EditBox(font, x, 88, w, 18, Component.literal("clan")));
             nameBox.setHint(ClientEvents.mono("Nombre del clan").withColor(MUTED));
             nameBox.setMaxLength(14);
-            primary("FUNDAR CLAN", x, 136, w / 2, b -> { if (!nameBox.getValue().isBlank()) NetClient.send("clanCreate", java.util.Map.of("name", nameBox.getValue().trim(), "color", clanColor)); });
-            int y = 182;
+            primary("FUNDAR CLAN", x, 178, w / 2, b -> { if (!nameBox.getValue().isBlank()) NetClient.send("clanCreate", java.util.Map.of("name", nameBox.getValue().trim(), "color", clanColor)); });
+            int y = 216;
             for (var e : NetClient.arr(NetClient.social, "invites")) {
                 if (y > height - 30) break;
                 JsonObject o = e.getAsJsonObject();
@@ -237,6 +242,9 @@ public class MenuScreen extends Screen {
             n++;
         }
         btn("SALIR DEL CLAN", x, height - 28, w / 2, b -> NetClient.send("clanLeave", null));
+        var ch = NetClient.obj(NetClient.me, "clanHome");
+        if (ch == null) btn("COMPRAR LA PARCELA DEL CLAN", x + w / 2 + 4, height - 28, w / 2 - 4, b -> { CityMapScreen.forClan = true; minecraft.setScreen(new CityMapScreen()); });
+        else if (NetClient.i(ch, "next", 0) > 0) btn("MEJORAR LA DEL CLAN · " + NetClient.i(ch, "next", 0) + " ◆", x + w / 2 + 4, height - 28, w / 2 - 4, b -> NetClient.send("houseUp", java.util.Map.of("clan", true)));
     }
 
     // ------------------------------------------------------------------ admin
@@ -306,7 +314,7 @@ public class MenuScreen extends Screen {
         if (rx + 110 > right()) return;
         title(g, "TEXTOS LED", rx, 84, 1f, SOFT, a);
         title(g, "CIUDAD", rx, 162, 1f, SOFT, a);
-        String zone = WorldMap.dim.contains("overworld") ? "EL POZO" : WorldMap.dim.contains("parcelas") ? "PARCELAS" : WorldMap.dim.isEmpty() ? "—" : "ESTA ZONA";
+        String zone = WorldMap.dim.contains("overworld") ? "EL POZO" : WorldMap.dim.contains("ciudad") ? "LA CIUDAD" : WorldMap.dim.isEmpty() ? "—" : "ESTA ZONA";
         title(g, "MAPA DE " + zone, rx, 174 + 4 * 17 + 8, 1f, SOFT, a);
     }
 
@@ -401,7 +409,7 @@ public class MenuScreen extends Screen {
         ClientEvents.icon(g, Items.DIAMOND, 46, y + 18, 0.6f);
         text(g, String.valueOf(minecraft.player.getInventory().countItem(Items.DIAMOND)), 58, y + 21, CYAN, a);
         int risk = NHud.risk();
-        if (risk > 0) text(g, risk + " en riesgo", 80, y + 21, RED, a);
+        if (risk > 0) text(g, risk + " sin guardar", 80, y + 21, RED, a);
     }
 
     void content(GuiGraphics g, int x, int mx, int my, float a, long now) {
@@ -412,11 +420,11 @@ public class MenuScreen extends Screen {
             case INICIO -> home(g, x, y, w, a, now);
             case POZO -> {
                 text(g, "Bajás, juntás y volvés por una terminal prendida.", x, y, SOFT, a);
-                text(g, "Lo que traés está EN RIESGO hasta asegurarlo en tu casa.", x, y + 11, MUTED, a);
+                text(g, "Lo que traés está SIN GUARDAR hasta que lo guardes en tu casa.", x, y + 11, MUTED, a);
                 int tw = (w - 6) / 2, risk = NHud.risk();
-                tile(g, Items.REDSTONE, String.valueOf(risk), "en riesgo ahora", x, y + 30, tw, risk > 0 ? RED : MUTED, a);
-                tile(g, Items.CHEST, String.valueOf(NetClient.i(me, "exp", 0)), "expediciones", x + tw + 6, y + 30, tw, BONE, a);
-                tile(g, Items.DIAMOND, String.valueOf(NetClient.i(me, "secured", 0)), "objetos asegurados", x, y + 74, tw, CYAN, a);
+                tile(g, Items.REDSTONE, String.valueOf(risk), "sin guardar ahora", x, y + 30, tw, risk > 0 ? RED : MUTED, a);
+                tile(g, Items.CHEST, String.valueOf(NetClient.i(me, "exp", 0)), "viajes guardados", x + tw + 6, y + 30, tw, BONE, a);
+                tile(g, Items.DIAMOND, String.valueOf(NetClient.i(me, "secured", 0)), "objetos guardados", x, y + 74, tw, CYAN, a);
                 tile(g, Items.SKELETON_SKULL, String.valueOf(NetClient.i(me, "lost", 0)), "objetos perdidos", x + tw + 6, y + 74, tw, RED, a);
                 title(g, "TUS TERMINALES · " + NetClient.pcs.size(), x, 232, 1.1f, BONE, a);
                 for (int i = 0; i < Math.min(NetClient.pcs.size(), 4); i++) {
@@ -430,24 +438,22 @@ public class MenuScreen extends Screen {
             }
             case CASA -> {
                 int lvl = NetClient.i(me, "level", 0), area = NetClient.i(me, "area", 8), next = NetClient.i(me, "next", 0), nextArea = NetClient.i(me, "nextArea", 0);
-                if (pi.myLots() > 0) {
-                    int house = NetClient.i(me, "house", 0);
-                    title(g, (house > 0 ? "CASA " + String.format("%02d", house) : "TU CASA"), x, y, 1.8f, YELLOW, a);
-                    // the square, drawn to scale: what you have and what the next level gives
-                    int bx = x + w - 70, by = y - 4, full = 64, cur = full * area / 16, nx = full * Math.max(area, nextArea) / 16;
-                    g.renderOutline(bx, by, full, full, alpha(0x33FFD23F, a));
-                    if (nextArea > area) g.renderOutline(bx + (full - nx) / 2, by + (full - nx) / 2, nx, nx, alpha(0x88FFD23F, a));
-                    g.fill(bx + (full - cur) / 2, by + (full - cur) / 2, bx + (full + cur) / 2, by + (full + cur) / 2, alpha(0x55FFD23F, a));
-                    text(g, "NIVEL " + lvl + " · " + area + "×" + area + " bloques", x, y + 20, SOFT, a);
-                    text(g, next > 0 ? "Próximo: " + (nextArea > area ? nextArea + "×" + nextArea : "+1 lote vecino") + " por " + next + " diamantes asegurados" : "Nivel máximo.", x, y + 32, MUTED, a);
-                    text(g, "Mejorás parado en tu casa, desde el menú que flota.", x, y + 44, MUTED, a);
-                    title(g, "INVITADOS · " + split(pi.myGuests()).size() + " DE " + pi.limit(), x, 202, 1f, SOFT, a);
+                boolean has = pi.myLots() > 0;
+                if (has) {
+                    title(g, "NIVEL " + lvl + " · " + Houses.NAMES[Math.min(lvl, 8)], x, y, 1.6f, YELLOW, a);
+                    text(g, area + "×" + area + " bloques" + (NetClient.i(me, "lots", 1) > 1 ? " + " + (NetClient.i(me, "lots", 1) - 1) + " lotes" : "") + " · " + (next > 0 ? "el próximo: " + (nextArea > area ? nextArea + "×" + nextArea : "+1 lote") + " por " + next + " ◆" : "nivel máximo"), x, y + 18, SOFT, a);
                 } else {
-                    title(g, "SIN CASA TODAVÍA", x, y, 1.8f, YELLOW, a);
-                    text(g, "Hay 30 casas con bandera amarilla. La primera cuesta " + Plots.HOME_PRICE + " diamantes.", x, y + 20, SOFT, a);
-                    text(g, "Entrá a una: aparece un menú flotando para comprarla.", x, y + 32, MUTED, a);
+                    title(g, "SIN CASA TODAVÍA", x, y, 1.6f, YELLOW, a);
+                    text(g, "Elegí dónde en el mapa: doble click en un lote libre. Cuesta " + Plots.HOME_PRICE + " ◆.", x, y + 18, SOFT, a);
                 }
-                if (!split(pi.invitedTo()).isEmpty()) title(g, "TE INVITARON", x + w / 2 + 3, 202, 1f, SOFT, a);
+                // every level: what you have in colour, the next one waiting, the rest locked in black
+                Houses.row(g, x, y + 34, w, lvl, has, a, now);
+                title(g, "VOS CONTRA LA CIUDAD", x, y + 84, 1f, TEXT, a);
+                List<Integer> sizes = new ArrayList<>();
+                for (var e : NetClient.arr(me, "sizes")) sizes.add(e.getAsInt());
+                Houses.chart(g, x, y + 94, w, 42, area, NetClient.i(me, "lots", 1), has, sizes, a, easeOut((now - sectionAt - 200) / 900f));
+                if (has) title(g, "INVITADOS · " + split(pi.myGuests()).size() + " DE " + pi.limit(), x, 238, 1f, SOFT, a);
+                if (!split(pi.invitedTo()).isEmpty()) title(g, "TE INVITARON", x + w / 2 + 3, 238, 1f, SOFT, a);
             }
             case AMIGOS -> {
                 if (tab == 0) {
@@ -461,18 +467,22 @@ public class MenuScreen extends Screen {
                 } else {
                     JsonObject c = NetClient.obj(NetClient.social, "clan");
                     if (c == null) {
-                        text(g, "Un clan comparte el mapa: imágenes, dibujos y marcas.", x, 112, MUTED, a);
+                        title(g, "COLOR", x, 116, 1f, SOFT, a);
                         for (int i = 0; i < Social.CLAN_COLORS.length; i++) {
-                            int sx = x + i * 18;
-                            g.fill(sx, 114 + 0, sx + 14, 128, 0xFF000000 | Social.CLAN_COLORS[i]);
-                            if (i == clanColor) g.renderOutline(sx - 2, 112, 18, 18, TEXT);
+                            int sx = x + 40 + i * 18;
+                            g.fill(sx, 112, sx + 14, 126, 0xFF000000 | Social.CLAN_COLORS[i]);
+                            if (i == clanColor) g.renderOutline(sx - 2, 110, 18, 18, TEXT);
                         }
-                        if (!NetClient.arr(NetClient.social, "invites").isEmpty()) title(g, "TE INVITARON", x, 168, 1f, YELLOW, a);
+                        text(g, "Un clan comparte el mapa: imágenes, dibujos y marcas.", x, 134, MUTED, a);
+                        text(g, "Y pueden COMPRAR UNA PARCELA EN CONJUNTO: todos", x, 146, YELLOW, a);
+                        text(g, "construyen adentro y cualquiera paga las mejoras.", x, 158, YELLOW, a);
+                        if (!NetClient.arr(NetClient.social, "invites").isEmpty()) title(g, "TE INVITARON", x, 204, 1f, YELLOW, a);
                     } else {
                         int col = 0xFF000000 | NetClient.i(c, "color", 0xF4F4F2);
                         g.fill(x, 90, x + 12, 102, col);
                         title(g, NetClient.s(c, "name", "CLAN"), x + 18, 88, 1.6f, col, a);
-                        text(g, NetClient.arr(c, "members").size() + " miembros · comparten el mapa", x, 106, MUTED, a);
+                        var ch = NetClient.obj(me, "clanHome");
+                        text(g, NetClient.arr(c, "members").size() + " miembros · comparten el mapa" + (ch != null ? " · parcela nivel " + NetClient.i(ch, "level", 0) : " · sin parcela todavía"), x, 106, MUTED, a);
                         int ry = 120;
                         for (var e : NetClient.arr(c, "members")) { if (ry > height - 70) break; person(g, e.getAsJsonObject(), x, ry, a); ry += 24; }
                     }
@@ -482,9 +492,10 @@ public class MenuScreen extends Screen {
             case AJUSTES -> text(g, "Se guardan en esta PC.", x, height - 24, MUTED, a);
             case AYUDA -> {
                 String[][] lines = {
-                    {"N", "menú (también desde el inventario)"}, {"M", "mapa: marcas, dibujos e imágenes"}, {"E", "apuntando al menú que flota: comprar, asegurar, mejorar"},
-                    {"POZO", "tirate al pozo del callejón y elegí dónde aparecer"}, {"VOLVER", "buscá en el mapa una terminal prendida (3 min prendidas, 5 apagadas)"},
-                    {"RIESGO", "lo del pozo se asegura en tu casa por " + Loot.FEE + " diamantes"}, {"MORIR", "en el pozo perdés lo que no aseguraste"},
+                    {"N", "menú (también desde el inventario y con ESC)"}, {"M", "en la ciudad: el mapa de las casas · en el pozo: marcas y dibujos"},
+                    {"PC", "en tu habitación: entrar a la ciudad, tus números y la tienda"},
+                    {"POZO", "tirate al pozo del centro de la ciudad y elegí dónde aparecer"}, {"VOLVER", "buscá en el mapa una terminal prendida (3 min prendidas, 5 apagadas)"},
+                    {"GUARDAR", "lo del pozo se guarda en tu casa por " + Loot.FEE + " diamantes"}, {"MORIR", "en el pozo perdés lo que no guardaste; volvés a tu habitación"},
                     {"CASA", "cuesta " + Plots.HOME_PRICE + "; arranca 8×8 y crece con cada mejora"}};
                 for (int i = 0; i < lines.length; i++) {
                     int ry = y + i * 18;
@@ -506,39 +517,42 @@ public class MenuScreen extends Screen {
         g.fill(x + 14, y + 14, x + 19, y + 19, on ? GREEN : LINE);
         title(g, NetClient.s(o, "name", "?").toUpperCase(), x + 26, y + 1, 1.1f, on ? TEXT : MUTED, a);
         String dim = NetClient.s(o, "dim", "");
-        String where = !on ? "desconectado" : (dim.contains("overworld") ? "en EL POZO" : dim.contains("parcelas") ? "en PARCELAS" : dim.contains("lobby") ? "en la ciudad" : "en otro lado");
+        String where = !on ? "desconectado" : (dim.contains("overworld") ? "en EL POZO" : dim.contains("ciudad") ? "en la ciudad" : dim.contains("lobby") ? "en su habitación" : "en otro lado");
         text(g, where, x + 26, y + 12, MUTED, a);
     }
 
-    /** INICIO: hello, the loop with a diamond travelling through it, and four numbers. */
+    /** INICIO: hello, what it's all about (pozo, diamonds, your house) with a diamond going along it, and four numbers. */
     void home(GuiGraphics g, int x, int y, int w, float a, long now) {
-        text(g, "Hola, " + minecraft.player.getGameProfile().getName() + ". Así se juega:", x, y, SOFT, a);
-        String[] steps = TutorialScreen.LOOP;
-        Item[] icons = {Items.COMPASS, Items.CHEST, Items.DIAMOND, Items.ENDER_PEARL, Items.SHIELD, Items.OAK_DOOR};
-        int bw = (w - 5 * 4) / 6, top = y + 16;
-        float cyc = (now % 9000) / 1500f;
+        text(g, "Hola, " + minecraft.player.getGameProfile().getName() + ". Todo se resume en esto:", x, y, SOFT, a);
+        String[] steps = {"EL POZO", "DIAMANTES", "TU CASA", "MÁS GRANDE"};
+        String[] subs = {"bajás y juntás", "volvés y guardás", "la mejorás", "la más grande gana"};
+        Item[] icons = {Items.DIAMOND_PICKAXE, Items.DIAMOND, Items.OAK_DOOR, Items.GOLD_BLOCK};
+        int[] cols = {BONE, CYAN, YELLOW, YELLOW};
+        int gap = 12, bw = (w - 3 * gap) / 4, top = y + 16;
+        float cyc = (now % 6000) / 1500f;
         int cur = (int) cyc;
-        for (int i = 0; i < 6; i++) {
-            int bx = x + i * (bw + 4);
+        for (int i = 0; i < 4; i++) {
+            int bx = x + i * (bw + gap);
             boolean on = i == cur;
             g.fill(bx, top, bx + bw, top + 50, alpha(on ? ACTIVE : PANEL, a));
-            g.renderOutline(bx, top, bw, 50, alpha(on ? BONE : LINE, a));
+            g.renderOutline(bx, top, bw, 50, alpha(on ? cols[i] : LINE, a));
             float bob = on ? (float) Math.sin(now / 160.0) * 1.5f : 0;
-            ClientEvents.icon(g, icons[i], bx + bw / 2 - 8, Math.round(top + 8 + bob), 1f);
-            String s = steps[i];
-            float sc = Math.min(1f, (bw - 4) / (float) font.width(ClientEvents.vt(s)));
+            ClientEvents.icon(g, icons[i], bx + bw / 2 - 8, Math.round(top + 6 + bob), 1f);
+            title(g, steps[i], bx + (bw - width(steps[i], 1f)) / 2, top + 26, 1f, alpha(on ? cols[i] : SOFT, a), a);
+            float sc = Math.min(1f, (bw - 4) / (float) font.width(ClientEvents.mono(subs[i])));
             g.pose().pushPose();
-            g.pose().translate(bx + bw / 2f - font.width(ClientEvents.vt(s)) * sc / 2, top + 34, 0);
+            g.pose().translate(bx + bw / 2f - font.width(ClientEvents.mono(subs[i])) * sc / 2, top + 38, 0);
             g.pose().scale(sc, sc, 1);
-            g.drawString(font, ClientEvents.vt(s), 0, 0, alpha(on ? TEXT : MUTED, a), false);
+            g.drawString(font, ClientEvents.mono(subs[i]), 0, 0, alpha(MUTED, a), false);
             g.pose().popPose();
+            if (i < 3) title(g, ">", bx + bw + 3, top + 20, 1.2f, MUTED, a);
         }
         int ty = top + 64, tw = (w - 6) / 2;
         JsonObject me = NetClient.me;
-        tile(g, Items.REDSTONE, String.valueOf(NHud.risk()), "en riesgo", x, ty, tw, NHud.risk() > 0 ? RED : MUTED, a);
-        tile(g, Items.CHEST, String.valueOf(NetClient.i(me, "exp", 0)), "expediciones", x + tw + 6, ty, tw, BONE, a);
-        tile(g, Items.OAK_DOOR, NetworkMod.clientPlot.myLots() > 0 ? "NV " + NetClient.i(me, "level", 0) : "—", NetworkMod.clientPlot.myLots() > 0 ? "tu casa" : "sin casa", x, ty + 44, tw, YELLOW, a);
-        tile(g, Items.COMPASS, String.valueOf(NetClient.pcs.size()), "terminales", x + tw + 6, ty + 44, tw, BONE, a);
+        tile(g, Items.REDSTONE, String.valueOf(NHud.risk()), "sin guardar", x, ty, tw, NHud.risk() > 0 ? RED : MUTED, a);
+        tile(g, Items.DIAMOND, String.valueOf(NetClient.i(me, "safe", 0)), "diamantes guardados", x + tw + 6, ty, tw, CYAN, a);
+        tile(g, Items.OAK_DOOR, NetworkMod.clientPlot.myLots() > 0 ? "NV " + NetClient.i(me, "level", 0) : "—", NetworkMod.clientPlot.myLots() > 0 ? "tu casa" : "sin casa: elegila en el mapa", x, ty + 44, tw, YELLOW, a);
+        tile(g, Items.COMPASS, String.valueOf(NetClient.pcs.size()), "terminales descubiertas", x + tw + 6, ty + 44, tw, BONE, a);
     }
 
     /** RANKING: diamonds secured, deaths and house level for everyone; VOS: your own numbers. */
@@ -553,7 +567,7 @@ public class MenuScreen extends Screen {
             tile(g, Items.IRON_SWORD, String.valueOf(st.getValue(Stats.CUSTOM.get(Stats.MOB_KILLS))), "mobs", x, y + 44, tw, TEXT, a);
             tile(g, Items.LEATHER_BOOTS, String.format("%.1fkm", st.getValue(Stats.CUSTOM.get(Stats.WALK_ONE_CM)) / 100000f), "caminados", x + tw + 6, y + 44, tw, TEXT, a);
             tile(g, Items.DIAMOND_ORE, String.valueOf(ore), "menas de diamante", x, y + 88, tw, CYAN, a);
-            tile(g, Items.CHEST, String.valueOf(NetClient.i(NetClient.me, "exp", 0)), "expediciones", x + tw + 6, y + 88, tw, BONE, a);
+            tile(g, Items.CHEST, String.valueOf(NetClient.i(NetClient.me, "exp", 0)), "viajes guardados", x + tw + 6, y + 88, tw, BONE, a);
             return;
         }
         List<JsonObject> rows = new ArrayList<>();
@@ -576,7 +590,7 @@ public class MenuScreen extends Screen {
             for (int c = 0; c < 3; c++) title(g, String.valueOf(v[c]), x + 150 + c * cw, ry, 1.1f, c == 0 ? CYAN : c == 1 ? RED : YELLOW, a);
             i++;
         }
-        if (rows.isEmpty()) text(g, "Cargando… (los diamantes cuentan cuando los asegurás)", x, y + 18, MUTED, a);
+        if (rows.isEmpty()) text(g, "Cargando… (los diamantes cuentan cuando los guardás)", x, y + 18, MUTED, a);
     }
 
     @Override
@@ -585,7 +599,7 @@ public class MenuScreen extends Screen {
         if (selected == AMIGOS && tab == 1 && NetClient.obj(NetClient.social, "clan") == null) {
             for (int i = 0; i < Social.CLAN_COLORS.length; i++) {
                 int sx = cx() + i * 18;
-                if (mx >= sx && mx < sx + 14 && my >= 114 && my < 128) { clanColor = i; click(); return true; }
+                if (mx >= sx + 40 && mx < sx + 54 && my >= 112 && my < 126) { clanColor = i; click(); return true; }
             }
         }
         return super.mouseClicked(mx, my, button);

@@ -38,9 +38,15 @@ public final class ClientEvents {
     static net.minecraft.network.chat.MutableComponent vt(String s) { return Component.literal(s).withStyle(st -> st.withFont(VT323)); }
     static net.minecraft.network.chat.MutableComponent mono(String s) { return Component.literal(s).withStyle(st -> st.withFont(MONO)); }
 
+    /** M opens the city map in your room and in the city; the drawing map everywhere else. */
+    static boolean cityMap() {
+        var mc = Minecraft.getInstance();
+        return mc.level != null && (mc.level.dimension() == Lobby.WORLD || mc.level.dimension() == Plots.WORLD);
+    }
+
     static String route(Minecraft mc) {
         var d = mc.level.dimension();
-        return d == Lobby.WORLD ? "LOBBY // CIUDAD" : d == Plots.WORLD ? "PARCELAS" : "EL POZO";
+        return d == Lobby.WORLD ? "TU HABITACIÓN" : d == Plots.WORLD ? "LA CIUDAD" : "EL POZO";
     }
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
@@ -48,7 +54,8 @@ public final class ClientEvents {
         if (!(mc.hitResult instanceof BlockHitResult hit) || mc.level == null || mc.player == null) return null;
         var st = mc.level.getBlockState(hit.getBlockPos());
         if (st.getBlock() instanceof StairBlock && !mc.player.isPassenger()) return "SENTARSE";
-        if (st.getBlock() instanceof ComputerBlock) return "USAR TERMINAL";
+        if (st.getBlock() instanceof ComputerBlock) return mc.level.dimension() == Lobby.WORLD ? "USAR LA PC" : "USAR TERMINAL";
+        if (st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && mc.level.dimension() == Lobby.WORLD) return "SALIR A LA CIUDAD";
         return null;
     }
 
@@ -72,15 +79,15 @@ public final class ClientEvents {
             g.drawString(mc.font, c, cx, cy, YELLOW, false);
         }
         intro(g, mc, now);
+        pozoFall(g, mc, now);
+        arrival(g, mc, now);
+        placeCard(g, mc, now);
         if (landedAt > 0 && now - landedAt < 2000) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut((now - landedAt) / 2000f)));
         Suck.overlay(g, mc, now);
         Loading.draw(g, mc, now);
         long f = now - NetworkMod.fadeAt;
         if (f < FADE_MS) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut(f / (float) FADE_MS)));
     }
-
-    static long lastBalance;
-    static long flashAt;
 
     static void icon(GuiGraphics g, net.minecraft.world.item.Item item, int x, int y, float scale) {
         g.pose().pushPose();
@@ -90,85 +97,75 @@ public final class ClientEvents {
         g.pose().popPose();
     }
 
-    /** Always-on reminder that N opens the menu; breathes slowly so it's seen but not loud. */
-    static void hint(GuiGraphics g, Minecraft mc, long now) {
-        float a = 0.55f + 0.25f * (float) Math.sin(now / 900.0);
-        int x = 8, y = g.guiHeight() - 20;
-        g.fill(x, y, x + 13, y + 13, alpha(BG, a + 0.2f));
-        g.renderOutline(x, y, 13, 13, alpha(BONE, a));
-        g.drawString(mc.font, vt("N"), x + 4, y + 3, alpha(TEXT, a + 0.2f), false);
-        g.drawString(mc.font, vt("MENÚ   M  MAPA"), x + 18, y + 3, alpha(BONE, a), false);
-    }
-
-    static void minimap(GuiGraphics g, Minecraft mc, float in) {
-        int s = 72, x = 8 - Math.round((1 - in) * 24), y = 8;
-        g.fill(x - 1, y - 1, x + s + 1, y + s + 1, alpha(LINE, in));
-        WorldMap.draw(g, x, y, s, s, mc.player.getX(), mc.player.getZ(), 1f, false);
-        g.drawString(mc.font, mono(mc.player.getBlockX() + "  " + mc.player.getBlockY() + "  " + mc.player.getBlockZ()), x, y + s + 4, alpha(BONE, in), true);
-    }
-
-    /** Compass ribbon: cardinal points and your marks, with distance. */
-    static void compass(GuiGraphics g, Minecraft mc, float in) {
-        int w = 200, cx = g.guiWidth() / 2, y = 6;
-        float yaw = mc.player.getYRot();
-        g.fill(cx - w / 2, y, cx + w / 2, y + 14, alpha(BG, in * 0.8f));
-        g.fill(cx - w / 2, y + 14, cx + w / 2, y + 15, alpha(LINE, in));
-        String[] names = {"S", "SO", "O", "NO", "N", "NE", "E", "SE"};
-        for (int i = 0; i < 8; i++) {
-            float rel = net.minecraft.util.Mth.wrapDegrees(i * 45 - yaw);
-            if (Math.abs(rel) > 90) continue;
-            int px = cx + Math.round(rel / 90f * (w / 2f - 8));
-            Component lbl = vt(names[i]);
-            g.drawString(mc.font, lbl, px - mc.font.width(lbl) / 2, y + 3, alpha(i == 4 ? RED : i % 2 == 0 ? TEXT : MUTED, in), false);
-        }
-        java.util.List<WorldMap.Mark> marks = WorldMap.usable(mc) ? WorldMap.marksHere() : new java.util.ArrayList<>();
-        if (!WorldMap.usable(mc)) for (int i = 0; i < 3; i++)   // in the lobby the compass points at the three destinations
-            marks.add(new WorldMap.Mark("", Lobby.PORTALS[i][0], Lobby.PORTALS[i][1], 0xFF000000 | CityPlan.RGB[i], PLACES[i][0]));
-        WorldMap.Mark best = null; float bestRel = 12;
-        for (WorldMap.Mark m : marks) {
-            double dx0 = m.x() + 0.5 - mc.player.getX(), dz0 = m.z() + 0.5 - mc.player.getZ();
-            float r0 = Math.abs(net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(dz0, dx0)) - 90 - yaw));
-            if (r0 < bestRel) { bestRel = r0; best = m; }
-        }
-        for (WorldMap.Mark m : marks) {
-            double dx = m.x() + 0.5 - mc.player.getX(), dz = m.z() + 0.5 - mc.player.getZ();
-            float target = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90;
-            float rel = net.minecraft.util.Mth.wrapDegrees(target - yaw);
-            int px = cx + Math.round(Math.max(-90, Math.min(90, rel)) / 90f * (w / 2f - 8));
-            g.fill(px - 2, y + 15, px + 3, y + 20, m.color());
-            if (m == best) {
-                Component dist = mono(m.name() + "  " + Math.round(Math.sqrt(dx * dx + dz * dz)) + "m");
-                g.drawString(mc.font, dist, px - mc.font.width(dist) / 2, y + 22, m.color(), true);
-            }
-        }
-        g.fill(cx, y, cx + 1, y + 14, alpha(YELLOW, in));
-    }
-
-    static final String[][] PLACES = {
-        {"EL POZO", "Bajá, explorá y volvé con el botín"},
-        {"PVP", "Arenas cerradas, muy pronto"},
-        {"PARCELAS", "La ciudad: tu casa y tus vecinos"}};
-    static final int[] PLACE_COLORS = {BONE, RED, YELLOW};
     static int place = -1;
     static long placeAt;
 
-    /** Names places without floating text: a card fades in when you approach a portal, and a title on arrival. */
+    /** Names places without floating text: a card fades in near the pozo and the PVP door. */
     static void placeCard(GuiGraphics g, Minecraft mc, long now) {
-        if (mc.level.dimension() != Lobby.WORLD) { place = -1; return; }
         int near = -1;
-        for (int i = 0; i < 3; i++) {
-            double dx = mc.player.getX() - Lobby.PORTALS[i][0], dz = mc.player.getZ() - Lobby.PORTALS[i][1];
-            if (dx * dx + dz * dz < 12 * 12 && mc.player.getY() > Lobby.FLOOR - 2) near = i;
+        if (mc.level.dimension() == Plots.WORLD && mc.player.getY() > CityPlan.G - 1 && appear(now) > 0.9f) {
+            double dp = Math.hypot(mc.player.getX() - CityPlan.CX - 0.5, mc.player.getZ() - CityPlan.CZ - 0.5);
+            double dv = Math.hypot(mc.player.getX() - CityPlan.PVP[0] - 0.5, mc.player.getZ() - CityPlan.PVP[1] - 2);
+            if (dp < 10) near = 0; else if (dv < 7) near = 1;
         }
         if (near != place) { place = near; placeAt = now; }
         if (place < 0) return;
         float a = easeOut((now - placeAt) / 350f);
         int y = g.guiHeight() - 92 - Math.round((1 - a) * 8);
-        int accent = PLACE_COLORS[place];
-        centered(g, mc, vt(PLACES[place][0]), y, 2.4f, alpha(accent, a));
-        centered(g, mc, mono(PLACES[place][1]), y + 24, 1f, alpha(BONE, a));
-        centered(g, mc, vt(place == 0 ? "TIRATE AL POZO" : "ENTRÁ POR LA PUERTA"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
+        String[] t = place == 0 ? new String[]{"EL POZO", "Tirate: elegís dónde aparecer en EL POZO", "SALTÁ ADENTRO"} : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
+        int accent = place == 0 ? RED : RED;
+        centered(g, mc, vt(t[0]), y, 2.4f, alpha(accent, a));
+        centered(g, mc, mono(t[1]), y + 24, 1f, alpha(BONE, a));
+        centered(g, mc, vt(t[2]), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
     }
+
+    /** Down the pozo: everything goes dark, no HUD, no hand; a red throb and the wind. */
+    static boolean falling, windSounded;
+    static long pozoEndAt;
+
+    static boolean inPozo(Minecraft mc) {
+        return mc.level != null && mc.player != null && mc.level.dimension() == Plots.WORLD && Lobby.overPozo(mc.player.getX(), mc.player.getZ()) && mc.player.getY() < CityPlan.G - 0.3;
+    }
+
+    static void pozoFall(GuiGraphics g, Minecraft mc, long now) {
+        boolean f = inPozo(mc);
+        if (f && !falling) { windSounded = false; if (now - NetClient.pozoAt > 3000) NetClient.pozoAt = now; }
+        if (!f && falling) pozoEndAt = now;
+        falling = f;
+        if (!f) return;
+        if (!windSounded) { windSounded = true; mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.ELYTRA_FLYING, 0.6f, 0.5f)); }
+        float t = (now - NetClient.pozoAt) / 1000f;
+        int W = g.guiWidth(), H = g.guiHeight();
+        g.fill(0, 0, W, H, alpha(0xFF020001, Math.min(0.94f, t / 1.3f)));
+        float pulse = 0.5f + 0.5f * (float) Math.sin(t * 5);
+        g.fillGradient(0, 0, W, H / 3, alpha(0xFF3A0008, 0.35f * pulse), 0);
+        g.fillGradient(0, H - H / 3, W, H, 0, alpha(0xFF3A0008, 0.35f * pulse));
+    }
+
+    /** Arriving in the city: black, then the street through cinema bars and its name, the HUD comes back after. */
+    static void arrival(GuiGraphics g, Minecraft mc, long now) {
+        long t = now - NetClient.arriveAt;
+        if (NetClient.arriveAt == 0 || t > 4800) return;
+        int W = g.guiWidth(), H = g.guiHeight();
+        if (t < 1500) g.fill(0, 0, W, H, alpha(0xFF050505, 1 - smooth(t / 1500f)));
+        float bars = smooth(t / 600f) * (1 - smooth((t - 4000) / 800f));
+        int bar = Math.round(H * 0.1f * bars);
+        g.fill(0, 0, W, bar, 0xFF050505);
+        g.fill(0, H - bar, W, H, 0xFF050505);
+        String kind = NetClient.arriveKind;
+        String big = kind.equals("home") ? "TU CASA" : kind.equals("back") ? "DE VUELTA" : "LA CIUDAD";
+        String small = kind.equals("home") ? "guardá lo que trajiste: parado acá, GUARDAR" : kind.equals("back") ? "elegí tu casa en el mapa [M] para guardar lo que traés" : "acá están todos · el pozo está en el centro";
+        float a = smooth((t - 900) / 700f) * (1 - smooth((t - 3600) / 700f));
+        if (a <= 0) return;
+        if (t > 900 && !arriveSounded) { arriveSounded = true; mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, 0.55f, 0.5f)); }
+        float sc = Math.max(2.5f, W / 150f);
+        centered(g, mc, vt(big), Math.round(H * 0.62f - (1 - a) * 6), sc, alpha(TEXT, a));
+        centered(g, mc, mono(small), Math.round(H * 0.62f + 10 * sc), 1f, alpha(BONE, a));
+        int lw = Math.round(60 * a);
+        g.fill(W / 2 - lw, Math.round(H * 0.62f) - 6, W / 2 + lw, Math.round(H * 0.62f) - 5, alpha(RED, a));
+    }
+
+    static boolean arriveSounded;
 
     static long introAt;
     static boolean introFull, doorSound;
@@ -179,10 +176,12 @@ public final class ClientEvents {
 
     /** 0 → 1: how much of the HUD and hand is shown after landing (smooth). */
     static float appear(long now) {
-        if (inShaft) return 0;
-        if (landedAt == 0) return 1;
-        float f = (now - landedAt - 1600) / 1100f;
-        return f <= 0 ? 0 : f >= 1 ? 1 : f * f * (3 - 2 * f);
+        if (inShaft || falling) return 0;
+        float f = 1;
+        if (landedAt > 0) f = Math.min(f, smooth((now - landedAt - 1600) / 1100f));
+        if (NetClient.arriveAt > 0) f = Math.min(f, smooth((now - NetClient.arriveAt - 4300) / 900f));
+        if (pozoEndAt > 0) f = Math.min(f, smooth((now - pozoEndAt - 300) / 700f));
+        return f;
     }
     static boolean inShaft;
 
@@ -224,42 +223,12 @@ public final class ClientEvents {
 
     static float smooth(float x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }
 
-    /** A subway door leaf (unused since the shaft intro): dark panel, tall window, rubber edge, yellow warning strip. */
-    static void door(GuiGraphics g, int x, int y, int w, int h, boolean right) {
-        if (x >= g.guiWidth() || x + w <= 0) return;
-        g.fill(x, y, x + w, y + h, 0xFF0B0B0B);
-        int wx = x + w / 4, ww = w / 2;
-        g.fill(wx, y + h / 6, wx + ww, y + h / 2, 0xFF151A1F);
-        g.renderOutline(wx, y + h / 6, ww, h / 3, 0xFF2E2E2E);
-        int edge = right ? x : x + w - 4;
-        g.fill(edge, y, edge + 4, y + h, 0xFF1C1C1C);
-        g.fill(x, y + h - 10, x + w, y + h - 6, 0xFFFFD23F);
-    }
-
     static void centered(GuiGraphics g, Minecraft mc, Component c, int y, float scale, int color) {
         g.pose().pushPose();
         g.pose().translate(g.guiWidth() / 2f, y, 0);
         g.pose().scale(scale, scale, 1);
         g.drawString(mc.font, c, -mc.font.width(c) / 2, 0, color, false);
         g.pose().popPose();
-    }
-
-    /** One toast at a time under the boss bar: slide in, hold, slide out. */
-    static void toasts(GuiGraphics g, Minecraft mc, long now) {
-        NetworkMod.Toast t = NetworkMod.toasts.peek();
-        if (t == null) return;
-        if (toastAt == 0) toastAt = now;
-        long age = now - toastAt;
-        if (age > TOAST_MS) { NetworkMod.toasts.poll(); toastAt = 0; return; }
-        float a = age < 250 ? easeOut(age / 250f) : age > TOAST_MS - 300 ? 1 - easeOut((age - (TOAST_MS - 300)) / 300f) : 1;
-        Component title = vt(t.title()), body = mono(t.body());
-        int w = Math.max(mc.font.width(title), mc.font.width(body)) + 22, x = g.guiWidth() / 2 - w / 2, y = 40 - Math.round((1 - a) * 10);
-        int accent = 0xFF000000 | t.accent();
-        g.fill(x, y, x + w, y + 30, alpha(BG, a));
-        g.renderOutline(x, y, w, 30, alpha(LINE, a));
-        g.fill(x, y, x + 3, y + 30, alpha(accent, a));
-        g.drawString(mc.font, title, x + 11, y + 5, alpha(accent, a), false);
-        g.drawString(mc.font, body, x + 11, y + 17, alpha(BONE, a), false);
     }
 
     @EventBusSubscriber(modid = "network", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -303,7 +272,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
             while (MENU.consumeClick()) Minecraft.getInstance().setScreen(new MenuScreen());
-            while (MAP.consumeClick()) Minecraft.getInstance().setScreen(new MapScreen());
+            while (MAP.consumeClick()) Minecraft.getInstance().setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
             WorldMap.tick(Minecraft.getInstance());
             MapData.tick();
             Suck.tick(Minecraft.getInstance());
@@ -334,26 +303,44 @@ public final class ClientEvents {
             FirstPerson.hand(e);
         }
 
-        /** The camera looks straight down the shaft and can't be moved while you fall. */
+        /** The camera looks straight down the shaft and can't be moved while you fall; down the pozo it tips into the dark. */
         @SubscribeEvent
         static void camera(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles e) {
             if (inShaft) { e.setYaw(0); e.setPitch(90); e.setRoll(0); return; }
+            if (falling) { float f = smooth((Util.getMillis() - NetClient.pozoAt) / 1400f); e.setPitch(e.getPitch() + (80 - e.getPitch()) * f); }
             Suck.camera(e);
             TunnelScreen.camera(e);
             FirstPerson.camera(e);
         }
 
+        /** In your room and in the city the view is always 55°: it eases in when you arrive and out when you go down. */
+        static float fovMix;
+        static long fovAt;
+
         @SubscribeEvent
         static void fov(net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov e) {
+            var mc = Minecraft.getInstance();
+            if (e.usedConfiguredFov() && mc.level != null) {
+                long now = Util.getMillis();
+                float dt = fovAt == 0 ? 0 : Math.min(0.1f, (now - fovAt) / 1000f);
+                fovAt = now;
+                boolean lobby = mc.level.dimension() == Lobby.WORLD || mc.level.dimension() == Plots.WORLD;
+                fovMix += ((lobby ? 1 : 0) - fovMix) * (1 - (float) Math.exp(-4 * dt));
+                if (fovMix > 0.001f) e.setFOV(e.getFOV() + (55 - e.getFOV()) * fovMix);
+            }
             Suck.fov(e);
             TunnelScreen.fov(e);
             FirstPerson.fov(e);
+            if (e.usedConfiguredFov()) lastFov = e.getFOV();   // what the world is really drawn with, for things we project on the HUD
         }
+
+        static double lastFov = 70;
 
         /** No walking for a moment after landing: the city comes in first. */
         @SubscribeEvent
         static void input(net.neoforged.neoforge.client.event.MovementInputUpdateEvent e) {
-            if (inShaft || landedAt > 0 && Util.getMillis() - landedAt < 2600 || Suck.active()) {
+            long now = Util.getMillis();
+            if (inShaft || landedAt > 0 && now - landedAt < 2600 || Suck.active() || NetClient.arriveAt > 0 && now - NetClient.arriveAt < 1500 || falling) {
                 var in = e.getInput();
                 in.forwardImpulse = 0; in.leftImpulse = 0; in.jumping = false; in.shiftKeyDown = false;
                 in.up = in.down = in.left = in.right = false;
@@ -393,8 +380,8 @@ public final class ClientEvents {
             var cd = e.getItemStack().get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
             if (cd == null) return;
             var t = cd.copyTag();
-            if (t.contains(Loot.RISK)) e.getToolTip().add(1, vt("■ EN RIESGO · se pierde si morís sin asegurarlo").withColor(RED));
-            else if (t.contains(Loot.SAFE)) e.getToolTip().add(1, vt("■ ASEGURADO · vuelve con vos si morís").withColor(BONE));
+            if (t.contains(Loot.RISK)) e.getToolTip().add(1, vt("■ SIN GUARDAR · si morís en el pozo, se pierde").withColor(RED));
+            else if (t.contains(Loot.SAFE)) e.getToolTip().add(1, vt("■ GUARDADO · es tuyo: vuelve con vos si morís").withColor(BONE));
         }
 
         /** Inventories and chests in the NETWORK look: dark panel, square slots, a red bar on top. */
@@ -443,6 +430,64 @@ public final class ClientEvents {
             if (e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv) {
                 e.addListener(new Ui.NButton(inv.width / 2 - 40, inv.height / 2 - 83 - 20, 80, 16, vt("MENÚ  [N]"), b -> Minecraft.getInstance().setScreen(new MenuScreen()), false).accent(RED));
             }
+        }
+
+        /** Your room is yours: nobody else is drawn in the lobby dimension. */
+        @SubscribeEvent
+        static void others(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre e) {
+            var mc = Minecraft.getInstance();
+            if (mc.level != null && mc.level.dimension() == Lobby.WORLD && e.getEntity() != mc.player) e.setCanceled(true);
+        }
+
+        /** ESC: Minecraft's pause menu as always (its buttons recoloured by the resource pack) plus ours on the side. */
+        @SubscribeEvent
+        static void pauseInit(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
+            if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.PauseScreen ps) || !ps.showsPauseMenu()) return;
+            var mc = Minecraft.getInstance();
+            int W = ps.width, side = Math.min(150, (W - 204) / 2 - 14);
+            boolean pozo = mc.level != null && Loot.inPozo(mc.level);
+            String[][] items = {{"MENÚ  [N]", "menu"}, {"MAPA  [M]", "map"}, {"MI CASA", "casa"}, {"RANKING", "rank"}, {"AMIGOS Y CLAN", "friends"}, {pozo ? "CÓMO VOLVER" : "TUTORIAL", "tut"}};
+            if (side >= 96) {
+                for (int i = 0; i < items.length; i++) {
+                    String id = items[i][1];
+                    e.addListener(new Ui.NButton(12, 64 + i * 22, side - 12, 18, vt(items[i][0]), b -> pauseGo(id), false).accent(i == 0 ? RED : i == 2 ? YELLOW : BONE));
+                }
+            } else {
+                for (int i = 0; i < 3; i++) {
+                    String id = items[i][1];
+                    e.addListener(new Ui.NButton(4 + i * 70, 4, 66, 16, vt(items[i][0]), b -> pauseGo(id), false).accent(i == 0 ? RED : i == 2 ? YELLOW : BONE));
+                }
+            }
+        }
+
+        static void pauseGo(String id) {
+            var mc = Minecraft.getInstance();
+            boolean pozo = mc.level != null && Loot.inPozo(mc.level);
+            switch (id) {
+                case "menu" -> mc.setScreen(new MenuScreen());
+                case "map" -> mc.setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
+                case "casa" -> mc.setScreen(MenuScreen.open(MenuScreen.CASA));
+                case "rank" -> mc.setScreen(MenuScreen.open(MenuScreen.RANKING));
+                case "friends" -> mc.setScreen(MenuScreen.open(MenuScreen.AMIGOS));
+                default -> mc.setScreen(new TutorialScreen(pozo ? 1 : 0));
+            }
+        }
+
+        @SubscribeEvent
+        static void pauseBg(net.neoforged.neoforge.client.event.ScreenEvent.BackgroundRendered e) {
+            if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.PauseScreen ps) || !ps.showsPauseMenu()) return;
+            GuiGraphics g = e.getGuiGraphics();
+            int W = ps.width, H = ps.height, side = Math.min(150, (W - 204) / 2 - 14);
+            if (side < 96) return;
+            g.fill(0, 0, side, H, 0xF0101010);
+            g.fill(side, 0, side + 1, H, LINE);
+            g.fill(0, 0, side, 2, RED);
+            Brand.network(g, side / 2f, 16, side - 24, 1, 0);
+            g.drawString(Minecraft.getInstance().font, vt("RODSQUARE.ONLINE"), 12, 42, MUTED, false);
+            var me = NetClient.me;
+            int y = 64 + 6 * 22 + 8;
+            g.drawString(Minecraft.getInstance().font, vt("CASA NV " + NetClient.i(me, "level", 0) + "  ·  " + NetClient.i(me, "safe", 0) + " ◆ GUARDADOS"), 12, y, YELLOW, false);
+            g.drawString(Minecraft.getInstance().font, mono("todo es diamantes y tu casa"), 12, y + 12, MUTED, false);
         }
 
         @SubscribeEvent

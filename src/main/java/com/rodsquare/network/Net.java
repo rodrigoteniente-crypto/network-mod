@@ -37,11 +37,18 @@ public final class Net {
             JsonObject o = m.json().isEmpty() ? new JsonObject() : JsonParser.parseString(m.json()).getAsJsonObject();
             switch (m.kind()) {
                 case "secure" -> Loot.secure(p);
-                case "spawnGo" -> Computers.go(p, l(o, "key", 0));
+                case "spawnGo" -> Computers.go(p, l(o, "key", 0), o.has("start") && o.get("start").getAsBoolean());
                 case "spawnCancel" -> Computers.cancel(p);
                 case "pcExtract" -> Computers.extract(p);
                 case "pcFav" -> Computers.favorite(p, l(o, "key", 0));
-                case "houseUp" -> Plots.levelUp(p);
+                case "houseUp" -> Plots.levelUp(p, o.has("clan") && o.get("clan").getAsBoolean());
+                case "buyLot" -> Plots.buy(p, Plots.key(i(o, "i", 0), i(o, "j", 0)), i(o, "x", 8), i(o, "z", 8), o.has("clan") && o.get("clan").getAsBoolean());
+                case "cityMap" -> Plots.cityMap(p);
+                case "goHome" -> { Long k = Plots.get(p.server).homes.get(p.getUUID()); if (k != null && !Loot.inPozo(p.level())) Plots.tp(p, p.getUUID(), k); }
+                case "roomGo" -> Rooms.toCity(p);
+                case "roomPc" -> Rooms.pc(p);
+                case "shopBuy" -> Rooms.buy(p, s(o, "item", ""));
+                case "frameSet" -> Rooms.setFrame(p, i(o, "i", -1), s(o, "key", ""));
                 case "rank" -> rank(p);
                 default -> Social.msg(p, m.kind(), o);
             }
@@ -56,7 +63,7 @@ public final class Net {
         Loot l = Loot.get(s);
         Plots d = Plots.get(s);
         java.util.Set<java.util.UUID> all = new java.util.HashSet<>(l.progress.keySet());
-        all.addAll(d.homes.keySet());
+        d.homes.keySet().forEach(u -> { if (!d.clanOwners.containsKey(u) && !Plots.CITY.equals(u)) all.add(u); });
         java.util.List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
         for (java.util.UUID u : all) {
             int[] pr = l.of(u);

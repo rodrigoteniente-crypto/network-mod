@@ -35,7 +35,7 @@ public final class Media {
         MinecraftServer s = p.server;
         if (!valid(b.key())) return;
         if (b.part() == -1) { sendTo(p, b.key()); return; }
-        boolean allowed = p.hasPermissions(2) || Social.get(s).memberOf.containsKey(p.getUUID());
+        boolean allowed = p.hasPermissions(2) || Social.get(s).memberOf.containsKey(p.getUUID()) || Rooms.canUpload(p);   // clan maps, admin screens, room pictures
         if (!allowed) return;
         int used = USED.merge(p.getUUID(), b.data().length, Integer::sum);
         if (used > QUOTA || b.total() * (long) CHUNK > MAX + CHUNK) { UPLOADS.remove(p.getUUID()); return; }

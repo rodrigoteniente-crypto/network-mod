@@ -322,7 +322,7 @@ public final class MapData {
                 g.pose().mulPose(Axis.ZP.rotationDegrees((float) e.srot));
                 float pw = (float) (e.sw * scale), ph = (float) (e.sh * scale);
                 g.pose().translate(-pw / 2, -ph / 2, 0);
-                Images.draw(g, e.media, pw, ph, e.hue, e.sat, e.con, 1);
+                Images.drawPixel(g, e.media, pw, ph, e.hue, e.sat, e.con, 1);   // pixel-art on the map
                 if (e == MapData.selected) {
                     int c = e.layer.equals("clan") ? Ui.YELLOW : Ui.TEXT;
                     g.renderOutline(-1, -1, Math.round(pw) + 2, Math.round(ph) + 2, c);

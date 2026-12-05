@@ -30,9 +30,12 @@ public final class LobbyFx {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        if (mc.level.dimension() == Plots.WORLD) { lots(e); PlotHolo.render(e); return; }
-        if (mc.level.dimension() != Lobby.WORLD) return;
+        if (mc.level.dimension() == Lobby.WORLD) { room(e); return; }
+        if (mc.level.dimension() != Plots.WORLD) return;
+        lots(e);
+        PlotHolo.render(e);
         Vec3 cam = e.getCamera().getPosition();
+        if (cam.distanceToSqr(CityPlan.CX, cam.y, CityPlan.CZ) > 420 * 420) return;   // the centre is far: nothing of it to draw
         PoseStack ps = e.getPoseStack();
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
         float t = (Util.getMillis() % 3_600_000L) / 1000f;
@@ -47,6 +50,7 @@ public final class LobbyFx {
         neon(cam, t);
         bulbs(t);
         glows(cam, t);
+        screenLight(cam, t);
         buf.endBatch(RenderType.lightning());
         VertexConsumer lv = buf.getBuffer(RenderType.entityTranslucentEmissive(LOGO));
         for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (s.kind() == CityPlan.LOGO && near(cam, s) && custom(i) == null) logo(lv, s, t); }
@@ -69,6 +73,147 @@ public final class LobbyFx {
             image(iv, s, img.w / (float) img.h);
             buf.endBatch(RenderType.entityTranslucentEmissive(rl));
         }
+        ps.popPose();
+    }
+
+    /** The colour a screen is throwing right now: its GIF's current frame, or its own animation. */
+    static int screenColor(int i, CityPlan.Screen s, float t) {
+        String key = custom(i);
+        if (key != null) { Images.Img img = Images.get(key); if (img != null) return Images.average(img, img.frame(Util.getMillis())); }
+        return switch (s.kind()) {
+            case CityPlan.WAVE -> hsv(hue(s.rgb()) + 0.12f * Mth.sin(t * 0.8f), 0.8f, 1f);
+            case CityPlan.MOSAIC -> hsv((((int) (t / 1.6f)) * 0.137f) % 1f, 0.6f, 1f);
+            default -> s.rgb();
+        };
+    }
+
+    /**
+     * Light play from the giant screens: each throws its colour onto the square in front of it (a long fading
+     * pool on the ground) and a halo around itself. With a GIF on it, the square changes colour with the GIF.
+     */
+    static void screenLight(Vec3 cam, float t) {
+        for (int i = 0; i < Math.min(CityPlan.GIANT, CityPlan.SCREENS.size()); i++) {
+            CityPlan.Screen s = CityPlan.SCREENS.get(i);
+            if (!near(cam, s)) continue;
+            int c = screenColor(i, s, t);
+            float a = 0.20f + 0.04f * Mth.sin(t * 2 + i);
+            float y = CityPlan.G + 1.04f, reach = 30;
+            float[] b0 = at(s, 0, 0), b1 = at(s, s.w(), 0);
+            float nx = 0, nz = 0;
+            switch (s.face()) { case 'S' -> nz = 1; case 'N' -> nz = -1; case 'E' -> nx = 1; default -> nx = -1; }
+            vtx(b0[0], y, b0[2], c, a); vtx(b1[0], y, b1[2], c, a); vtx(b1[0] + nx * reach, y, b1[2] + nz * reach, c, 0); vtx(b0[0] + nx * reach, y, b0[2] + nz * reach, c, 0);
+            vtx(b0[0] + nx * reach, y, b0[2] + nz * reach, c, 0); vtx(b1[0] + nx * reach, y, b1[2] + nz * reach, c, 0); vtx(b1[0], y, b1[2], c, a); vtx(b0[0], y, b0[2], c, a);
+            float pad = 2.5f;   // halo around the screen
+            float[] h0 = at(s, -pad, -pad), h1 = at(s, s.w() + pad, -pad), h2 = at(s, s.w() + pad, s.h() + pad), h3 = at(s, -pad, s.h() + pad);
+            quad(new float[]{h0[0], h0[1], h0[2], h1[0], h1[1], h1[2], h2[0], h2[1], h2[2], h3[0], h3[1], h3[2]}, c, 0.07f);
+        }
+    }
+
+    /** Your room: the pictures you bought on the walls (and faint frames where more can go). */
+    static void room(RenderLevelStageEvent e) {
+        Minecraft mc = Minecraft.getInstance();
+        var rs = NetClient.roomState;
+        if (!rs.has("x")) { shaftGlows(e); return; }   // still in the intro: the room isn't known yet
+        Vec3 cam = e.getCamera().getPosition();
+        int ox = NetClient.i(rs, "x", 0), oy = NetClient.i(rs, "y", 0), oz = NetClient.i(rs, "z", 0);
+        if (cam.distanceToSqr(ox + 5, oy + 3, oz + 6) > 40 * 40) { shaftGlows(e); return; }
+        PoseStack ps = e.getPoseStack();
+        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        var frames = NetClient.arr(rs, "frames");
+        float t = (Util.getMillis() % 3_600_000L) / 1000f;
+        ps.pushPose();
+        ps.translate(-cam.x, -cam.y, -cam.z);
+        M = ps.last().pose();
+        VC = buf.getBuffer(RenderType.debugQuads());
+        for (int i = 0; i < Rooms.FRAMES.length; i++) {
+            if (i >= frames.size()) continue;
+            float[][] c = frame(ox, oy, oz, i, 0.16f, 0.012f);
+            quadC(c, 0xFF2B1D12);   // a dark wooden frame
+            float[][] in = frame(ox, oy, oz, i, 0f, 0.02f);
+            quadC(in, 0xFF050505);
+        }
+        buf.endBatch(RenderType.debugQuads());
+        VC = buf.getBuffer(RenderType.lightning());
+        for (int i = frames.size(); i < Rooms.FRAMES.length; i++) {   // where more pictures can go: a faint dashed outline
+            float[][] c = frame(ox, oy, oz, i, 0f, 0.015f);
+            for (int k = 0; k < 4; k++) {
+                float[] p = c[k], q = c[(k + 1) % 4];
+                for (int d = 0; d < 6; d += 2) {
+                    float f0 = d / 6f, f1 = (d + 1) / 6f;
+                    float[] a = lerp(p, q, f0), b = lerp(p, q, f1);
+                    float th = 0.03f;
+                    quad(new float[]{a[0], a[1] - th, a[2], b[0], b[1] - th, b[2], b[0], b[1] + th, b[2], a[0], a[1] + th, a[2]}, 0xD8C8A8, 0.10f + 0.04f * Mth.sin(t * 1.5f + i));
+                }
+            }
+        }
+        buf.endBatch(RenderType.lightning());
+        for (int i = 0; i < frames.size() && i < Rooms.FRAMES.length; i++) {
+            String key = frames.get(i).getAsString();
+            if (key.isEmpty()) continue;
+            Images.Img img = Images.get(key);
+            if (img == null) continue;
+            net.minecraft.resources.ResourceLocation rl = Images.texture(img, img.frame(Util.getMillis()), 0, 1, 1);
+            int[] f = Rooms.FRAMES[i];
+            float aspect = img.w / (float) img.h, fw = f[3], fh = f[4], w = fw, h = w / aspect;
+            if (h > fh) { h = fh; w = h * aspect; }
+            float u0 = (fw - w) / 2, v0 = (fh - h) / 2;
+            float[][] c = framePart(ox, oy, oz, i, u0, v0, u0 + w, v0 + h, 0.03f);
+            VertexConsumer iv = buf.getBuffer(RenderType.entityTranslucentEmissive(rl));
+            float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
+            for (int k = 0; k < 4; k++) iv.addVertex(M, c[k][0], c[k][1], c[k][2]).setColor(255, 255, 255, 255).setUv(uv[k][0], uv[k][1])
+                .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 0, 1);
+            for (int k = 3; k >= 0; k--) iv.addVertex(M, c[k][0], c[k][1], c[k][2]).setColor(255, 255, 255, 255).setUv(uv[k][0], uv[k][1])
+                .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 0, 1);
+            buf.endBatch(RenderType.entityTranslucentEmissive(rl));
+        }
+        ps.popPose();
+    }
+
+    static float[] lerp(float[] a, float[] b, float f) { return new float[]{a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f}; }
+
+    /** Corners (bottom-left, bottom-right, top-right, top-left as you look at it) of picture slot i grown by `pad`, `off` off the wall. */
+    static float[][] frame(int ox, int oy, int oz, int i, float pad, float off) {
+        int[] f = Rooms.FRAMES[i];
+        return framePart(ox, oy, oz, i, -pad, -pad, f[3] + pad, f[4] + pad, off);
+    }
+
+    static float[][] framePart(int ox, int oy, int oz, int i, float u0, float v0, float u1, float v1, float off) {
+        int[] f = Rooms.FRAMES[i];
+        float y0 = oy + f[2] + v0, y1 = oy + f[2] + v1;
+        return switch (f[0]) {
+            case 0 -> { float x = ox + 1 + off, za = oz + f[1] + f[3] - u0, zb = oz + f[1] + f[3] - u1; yield new float[][]{{x, y0, za}, {x, y0, zb}, {x, y1, zb}, {x, y1, za}}; }
+            case 1 -> { float x = ox + 10 - off, za = oz + f[1] + u0, zb = oz + f[1] + u1; yield new float[][]{{x, y0, za}, {x, y0, zb}, {x, y1, zb}, {x, y1, za}}; }
+            default -> { float z = oz + 12 - off, xa = ox + f[1] + f[3] - u0, xb = ox + f[1] + f[3] - u1; yield new float[][]{{xa, y0, z}, {xb, y0, z}, {xb, y1, z}, {xa, y1, z}}; }
+        };
+    }
+
+    static void quadC(float[][] c, int argb) {
+        for (int k = 0; k < 4; k++) VC.addVertex(M, c[k][0], c[k][1], c[k][2]).setColor(argb);
+        for (int k = 3; k >= 0; k--) VC.addVertex(M, c[k][0], c[k][1], c[k][2]).setColor(argb);
+    }
+
+    /** The intro shaft's lit windows (the only light down there). */
+    static void shaftGlows(RenderLevelStageEvent e) {
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 cam = e.getCamera().getPosition();
+        if (Math.abs(cam.z - CityPlan.SHAFT_Z) > 60) return;
+        PoseStack ps = e.getPoseStack();
+        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        float t = (Util.getMillis() % 3_600_000L) / 1000f;
+        ps.pushPose();
+        ps.translate(-cam.x, -cam.y, -cam.z);
+        M = ps.last().pose();
+        VC = buf.getBuffer(RenderType.lightning());
+        for (int[] w : CityPlan.GLOWS) {
+            if (cam.distanceToSqr(w[0], w[1], w[2]) > 120 * 120) continue;
+            float a = 0.22f + 0.12f * Mth.sin(t * 0.7f + w[1] * 0.3f);
+            if (Mth.sin(t * 9 + w[1] * 7 + w[0]) > 0.985f) a = 0.03f;   // a bulb that stutters
+            float x = w[0] + 0.5f + w[3] * 1.05f, z = w[2] + 0.5f + w[4] * 1.05f, y = w[1] + 0.5f, r = 1.6f;
+            if (w[3] != 0) quad(new float[]{x, y - r, z - r, x, y - r, z + r, x, y + r, z + r, x, y + r, z - r}, 0xFFF2D6, a * 0.6f);
+            else quad(new float[]{x - r, y - r, z, x + r, y - r, z, x + r, y + r, z, x - r, y + r, z}, 0xFFF2D6, a * 0.6f);
+            lamp(x, y, z, 0.6f, 0xFFF2D6, a * 0.25f);
+        }
+        buf.endBatch(RenderType.lightning());
         ps.popPose();
     }
 
@@ -101,13 +246,16 @@ public final class LobbyFx {
                     flat(fx0, fz0 + s, fx0 + 0.12f, fz0 + e1, y, 0xFFD23F, 0.18f); flat(fx1 - 0.12f, fz0 + s, fx1, fz0 + e1, y, 0xFFD23F, 0.18f);
                 }
             }
-            float mg = (Plots.LOT - area) / 2f;
-            float x0 = Plots.lotX(i) + mg + 0.15f, z0 = Plots.lotZ(j) + mg + 0.15f, x1 = x0 + area - 0.3f, z1 = z0 + area - 0.3f;
+            int full = v.length > 4 ? Integer.parseInt(v[4]) : Plots.LOT;
+            float mgx = v.length > 6 ? Integer.parseInt(v[5]) + (full - area) / 2f : (Plots.LOT - area) / 2f, mgz = v.length > 6 ? Integer.parseInt(v[6]) + (full - area) / 2f : (Plots.LOT - area) / 2f;
+            float x0 = Plots.lotX(i) + mgx + 0.15f, z0 = Plots.lotZ(j) + mgz + 0.15f, x1 = x0 + area - 0.3f, z1 = z0 + area - 0.3f;
+            boolean first = NetworkMod.clientPlot.myLots() == 0;   // with no house yet every lot is for sale: show them quietly
             int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : kind == 3 ? 0xFF1F3D : 0x9A9A96;
-            float a = kind == 0 ? 0.65f + 0.25f * Mth.sin(t * 2) : kind == 1 || kind == 3 ? 0.8f : 0.25f;
+            float a = kind == 0 ? 0.65f + 0.25f * Mth.sin(t * 2) : kind == 1 ? (first ? 0.22f : 0.8f) : kind == 3 ? 0.8f : 0.25f;
             float w = kind == 0 ? 0.3f : 0.2f;
             for (float s = 0; s < area - 0.3f; s += 1f) {
-                if ((kind == 1 || kind == 3) && ((int) (s + t * 3)) % 2 == 0) continue;   // marching dashes
+                if ((kind == 1 && !first || kind == 3) && ((int) (s + t * 3)) % 2 == 0) continue;   // marching dashes
+                if (kind == 1 && first && ((int) s) % 2 == 0) continue;
                 float e1 = Math.min(s + 1, area - 0.3f);
                 flat(x0 + s, z0, x0 + e1, z0 + w, y, rgb, a); flat(x0 + s, z1 - w, x0 + e1, z1, y, rgb, a);
                 flat(x0, z0 + s, x0 + w, z0 + e1, y, rgb, a); flat(x1 - w, z0 + s, x1, z0 + e1, y, rgb, a);
@@ -271,13 +419,13 @@ public final class LobbyFx {
 
     /** Neon tubes on every tower: corners and roof line, palette colors, breathing and the odd flicker. */
     static void neon(Vec3 cam, float t) {
-        int[] cols = {0xFF1F3D, 0xF4F4F2, 0xFFD23F, 0xD8C8A8, 0xFF1F3D};
+        int[] cols = {0xFF1F3D, 0xD8C8A8, 0xFF1F3D, 0x8A1020, 0xFF1F3D};
         for (int[] tw : CityPlan.TOWERS) {
             float x0 = tw[0] - 0.08f, z0 = tw[1] - 0.08f, x1 = tw[2] + 1.08f, z1 = tw[3] + 1.08f, top = tw[4] + 1.05f;
             if (cam.distanceToSqr((x0 + x1) / 2, top, (z0 + z1) / 2) > 300 * 300) continue;
             int h = CityPlan.hash(tw[0], tw[1], tw[4]);
             int rgb = cols[h % cols.length];
-            float a = 0.7f + 0.3f * Mth.sin(t * 1.3f + h % 7);
+            float a = 0.35f + 0.2f * Mth.sin(t * 1.3f + h % 7);
             if (Mth.sin(t * 17 + h) > 0.993f) a = 0.15f;
             float w = 0.18f, g = CityPlan.G + 1;
             for (float[] c : new float[][]{{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}}) {   // vertical corner tubes
@@ -312,15 +460,6 @@ public final class LobbyFx {
 
     /** Light play: window glows down the shaft, warm cones under the alley lamps, a red breath from the pozo, halos on the signs. */
     static void glows(Vec3 cam, float t) {
-        for (int[] w : CityPlan.GLOWS) {
-            if (cam.distanceToSqr(w[0], w[1], w[2]) > 120 * 120) continue;
-            float a = 0.22f + 0.12f * Mth.sin(t * 0.7f + w[1] * 0.3f);
-            if (Mth.sin(t * 9 + w[1] * 7 + w[0]) > 0.985f) a = 0.03f;   // a bulb that stutters
-            float x = w[0] + 0.5f + w[3] * 1.05f, z = w[2] + 0.5f + w[4] * 1.05f, y = w[1] + 0.5f, r = 1.6f;
-            if (w[3] != 0) quad(new float[]{x, y - r, z - r, x, y - r, z + r, x, y + r, z + r, x, y + r, z - r}, 0xFFF2D6, a * 0.6f);
-            else quad(new float[]{x - r, y - r, z, x + r, y - r, z, x + r, y + r, z, x - r, y + r, z}, 0xFFF2D6, a * 0.6f);
-            lamp(x, y, z, 0.6f, 0xFFF2D6, a * 0.25f);
-        }
         for (int[] l : CityPlan.LAMPS) {   // a soft cone of light under each hanging lantern
             float x = l[0] + 0.5f, y = l[1] + 0.3f, z = l[2] + 0.5f, a = 0.10f + 0.03f * Mth.sin(t * 2 + l[2]);
             int n = 10;
@@ -331,10 +470,18 @@ public final class LobbyFx {
                 vtx(x0, CityPlan.G + 1.02f, z0, 0xFFC27A, 0); vtx(x1, CityPlan.G + 1.02f, z1, 0xFFC27A, 0); vtx(x, y, z, 0xFFC27A, a); vtx(x, y, z, 0xFFC27A, a);
             }
         }
-        float pz = CityPlan.DOORS[0][1] + 0.5f, breath = 0.25f + 0.2f * Mth.sin(t * 1.8f);
-        for (int k = 1; k <= 4; k++) {   // stacked red squares rising out of the pozo
-            float y = CityPlan.G + 0.2f + k * 0.8f, s = 1.6f + k * 0.5f, a = breath / k;
-            quad(new float[]{0.5f - s, y, pz - s, 0.5f + s, y, pz - s, 0.5f + s, y, pz + s, 0.5f - s, y, pz + s}, 0xFF1F3D, a);
+        float px = CityPlan.CX + 0.5f, pz = CityPlan.CZ + 0.5f, breath = 0.25f + 0.2f * Mth.sin(t * 1.8f), r0 = CityPlan.POZO_R + 0.5f;
+        for (int k = 1; k <= 5; k++) {   // stacked red squares rising out of the pozo
+            float y = CityPlan.G + 0.2f + k * 1.1f, s = r0 + k * 0.6f, a = breath / k;
+            quad(new float[]{px - s, y, pz - s, px + s, y, pz - s, px + s, y, pz + s, px - s, y, pz + s}, 0xFF1F3D, a);
+        }
+        for (int ry : CityPlan.RINGS) {   // the red rings down the hole, brighter as they go deep
+            float glow = 0.35f + 0.25f * Mth.sin(t * 2 - ry * 0.2f);
+            float s = r0 - 0.05f, y = ry + 0.5f;
+            for (float[] side : new float[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
+                if (side[0] != 0) quad(new float[]{px + side[0] * s, y - 0.5f, pz - s, px + side[0] * s, y - 0.5f, pz + s, px + side[0] * s, y + 0.5f, pz + s, px + side[0] * s, y + 0.5f, pz - s}, 0xFF1F3D, glow);
+                else quad(new float[]{px - s, y - 0.5f, pz + side[1] * s, px + s, y - 0.5f, pz + side[1] * s, px + s, y + 0.5f, pz + side[1] * s, px - s, y + 0.5f, pz + side[1] * s}, 0xFF1F3D, glow);
+            }
         }
         for (CityPlan.Decal d : CityPlan.DECALS) {   // halo behind every sign, in its color
             if (!d.tex().equals("logo") || cam.distanceToSqr(d.face() == 'E' || d.face() == 'W' ? d.plane() : d.x0(), d.y0(), d.face() == 'E' || d.face() == 'W' ? d.x0() : d.plane()) > 160 * 160) continue;
@@ -354,12 +501,13 @@ public final class LobbyFx {
     @SubscribeEvent
     static void steam(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.isPaused() || mc.level.dimension() != Lobby.WORLD || off("steam")) return;
+        if (mc.level == null || mc.isPaused() || mc.level.dimension() != Plots.WORLD || off("steam")) return;
+        if (mc.player.distanceToSqr(CityPlan.CX, CityPlan.G, CityPlan.CZ) > 160 * 160) return;
         var r = mc.level.random;
         for (int[] m : CityPlan.MANHOLES) if (r.nextInt(3) == 0)
             mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE, m[0] + 0.2 + r.nextDouble() * 0.6, CityPlan.G + 1.0, m[1] + 0.2 + r.nextDouble() * 0.6, 0, 0.03, 0);
-        if (r.nextInt(4) == 0)   // a faint red haze climbing out of the pozo
-            mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, 0.5 + (r.nextDouble() - 0.5) * 2.5, CityPlan.G - 1.5, CityPlan.DOORS[0][1] + 0.5 + (r.nextDouble() - 0.5) * 2.5, 0, 0.02, 0);
+        if (r.nextInt(3) == 0)   // a faint red haze climbing out of the pozo
+            mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, CityPlan.CX + 0.5 + (r.nextDouble() - 0.5) * 5, CityPlan.G - 2.5, CityPlan.CZ + 0.5 + (r.nextDouble() - 0.5) * 5, 0, 0.03, 0);
     }
 
     /** Big text: DEST centered and steady, TEXT scrolling across the screen. */

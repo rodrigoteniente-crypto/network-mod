@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /**
  * Loading screens from the design: grain black, the logo, the pozo mark pulsing in the context colour, a big VT323
- * title (ENTRANDO AL POZO, REGRESANDO A NETWORK, ASEGURANDO BOTÍN, GENERANDO MUNDO, ENTRANDO A PVP), a 2 px progress
+ * title (ENTRANDO AL POZO, REGRESANDO A NETWORK, GUARDANDO, GENERANDO MUNDO, ENTRANDO A PVP), a 2 px progress
  * rule and a real tip. Also drawn over vanilla's own loading screens so every wait looks the same.
  */
 public final class Loading {
@@ -20,24 +20,26 @@ public final class Loading {
     static String title = "", sub, tip = "";
 
     static final String[] POZO = {
-        "Todo lo que encontrás en el pozo está EN RIESGO hasta que lo asegures en tu casa.",
+        "Todo lo que juntás en el pozo está SIN GUARDAR hasta que lo guardes en tu casa.",
         "Las terminales pitan más rápido y más agudo cuanto más cerca estás.",
         "Cada terminal que descubrís queda como spawnpoint para tu próxima expedición.",
         "Desde una terminal descubierta podés volver a NETWORK sin morir.",
         "Los diamantes son mucho más escasos que en vanilla: bajá profundo.",
-        "Si morís en el pozo, lo que no aseguraste queda tirado donde caíste."};
+        "Si morís en el pozo, lo que no guardaste queda tirado donde caíste."};
     static final String[] CASA = {
-        "Asegurar cuesta 5 diamantes y solo se hace parado dentro de tu casa.",
-        "Cada nivel de casa cuesta el doble que el anterior y pide una expedición asegurada más.",
+        "Guardar cuesta 5 diamantes y se hace parado dentro de tu casa.",
+        "Cada nivel de casa cuesta el doble que el anterior y pide un viaje guardado más.",
         "Subir de nivel tu casa te deja sumar lotes vecinos e invitar más gente.",
-        "Mantené [E] sobre una casa con bandera amarilla para reclamarla por 5 diamantes.",
-        "Lo asegurado vuelve con vos aunque mueras."};
+        "En la ciudad, [M] abre el mapa: doble click en un lote libre y ahí va tu casa (5 diamantes).",
+        "La casa más grande de la ciudad lleva una estrella en el mapa.",
+        "Lo guardado vuelve con vos aunque mueras."};
     static final String[] VUELTA = {
-        "Lo que traés del pozo sigue en riesgo hasta que lo asegures en tu casa.",
-        "Tu progreso se guarda cada vez que asegurás una expedición.",
-        "Para volver a bajar, tirate al pozo del callejón: elegís en qué terminal aparecer."};
+        "Lo que traés del pozo sigue sin guardar hasta que lo guardes en tu casa.",
+        "Tu progreso suma cada vez que guardás un viaje.",
+        "Para volver a bajar, tirate al pozo del centro de la ciudad: elegís en qué terminal aparecer.",
+        "Al morir volvés a tu habitación: la PC te lleva de nuevo a la ciudad."};
     static final String[] PVP = {
-        "Las arenas de PVP se están construyendo: el callejón te avisa cuando abran."};
+        "Las arenas de PVP se están construyendo: la puerta roja de la plaza te avisa cuando abran."};
 
     static String[] tips(String t) {
         if (t.contains("POZO") || t.contains("MUNDO")) return POZO;
@@ -58,8 +60,8 @@ public final class Loading {
     static void auto(Minecraft mc, long now) {
         if (recent(now)) return;
         var d = mc.level.dimension();
-        if (d == Lobby.WORLD) start("REGRESANDO A NETWORK", Ui.BONE, 2300, null);
-        else if (d == Plots.WORLD) start("ENTRANDO A PARCELAS", Ui.YELLOW, 2300, null);
+        if (d == Lobby.WORLD) start("TU HABITACIÓN", Ui.BONE, 1800, null);
+        else if (d == Plots.WORLD) return;   // the city has its own arrival (bars and its name)
         else start("ENTRANDO AL POZO", Ui.BONE, 2300, null);
     }
 

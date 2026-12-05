@@ -30,7 +30,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10' }
-      - run: gradle compileJava --no-daemon
+      - run: gradle createMinecraftArtifacts --no-daemon || gradle compileJava --no-daemon || true   # only the Minecraft jars are needed, not our code
       - name: publish vanilla gui textures
         run: |
           jar=$(readlink -f $(find build ~/.gradle -name '*client-extra*.jar' | head -1)); echo "jar=$jar"

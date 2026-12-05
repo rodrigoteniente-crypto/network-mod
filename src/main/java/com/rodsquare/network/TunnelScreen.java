@@ -72,10 +72,10 @@ public class TunnelScreen extends Screen {
             g.fill(0, H - bar, W, H, 0xFF070707);
             float ta = easeOut((t - 250) / 500f);
             label(g, "CAÍSTE", cx - width("CAÍSTE", 3f) / 2, cy - 30, 3f, alpha(RED, ta));
-            String line = !pozo ? "ESTABAS A SALVO: NO PERDISTE NADA" : lost > 0 ? "PERDISTE " + lost + (lost == 1 ? " OBJETO SIN ASEGURAR" : " OBJETOS SIN ASEGURAR") : "NO LLEVABAS NADA EN RIESGO";
+            String line = !pozo ? "ESTABAS A SALVO: NO PERDISTE NADA" : lost > 0 ? "PERDISTE " + lost + (lost == 1 ? " OBJETO SIN GUARDAR" : " OBJETOS SIN GUARDAR") : "NO LLEVABAS NADA SIN GUARDAR";
             float la = easeOut((t - 600) / 500f);
             label(g, line, cx - width(line, 1.4f) / 2, cy + 4, 1.4f, alpha(lost > 0 && pozo ? TEXT : SOFT, la));
-            if (pozo && lost > 0) body(g, "Quedó tirado donde caíste. Lo asegurado vuelve con vos.", cx - font.width(ClientEvents.mono("Quedó tirado donde caíste. Lo asegurado vuelve con vos.")) / 2, cy + 22, alpha(MUTED, la));
+            if (pozo && lost > 0) body(g, "Quedó tirado donde caíste. Lo guardado vuelve con vos.", cx - font.width(ClientEvents.mono("Quedó tirado donde caíste. Lo guardado vuelve con vos.")) / 2, cy + 22, alpha(MUTED, la));
             return;
         }
         long tt = t - DEATH;
@@ -118,7 +118,7 @@ public class TunnelScreen extends Screen {
         if (tt > TUNNEL && !sent && minecraft.player != null) {
             sent = true;
             sound(3, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.8f, 1f);
-            Loading.start("REGRESANDO A NETWORK", BONE, 2400, pozo && lost > 0 ? "lo que no aseguraste quedó en el pozo" : null);
+            Loading.start("REGRESANDO A NETWORK", BONE, 2400, pozo && lost > 0 ? "lo que no guardaste quedó en el pozo" : null);
             minecraft.player.respawn();
             minecraft.setScreen(null);
         }

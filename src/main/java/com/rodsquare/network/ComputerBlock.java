@@ -36,7 +36,7 @@ public class ComputerBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide && player instanceof ServerPlayer sp) Computers.use(sp, pos);
+        if (!level.isClientSide && player instanceof ServerPlayer sp) Lobby.useComputer(sp, pos);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 }

@@ -46,7 +46,9 @@ public final class Images {
         final int[] delays;
         final ResourceLocation[] tex;
         String tintKey = "";
-        ResourceLocation[] tinted;
+        ResourceLocation[] tinted, pixel, pixelTint;
+        String pixelTintKey = "";
+        int[] avg;
 
         Img(String key, Decoded d) {
             this.key = key; w = d.w; h = d.h; argb = d.frames; delays = d.delays;
@@ -258,6 +260,8 @@ public final class Images {
         var tm = Minecraft.getInstance().getTextureManager();
         for (ResourceLocation r : i.tex) if (r != null) tm.release(r);
         if (i.tinted != null) for (ResourceLocation r : i.tinted) if (r != null) tm.release(r);
+        if (i.pixel != null) for (ResourceLocation r : i.pixel) if (r != null) tm.release(r);
+        if (i.pixelTint != null) for (ResourceLocation r : i.pixelTint) if (r != null) tm.release(r);
     }
 
     /** The image if it's ready; otherwise starts loading it (disk, then server) and returns null. */
@@ -344,4 +348,82 @@ public final class Images {
     }
 
     static float aspect(String key) { Img i = get(key); return i == null ? 1 : i.w / (float) i.h; }
+
+    /** Average colour of a frame (RGB), brightened a little: the light a screen showing it throws around. */
+    static int average(Img i, int f) {
+        if (i.avg == null) i.avg = new int[i.argb.length];
+        if (i.avg[f] == 0) {
+            long r = 0, g = 0, b = 0, n = 0;
+            int[] px = i.argb[f];
+            for (int k = 0; k < px.length; k += 7) {
+                int c = px[k], a = c >>> 24;
+                if (a < 32) continue;
+                r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255; n++;
+            }
+            if (n == 0) n = 1;
+            int rr = (int) (r / n), gg = (int) (g / n), bb = (int) (b / n), mx = Math.max(1, Math.max(rr, Math.max(gg, bb)));
+            float lift = Math.min(2.2f, 200f / mx);   // keep the hue, push the brightness so dark GIFs still light the square
+            i.avg[f] = 0xFF000000 | Math.min(255, Math.round(rr * lift)) << 16 | Math.min(255, Math.round(gg * lift)) << 8 | Math.min(255, Math.round(bb * lift));
+        }
+        return i.avg[f] & 0xFFFFFF;
+    }
+
+    /** A blocky copy of a frame (at most `side` pixels across, drawn without smoothing): images on the map look pixel-art. */
+    static ResourceLocation pixelated(Img i, int f, int side, float hue, float sat, float con) {
+        boolean plain = Math.abs(hue) < 0.5f && Math.abs(sat - 1) < 0.01f && Math.abs(con - 1) < 0.01f;
+        if (!plain) {
+            String tk = Math.round(hue) + ":" + Math.round(sat * 100) + ":" + Math.round(con * 100);
+            if (!tk.equals(i.pixelTintKey) || i.pixelTint == null) {
+                if (i.pixelTint != null) for (ResourceLocation r : i.pixelTint) if (r != null) Minecraft.getInstance().getTextureManager().release(r);
+                i.pixelTint = new ResourceLocation[i.argb.length];
+                i.pixelTintKey = tk;
+            }
+            if (i.pixelTint[f] == null) {
+                int[] px = blocky(i, f, side);
+                float sc = Math.min(1f, side / (float) Math.max(i.w, i.h));
+                i.pixelTint[f] = upload(i.key, f, tint(px, hue, sat, con), Math.max(1, Math.round(i.w * sc)), Math.max(1, Math.round(i.h * sc)), "_pt" + tk.hashCode());
+            }
+            return i.pixelTint[f];
+        }
+        if (i.pixel == null) i.pixel = new ResourceLocation[i.argb.length];
+        if (i.pixel[f] == null) {
+            float sc = Math.min(1f, side / (float) Math.max(i.w, i.h));
+            i.pixel[f] = upload(i.key, f, blocky(i, f, side), Math.max(1, Math.round(i.w * sc)), Math.max(1, Math.round(i.h * sc)), "_px");
+        }
+        return i.pixel[f];
+    }
+
+    /** The frame shrunk to at most `side` px across by averaging blocks. */
+    static int[] blocky(Img i, int f, int side) {
+        {
+            float sc = Math.min(1f, side / (float) Math.max(i.w, i.h));
+            int w = Math.max(1, Math.round(i.w * sc)), h = Math.max(1, Math.round(i.h * sc));
+            int[] src = i.argb[f], out = new int[w * h];
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {   // box average of each block, so it doesn't shimmer
+                int x0 = x * i.w / w, x1 = Math.max(x0 + 1, (x + 1) * i.w / w), y0 = y * i.h / h, y1 = Math.max(y0 + 1, (y + 1) * i.h / h);
+                long a = 0, r = 0, g = 0, b = 0, n = 0;
+                for (int yy = y0; yy < y1; yy++) for (int xx = x0; xx < x1; xx++) { int c = src[yy * i.w + xx]; a += c >>> 24; r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255; n++; }
+                out[y * w + x] = (int) (a / n) << 24 | (int) (r / n) << 16 | (int) (g / n) << 8 | (int) (b / n);
+            }
+            return out;
+        }
+    }
+
+    /** Like draw, but blocky: how images look on the map. */
+    static boolean drawPixel(GuiGraphics g, String key, float w, float h, float hue, float sat, float con, float alpha) {
+        Img i = get(key);
+        if (i == null) return draw(g, key, w, h, hue, sat, con, alpha);
+        ResourceLocation rl = pixelated(i, i.frame(Util.getMillis()), 36, hue, sat, con);
+        float sc = Math.min(1f, 36 / (float) Math.max(i.w, i.h));
+        int pw = Math.max(1, Math.round(i.w * sc)), ph = Math.max(1, Math.round(i.h * sc));
+        RenderSystem.enableBlend();
+        g.setColor(1, 1, 1, alpha);
+        g.pose().pushPose();
+        g.pose().scale(w / pw, h / ph, 1);
+        g.blit(rl, 0, 0, 0, 0, pw, ph, pw, ph);
+        g.pose().popPose();
+        g.setColor(1, 1, 1, 1);
+        RenderSystem.disableBlend();
+        return true;
+    }
 }

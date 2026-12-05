@@ -26,8 +26,8 @@ public class ComputerScreen extends Screen {
             "> enlace con la ciudad ............ OK",
             fresh ? "> terminal nueva: guardada como spawnpoint" : "> spawnpoint registrado",
             "> terminales descubiertas: " + found,
-            "> lo que llevás sigue EN RIESGO",
-            "> asegurarlo: en tu casa, 5 diamantes",
+            "> lo que llevás sigue SIN GUARDAR",
+            "> guardalo en tu casa: 5 diamantes",
             "> listo_"};
     }
 
@@ -73,7 +73,7 @@ public class ComputerScreen extends Screen {
         for (int i = 0; i < lines.length && chars > 0; i++) {
             String s = lines[i];
             String shown = s.substring(0, Math.min(s.length(), chars));
-            int c = i == 0 ? TEXT : s.contains("RIESGO") ? RED : s.contains("nueva") ? YELLOW : BONE;
+            int c = i == 0 ? TEXT : s.contains("SIN GUARDAR") ? RED : s.contains("nueva") ? YELLOW : BONE;
             g.drawString(font, i == 0 ? ClientEvents.vt(shown) : ClientEvents.mono(shown), x + 14, ly, alpha(c, in), false);
             chars -= s.length();
             ly += i == 0 ? 16 : 13;

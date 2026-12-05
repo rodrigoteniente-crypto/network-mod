@@ -16,7 +16,8 @@ import static com.rodsquare.network.Ui.*;
  * favourite first, plotted on a radar around the world spawn. Click to go; the star picks the favourite.
  */
 public class SpawnScreen extends Screen {
-    record Spot(long key, int num, int x, int z, boolean fav) {}
+    /** start: the start of the pozo (its key can't tell: a terminal's key can be 0 too). */
+    record Spot(long key, int num, int x, int z, boolean fav, boolean start) {}
 
     final List<Spot> spots = new ArrayList<>();
     final long openedAt = Util.getMillis();
@@ -27,7 +28,7 @@ public class SpawnScreen extends Screen {
         super(Component.literal("EL POZO"));
         for (var e : list) {
             JsonObject o = e.getAsJsonObject();
-            spots.add(new Spot(NetClient.l(o, "key", 0), NetClient.i(o, "num", 0), NetClient.i(o, "x", 0), NetClient.i(o, "z", 0), NetClient.b(o, "fav")));
+            spots.add(new Spot(NetClient.l(o, "key", 0), NetClient.i(o, "num", 0), NetClient.i(o, "x", 0), NetClient.i(o, "z", 0), NetClient.b(o, "fav"), NetClient.b(o, "start")));
         }
     }
 
@@ -46,7 +47,7 @@ public class SpawnScreen extends Screen {
         label(g, "EL POZO", 24 + slide, 22, 3f, alpha(BONE, in));
         label(g, "ELEGÍ DÓNDE APARECER", 24 + slide, 52, 1f, alpha(SOFT, in));
         body(g, "Cada terminal que descubrís queda acá.", 24 + slide, 66, alpha(MUTED, in));
-        body(g, "Lo que juntes estará EN RIESGO hasta asegurarlo.", 24 + slide, 76, alpha(MUTED, in));
+        body(g, "Lo que juntes queda SIN GUARDAR hasta que vuelvas a tu casa.", 24 + slide, 76, alpha(MUTED, in));
         hover = -1;
         int end = Math.min(spots.size(), scroll + visible());
         for (int i = scroll; i < end; i++) {
@@ -60,19 +61,19 @@ public class SpawnScreen extends Screen {
             g.renderOutline(x, y, w, h, alpha(hot ? BONE : LINE, ci));
             if (hot) g.fill(x, y, x + 3, y + h, BONE);
             // the icon: pozo mark for the start, a little monitor for terminals
-            if (s.key() == 0) Loading.pozo(g, x + 15, y + 15, 16, alpha(TEXT, ci), alpha(RED, ci), 0.5f);
+            if (s.start()) Loading.pozo(g, x + 15, y + 15, 16, alpha(TEXT, ci), alpha(RED, ci), 0.5f);
             else monitor(g, x + 8, y + 8, alpha(hot ? BONE : SOFT, ci));
-            label(g, s.key() == 0 ? "INICIO DEL POZO" : "TERMINAL #" + s.num(), x + 30, y + 5, 1.3f, alpha(TEXT, ci));
+            label(g, s.start() ? "INICIO DEL POZO" : "TERMINAL #" + s.num(), x + 30, y + 5, 1.3f, alpha(TEXT, ci));
             int dist = (int) Math.round(Math.hypot(s.x() - spots.get(0).x(), s.z() - spots.get(0).z()));
-            body(g, s.x() + ", " + s.z() + (s.key() == 0 ? "  ·  spawn del mundo" : "  ·  a " + dist + " m del inicio"), x + 30, y + 19, alpha(MUTED, ci));
-            if (s.key() != 0) {   // favourite star
+            body(g, s.x() + ", " + s.z() + (s.start() ? "  ·  spawn del mundo" : "  ·  a " + dist + " m del inicio"), x + 30, y + 19, alpha(MUTED, ci));
+            if (!s.start()) {   // favourite star
                 boolean sh = mx >= x + w - 22 && mx < x + w - 4 && my >= y + 6 && my < y + 24;
                 label(g, s.fav() ? "★" : "☆", x + w - 18, y + 9, 1.4f, alpha(s.fav() ? YELLOW : sh ? TEXT : MUTED, ci));
             }
         }
         if (spots.size() > visible()) body(g, "Rueda: más terminales (" + (scroll + 1) + "–" + end + " de " + spots.size() + ")", 24, height - 52, MUTED);
         radar(g, now, in);
-        label(g, "[ESC] VOLVER AL CALLEJÓN", 24, height - 22, 1f, alpha(MUTED, in));
+        label(g, "[ESC] VOLVER A LA PLAZA", 24, height - 22, 1f, alpha(MUTED, in));
         String found = (spots.size() - 1) + (spots.size() - 1 == 1 ? " TERMINAL DESCUBIERTA" : " TERMINALES DESCUBIERTAS");
         label(g, found, width - 24 - width(found, 1), height - 22, 1f, alpha(BONE, in));
     }
@@ -90,6 +91,10 @@ public class SpawnScreen extends Screen {
         if (size < 80) return;
         int x0 = width - 24 - size, y0 = 60, cx = x0 + size / 2, cy = y0 + size / 2;
         g.fill(x0, y0, x0 + size, y0 + size, alpha(0xFF0B0B0B, in));
+        // what EL POZO looks like from above (made up where we don't know it yet), slowly drifting
+        float drift = (now % 120000) / 120000f * 40;
+        GenericMap.draw(g, x0, y0, size, size, 30 + drift, 40, 180f / size, 0.85f * in);
+        g.fill(x0, y0, x0 + size, y0 + size, alpha(0x66070707, in));
         g.renderOutline(x0, y0, size, size, alpha(LINE, in));
         for (int r = 1; r <= 3; r++) { int rr = size / 2 * r / 3; g.renderOutline(cx - rr, cy - rr, rr * 2, rr * 2, alpha(0x22F4F4F2, in)); }
         double sweep = (now % 4000) / 4000.0 * Math.PI * 2;
@@ -101,11 +106,13 @@ public class SpawnScreen extends Screen {
             Spot s = spots.get(i);
             int px = cx + (int) Math.round((s.x() - o.x()) / far * (size / 2 - 6)), py = cy + (int) Math.round((s.z() - o.z()) / far * (size / 2 - 6));
             boolean hot = i == hover;
-            int c = s.key() == 0 ? RED : s.fav() ? YELLOW : BONE;
-            int r = hot ? 4 + (int) (2 * Math.sin(now / 120.0)) : 2;
+            int c = s.start() ? RED : s.fav() ? YELLOW : BONE;
+            int r = hot ? 4 + (int) (2 * Math.sin(now / 120.0)) : 3;
+            g.fill(px - r - 1, py - r - 1, px + r + 2, py + r + 2, alpha(0xFF000000, in));
             g.fill(px - r, py - r, px + r + 1, py + r + 1, alpha(c, in));
+            if (!hot) label(g, s.start() ? "INICIO" : "#" + s.num(), px + 6, py - 4, 0.75f, alpha(c, in * 0.8f));
             if (hot) {
-                String n = s.key() == 0 ? "INICIO" : "#" + s.num();
+                String n = s.start() ? "INICIO" : "#" + s.num();
                 label(g, n, px + 7, py - 4, 1f, TEXT);
             }
         }
@@ -116,8 +123,8 @@ public class SpawnScreen extends Screen {
     void go(Spot s) {
         chosen = true;
         boolean first = NetClient.i(NetClient.me, "exp", 0) == 0 && spots.size() == 1;
-        Loading.start(first ? "GENERANDO MUNDO" : "ENTRANDO AL POZO", BONE, 2600, s.key() == 0 ? "inicio del pozo" : "terminal #" + s.num());
-        NetClient.send("spawnGo", java.util.Map.of("key", s.key()));
+        Loading.start(first ? "GENERANDO MUNDO" : "ENTRANDO AL POZO", BONE, 2600, s.start() ? "inicio del pozo" : "terminal #" + s.num());
+        NetClient.send("spawnGo", java.util.Map.of("key", s.key(), "start", s.start()));
         onClose();
     }
 
@@ -126,9 +133,9 @@ public class SpawnScreen extends Screen {
         if (hover >= 0) {
             Spot s = spots.get(hover);
             int x = cardX(), y = cardY(hover), w = cardW();
-            if (s.key() != 0 && mx >= x + w - 22 && mx < x + w - 4 && my >= y + 6 && my < y + 24 || button == 1 && s.key() != 0) {
+            if (!s.start() && mx >= x + w - 22 && mx < x + w - 4 && my >= y + 6 && my < y + 24 || button == 1 && !s.start()) {
                 NetClient.send("pcFav", java.util.Map.of("key", s.key()));
-                for (int i = 0; i < spots.size(); i++) { Spot o = spots.get(i); spots.set(i, new Spot(o.key(), o.num(), o.x(), o.z(), o.key() == s.key())); }
+                for (int i = 0; i < spots.size(); i++) { Spot o = spots.get(i); spots.set(i, new Spot(o.key(), o.num(), o.x(), o.z(), !o.start() && o.key() == s.key(), o.start())); }
                 click();
                 return true;
             }

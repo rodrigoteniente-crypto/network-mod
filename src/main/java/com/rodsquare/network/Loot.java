@@ -110,10 +110,10 @@ public final class Loot extends SavedData {
     static void secure(ServerPlayer p) {
         Plots d = Plots.get(p.server);
         Long k = p.level().dimension() == Plots.WORLD ? Plots.lotAt(p.blockPosition()) : null;
-        if (k == null || !p.getUUID().equals(d.lots.get(k))) { Fx.err(p, "BOTÍN", "Para asegurar tenés que estar dentro de tu parcela."); return; }
+        if (k == null || !Plots.owns(p.server, p.getUUID(), d.lots.get(k))) { Fx.err(p, "GUARDAR", "Para guardar tenés que estar dentro de tu parcela."); return; }
         int n = atRisk(p);
-        if (n == 0) { Fx.err(p, "BOTÍN", "No tenés nada en riesgo: todo lo que llevás ya está asegurado."); return; }
-        if (!Plots.pay(p, FEE)) { Fx.err(p, "BOTÍN", "Asegurar cuesta " + FEE + " diamantes. Traelos del pozo."); return; }
+        if (n == 0) { Fx.err(p, "GUARDAR", "No tenés nada sin guardar: todo lo que llevás ya es tuyo."); return; }
+        if (!Plots.pay(p, FEE)) { Fx.err(p, "GUARDAR", "Guardar cuesta " + FEE + " diamantes. Traelos del pozo."); return; }
         int dia = 0;
         for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && has(s, RISK)) { if (s.is(net.minecraft.world.item.Items.DIAMOND)) dia += s.getCount(); mark(s, SAFE, RISK); }
         Loot l = get(p.server);
@@ -121,7 +121,7 @@ public final class Loot extends SavedData {
         pr[0]++; pr[1] += n; pr[3] += dia;
         l.setDirty();
         Net.send(p, "secured", java.util.Map.of("n", n, "exp", pr[0]));
-        Fx.toast(p, Fx.BONE, "BOTÍN ASEGURADO", n + (n == 1 ? " objeto" : " objetos") + " a salvo. Expedición " + pr[0] + " completa: ya podés mejorar tu casa.");
+        Fx.toast(p, Fx.BONE, "GUARDADO", n + (n == 1 ? " objeto guardado" : " objetos guardados") + ". Viaje " + pr[0] + " completo: ya podés mejorar tu casa.");
         Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, 0.8f, 1.3f);
         Plots.sync(p);
     }
@@ -175,7 +175,7 @@ public final class Loot extends SavedData {
             if (!p.getInventory().add(out)) p.drop(out, false);
             back++;
         }
-        if (back > 0) Fx.err(p, "BOTÍN EN RIESGO", "Lo que traés del pozo no se guarda hasta que lo asegures: N → PARCELAS → ASEGURAR (" + FEE + " diamantes).");
+        if (back > 0) Fx.err(p, "SIN GUARDAR", "Lo que traés del pozo no entra en cofres hasta que lo guardes: en tu casa, GUARDAR (" + FEE + " diamantes).");
     }
 
     @SubscribeEvent
@@ -184,7 +184,7 @@ public final class Loot extends SavedData {
         for (ItemStack s : new ItemStack[]{p.getMainHandItem(), p.getOffhandItem()})
             if (s.getItem() instanceof BlockItem bi && bi.getBlock() == e.getPlacedBlock().getBlock() && has(s, RISK)) {
                 e.setCanceled(true);
-                Fx.err(p, "BOTÍN EN RIESGO", "Asegurá tu botín antes de construir con él.");
+                Fx.err(p, "SIN GUARDAR", "Guardá lo que trajiste antes de construir con eso.");
                 return;
             }
     }
@@ -194,7 +194,7 @@ public final class Loot extends SavedData {
     public static void ender(PlayerInteractEvent.RightClickBlock e) {
         if (e.getLevel().getBlockState(e.getPos()).is(Blocks.ENDER_CHEST)) {
             e.setCanceled(true);
-            if (e.getEntity() instanceof ServerPlayer p) Fx.err(p, "NETWORK", "Los cofres de ender están cerrados: el botín se asegura en tu parcela.");
+            if (e.getEntity() instanceof ServerPlayer p) Fx.err(p, "NETWORK", "Los cofres de ender están cerrados: lo que traés se guarda en tu casa.");
         }
     }
 

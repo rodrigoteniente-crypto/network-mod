@@ -175,8 +175,8 @@ public final class Computers extends SavedData {
             ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
             if (p == null) return true;
             if (now < en.getValue()) return false;
-            Lobby.send(p);
             Net.send(p, "back", java.util.Map.of());
+            Plots.arrive(p, true);   // home if you have one: that's where you GUARDÁS what you brought
             return true;
         });
         if (now % 2 != 0) return;
@@ -306,7 +306,7 @@ public final class Computers extends SavedData {
         ServerLevel ow = p.server.overworld();
         BlockPos sp = ow.getSharedSpawnPos();
         List<Map<String, Object>> list = new ArrayList<>();
-        list.add(Map.of("key", 0L, "num", 0, "x", sp.getX(), "z", sp.getZ()));
+        list.add(Map.of("key", 0L, "num", 0, "x", sp.getX(), "z", sp.getZ(), "start", true));   // the start of the pozo: flagged, terminal keys can be 0 too
         long fav = d.fav.getOrDefault(p.getUUID(), 0L);
         List<Pc> mine = new ArrayList<>();
         for (long k : d.foundBy(p.getUUID())) mine.add(byKey(k));
@@ -315,11 +315,12 @@ public final class Computers extends SavedData {
         Net.send(p, "spawns", list);
     }
 
-    static void go(ServerPlayer p, long k) {
+    static void go(ServerPlayer p, long k, boolean start) {
         if (!(p.level().dimension() == Lobby.WORLD || p.level().dimension() == Plots.WORLD)) return;   // only from NETWORK
         ServerLevel ow = p.server.overworld();
         Fx.travel(p);
-        if (k == 0) {
+        Lobby.DROP.remove(p.getUUID());
+        if (start) {
             BlockPos sp = ow.getSharedSpawnPos();
             p.teleportTo(ow, sp.getX() + 0.5, surface(ow, sp.getX(), sp.getZ()), sp.getZ() + 0.5, p.getYRot(), 0);
             return;
@@ -331,10 +332,14 @@ public final class Computers extends SavedData {
         p.teleportTo(ow, pc.x() + 0.5, y, pc.z() + 2.5, 180, 0);
     }
 
-    /** Closed the spawn list without choosing: climb back out of the pozo. */
+    /** Closed the spawn list without choosing: back up on the square, next to the pozo. */
     static void cancel(ServerPlayer p) {
-        if (p.level().dimension() == Lobby.WORLD && p.getY() < Lobby.FLOOR + 0.5) p.teleportTo(0.5, Lobby.FLOOR + 1, Lobby.PORTALS[0][1] + 5.5);
-        Lobby.COOLDOWN.remove(p.getUUID());
+        if (p.level().dimension() == Plots.WORLD && p.getY() < CityPlan.G + 0.5 && Lobby.overPozo(p.getX(), p.getZ())) {
+            Fx.travel(p);
+            p.teleportTo(CityPlan.CX + 0.5, CityPlan.G + 1, CityPlan.CZ + CityPlan.POZO_R + 3.5);
+            p.fallDistance = 0;
+        }
+        Lobby.DROP.remove(p.getUUID());
     }
 
     static void syncList(ServerPlayer p) {

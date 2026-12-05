@@ -19,7 +19,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class NetClient {
     static final Gson G = new Gson();
 
-    static JsonObject social = new JsonObject(), me = new JsonObject();
+    static JsonObject social = new JsonObject(), me = new JsonObject(), roomState = new JsonObject(), roomPc = new JsonObject(), cityMap = new JsonObject();
+    static long cityMapAt, arriveAt, pozoAt;
+    static volatile boolean cityDirty;
+    static String arriveKind = "city";
     static JsonArray pcs = new JsonArray(), near = new JsonArray(), rank = new JsonArray();
     static long nearAt;
     static final Map<String, String> screens = new HashMap<>(), cfg = new HashMap<>();
@@ -67,9 +70,16 @@ public final class NetClient {
             case "cfg" -> { cfg.clear(); o.entrySet().forEach(en -> cfg.put(en.getKey(), en.getValue().getAsString())); WorldMap.recolor(); }
             case "died" -> { lastLost = i(o, "lost", 0); lastPozo = b(o, "pozo"); diedAt = now; }
             case "suck" -> { suckAt = now; suckX = d(o, "x", 0); suckY = d(o, "y", 0); suckZ = d(o, "z", 0); if (mc.screen != null) mc.setScreen(null); }
-            case "secured" -> { securedAt = now; Loading.start("ASEGURANDO BOTÍN", Ui.BONE, 2600, i(o, "n", 0) + " objetos a salvo · expedición " + i(o, "exp", 0)); }
+            case "secured" -> { securedAt = now; Loading.start("GUARDANDO EN TU CASA", Ui.BONE, 2600, i(o, "n", 0) + " objetos guardados · viaje " + i(o, "exp", 0)); }
             case "back" -> Loading.start("REGRESANDO A NETWORK", Ui.BONE, 2400, null);
             case "load" -> Loading.start(s(o, "title", "CARGANDO"), 0xFF000000 | i(o, "color", 0xD8C8A8), i(o, "ms", 2200), null);
+            case "roomState" -> roomState = o;
+            case "roomPc" -> { roomPc = o; mc.setScreen(new RoomScreen()); }
+            case "framePick" -> RoomScreen.pick(i(o, "i", 0));
+            case "cityMap" -> { cityMap = o; cityMapAt = now; }
+            case "cityDirty" -> cityDirty = true;
+            case "arrive" -> { arriveAt = now; arriveKind = s(o, "kind", "city"); }
+            case "pozoFall" -> pozoAt = now;
             default -> Screens.handle(kind, e, o);
         }
     }

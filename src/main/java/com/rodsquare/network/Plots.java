@@ -1,7 +1,10 @@
 package com.rodsquare.network;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -9,18 +12,21 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.ButtonBlock;
@@ -31,30 +37,44 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Plot city: one flat world where every plot is a 16x16 lot in 4x4-lot city blocks with streets.
- * A home lot costs 5 diamonds; any free lot touching yours can be bought for 16. Neighbors by design.
+ * The city: one flat world where it is always night. Every parcel is a 16x16 lot in 4x4-lot city blocks with streets;
+ * the four blocks in the middle are the centre (alley, giant screens, the pozo) and are not for sale.
+ * Your first lot costs 5 diamonds and you choose where its build square goes; upgrades grow the square, then add lots.
+ * A clan can own one parcel together: every member builds there and any member can pay to upgrade it.
  * Host + limited guest list, private by default.
  */
 public final class Plots extends SavedData {
-    static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "parcelas"));
-    static final int LOT = 16, PER = 4, ROAD = 8, CELL = PER * LOT + ROAD, OX = 0, OZ = -4000, GROUND = -60;
+    static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "ciudad"));
+    /** The first parcel world (0.15–0.24): kept on disk, read once to give diamonds back when the city restarted. */
+    static final ResourceKey<Level> OLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "parcelas"));
+    static final int LOT = 16, PER = 4, ROAD = 8, CELL = PER * LOT + ROAD, OX = 0, OZ = CityPlan.OZ, GROUND = CityPlan.G;
     static final int HOME_PRICE = 5, LOT_PRICE = 16;
     static final int BASE_GUESTS = 5, MAX_GUESTS = 20, UPGRADE_STEP = 5, UPGRADE_PRICE = 16;
+    /** City blocks drawn on the parcel map and built at start: -R..R around the centre. */
+    static final int R = 3;
 
     final Map<Long, UUID> lots = new HashMap<>();
     final Map<UUID, Long> homes = new HashMap<>();
     final Set<Long> builtBlocks = new HashSet<>();
     final Map<UUID, Set<UUID>> guests = new HashMap<>();
     final Map<UUID, Integer> limits = new HashMap<>();
-    /** House level per owner (upgrades), and the numbered pre-built houses: lot -> house number. */
+    /** House level per owner (upgrades), and the numbered pre-built houses of the old town: lot -> house number. */
     final Map<UUID, Integer> level = new HashMap<>();
     final Map<Long, Integer> houses = new HashMap<>();
+    /** Where the owner put the build square inside the home lot: centre x * 16 + z, in lot blocks. */
+    final Map<UUID, Integer> spot = new HashMap<>();
+    /** Clan parcels: the owner id of the parcel -> the clan's id in Social. */
+    final Map<UUID, String> clanOwners = new HashMap<>();
+    /** Diamonds owed to players from the old parcel world, paid on their next login. */
+    final Map<UUID, Integer> refund = new HashMap<>();
+    boolean migrated;
     static final UUID CITY = UUID.nameUUIDFromBytes("network-city".getBytes());
     static final int MAX_LEVEL = 8;
 
@@ -67,22 +87,38 @@ public final class Plots extends SavedData {
     /** Side of the buildable square on lot k: the home lot starts at 8×8 and grows 2 per level; extra lots are whole. */
     int area(UUID owner, long k) {
         Long home = homes.get(owner);
-        return home != null && home == k ? Math.min(LOT, 8 + 2 * level(owner)) : LOT;
+        return home != null && home == k ? areaFor(level(owner)) : LOT;
     }
 
     static int areaFor(int level) { return Math.min(LOT, 8 + 2 * level); }
 
+    /** The build square on lot k: {x offset, z offset, side} inside the lot, around the spot the owner chose. */
+    int[] square(UUID owner, long k) {
+        int a = area(owner, k);
+        if (a >= LOT) return new int[]{0, 0, LOT};
+        int s = spot.getOrDefault(owner, 8 * 16 + 8), cx = s / 16, cz = s % 16;
+        return new int[]{Math.max(0, Math.min(LOT - a, cx - a / 2)), Math.max(0, Math.min(LOT - a, cz - a / 2)), a};
+    }
+
     boolean inArea(UUID owner, long k, BlockPos pos) {
-        int a = area(owner, k), m = (LOT - a) / 2;
-        int lx = pos.getX() - lotX(ki(k)), lz = pos.getZ() - lotZ(kj(k));
-        return lx >= m && lx < m + a && lz >= m && lz < m + a;
+        int[] q = square(owner, k);
+        int lx = pos.getX() - lotX(ki(k)) - q[0], lz = pos.getZ() - lotZ(kj(k)) - q[1];
+        return lx >= 0 && lx < q[2] && lz >= 0 && lz < q[2];
     }
 
     static long key(int i, int j) { return ((long) i << 32) | (j & 0xFFFFFFFFL); }
     static int ki(long k) { return (int) (k >> 32); }
     static int kj(long k) { return (int) k; }
 
+    /** The four city blocks around the pozo. */
+    static boolean centralBlock(int bi, int bj) { return (bi == -1 || bi == 0) && (bj == -1 || bj == 0); }
+    static boolean central(long k) { return centralBlock(Math.floorDiv(ki(k), PER), Math.floorDiv(kj(k), PER)); }
+
     static Plots get(MinecraftServer s) {
+        return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Plots::new, Plots::load, null), "network_city");
+    }
+
+    static Plots old(MinecraftServer s) {
         return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Plots::new, Plots::load, null), "network_plots");
     }
 
@@ -93,17 +129,18 @@ public final class Plots extends SavedData {
         for (String k : h.getAllKeys()) d.homes.put(UUID.fromString(k), h.getLong(k));
         for (long b : t.getLongArray("built")) d.builtBlocks.add(b);
         for (String k : l.getAllKeys()) d.limits.put(UUID.fromString(k), l.getInt(k));
-        CompoundTag lv = t.getCompound("level"), hs = t.getCompound("houses");
+        CompoundTag lv = t.getCompound("level"), hs = t.getCompound("houses"), sp = t.getCompound("spot"), co = t.getCompound("clanOwners"), rf = t.getCompound("refund");
         for (String k : lv.getAllKeys()) d.level.put(UUID.fromString(k), lv.getInt(k));
         for (String k : hs.getAllKeys()) d.houses.put(Long.parseLong(k), hs.getInt(k));
+        for (String k : sp.getAllKeys()) d.spot.put(UUID.fromString(k), sp.getInt(k));
+        for (String k : co.getAllKeys()) d.clanOwners.put(UUID.fromString(k), co.getString(k));
+        for (String k : rf.getAllKeys()) d.refund.put(UUID.fromString(k), rf.getInt(k));
+        d.migrated = t.getBoolean("migrated");
         for (String k : g.getAllKeys()) {
             Set<UUID> s = new HashSet<>();
             for (Tag e : g.getList(k, Tag.TAG_STRING)) s.add(UUID.fromString(e.getAsString()));
             d.guests.put(UUID.fromString(k), s);
         }
-        // pre-city plots (old grid): owners already paid, give them a home lot in the city
-        CompoundTag old = t.getCompound("owners");
-        for (String k : old.getAllKeys()) { UUID u = UUID.fromString(k); if (!d.homes.containsKey(u)) d.claimHome(u); }
         return d;
     }
 
@@ -115,10 +152,14 @@ public final class Plots extends SavedData {
         limits.forEach((k, v) -> l.putInt(k.toString(), v));
         guests.forEach((k, v) -> { ListTag gl = new ListTag(); v.forEach(u -> gl.add(StringTag.valueOf(u.toString()))); g.put(k.toString(), gl); });
         t.put("lots", lt); t.put("homes", h); t.put("guests", g); t.put("limits", l);
-        CompoundTag lv = new CompoundTag(), hs = new CompoundTag();
+        CompoundTag lv = new CompoundTag(), hs = new CompoundTag(), sp = new CompoundTag(), co = new CompoundTag(), rf = new CompoundTag();
         level.forEach((k, v) -> lv.putInt(k.toString(), v));
         houses.forEach((k, v) -> hs.putInt(Long.toString(k), v));
-        t.put("level", lv); t.put("houses", hs);
+        spot.forEach((k, v) -> sp.putInt(k.toString(), v));
+        clanOwners.forEach((k, v) -> co.putString(k.toString(), v));
+        refund.forEach((k, v) -> rf.putInt(k.toString(), v));
+        t.put("level", lv); t.put("houses", hs); t.put("spot", sp); t.put("clanOwners", co); t.put("refund", rf);
+        t.putBoolean("migrated", migrated);
         t.putLongArray("built", builtBlocks.stream().mapToLong(Long::longValue).toArray());
         return t;
     }
@@ -149,37 +190,74 @@ public final class Plots extends SavedData {
         return false;
     }
 
-    /** Homes go on alternate lots of each block, spiralling out from the center, so every home has free lots around it to grow into. */
-    long claimHome(UUID u) {
-        for (int r = 0; ; r++) for (int bi = -r; bi <= r; bi++) for (int bj = -r; bj <= r; bj++) {
-            if (Math.max(Math.abs(bi), Math.abs(bj)) != r) continue;
-            for (int[] c : new int[][]{{1, 1}, {3, 1}, {1, 3}, {3, 3}}) {
-                long k = key(bi * PER + c[0] - 1, bj * PER + c[1] - 1);
-                if (!lots.containsKey(k)) { lots.put(k, u); homes.put(u, k); setDirty(); return k; }
-            }
-        }
+    // ------------------------------------------------------------------ clans
+
+    static UUID clanId(String id) { return UUID.nameUUIDFromBytes(("network-clan:" + id).getBytes()); }
+
+    /** The parcel owner id of the player's clan, or null when they have no clan. */
+    static UUID clanOf(MinecraftServer s, UUID player) { String id = Social.get(s).memberOf.get(player); return id == null ? null : clanId(id); }
+
+    /** The player builds on this owner's lots: it's them or their clan. */
+    static boolean owns(MinecraftServer s, UUID player, UUID owner) { return owner != null && (owner.equals(player) || owner.equals(clanOf(s, player))); }
+
+    String ownerName(MinecraftServer s, UUID u) {
+        String clan = clanOwners.get(u);
+        if (clan != null) { Social.Clan c = Social.get(s).clans.get(clan); return "CLAN " + (c == null ? "?" : c.name); }
+        return name(s, u);
+    }
+
+    int ownerColor(MinecraftServer s, UUID u) {
+        String clan = clanOwners.get(u);
+        Social.Clan c = clan == null ? null : Social.get(s).clans.get(clan);
+        return c == null ? 0 : c.color;
     }
 
     static String name(MinecraftServer s, UUID u) {
         return s.getProfileCache() == null ? "?" : s.getProfileCache().get(u).map(gp -> gp.getName()).orElse("?");
     }
 
-    static void tp(ServerPlayer p, long k) {
+    // ------------------------------------------------------------------ moving around
+
+    /** Teleports to the middle of the build square of the owner's lot k. */
+    static void tp(ServerPlayer p, UUID owner, long k) {
         ServerLevel l = p.server.getLevel(WORLD);
         if (l == null) return;
-        get(p.server).ensureBuilt(l, k);
+        Plots d = get(p.server);
+        d.ensureBuilt(l, k);
+        int[] q = d.square(owner, k);
         Fx.travel(p);
-        p.teleportTo(l, lotX(ki(k)) + LOT / 2 + 0.5, GROUND + 1, lotZ(kj(k)) + LOT / 2 + 0.5, p.getYRot(), p.getXRot());
+        p.teleportTo(l, lotX(ki(k)) + q[0] + q[2] / 2.0 + 0.5, GROUND + 1, lotZ(kj(k)) + q[1] + q[2] / 2.0 + 0.5, p.getYRot(), p.getXRot());
     }
 
-    static void msg(ServerPlayer p, String s) { Fx.toast(p, Fx.YELLOW, "PARCELAS", s); }
-    static void no(ServerPlayer p, String s) { Fx.err(p, "PARCELAS", s); }
+    /** Into the city: from the room you come up the metro stairs in the alley; back from the pozo you land at home. */
+    static void arrive(ServerPlayer p, boolean back) {
+        ServerLevel l = p.server.getLevel(WORLD);
+        if (l == null) return;
+        Plots d = get(p.server);
+        Long home = d.homes.get(p.getUUID());
+        UUID owner = p.getUUID();
+        if (home == null) { UUID c = clanOf(p.server, p.getUUID()); if (c != null && d.homes.containsKey(c)) { home = d.homes.get(c); owner = c; } }
+        if (back && home != null) {
+            tp(p, owner, home);
+            Net.send(p, "arrive", Map.of("kind", "home"));
+        } else {
+            Fx.travel(p);
+            p.teleportTo(l, CityPlan.SPAWN_X, CityPlan.SPAWN_Y, CityPlan.SPAWN_Z, 180, 0);
+            Net.send(p, "arrive", Map.of("kind", back ? "back" : "city"));
+        }
+        p.fallDistance = 0;
+        sync(p);
+        lotMap(p);
+    }
+
+    static void msg(ServerPlayer p, String s) { Fx.toast(p, Fx.YELLOW, "TU CASA", s); }
+    static void no(ServerPlayer p, String s) { Fx.err(p, "TU CASA", s); }
 
     /** Takes n diamonds from the inventory, all or nothing. */
     static boolean pay(ServerPlayer p, int n) {
         if (p.hasPermissions(2)) return true;   // staff can test and build without paying
-        if (p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND) < n) return false;
-        p.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.DIAMOND), n, p.inventoryMenu.getCraftSlots());
+        if (p.getInventory().countItem(Items.DIAMOND) < n) return false;
+        p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), n, p.inventoryMenu.getCraftSlots());
         return true;
     }
 
@@ -187,51 +265,17 @@ public final class Plots extends SavedData {
         MinecraftServer s = p.server;
         Plots d = get(s);
         switch (action) {
-            case NetworkMod.GO_SPAWN -> Lobby.send(p);
+            case NetworkMod.GO_SPAWN -> Rooms.send(p);
             case NetworkMod.GO_WORLD -> Computers.offerSpawns(p);
             case NetworkMod.GO_PLOT -> {
                 Long k = d.homes.get(p.getUUID());
-                if (k == null) {   // no home yet: drop them on the main street to pick a lot
-                    ServerLevel l = s.getLevel(WORLD);
-                    if (l == null) return;
-                    Fx.travel(p);
-                    p.teleportTo(l, OX - ROAD / 2.0, GROUND + 1, OZ + LOT * 2 + 0.5, 270, 0);
-                    msg(p, "Los lotes con bandera amarilla están en venta. Parate en uno y compralo: N → PARCELAS (" + HOME_PRICE + " diamantes).");
-                    return;
-                }
-                tp(p, k);
+                if (k == null) { arrive(p, false); msg(p, "Abrí el mapa [M] y elegí dónde va tu casa: " + HOME_PRICE + " diamantes."); return; }
+                tp(p, p.getUUID(), k);
             }
-            case NetworkMod.BUY_LOT -> {
+            case NetworkMod.BUY_LOT -> {   // standing on the lot: the square goes where you stand
                 Long k = p.level().dimension() == WORLD ? lotAt(p.blockPosition()) : null;
-                if (k == null) { no(p, "Parate adentro de un lote."); return; }
-                boolean home = d.homes.containsKey(p.getUUID());
-                UUID owner = d.lots.get(k);
-                if (!home) {   // first lot: any free one (or a pre-built house), it becomes your house
-                    if (owner != null) { no(p, "Ese lote ya tiene dueño. Buscá uno con bandera amarilla."); return; }
-                    if (!pay(p, HOME_PRICE)) { no(p, "Tu primer lote cuesta " + HOME_PRICE + " diamantes en el inventario."); return; }
-                    d.lots.put(k, p.getUUID()); d.homes.put(p.getUUID(), k); d.setDirty();
-                    if (d.houses.containsKey(k)) set(s.getLevel(WORLD), lotX(ki(k)) + 1, GROUND + 1, lotZ(kj(k)) + 1, Blocks.AIR.defaultBlockState());
-                    else floor(s.getLevel(WORLD), k, true);
-                    Fx.burst(p, net.minecraft.core.particles.ParticleTypes.WAX_ON, 30);
-                    msg(p, d.houses.containsKey(k) ? "¡La CASA " + d.houses.get(k) + " es tuya! Lo que asegures acá queda a salvo." : "¡Es tuyo! Construí tu casa adentro del borde amarillo.");
-                    Net.send(p, "claimed", java.util.Map.of("house", d.houses.getOrDefault(k, 0)));
-                    break;
-                }
-                if (p.getUUID().equals(owner)) { no(p, "Ese lote ya es tuyo."); return; }
-                if (!d.touches(p.getUUID(), k)) { no(p, "Para crecer, el lote tiene que estar pegado a los tuyos."); return; }
-                if (CITY.equals(owner)) { no(p, "Ese lote es de la ciudad: no se vende."); return; }
-                if (!p.hasPermissions(2) && d.lotsOf(p.getUUID()) >= d.maxLots(p.getUUID())) { no(p, "Tu casa nivel " + d.level(p.getUUID()) + " permite " + d.maxLots(p.getUUID()) + " lotes. Mejorala para crecer."); return; }
-                if (!pay(p, LOT_PRICE)) { no(p, "Agrandar cuesta " + LOT_PRICE + " diamantes en el inventario."); return; }
-                if (owner != null) {   // a neighbour: their whole build moves to a free lot nearby
-                    long to = d.relocate(s.getLevel(WORLD), k, owner);
-                    ServerPlayer o = s.getPlayerList().getPlayer(owner);
-                    if (o != null) Fx.toast(o, Fx.YELLOW, "PARCELAS", p.getGameProfile().getName() + " agrandó su casa: la tuya se mudó entera a un lote vecino. Seguí el marcador TU CASA.");
-                    msg(p, "Le hiciste lugar: la casa de " + name(s, owner) + " se mudó a otro lote.");
-                }
-                d.lots.put(k, p.getUUID()); d.setDirty();
-                floor(s.getLevel(WORLD), k, true);
-                Fx.burst(p, net.minecraft.core.particles.ParticleTypes.WAX_ON, 30);
-                msg(p, "Tu terreno creció: ya tenés " + d.lotsOf(p.getUUID()) + " lotes.");
+                if (k == null) { no(p, "Parate adentro de un lote, o comprá desde el mapa [M]."); return; }
+                buy(p, k, p.getBlockX() - lotX(ki(k)), p.getBlockZ() - lotZ(kj(k)), false);
             }
             case NetworkMod.INVITE -> {
                 ServerPlayer t = s.getPlayerList().getPlayerByName(arg);
@@ -241,7 +285,7 @@ public final class Plots extends SavedData {
                 if (g.size() >= d.limit(p.getUUID())) { no(p, "Llegaste al límite de invitados (" + d.limit(p.getUUID()) + ")."); return; }
                 g.add(t.getUUID()); d.setDirty();
                 msg(p, t.getGameProfile().getName() + " ahora puede entrar a tu parcela.");
-                msg(t, p.getGameProfile().getName() + " te invitó a su parcela. Entrá desde N → PARCELAS.");
+                msg(t, p.getGameProfile().getName() + " te invitó a su parcela. Entrá desde N → MI CASA.");
             }
             case NetworkMod.UNINVITE -> {
                 d.guestsOf(p.getUUID()).removeIf(u -> name(s, u).equalsIgnoreCase(arg)); d.setDirty();
@@ -249,22 +293,80 @@ public final class Plots extends SavedData {
             }
             case NetworkMod.VISIT -> d.homes.entrySet().stream()
                 .filter(e -> name(s, e.getKey()).equalsIgnoreCase(arg) && d.guestsOf(e.getKey()).contains(p.getUUID()))
-                .findFirst().ifPresentOrElse(e -> tp(p, e.getValue()), () -> no(p, "No tenés invitación a esa parcela."));
-            case NetworkMod.UPGRADE -> levelUp(p);
+                .findFirst().ifPresentOrElse(e -> tp(p, e.getKey(), e.getValue()), () -> no(p, "No tenés invitación a esa parcela."));
+            case NetworkMod.UPGRADE -> levelUp(p, false);
             default -> { }
         }
         sync(p);
     }
 
+    /**
+     * Buys lot k. With no home yet (yours, or your clan's when forClan) it becomes the home and its build square is
+     * centred near (sx, sz), lot blocks; with a home it must touch your lots and fit your level.
+     */
+    static void buy(ServerPlayer p, long k, int sx, int sz, boolean forClan) {
+        MinecraftServer s = p.server;
+        Plots d = get(s);
+        ServerLevel l = s.getLevel(WORLD);
+        if (l == null) return;
+        if (central(k)) { no(p, "Ese lote es del centro de la ciudad: no se vende."); return; }
+        UUID buyer = p.getUUID();
+        if (forClan) {
+            buyer = clanOf(s, p.getUUID());
+            if (buyer == null) { no(p, "No estás en un clan."); return; }
+        }
+        boolean home = d.homes.containsKey(buyer);
+        UUID owner = d.lots.get(k);
+        d.ensureBuilt(l, k);
+        if (!home) {   // the first lot: any free one, it becomes the house
+            if (owner != null) { no(p, "Ese lote ya tiene dueño. Elegí uno libre en el mapa [M]."); return; }
+            if (!pay(p, HOME_PRICE)) { no(p, "Tu primera parcela cuesta " + HOME_PRICE + " diamantes. Traelos de EL POZO."); return; }
+            d.lots.put(k, buyer); d.homes.put(buyer, k);
+            d.spot.put(buyer, Math.max(0, Math.min(15, sx)) * 16 + Math.max(0, Math.min(15, sz)));
+            if (forClan) d.clanOwners.put(buyer, Social.get(s).memberOf.get(p.getUUID()));
+            d.setDirty();
+            floor(l, k, true);
+            Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 1.1f);
+            msg(p, forClan ? "¡Parcela del clan! Todos los del clan construyen adentro del cuadrado." : "¡Es tuya! Construí adentro del cuadrado amarillo; mejorala para que crezca.");
+            Net.send(p, "claimed", Map.of("house", 0, "i", ki(k), "j", kj(k)));
+            if (forClan) {
+                Social.Clan c = Social.get(s).clanOf(p.getUUID());
+                if (c != null) for (UUID m : c.members) { ServerPlayer t = s.getPlayerList().getPlayer(m); if (t != null && t != p) Fx.toast(t, c.color, "CLAN · PARCELA", p.getGameProfile().getName() + " compró la parcela del clan|Construí con ellos: M → mapa."); }
+            }
+            refreshAll(s);
+            return;
+        }
+        if (owner != null && owns(s, p.getUUID(), owner)) { no(p, "Ese lote ya es tuyo."); return; }
+        if (!d.touches(buyer, k)) { no(p, "Para crecer, el lote tiene que estar pegado a tu parcela."); return; }
+        if (CITY.equals(owner) || owner != null && d.clanOwners.containsKey(owner)) { no(p, "Ese lote no se vende."); return; }
+        if (!p.hasPermissions(2) && d.lotsOf(buyer) >= d.maxLots(buyer)) { no(p, "Tu casa nivel " + d.level(buyer) + " permite " + d.maxLots(buyer) + (d.maxLots(buyer) == 1 ? " lote" : " lotes") + ". Mejorala para crecer."); return; }
+        if (!pay(p, LOT_PRICE)) { no(p, "Sumar un lote cuesta " + LOT_PRICE + " diamantes."); return; }
+        if (owner != null) {   // a neighbour: their whole build moves to a free lot nearby
+            d.relocate(l, k, owner);
+            ServerPlayer o = s.getPlayerList().getPlayer(owner);
+            if (o != null) Fx.toast(o, Fx.YELLOW, "TU CASA", p.getGameProfile().getName() + " agrandó su casa: la tuya se mudó entera a un lote vecino. Mirala en el mapa [M].");
+            msg(p, "Le hiciste lugar: la casa de " + name(s, owner) + " se mudó a otro lote.");
+        }
+        d.lots.put(k, buyer); d.setDirty();
+        floor(l, k, true);
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 1.1f);
+        msg(p, "Tu terreno creció: ya tenés " + d.lotsOf(buyer) + " lotes.");
+        refreshAll(s);
+    }
+
+    /** Somebody's parcel changed: everyone in the city gets fresh outlines (and the map, if it's open). */
+    static void refreshAll(MinecraftServer s) {
+        ServerLevel l = s.getLevel(WORLD);
+        for (ServerPlayer o : s.getPlayerList().getPlayers()) { sync(o); if (l != null && o.level() == l) lotMap(o); Net.send(o, "cityDirty", Map.of()); }
+    }
+
     static void set(ServerLevel l, int x, int y, int z, BlockState s) { l.setBlock(new BlockPos(x, y, z), s, 2); }
 
-    /** Owned lots are lawn, free lots are bare dirt "for sale". */
+    /** Every lot is lawn; owned or not, the outlines are drawn by the client. */
     static void floor(ServerLevel l, long k, boolean owned) {
         if (l == null) return;
         int x = lotX(ki(k)), z = lotZ(kj(k));
         for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) set(l, x + a, GROUND, z + c, Blocks.GRASS_BLOCK.defaultBlockState());
-        // a yellow flag on the corner of every lot for sale
-        set(l, x + 1, GROUND + 1, z + 1, owned ? Blocks.AIR.defaultBlockState() : Blocks.YELLOW_BANNER.defaultBlockState());
     }
 
     /** Nearest free lot to `from`, preferring one that touches the owner's other lots. */
@@ -274,7 +376,7 @@ public final class Plots extends SavedData {
         for (int r = 1; r < 40; r++) for (int i = i0 - r; i <= i0 + r; i++) for (int j = j0 - r; j <= j0 + r; j++) {
             if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) != r) continue;
             long k = key(i, j);
-            if (lots.containsKey(k)) continue;
+            if (lots.containsKey(k) || central(k)) continue;
             if (touches(owner, k)) return k;
             if (any == null) any = k;
             if (r > 2 && any != null) return any;
@@ -289,7 +391,7 @@ public final class Plots extends SavedData {
         int fx = lotX(ki(from)), fz = lotZ(kj(from)), tx = lotX(ki(to)), tz = lotZ(kj(to));
         var reg = l.registryAccess();
         BlockPos.MutableBlockPos a = new BlockPos.MutableBlockPos(), b = new BlockPos.MutableBlockPos();
-        for (int y = GROUND - 3; y <= GROUND + 100; y++) for (int dx = 0; dx < LOT; dx++) for (int dz = 0; dz < LOT; dz++) {
+        for (int y = GROUND - 8; y <= GROUND + 100; y++) for (int dx = 0; dx < LOT; dx++) for (int dz = 0; dz < LOT; dz++) {
             a.set(fx + dx, y, fz + dz); b.set(tx + dx, y, tz + dz);
             BlockState st = l.getBlockState(a);
             l.setBlock(b, st, 2 | 16);
@@ -300,13 +402,13 @@ public final class Plots extends SavedData {
                 if (nb != null) { nb.loadWithComponents(tag, reg); nb.setChanged(); }
             }
         }
-        for (var e : l.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(fx, GROUND - 3, fz, fx + LOT, GROUND + 101, fz + LOT), en -> true))
+        for (var e : l.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(fx, GROUND - 8, fz, fx + LOT, GROUND + 101, fz + LOT), en -> !(en instanceof Player)))
             e.teleportTo(e.getX() + tx - fx, e.getY(), e.getZ() + tz - fz);
-        for (int y = GROUND + 100; y >= GROUND; y--) for (int dx = 0; dx < LOT; dx++) for (int dz = 0; dz < LOT; dz++) {
+        for (int y = GROUND + 100; y >= GROUND - 8; y--) for (int dx = 0; dx < LOT; dx++) for (int dz = 0; dz < LOT; dz++) {
             a.set(fx + dx, y, fz + dz);
             var be = l.getBlockEntity(a);
             if (be != null) net.minecraft.world.Clearable.tryClear(be);   // empty containers first so nothing drops
-            l.setBlock(a, y == GROUND ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16);
+            l.setBlock(a, y == GROUND ? Blocks.GRASS_BLOCK.defaultBlockState() : y < GROUND ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16);
         }
         lots.put(to, owner);
         if (Long.valueOf(from).equals(homes.get(owner))) homes.put(owner, to);
@@ -314,53 +416,55 @@ public final class Plots extends SavedData {
         return to;
     }
 
-    /** Next house level: secured diamonds only, cost doubles every level, and one secured expedition per level. */
-    static void levelUp(ServerPlayer p) {
-        Plots d = get(p.server);
-        UUID u = p.getUUID();
-        if (!d.homes.containsKey(u)) { no(p, "Primero reclamá una casa."); return; }
+    /** Next house level: secured diamonds only, cost doubles every level, and one secured expedition per level. Anywhere in NETWORK. */
+    static void levelUp(ServerPlayer p, boolean clan) {
+        MinecraftServer s = p.server;
+        Plots d = get(s);
+        UUID u = clan ? clanOf(s, p.getUUID()) : p.getUUID();
+        if (u == null) { no(p, "No estás en un clan."); return; }
+        if (!d.homes.containsKey(u)) { no(p, clan ? "Tu clan todavía no tiene parcela." : "Primero comprá tu parcela en el mapa [M]."); return; }
+        if (Loot.inPozo(p.level())) { no(p, "Mejorá desde NETWORK: tu habitación o la ciudad."); return; }
         int lvl = d.level(u);
-        if (lvl >= MAX_LEVEL) { no(p, "Tu casa ya está al máximo."); return; }
-        Long k = p.level().dimension() == WORLD ? lotAt(p.blockPosition()) : null;
-        if (k == null || !u.equals(d.lots.get(k))) { no(p, "Para mejorar tenés que estar en tu casa."); return; }
-        int exp = Loot.get(p.server).of(u)[0];
-        if (!p.hasPermissions(2) && exp < lvl + 1) { no(p, "Nivel " + (lvl + 1) + " pide " + (lvl + 1) + " expediciones aseguradas. Llevás " + exp + "."); return; }
+        if (lvl >= MAX_LEVEL) { no(p, "Esa casa ya está al máximo."); return; }
+        int exp = Loot.get(s).of(p.getUUID())[0];
+        if (!p.hasPermissions(2) && exp < lvl + 1) { no(p, "Nivel " + (lvl + 1) + " pide " + (lvl + 1) + (lvl == 0 ? " viaje" : " viajes") + " guardados. Llevás " + exp + "."); return; }
         int cost = levelCost(lvl);
-        if (!Loot.paySafe(p, cost)) { no(p, "Nivel " + (lvl + 1) + " cuesta " + cost + " diamantes ASEGURADOS."); return; }
+        if (!Loot.paySafe(p, cost)) { no(p, "Nivel " + (lvl + 1) + " cuesta " + cost + " diamantes GUARDADOS."); return; }
         d.level.put(u, lvl + 1);
         d.setDirty();
         long home = d.homes.get(u);
         int from = areaFor(lvl), to = areaFor(lvl + 1);
         // the border of the house's square grows outward: sparks along the new edge for everyone around
-        ServerLevel l = (ServerLevel) p.level();
-        int x0 = lotX(ki(home)), z0 = lotZ(kj(home)), m = (LOT - to) / 2;
-        for (int t = 0; t < to; t++) for (int[] c : new int[][]{{m + t, m}, {m + t, m + to - 1}, {m, m + t}, {m + to - 1, m + t}})
-            l.sendParticles(net.minecraft.core.particles.ParticleTypes.WAX_ON, x0 + c[0] + 0.5, GROUND + 1.2, z0 + c[1] + 0.5, 3, 0.2, 0.3, 0.2, 0.02);
-        Fx.burst(p, net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, 60);
+        ServerLevel l = s.getLevel(WORLD);
+        if (l != null) {
+            int[] q = d.square(u, home);
+            int x0 = lotX(ki(home)) + q[0], z0 = lotZ(kj(home)) + q[1];
+            for (int t = 0; t < q[2]; t++) for (int[] c : new int[][]{{t, 0}, {t, q[2] - 1}, {0, t}, {q[2] - 1, t}})
+                l.sendParticles(net.minecraft.core.particles.ParticleTypes.WAX_ON, x0 + c[0] + 0.5, GROUND + 1.2, z0 + c[1] + 0.5, 3, 0.2, 0.3, 0.2, 0.02);
+        }
+        if (p.level() == l) Fx.burst(p, net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, 60);
         Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 0.8f);
-        Net.send(p, "grow", java.util.Map.of("i", ki(home), "j", kj(home), "from", from, "to", to, "level", lvl + 1));
-        String what = to > from ? "Tu casa ahora mide " + to + "×" + to + "." : "Ya podés sumar " + (d.maxLots(u) - 1) + (d.maxLots(u) == 2 ? " lote vecino." : " lotes vecinos.");
-        Fx.toast(p, Fx.YELLOW, "CASA MEJORADA · NIVEL " + (lvl + 1), what + "|" + (lvl + 1 < MAX_LEVEL ? "Próximo nivel: " + levelCost(lvl + 1) + " diamantes asegurados." : "Llegaste al máximo."));
-        sync(p);
-        lotMap(p);
+        Net.send(p, "grow", Map.of("i", ki(home), "j", kj(home), "from", from, "to", to, "level", lvl + 1));
+        String what = to > from ? "Ahora mide " + to + "×" + to + "." : "Ya podés sumar " + (d.maxLots(u) - 1) + (d.maxLots(u) == 2 ? " lote vecino." : " lotes vecinos.");
+        Fx.toast(p, Fx.YELLOW, (clan ? "CASA DEL CLAN" : "CASA MEJORADA") + " · NIVEL " + (lvl + 1), what + "|" + (lvl + 1 < MAX_LEVEL ? "Próximo nivel: " + levelCost(lvl + 1) + " diamantes guardados." : "Llegaste al máximo."));
+        refreshAll(s);
     }
 
-    /** The plot city is there from the start: streets and every lot for sale, around the center. */
+    /** The city is there from the start: streets and every lot for sale around the centre. */
     static void prefill(ServerLevel l) {
         Plots d = get(l.getServer());
-        for (int bi = -3; bi <= 3; bi++) for (int bj = -3; bj <= 3; bj++) {
+        for (int bi = -R; bi <= R; bi++) for (int bj = -R; bj <= R; bj++) {
+            if (centralBlock(bi, bj)) continue;
             int fbi = bi, fbj = bj;
-            Lobby.PENDING.add(() -> {
-                d.ensureBuilt(l, key(fbi * PER, fbj * PER));
-                for (int i = 0; i < PER; i++) for (int j = 0; j < PER; j++) { long k = key(fbi * PER + i, fbj * PER + j); floor(l, k, d.lots.containsKey(k)); }
-            });
+            Lobby.PENDING.add(() -> d.ensureBuilt(l, key(fbi * PER, fbj * PER)));
         }
     }
 
-    /** Streets around a city block: sidewalks, asphalt with a dashed line, street lamps. Built once per block. */
+    /** Streets around a city block: dark sidewalks, black asphalt with a grey dashed line, warm lamps. Built once per block. */
     void ensureBuilt(ServerLevel l, long lot) {
         if (l == null) return;
         int bi = Math.floorDiv(ki(lot), PER), bj = Math.floorDiv(kj(lot), PER);
+        if (centralBlock(bi, bj)) return;   // the centre is CityPlan's
         long bk = key(bi, bj);
         if (!builtBlocks.add(bk)) return;
         setDirty();
@@ -372,10 +476,11 @@ public final class Plots extends SavedData {
             int x = bx + a, z = bz + c;
             int across = sa && sc ? Math.min(ra, rc) : sa ? ra : rc, along = sa ? c : a;
             BlockState st;
-            if (sa && sc) st = Blocks.GRAY_CONCRETE.defaultBlockState();
-            else if (across <= 1 || across >= ROAD - 2) st = Blocks.POLISHED_ANDESITE.defaultBlockState();
-            else if ((across == 3 || across == 4) && Math.floorMod(along, 6) < 3 && across == 3) st = Blocks.WHITE_CONCRETE.defaultBlockState();
-            else st = Blocks.GRAY_CONCRETE.defaultBlockState();
+            if (sa && sc) st = Blocks.BLACK_CONCRETE.defaultBlockState();
+            else if (across == 0 || across == ROAD - 1) st = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+            else if (across <= 1 || across >= ROAD - 2) st = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
+            else if (across == 3 && Math.floorMod(along, 6) < 3) st = Blocks.GRAY_CONCRETE.defaultBlockState();
+            else st = Blocks.BLACK_CONCRETE.defaultBlockState();
             set(l, x, GROUND, z, st);
             if (!(sa && sc) && across == 1 && Math.floorMod(along, 16) == 8) {
                 for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState());
@@ -385,53 +490,100 @@ public final class Plots extends SavedData {
         for (int i = 0; i < PER; i++) for (int j = 0; j < PER; j++) { long k = key(bi * PER + i, bj * PER + j); floor(l, k, lots.containsKey(k)); }
     }
 
-    /** Sends HUD/menu state: lot under the player, their lots and guest lists. */
+    /** Sends HUD/menu state: lot under the player, their lots and guest lists, their house and the city's sizes. */
     static void sync(ServerPlayer p) {
         MinecraftServer s = p.server;
         Plots d = get(s);
-        String my = d.guestsOf(p.getUUID()).stream().map(u -> name(s, u)).collect(Collectors.joining(","));
-        String to = d.guests.entrySet().stream().filter(e -> e.getValue().contains(p.getUUID())).map(e -> name(s, e.getKey())).collect(Collectors.joining(","));
+        UUID me = p.getUUID(), clan = clanOf(s, me);
+        String my = d.guestsOf(me).stream().map(u -> name(s, u)).collect(Collectors.joining(","));
+        String to = d.guests.entrySet().stream().filter(e -> e.getValue().contains(me)).map(e -> name(s, e.getKey())).collect(Collectors.joining(","));
         String host = "";
-        int here = NetworkMod.PlotInfo.HERE_NONE, guestsN = 0, lim = d.limit(p.getUUID());
+        int here = NetworkMod.PlotInfo.HERE_NONE, guestsN = 0, lim = d.limit(me);
         if (p.level().dimension() == WORLD) {
             Long k = lotAt(p.blockPosition());
-            if (k != null) {
+            if (k != null && !central(k)) {
                 UUID h = d.lots.get(k);
-                boolean home = d.homes.containsKey(p.getUUID());
-                if (h == null) here = !home || d.touches(p.getUUID(), k) ? NetworkMod.PlotInfo.HERE_BUYABLE : NetworkMod.PlotInfo.HERE_FREE;
+                boolean home = d.homes.containsKey(me);
+                if (h == null) here = !home || d.touches(me, k) ? NetworkMod.PlotInfo.HERE_BUYABLE : NetworkMod.PlotInfo.HERE_FREE;
                 else {
-                    here = home && !h.equals(p.getUUID()) && d.touches(p.getUUID(), k) ? NetworkMod.PlotInfo.HERE_BUYABLE : NetworkMod.PlotInfo.HERE_OWNED;
-                    host = name(s, h); guestsN = d.guestsOf(h).size(); lim = d.limit(h);
+                    here = home && !owns(s, me, h) && d.touches(me, k) && !d.clanOwners.containsKey(h) ? NetworkMod.PlotInfo.HERE_BUYABLE : NetworkMod.PlotInfo.HERE_OWNED;
+                    host = d.ownerName(s, h); guestsN = d.guestsOf(h).size(); lim = d.limit(h);
                 }
             }
         }
-        PacketDistributor.sendToPlayer(p, new NetworkMod.PlotInfo(host, guestsN, lim, my, to, d.lotsOf(p.getUUID()) * 4 + here));
-        // progress for the HUD and menus: house level, next cost, the pozo record
-        int lvl = d.level(p.getUUID());
-        int[] pr = Loot.get(s).of(p.getUUID());
-        Long homeK = d.homes.get(p.getUUID());
-        java.util.Map<String, Object> me = new java.util.LinkedHashMap<>();
-        me.put("level", lvl); me.put("next", lvl >= MAX_LEVEL ? 0 : levelCost(lvl)); me.put("maxLevel", MAX_LEVEL);
-        me.put("exp", pr[0]); me.put("secured", pr[1]); me.put("lost", pr[2]);
-        me.put("lots", d.lotsOf(p.getUUID())); me.put("maxLots", d.maxLots(p.getUUID())); me.put("guests", d.limit(p.getUUID()));
-        me.put("house", homeK == null ? -1 : d.houses.getOrDefault(homeK, 0));
-        me.put("area", areaFor(lvl)); me.put("nextArea", lvl >= MAX_LEVEL ? 0 : areaFor(lvl + 1));
-        me.put("safe", Loot.safeDiamonds(p));
-        Net.send(p, "me", me);
+        PacketDistributor.sendToPlayer(p, new NetworkMod.PlotInfo(host, guestsN, lim, my, to, d.lotsOf(me) * 4 + here));
+        // progress for the HUD and menus: house level, next cost, the pozo record, and how big the others are
+        int lvl = d.level(me);
+        int[] pr = Loot.get(s).of(me);
+        Long homeK = d.homes.get(me);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("level", lvl); m.put("next", lvl >= MAX_LEVEL ? 0 : levelCost(lvl)); m.put("maxLevel", MAX_LEVEL);
+        m.put("exp", pr[0]); m.put("secured", pr[1]); m.put("lost", pr[2]); m.put("diamonds", pr[3]); m.put("deaths", pr[4]);
+        m.put("lots", d.lotsOf(me)); m.put("maxLots", d.maxLots(me)); m.put("guests", d.limit(me));
+        m.put("house", homeK == null ? -1 : 0);
+        m.put("area", areaFor(lvl)); m.put("nextArea", lvl >= MAX_LEVEL ? 0 : areaFor(lvl + 1));
+        if (homeK != null) { int[] q = d.square(me, homeK); m.put("hi", ki(homeK)); m.put("hj", kj(homeK)); m.put("mx", q[0]); m.put("mz", q[1]); }
+        m.put("safe", Loot.safeDiamonds(p));
+        if (clan != null && d.homes.containsKey(clan)) {
+            int cl = d.level(clan);
+            long ck = d.homes.get(clan);
+            m.put("clanHome", Map.of("level", cl, "area", areaFor(cl), "next", cl >= MAX_LEVEL ? 0 : levelCost(cl), "i", ki(ck), "j", kj(ck)));
+        }
+        // sizes of every house in the city, biggest first, for "you vs the others"
+        List<Integer> sizes = new ArrayList<>();
+        d.homes.forEach((u, k) -> { if (!u.equals(CITY)) sizes.add(d.area(u, k) * 100 + d.lotsOf(u)); });
+        sizes.sort((a, b) -> b - a);
+        m.put("sizes", sizes.size() > 40 ? sizes.subList(0, 40) : sizes);
+        Net.send(p, "me", m);
+    }
+
+    /** Everything the parcel map draws: every house (with its square), every extra lot, prices and what you can afford. */
+    static void cityMap(ServerPlayer p) {
+        MinecraftServer s = p.server;
+        Plots d = get(s);
+        UUID me = p.getUUID(), clan = clanOf(s, me);
+        List<Map<String, Object>> hs = new ArrayList<>(), extra = new ArrayList<>();
+        d.homes.forEach((u, k) -> {
+            if (u.equals(CITY)) return;
+            int[] q = d.square(u, k);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("i", ki(k)); m.put("j", kj(k)); m.put("name", d.ownerName(s, u)); m.put("lvl", d.level(u));
+            m.put("mx", q[0]); m.put("mz", q[1]); m.put("area", q[2]); m.put("lots", d.lotsOf(u));
+            m.put("me", u.equals(me)); m.put("clan", d.clanOwners.containsKey(u)); m.put("ours", u.equals(clan)); m.put("color", d.ownerColor(s, u));
+            hs.add(m);
+        });
+        d.lots.forEach((k, u) -> {
+            if (u.equals(CITY) || Long.valueOf(k).equals(d.homes.get(u))) return;
+            extra.add(Map.of("i", ki(k), "j", kj(k), "name", d.ownerName(s, u), "me", u.equals(me) || u.equals(clan)));
+        });
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("homes", hs); out.put("extra", extra);
+        out.put("price", HOME_PRICE); out.put("lotPrice", LOT_PRICE); out.put("r", R);
+        out.put("have", p.getInventory().countItem(Items.DIAMOND)); out.put("safe", Loot.safeDiamonds(p));
+        out.put("level", d.level(me)); out.put("next", d.level(me) >= MAX_LEVEL ? 0 : levelCost(d.level(me)));
+        out.put("lots", d.lotsOf(me)); out.put("maxLots", d.maxLots(me)); out.put("exp", Loot.get(s).of(me)[0]);
+        out.put("op", p.hasPermissions(2));
+        Social.Clan c = Social.get(s).clanOf(me);
+        if (c != null) {
+            out.put("clanName", c.name); out.put("clanColor", c.color); out.put("clanHas", d.homes.containsKey(clan));
+            if (d.homes.containsKey(clan)) { out.put("clanLevel", d.level(clan)); out.put("clanNext", d.level(clan) >= MAX_LEVEL ? 0 : levelCost(d.level(clan))); }
+        }
+        Net.send(p, "cityMap", out);
     }
 
     enum Access { NONE, GUEST, OWNER }
 
     static Access access(Player pl, LevelAccessor la, BlockPos pos) {
         if (!(la instanceof ServerLevel l) || pl.hasPermissions(2)) return Access.OWNER;
-        if (l.dimension() == Lobby.WORLD) return Access.GUEST;
+        if (l.dimension() == Lobby.WORLD || l.dimension() == OLD) return Access.GUEST;
         if (l.dimension() != WORLD) return Access.OWNER;
+        if (pos.getY() < GROUND - 8) return Access.NONE;   // under the dirt is the city's bedrock layer
         Plots d = get(l.getServer());
         Optional<UUID> h = d.hostAt(pos);
         if (h.isEmpty()) return Access.NONE;
         Long k = lotAt(pos);
         if (k != null && !d.inArea(h.get(), k, pos)) return Access.NONE;   // outside the house's square until it grows
-        if (h.get().equals(pl.getUUID())) return Access.OWNER;
+        if (owns(l.getServer(), pl.getUUID(), h.get())) return Access.OWNER;
         return d.guestsOf(h.get()).contains(pl.getUUID()) ? Access.GUEST : Access.NONE;
     }
 
@@ -446,7 +598,7 @@ public final class Plots extends SavedData {
         Access a = access(e.getEntity(), e.getLevel(), e.getPos());
         if (a == Access.OWNER) return;
         BlockState st = e.getLevel().getBlockState(e.getPos());
-        boolean social = st.getBlock() instanceof StairBlock || st.getBlock() instanceof DoorBlock || st.getBlock() instanceof ButtonBlock;
+        boolean social = st.getBlock() instanceof StairBlock || st.getBlock() instanceof DoorBlock || st.getBlock() instanceof ButtonBlock || st.getBlock() instanceof ComputerBlock;
         if (a == Access.NONE || !social) e.setCanceled(true);
     }
 
@@ -455,36 +607,118 @@ public final class Plots extends SavedData {
     public static void onTick(PlayerTickEvent.Post e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
         // only someone else's lot is private; streets and free lots are open to everyone
-        if (p.level().dimension() == WORLD && get(p.server).hostAt(p.blockPosition()).isPresent() && access(p, p.level(), p.blockPosition()) == Access.NONE) {
-            int x = OX + (Math.floorDiv(p.getBlockX() - OX, CELL) + 1) * CELL - ROAD / 2;   // nearest street to the east
-            p.teleportTo(x + 0.5, GROUND + 1, p.getZ());
-            no(p, "Esa parcela es privada.");
+        if (p.level().dimension() == WORLD && !p.hasPermissions(2) && p.getY() >= GROUND - 1) {
+            Plots d = get(p.server);
+            Long k = lotAt(p.blockPosition());
+            UUID h = k == null ? null : d.lots.get(k);
+            if (h != null && !owns(p.server, p.getUUID(), h) && !d.guestsOf(h).contains(p.getUUID())) {
+                int x = OX + (Math.floorDiv(p.getBlockX() - OX, CELL) + 1) * CELL - ROAD / 2;   // nearest street to the east
+                p.teleportTo(x + 0.5, GROUND + 1, p.getZ());
+                no(p, "Esa parcela es privada.");
+            }
         }
         sync(p);
         if (p.level().dimension() == WORLD) lotMap(p);
     }
 
-    /** Lots around the player for the ground outlines: i,j,kind (0 mine, 1 buyable, 2 someone else's). */
+    /**
+     * Lots around the player for the ground outlines: i,j,kind,house,area,mx,mz,clan;
+     * kind 0 yours (or your clan's), 1 for sale to you, 2 someone else's, 3 a neighbour you can take over.
+     */
     static void lotMap(ServerPlayer p) {
-        Plots d = get(p.server);
+        MinecraftServer s = p.server;
+        Plots d = get(s);
+        UUID me = p.getUUID(), clan = clanOf(s, me);
         Integer ci = lotIndex(p.getBlockX(), OX), cj = lotIndex(p.getBlockZ(), OZ);
         int bi = ci != null ? ci : Math.floorDiv(p.getBlockX() - OX, CELL) * PER, bj = cj != null ? cj : Math.floorDiv(p.getBlockZ() - OZ, CELL) * PER;
+        boolean home = d.homes.containsKey(me);
         StringBuilder b = new StringBuilder();
         for (int i = bi - 6; i <= bi + 6; i++) for (int j = bj - 6; j <= bj + 6; j++) {
             long k = key(i, j);
+            if (central(k)) continue;
             UUID o = d.lots.get(k);
-            boolean home = d.homes.containsKey(p.getUUID());
-            int kind = o == null ? (!home || d.touches(p.getUUID(), k) ? 1 : -1) : o.equals(p.getUUID()) ? 0 : home && d.touches(p.getUUID(), k) ? 3 : 2;
-            int area = o == null ? areaFor(0) : d.area(o, k);
-            if (kind >= 0) b.append(i).append(',').append(j).append(',').append(kind).append(',').append(d.houses.getOrDefault(k, 0)).append(',').append(area).append(';');
+            int kind = o == null ? (!home || d.touches(me, k) ? 1 : -1) : owns(s, me, o) ? 0 : home && d.touches(me, k) && !d.clanOwners.containsKey(o) ? 3 : 2;
+            if (kind < 0) continue;
+            int[] q = o == null ? new int[]{4, 4, areaFor(0)} : d.square(o, k);
+            b.append(i).append(',').append(j).append(',').append(kind).append(',').append(0).append(',').append(q[2]).append(',').append(q[0]).append(',').append(q[1])
+                .append(',').append(o != null && d.clanOwners.containsKey(o) ? 1 : 0).append(';');
         }
-        Long home = d.homes.get(p.getUUID());
-        b.append("H").append(home == null ? "" : ki(home) + "," + kj(home));
+        Long hk = d.homes.get(me);
+        if (hk == null && clan != null) hk = d.homes.get(clan);
+        b.append("H");
+        if (hk != null) { UUID ho = d.homes.containsKey(me) ? me : clan; int[] q = d.square(ho, hk); b.append(ki(hk)).append(',').append(kj(hk)).append(',').append(q[0] + q[2] / 2).append(',').append(q[1] + q[2] / 2); }
         PacketDistributor.sendToPlayer(p, new NetworkMod.LotMap(b.toString()));
     }
 
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent e) {
         if (e.getEntity() instanceof net.minecraft.world.entity.monster.Enemy && (e.getLevel().dimension() == WORLD || e.getLevel().dimension() == Lobby.WORLD)) e.setCanceled(true);
+    }
+
+    // ------------------------------------------------------------------ the restart of the city (0.25)
+
+    /** Diamonds in a stack, counting blocks of diamond and what's inside shulker boxes and bundles. */
+    static int diamonds(ItemStack st, int depth) {
+        if (st.isEmpty() || depth > 3) return 0;
+        int n = st.is(Items.DIAMOND) ? st.getCount() : st.is(Items.DIAMOND_BLOCK) ? st.getCount() * 9 : 0;
+        var cont = st.get(DataComponents.CONTAINER);
+        if (cont != null) for (ItemStack in : cont.nonEmptyItems()) n += diamonds(in, depth + 1) * st.getCount();
+        var bundle = st.get(DataComponents.BUNDLE_CONTENTS);
+        if (bundle != null) for (ItemStack in : bundle.items()) n += diamonds(in, depth + 1) * st.getCount();
+        return n;
+    }
+
+    /**
+     * Once: the city started from zero, so every owner of the old parcel world gets back what they paid for it
+     * (house, extra lots, levels) plus the diamonds they had left in chests there. Paid on their next login.
+     */
+    static void migrate(MinecraftServer s) {
+        Plots d = get(s);
+        if (d.migrated) return;
+        d.migrated = true;
+        d.setDirty();
+        Plots o = old(s);
+        ServerLevel ol = s.getLevel(OLD);
+        Map<UUID, Integer> owed = new HashMap<>();
+        o.homes.forEach((u, k) -> {
+            if (u.equals(CITY)) return;
+            var gp = s.getProfileCache() == null ? null : s.getProfileCache().get(u).orElse(null);
+            if (gp != null && s.getPlayerList().isOp(gp)) return;   // staff never paid
+            int spent = HOME_PRICE + Math.max(0, o.lotsOf(u) - 1) * LOT_PRICE;
+            for (int i = 0; i < o.level(u); i++) spent += levelCost(i);
+            owed.merge(u, spent, Integer::sum);
+        });
+        if (ol != null) o.lots.forEach((k, u) -> {
+            if (u.equals(CITY)) return;
+            int x0 = lotX(ki(k)), z0 = lotZ(kj(k)), n = 0;
+            for (int cx = x0 >> 4; cx <= (x0 + LOT - 1) >> 4; cx++) for (int cz = z0 >> 4; cz <= (z0 + LOT - 1) >> 4; cz++) {
+                try {
+                    var ch = ol.getChunk(cx, cz);
+                    for (var be : ch.getBlockEntities().values()) {
+                        BlockPos bp = be.getBlockPos();
+                        if (bp.getX() < x0 || bp.getX() >= x0 + LOT || bp.getZ() < z0 || bp.getZ() >= z0 + LOT || !(be instanceof Container c)) continue;
+                        for (int i = 0; i < c.getContainerSize(); i++) n += diamonds(c.getItem(i), 0);
+                    }
+                } catch (Exception ex) { NetworkMod.LOG.warn("refund scan failed at {},{}: {}", cx, cz, ex.toString()); }
+            }
+            if (n > 0) owed.merge(u, n, Integer::sum);
+        });
+        owed.forEach((u, n) -> d.refund.merge(u, n, Integer::sum));
+        NetworkMod.LOG.info("NETWORK city restart: {} players get diamonds back ({} in total)", owed.size(), owed.values().stream().mapToInt(Integer::intValue).sum());
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        Plots d = get(p.server);
+        Integer n = d.refund.remove(p.getUUID());
+        if (n == null || n <= 0) return;
+        d.setDirty();
+        for (int left = n; left > 0; left -= 64) {
+            ItemStack st = new ItemStack(Items.DIAMOND, Math.min(64, left));
+            Loot.mark(st, Loot.SAFE, Loot.RISK);
+            if (!p.getInventory().add(st)) p.drop(st, false);
+        }
+        Fx.toast(p, Fx.CYAN, "LA CIUDAD EMPEZÓ DE CERO", "+" + n + " DIAMANTES GUARDADOS|Lo que pagaste por tu parcela y lo que tenías en cofres. Elegí tu lugar nuevo en el mapa [M].");
     }
 }

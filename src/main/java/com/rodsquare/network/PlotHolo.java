@@ -40,16 +40,19 @@ public final class PlotHolo {
     static final List<String> info = new ArrayList<>();
     static final List<Opt> opts = new ArrayList<>();
 
-    /** Lot under the player from the lot map: {kind, house, area} or null. */
+    /** Lot under the player from the lot map: {kind, house, area, i, j, square x, square z, clan} or null. */
     static int[] lotHere(Minecraft mc) {
         Integer i = Plots.lotIndex(mc.player.getBlockX(), Plots.OX), j = Plots.lotIndex(mc.player.getBlockZ(), Plots.OZ);
-        if (i == null || j == null) return null;
+        if (i == null || j == null || Plots.central(Plots.key(i, j))) return null;
         for (String part : NetworkMod.clientLots.split(";")) {
             String[] v = part.split(",");
-            if (v.length >= 3 && v[0].equals(i.toString()) && v[1].equals(j.toString()))
-                return new int[]{Integer.parseInt(v[2]), v.length > 3 ? Integer.parseInt(v[3]) : 0, v.length > 4 ? Integer.parseInt(v[4]) : 16, i, j};
+            if (v.length >= 3 && v[0].equals(i.toString()) && v[1].equals(j.toString())) {
+                int area = v.length > 4 ? Integer.parseInt(v[4]) : 16;
+                return new int[]{Integer.parseInt(v[2]), v.length > 3 ? Integer.parseInt(v[3]) : 0, area, i, j,
+                    v.length > 6 ? Integer.parseInt(v[5]) : (16 - area) / 2, v.length > 6 ? Integer.parseInt(v[6]) : (16 - area) / 2, v.length > 7 ? Integer.parseInt(v[7]) : 0};
+            }
         }
-        return new int[]{2, 0, 16, i, j};   // owned by someone and not in our map: show it as theirs
+        return new int[]{2, 0, 16, i, j, 0, 0, 0};   // owned by someone and not in our map: show it as theirs
     }
 
     static void act(int id) { PacketDistributor.sendToServer(new NetworkMod.Action(id, "")); }
@@ -64,22 +67,25 @@ public final class PlotHolo {
         String casa = house > 0 ? "CASA " + String.format("%02d", house) : null;
         var me = NetClient.me;
         int risk = NHud.risk(), have = mc.player.getInventory().countItem(Items.DIAMOND);
-        if (kind == 0) {   // yours
-            int lvl = NetClient.i(me, "level", 0), next = NetClient.i(me, "next", 0), nextArea = NetClient.i(me, "nextArea", 0);
-            head = "TU CASA"; title = casa != null ? casa : "TU LOTE"; accent = Ui.YELLOW;
+        if (kind == 0) {   // yours (or your clan's)
+            boolean clan = lot[7] == 1;
+            var ch = NetClient.obj(me, "clanHome");
+            int lvl = clan && ch != null ? NetClient.i(ch, "level", 0) : NetClient.i(me, "level", 0), next = clan && ch != null ? NetClient.i(ch, "next", 0) : NetClient.i(me, "next", 0);
+            int nextArea = Math.min(16, 8 + 2 * (lvl + 1));
+            head = clan ? "CASA DEL CLAN" : "TU CASA"; title = casa != null ? casa : clan ? "DEL CLAN" : "TU LOTE"; accent = Ui.YELLOW;
             info.add("NIVEL " + lvl + " · " + area + "×" + area);
-            info.add(risk > 0 ? risk + " EN RIESGO" : "TODO ASEGURADO");
-            if (risk > 0) opts.add(new Opt("ASEGURAR BOTÍN", String.valueOf(Loot.FEE), Ui.RED, true, () -> NetClient.send("secure", null)));
-            if (next > 0) opts.add(new Opt(nextArea > area ? "AGRANDAR A " + nextArea + "×" + nextArea : "MEJORAR · +1 LOTE", String.valueOf(next), Ui.YELLOW, true, () -> NetClient.send("houseUp", null)));
-            opts.add(new Opt("INVITAR Y MÁS", "", Ui.SOFT, false, () -> mc.setScreen(MenuScreen.open(MenuScreen.CASA))));
+            info.add(risk > 0 ? risk + " SIN GUARDAR" : "TODO GUARDADO");
+            if (risk > 0) opts.add(new Opt("GUARDAR LO QUE TRAJE", String.valueOf(Loot.FEE), Ui.RED, true, () -> NetClient.send("secure", null)));
+            if (next > 0) opts.add(new Opt(nextArea > area ? "AGRANDAR A " + nextArea + "×" + nextArea : "MEJORAR · +1 LOTE", String.valueOf(next), Ui.YELLOW, true, () -> NetClient.send("houseUp", java.util.Map.of("clan", clan))));
+            opts.add(new Opt("MAPA Y MÁS", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
         } else if (kind == 1) {   // for sale
             boolean first = pi.myLots() == 0;
             int price = first ? Plots.HOME_PRICE : Plots.LOT_PRICE;
             head = "EN VENTA"; title = casa != null ? casa : first ? "LOTE LIBRE" : "LOTE VECINO"; accent = Ui.YELLOW;
-            info.add(first ? "EMPIEZA EN 8×8 Y CRECE" : "SE SUMA A TU CASA");
+            info.add(first ? "8×8 DONDE ESTÁS PARADO" : "SE SUMA A TU CASA");
             info.add("TENÉS " + have + " DIAMANTES");
-            opts.add(new Opt(first ? "COMPRAR" : "SUMAR LOTE", String.valueOf(price), Ui.YELLOW, true, () -> act(NetworkMod.BUY_LOT)));
-            if (first) opts.add(new Opt("CÓMO FUNCIONA", "", Ui.SOFT, false, () -> mc.setScreen(new TutorialScreen())));
+            opts.add(new Opt(first ? "COMPRAR ACÁ" : "SUMAR LOTE", String.valueOf(price), Ui.YELLOW, true, () -> act(NetworkMod.BUY_LOT)));
+            opts.add(new Opt("ELEGIR EN EL MAPA", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
         } else if (kind == 3) {   // a neighbour next to yours: they move, you grow
             head = "LOTE VECINO"; title = pi.host().isEmpty() ? "OCUPADO" : pi.host().toUpperCase(); accent = Ui.RED;
             info.add("SU CASA SE MUDA ENTERA");
@@ -90,7 +96,7 @@ public final class PlotHolo {
         }
         show(true);
         // where it floats: over the lot's centre, pushed away when you're close so it stays in front of you
-        Vec3 c = new Vec3(Plots.lotX(lot[3]) + 8, Plots.GROUND + 2.7, Plots.lotZ(lot[4]) + 8), p = mc.player.position();
+        Vec3 c = new Vec3(Plots.lotX(lot[3]) + lot[5] + area / 2.0, Plots.GROUND + 2.7, Plots.lotZ(lot[4]) + lot[6] + area / 2.0), p = mc.player.position();
         Vec3 d = new Vec3(c.x - p.x, 0, c.z - p.z);
         double dist = d.length();
         Vec3 target = dist < 3.4 ? new Vec3(p.x, c.y, p.z).add(dist < 0.1 ? new Vec3(0, 0, 3.4) : d.scale(3.4 / dist)) : c;
@@ -188,7 +194,7 @@ public final class PlotHolo {
         Vec3 r = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw)), u = r.cross(f);
         double z = rel.dot(f);
         if (z < 0.6) return;
-        double tan = Math.tan(Math.toRadians(mc.options.fov().get()) / 2);
+        double tan = Math.tan(Math.toRadians(ClientEvents.Game.lastFov) / 2);
         float H = g.guiHeight(), Wd = g.guiWidth();
         double pxPerBlock = H / 2 / (z * tan);
         double cx = Wd / 2 + rel.dot(r) / z / tan * H / 2, cy = H / 2 - rel.dot(u) / z / tan * H / 2;

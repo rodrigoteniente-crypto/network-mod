@@ -96,20 +96,21 @@ public class MapScreen extends Screen {
         }
         if (!hasClan()) clanLayer = false;
         int x = 8, w = 112;
-        String[] tools = {"MANO", "LÁPIZ", "GOMA", "IMAGEN +"};
+        String[] tools = {"MANO", "LÁPIZ", "GOMA", "IMAGEN"};
+        net.minecraft.world.item.Item[] icons = {net.minecraft.world.item.Items.LEAD, net.minecraft.world.item.Items.FEATHER, net.minecraft.world.item.Items.SPONGE, net.minecraft.world.item.Items.PAINTING};
         for (int i = 0; i < 4; i++) {
             int idx = i;
-            addRenderableWidget(new NButton(x + (i % 2) * 57, 40 + (i / 2) * 20, 55, 18, ClientEvents.vt(tools[i]), b -> {
+            addRenderableWidget(new NButton(x + (i % 2) * 57, 50 + (i / 2) * 20, 55, 18, ClientEvents.vt(tools[i]), b -> {
                 click();
                 if (idx == 3) { importImage(); return; }
                 tool = idx; importPanel = false; if (tool != HAND) MapData.selected = null; rebuildWidgets();
-            }, i == tool && !importPanel));
+            }, idx == 3 ? importPanel : i == tool && !importPanel).icon(icons[i]).accent(i == 3 ? CYAN : i == 2 ? RED : BONE));
         }
-        addRenderableWidget(new NButton(x, 94, 55, 16, ClientEvents.vt("CAPA YO"), b -> { clanLayer = false; rebuildWidgets(); }, !clanLayer));
-        NButton cb = new NButton(x + 57, 94, 55, 16, ClientEvents.vt("CAPA CLAN"), b -> { clanLayer = true; rebuildWidgets(); }, clanLayer).accent(YELLOW);
+        addRenderableWidget(new NButton(x, 104, 55, 16, ClientEvents.vt("SOLO YO"), b -> { clanLayer = false; rebuildWidgets(); }, !clanLayer));
+        NButton cb = new NButton(x + 57, 104, 55, 16, ClientEvents.vt("CLAN"), b -> { clanLayer = true; rebuildWidgets(); }, clanLayer).accent(YELLOW);
         cb.active = hasClan();
         addRenderableWidget(cb);
-        int y = 120;
+        int y = 136;
         MapData.El sel = MapData.selected;
         if (importPanel) {
             y = importList(x, y, w);
@@ -123,7 +124,7 @@ public class MapScreen extends Screen {
                 addRenderableWidget(new NButton(x + i * 38, y, 36, 15, ClientEvents.vt(grain[i]), b -> { cell = c; rebuildWidgets(); }, cell == c));
             }
             y += 20;
-            if (tool == PENCIL) addRenderableWidget(new Slider(x, y + 70, w, "BRILLO", 0, 1, val, v -> Math.round(v * 100) + "%", v -> val = (float) v));
+            if (tool == PENCIL) addRenderableWidget(new Slider(x, y + 72, w, "BRILLO", 0, 1, val, v -> Math.round(v * 100) + "%", v -> val = (float) v));
         } else if (tool == HAND && sel != null) {
             addRenderableWidget(new Slider(x, y, w, "TONO", -180, 180, sel.hue, v -> Math.round(v) + "°", v -> { sel.hue = (float) v; MapData.changed(sel); }));
             addRenderableWidget(new Slider(x, y + 24, w, "SATURACIÓN", 0, 2, sel.sat, v -> Math.round(v * 100) + "%", v -> { sel.sat = (float) v; MapData.changed(sel); }));
@@ -240,15 +241,24 @@ public class MapScreen extends Screen {
             if (inMap(mx, my) && drag == Drag.NONE) { camX = wx - (mx - bx() - bw() / 2.0) / zoom; camZ = wz - (my - by() - bh() / 2.0) / zoom; camXT = camX; camZT = camZ; }
         }
         g.fill(0, 0, width, height, alpha(0xF5070707, in));
-        Loading.grain(g, width, height, 0.4f);
+        Loading.grain(g, width, height, 0.85f);
+        float scan = (now % 6000) / 6000f;   // a slow light band and dark edges: the screen breathes
+        int sy = Math.round(scan * height);
+        g.fillGradient(0, sy - 40, width, sy, 0, 0x10F4F4F2);
+        g.fillGradient(0, 0, width, 40, 0x90000000, 0);
+        g.fillGradient(0, height - 40, width, height, 0, 0x90000000);
         // left column
         g.fill(0, 0, 124, height, SIDEBAR);
         g.fill(124, 0, 125, height, LINE);
         label(g, "MAPA", 8, 8, 2f, TEXT);
-        String place = dim().contains("overworld") ? "EL POZO" : dim().contains("parcelas") ? "PARCELAS" : dim().contains("nether") ? "NETHER" : dim().isEmpty() ? "—" : "OTRO";
-        label(g, place + (clanLayer ? " · CLAN" : " · PRIVADO"), 8, 26, 1f, clanLayer ? YELLOW : MUTED);
-        if (tool == PENCIL) wheel(g, 8, 166, mx, my);
-        if (importPanel) { label(g, "IMÁGENES DE LA CARPETA", 8, 112, 1f, SOFT); body(g, "o arrastrá archivos acá", 8, height - 82, MUTED); }
+        String place = dim().contains("overworld") ? "EL POZO" : dim().contains("ciudad") ? "LA CIUDAD" : dim().contains("nether") ? "NETHER" : dim().isEmpty() ? "—" : "OTRO";
+        label(g, place, 8, 26, 1f, MUTED);
+        label(g, "HERRAMIENTA", 8, 40, 0.75f, MUTED);
+        label(g, "QUIÉN LO VE", 8, 94, 0.75f, MUTED);
+        String opts = importPanel ? "IMÁGENES DE LA CARPETA" : tool == PENCIL ? "PINCEL Y COLOR" : tool == ERASER ? "GOMA" : MapData.selected != null ? "IMAGEN ELEGIDA" : "";
+        if (!opts.isEmpty()) label(g, opts, 8, 126, 0.75f, MUTED);
+        if (tool == PENCIL) wheel(g, 8, 182, mx, my);
+        if (importPanel) body(g, "o arrastrá archivos al mapa", 8, height - 82, MUTED);
         // the map
         int bx = bx(), by = by(), bw = bw(), bh = bh();
         if (!WorldMap.usable(minecraft)) {
@@ -257,6 +267,12 @@ public class MapScreen extends Screen {
         } else {
             WorldMap.draw(g, bx, by, bw, bh, camX, camZ, zoom, true);
             g.enableScissor(bx, by, bx + bw, by + bh);
+            float step = 16 * zoom;
+            if (step >= 8) {   // a faint grid every 16 blocks
+                double gx0 = Math.floor(wx(bx) / 16) * 16, gz0 = Math.floor(wz(by) / 16) * 16;
+                for (double gx = gx0; sx(gx) < bx + bw; gx += 16) g.fill(Math.round(sx(gx)), by, Math.round(sx(gx)) + 1, by + bh, 0x14FFFFFF);
+                for (double gz = gz0; sy(gz) < by + bh; gz += 16) g.fill(bx, Math.round(sy(gz)), bx + bw, Math.round(sy(gz)) + 1, 0x14FFFFFF);
+            }
             pingFx(g, now);
             cursor(g, mx, my);
             g.disableScissor();
@@ -266,10 +282,14 @@ public class MapScreen extends Screen {
             String c = (int) Math.floor(wx(mx)) + ", " + (int) Math.floor(wz(my));
             g.drawString(font, ClientEvents.mono(c), bx + 6, by + bh - 12, TEXT, true);
         }
-        if (WorldMap.usable(minecraft) && tool == HAND && MapData.selected == null) {   // one quiet line instead of a manual
-            String hint = "CLICK: MARCA  ·  RUEDA: ZOOM  ·  SOLTÁ IMÁGENES DEL PC ACÁ";
+        if (WorldMap.usable(minecraft)) {   // one quiet line for the tool in hand instead of a manual
+            String hint = MapData.selected != null ? "ARRASTRÁ: MOVER  ·  ESQUINAS: ESTIRAR  ·  CLICK + RUEDA: TAMAÑO  ·  R: GIRAR  ·  SUPR: BORRAR"
+                : tool == PENCIL ? "CLICK: PINTAR  ·  CLICK DERECHO: BORRAR  ·  RUEDA: ZOOM"
+                : tool == ERASER ? "ARRASTRÁ PARA BORRAR LA TINTA  ·  RUEDA: ZOOM"
+                : "CLICK: MARCA  ·  ARRASTRÁ: MOVER EL MAPA  ·  RUEDA: ZOOM";
             g.fill(bx + 4, by + 4, bx + 10 + width(hint, 1), by + 15, 0xC0070707);
             label(g, hint, bx + 7, by + 6, 1f, MUTED);
+            dropZone(g, now, bx, by, bw, bh);
         }
         String z = "ZOOM " + Math.round(zoom * 100) + "%";
         label(g, z, bx + bw - 6 - width(z, 1), by + bh - 12, 1f, MUTED);
@@ -281,6 +301,30 @@ public class MapScreen extends Screen {
             g.drawString(font, ClientEvents.mono(status), bx + bw / 2 - sw / 2 + 9, by + 12, alpha(TEXT, a), false);
         }
         super.render(g, mx, my, pt);
+    }
+
+    /**
+     * Where images go: with the image tool a big dashed box in the middle of the map, otherwise a small one in the
+     * corner. Files dragged from the PC can be dropped anywhere on the map.
+     */
+    void dropZone(GuiGraphics g, long now, int bx, int by, int bw, int bh) {
+        boolean big = importPanel;
+        String t1 = "ARRASTRÁ ACÁ TU IMAGEN", t2 = "PNG · JPG · GIF · WEBP";
+        int w = big ? Math.min(bw - 40, 240) : width(t1, 1f) + 34, h = big ? 90 : 22;
+        int x = big ? bx + (bw - w) / 2 : bx + bw - w - 6, y = big ? by + (bh - h) / 2 : by + bh - h - 20;
+        g.fill(x, y, x + w, y + h, big ? 0xC0070707 : 0x90070707);
+        int off = (int) (now / 90 % 8);
+        for (int i = -off; i < w; i += 8) { int a = Math.max(0, i), b2 = Math.min(w, i + 4); if (b2 > a) { g.fill(x + a, y, x + b2, y + 1, CYAN); g.fill(x + w - b2, y + h - 1, x + w - a, y + h, CYAN); } }
+        for (int i = -off; i < h; i += 8) { int a = Math.max(0, i), b2 = Math.min(h, i + 4); if (b2 > a) { g.fill(x + w - 1, y + a, x + w, y + b2, CYAN); g.fill(x, y + h - b2, x + 1, y + h - a, CYAN); } }
+        if (big) {
+            float bob = (float) Math.sin(now / 250.0) * 3;
+            ClientEvents.icon(g, net.minecraft.world.item.Items.PAINTING, x + w / 2 - 12, Math.round(y + 12 + bob), 1.5f);
+            label(g, t1, x + (w - width(t1, 1.3f)) / 2, y + 44, 1.3f, CYAN);
+            label(g, t2, x + (w - width(t2, 1f)) / 2, y + 62, 1f, MUTED);
+        } else {
+            label(g, "+", x + 8, y + 7, 1f, CYAN);
+            label(g, t1, x + 20, y + 7, 1f, SOFT);
+        }
     }
 
     /** Brush outline under the mouse, the size it will paint. */
@@ -337,7 +381,7 @@ public class MapScreen extends Screen {
 
     boolean wheelClick(double mx, double my) {
         if (tool != PENCIL) return false;
-        int x = 8, y = 166, d = 64;
+        int x = 8, y = 182, d = 64;
         double dx = mx - x - d / 2.0, dy = my - y - d / 2.0;
         if (Math.hypot(dx, dy) <= d / 2.0 + 2) {
             hue = (float) ((Math.toDegrees(Math.atan2(dy, dx)) + 360) % 360);
@@ -491,7 +535,7 @@ public class MapScreen extends Screen {
         switch (drag) {
             case PAN -> { camX -= dx / zoom; camZ -= dy / zoom; camXT = camX; camZT = camZ; }
             case PAINT -> MapData.line(clanLayer, dim(), lastWX, lastWZ, wx, wz, cell, brush, tool == ERASER || button == 1 ? 0 : 0xFF000000 | color(), touched);
-            case MOVE -> { if (e != null && moved) { e.x += wx - lastWX; e.z += wz - lastWZ; } }
+            case MOVE, WHEEL -> { if (e != null && moved) { e.x += wx - lastWX; e.z += wz - lastWZ; } }   // resizing with the wheel doesn't stop the drag
             case CORNER -> {
                 if (e == null) break;
                 int[][] s = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}};

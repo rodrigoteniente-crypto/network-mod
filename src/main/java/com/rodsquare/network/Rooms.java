@@ -1,0 +1,178 @@
+package com.rodsquare.network;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/**
+ * Your room: where you start every time. A dark room of your own (nobody else is ever in it) with the computer:
+ * the computer takes you to the city, shows how you're doing and has the shop. Things you buy end up here;
+ * for now that's pictures for the walls, with any image or GIF from your PC.
+ */
+public final class Rooms extends SavedData {
+    /** Rooms float in the lobby dimension, one every 96 blocks along x, far from everything else there. */
+    static final int Y = 100, Z = 2000, SPACING = 96, VERSION = 1, FRAME_PRICE = 5;
+    /** Picture slots (room-local): {wall: 0 west, 1 east, 2 south; start along the wall; bottom y; width; height}. */
+    static final int[][] FRAMES = {{0, 3, 2, 3, 2}, {0, 7, 2, 3, 2}, {1, 3, 2, 3, 2}, {1, 7, 2, 3, 2}, {2, 2, 2, 3, 2}, {2, 6, 2, 3, 2}};
+    /** Where you stand when you arrive (room-local), looking at the computer. */
+    static final double IN_X = 5.5, IN_Z = 7.5;
+    static final int PC_X = 5, PC_Y = 2, PC_Z = 1;
+
+    final Map<UUID, Integer> slots = new HashMap<>(), built = new HashMap<>();
+    final Map<UUID, List<String>> frames = new HashMap<>();   // one entry per picture bought: its media key, "" until chosen
+    int next;
+
+    static int ox(int slot) { return slot * SPACING; }
+
+    static Rooms get(MinecraftServer s) {
+        return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Rooms::new, Rooms::load, null), "network_rooms");
+    }
+
+    static Rooms load(CompoundTag t, HolderLookup.Provider p) {
+        Rooms d = new Rooms();
+        CompoundTag sl = t.getCompound("slots"), bt = t.getCompound("built"), fr = t.getCompound("frames");
+        for (String k : sl.getAllKeys()) d.slots.put(UUID.fromString(k), sl.getInt(k));
+        for (String k : bt.getAllKeys()) d.built.put(UUID.fromString(k), bt.getInt(k));
+        for (String k : fr.getAllKeys()) { List<String> l = new ArrayList<>(); for (Tag e : fr.getList(k, Tag.TAG_STRING)) l.add(e.getAsString()); d.frames.put(UUID.fromString(k), l); }
+        d.next = t.getInt("next");
+        return d;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag t, HolderLookup.Provider p) {
+        CompoundTag sl = new CompoundTag(), bt = new CompoundTag(), fr = new CompoundTag();
+        slots.forEach((k, v) -> sl.putInt(k.toString(), v));
+        built.forEach((k, v) -> bt.putInt(k.toString(), v));
+        frames.forEach((k, v) -> { ListTag l = new ListTag(); v.forEach(s -> l.add(StringTag.valueOf(s))); fr.put(k.toString(), l); });
+        t.put("slots", sl); t.put("built", bt); t.put("frames", fr); t.putInt("next", next);
+        return t;
+    }
+
+    List<String> framesOf(UUID u) { return frames.computeIfAbsent(u, k -> new ArrayList<>()); }
+
+    // ------------------------------------------------------------------ building
+
+    static BlockState b(String id) {
+        try { return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(), id, false).blockState(); }
+        catch (Exception e) { NetworkMod.LOG.error("bad room block {}", id); return Blocks.AIR.defaultBlockState(); }
+    }
+
+    /** The room: dark walls, a desk with the computer and a candle, a chair, a rug, a shelf, an iron door. */
+    static void build(ServerLevel l, int ox) {
+        l.getChunk(ox >> 4, Z >> 4);
+        l.getChunk((ox + 10) >> 4, (Z + 12) >> 4);
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (int x = -1; x <= 11; x++) for (int y = -1; y <= 7; y++) for (int z = -1; z <= 13; z++) {
+            boolean edge = x == 0 || x == 10 || z == 0 || z == 12, out = x < 0 || x > 10 || z < 0 || z > 12 || y < 0 || y > 6;
+            BlockState st;
+            if (out) st = air;
+            else if (y == 0) st = b((x + z) % 2 == 0 ? "minecraft:dark_oak_planks" : "minecraft:spruce_planks");
+            else if (y == 6) st = b("minecraft:black_concrete");
+            else if (edge) st = b(y == 1 ? "minecraft:polished_blackstone" : y == 5 ? "minecraft:polished_deepslate" : "minecraft:black_concrete");
+            else st = air;
+            l.setBlock(new BlockPos(ox + x, Y + y, Z + z), st, 2);
+        }
+        String[][] things = {
+            {"3", "1", "1", "minecraft:dark_oak_slab[type=top]"}, {"4", "1", "1", "minecraft:dark_oak_slab[type=top]"}, {"5", "1", "1", "minecraft:dark_oak_slab[type=top]"},
+            {"6", "1", "1", "minecraft:dark_oak_slab[type=top]"}, {"7", "1", "1", "minecraft:dark_oak_slab[type=top]"},
+            {"7", "2", "1", "minecraft:black_candle[candles=2,lit=true]"},
+            {"5", "1", "3", "minecraft:dark_oak_stairs[facing=south]"},
+            {"1", "1", "1", "minecraft:bookshelf"}, {"1", "2", "1", "minecraft:bookshelf"}, {"1", "3", "1", "minecraft:dark_oak_slab[type=bottom]"},
+            {"9", "1", "1", "minecraft:potted_dead_bush"},
+            {"5", "1", "12", "minecraft:iron_door[half=lower,facing=north,hinge=left]"}, {"5", "2", "12", "minecraft:iron_door[half=upper,facing=north,hinge=left]"},
+            {"5", "5", "6", "minecraft:light[level=4]"}, {"5", "3", "11", "minecraft:light[level=2]"}};
+        for (String[] t : things) l.setBlock(new BlockPos(ox + Integer.parseInt(t[0]), Y + Integer.parseInt(t[1]), Z + Integer.parseInt(t[2])), b(t[3]), 2);
+        for (int x = 3; x <= 7; x++) for (int z = 5; z <= 9; z++) l.setBlock(new BlockPos(ox + x, Y + 1, Z + z), b(x == 3 || x == 7 || z == 5 || z == 9 ? "minecraft:red_carpet" : "minecraft:black_carpet"), 2);
+        l.setBlock(new BlockPos(ox + PC_X, Y + PC_Y, Z + PC_Z), NetworkMod.COMPUTER.get().defaultBlockState()
+            .setValue(ComputerBlock.FACING, net.minecraft.core.Direction.SOUTH).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, true), 2);
+    }
+
+    // ------------------------------------------------------------------ moving
+
+    /** Home: your room (built the first time, rebuilt when the room design changes). */
+    static void send(ServerPlayer p) {
+        MinecraftServer s = p.server;
+        ServerLevel l = s.getLevel(Lobby.WORLD);
+        if (l == null) return;
+        Rooms d = get(s);
+        Integer slot = d.slots.get(p.getUUID());
+        if (slot == null) { slot = d.next++; d.slots.put(p.getUUID(), slot); d.setDirty(); }
+        if (d.built.getOrDefault(p.getUUID(), 0) < VERSION) { build(l, ox(slot)); d.built.put(p.getUUID(), VERSION); d.setDirty(); }
+        if (p.level() != l) Fx.travel(p);
+        if (p.isPassenger()) p.stopRiding();
+        p.teleportTo(l, ox(slot) + IN_X, Y + 1, Z + IN_Z, 180, 0);
+        p.fallDistance = 0;
+        state(p);
+    }
+
+    static boolean inRoom(ServerPlayer p) { return p.level().dimension() == Lobby.WORLD && Math.abs(p.getZ() - (Z + 6)) < 40 && p.getY() > Y - 30; }
+
+    /** Out the door (or ENTRAR from the computer): up the metro stairs into the city. */
+    static void toCity(ServerPlayer p) {
+        if (p.level().dimension() != Lobby.WORLD) return;
+        Plots.arrive(p, false);
+    }
+
+    // ------------------------------------------------------------------ the computer and the shop
+
+    /** Pictures and where the room is, for drawing the pictures on the walls. */
+    static void state(ServerPlayer p) {
+        Rooms d = get(p.server);
+        int slot = d.slots.getOrDefault(p.getUUID(), 0);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("x", ox(slot)); m.put("y", Y); m.put("z", Z);
+        m.put("frames", d.framesOf(p.getUUID())); m.put("price", FRAME_PRICE); m.put("max", FRAMES.length);
+        Net.send(p, "roomState", m);
+    }
+
+    /** The room's computer: everything the screen shows, then it opens on the client. */
+    static void pc(ServerPlayer p) {
+        Plots.sync(p);
+        state(p);
+        Net.send(p, "roomPc", Map.of("safe", Loot.safeDiamonds(p), "have", p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND),
+            "online", p.server.getPlayerCount(), "city", p.server.getLevel(Plots.WORLD) == null ? 0 : p.server.getLevel(Plots.WORLD).players().size()));
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.5f, 1.8f);
+    }
+
+    static void buy(ServerPlayer p, String item) {
+        if (!"foto".equals(item)) return;
+        Rooms d = get(p.server);
+        List<String> f = d.framesOf(p.getUUID());
+        if (f.size() >= FRAMES.length) { Fx.err(p, "TIENDA", "Ya llenaste las paredes: cambiá la imagen de un cuadro."); return; }
+        if (!Loot.paySafe(p, FRAME_PRICE)) { Fx.err(p, "TIENDA", "Un cuadro cuesta " + FRAME_PRICE + " diamantes GUARDADOS."); return; }
+        f.add("");
+        d.setDirty();
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.7f, 1.4f);
+        Fx.toast(p, Fx.CYAN, "TIENDA", "CUADRO COMPRADO|Elegí una imagen o un GIF de tu PC para colgarlo.");
+        state(p);
+        Net.send(p, "framePick", Map.of("i", f.size() - 1));
+    }
+
+    static void setFrame(ServerPlayer p, int i, String key) {
+        Rooms d = get(p.server);
+        List<String> f = d.framesOf(p.getUUID());
+        if (i < 0 || i >= f.size() || !Media.exists(p.server, key)) return;
+        f.set(i, key);
+        d.setDirty();
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.PAINTING_PLACE, 1f, 1f);
+        state(p);
+    }
+
+    static boolean canUpload(ServerPlayer p) { return !get(p.server).framesOf(p.getUUID()).isEmpty(); }
+}
