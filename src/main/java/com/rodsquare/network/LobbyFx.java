@@ -44,6 +44,8 @@ public final class LobbyFx {
         for (CityPlan.Screen s : CityPlan.SCREENS) if (near(cam, s)) pixels(s, t);
         planes(t);
         searchlights(t);
+        neon(cam, t);
+        bulbs(t);
         buf.endBatch(RenderType.lightning());
         VertexConsumer lv = buf.getBuffer(RenderType.entityTranslucentEmissive(LOGO));
         for (CityPlan.Screen s : CityPlan.SCREENS) if (s.kind() == CityPlan.LOGO && near(cam, s)) logo(lv, s, t);
@@ -220,6 +222,47 @@ public final class LobbyFx {
             int k = pass == 0 ? i : 3 - i;
             v.addVertex(M, p[k][0], p[k][1], p[k][2]).setColor(d.rgb() >> 16 & 255, d.rgb() >> 8 & 255, d.rgb() & 255, a).setUv(uv[k][0], uv[k][1])
                 .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0, 1, 0);
+        }
+    }
+
+    /** Neon tubes on every tower: corners and roof line, palette colors, breathing and the odd flicker. */
+    static void neon(Vec3 cam, float t) {
+        int[] cols = {0xFF1F3D, 0xF4F4F2, 0xFFD23F, 0xD8C8A8, 0xFF1F3D};
+        for (int[] tw : CityPlan.TOWERS) {
+            float x0 = tw[0] - 0.08f, z0 = tw[1] - 0.08f, x1 = tw[2] + 1.08f, z1 = tw[3] + 1.08f, top = tw[4] + 1.05f;
+            if (cam.distanceToSqr((x0 + x1) / 2, top, (z0 + z1) / 2) > 300 * 300) continue;
+            int h = CityPlan.hash(tw[0], tw[1], tw[4]);
+            int rgb = cols[h % cols.length];
+            float a = 0.7f + 0.3f * Mth.sin(t * 1.3f + h % 7);
+            if (Mth.sin(t * 17 + h) > 0.993f) a = 0.15f;
+            float w = 0.18f, g = CityPlan.G + 1;
+            for (float[] c : new float[][]{{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}}) {   // vertical corner tubes
+                quad(new float[]{c[0] - w, g, c[1], c[0] + w, g, c[1], c[0] + w, top, c[1], c[0] - w, top, c[1]}, rgb, a);
+                quad(new float[]{c[0], g, c[1] - w, c[0], g, c[1] + w, c[0], top, c[1] + w, c[0], top, c[1] - w}, rgb, a);
+            }
+            for (float y : new float[]{top, CityPlan.G + 5.2f}) {   // roof line and a band over the shop fronts
+                quad(new float[]{x0, y - w, z0, x1, y - w, z0, x1, y + w, z0, x0, y + w, z0}, rgb, a);
+                quad(new float[]{x0, y - w, z1, x1, y - w, z1, x1, y + w, z1, x0, y + w, z1}, rgb, a);
+                quad(new float[]{x0, y - w, z0, x0, y - w, z1, x0, y + w, z1, x0, y + w, z0}, rgb, a);
+                quad(new float[]{x1, y - w, z0, x1, y - w, z1, x1, y + w, z1, x1, y + w, z0}, rgb, a);
+            }
+        }
+    }
+
+    /** Bulb strings across the alley: sagging wire, warm bulbs with a slow chase. */
+    static void bulbs(float t) {
+        int i = 0;
+        for (float[] s : CityPlan.STRINGS) {
+            int n = 14;
+            for (int k = 0; k <= n; k++) {
+                float f = k / (float) n, sag = 1.2f * 4 * f * (1 - f);
+                float x = s[0] + (s[3] - s[0]) * f, y = s[1] + (s[4] - s[1]) * f - sag, z = s[2] + (s[5] - s[2]) * f;
+                float chase = 0.55f + 0.45f * Mth.sin(t * 4 - k * 0.8f + i);
+                int rgb = (k + i) % 5 == 0 ? 0xFF1F3D : 0xFFD9A0;
+                lamp(x, y, z, 0.09f, rgb, chase);
+                lamp(x, y, z, 0.22f, rgb, 0.12f * chase);   // halo
+            }
+            i++;
         }
     }
 

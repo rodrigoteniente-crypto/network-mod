@@ -27,6 +27,10 @@ public final class CityPlan {
     public record Decal(float x0, float y0, float plane, float w, float h, char face, String tex, float rot, int rgb) {}
     public static final List<Decal> DECALS = new ArrayList<>();
     public static final List<int[]> MANHOLES = new ArrayList<>();
+    /** Every tower box (x0, z0, x1, z1, top y), for the client's neon outlines. */
+    public static final List<int[]> TOWERS = new ArrayList<>();
+    /** Strings of bulbs hung across the alley: x0,y0,z0, x1,y1,z1. */
+    public static final List<float[]> STRINGS = new ArrayList<>();
 
     /** An LED billboard on a facade: x0..x0+w along the face, y0..y0+h, at plane z (or x); face = direction it looks at. */
     public record Screen(int x0, int y0, int z0, int w, int h, char face, int kind, int rgb, String text) {}
@@ -53,7 +57,7 @@ public final class CityPlan {
     boolean real;
     void build(boolean real) {
         this.real = real;
-        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); }
+        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); }
         ground();
         for (int bi = -R; bi < R; bi++) for (int bj = -R; bj < R; bj++) block(bi, bj);
         lamps();
@@ -151,8 +155,8 @@ public final class CityPlan {
                 String b = k[0];
                 int fy = y - G;
                 if (!corner && y < top - 1 && fy > 4) {
-                    if (skin == 0) b = fy % 5 == 0 ? (hash(x, y, z) % 3 == 0 ? "black_concrete" : k[2]) : k[1];
-                    else if (Math.floorMod(along, 3) != 0 && fy % 4 != 0) b = hash(x, y / 4, z) % 5 < 2 ? k[2] : k[1];
+                    if (skin == 0) b = fy % 5 == 0 || fy % 5 == 2 ? (hash(x, y, z) % 6 == 0 ? "black_concrete" : k[2]) : k[1];
+                    else if (Math.floorMod(along, 3) != 0 && fy % 4 != 0) b = hash(x, y / 4, z) % 5 < 4 ? k[2] : k[1];
                 }
                 if (fy <= 4 && !corner) b = fy == 4 ? "black_concrete" : Math.floorMod(along, 4) == 0 ? k[0] : (hash(x, 1, z) % 2 == 0 ? "ochre_froglight" : "glass");
                 set(x, y, z, b);
@@ -163,7 +167,20 @@ public final class CityPlan {
         set(x0 + 2, top + 1, z0 + 2, "iron_block"); set(x0 + 3, top + 1, z0 + 2, "iron_block");
         int bx = (x0 + x1) / 2, bz = (z0 + z1) / 2;
         set(bx, top + 1, bz, "redstone_lamp[lit=true]");
-        if (!real) BEACONS.add(new int[]{bx, top + 1, bz});
+        if (!real) {
+            BEACONS.add(new int[]{bx, top + 1, bz});
+            TOWERS.add(new int[]{x0, z0, x1, z1, top});
+            // a lit logo sign near the top of every tower, on a random face, sprayed in a palette color
+            int[] tint = {0xFF1F3D, 0xF4F4F2, 0xFFD23F, 0xD8C8A8};
+            int hh = hash(x0, z0, top), col = tint[hh % 4];
+            float sw = Math.min(x1 - x0, z1 - z0) * 0.8f, sh = sw * 170f / 600f, sy = top - sh - 2;
+            switch (hh % 4) {
+                case 0 -> DECALS.add(new Decal(x0 + (x1 - x0 + 1 - sw) / 2f, sy, z1 + 1, sw, sh, 'S', "logo", 0, col));
+                case 1 -> DECALS.add(new Decal(x0 + (x1 - x0 + 1 - sw) / 2f, sy, z0, sw, sh, 'N', "logo", 0, col));
+                case 2 -> DECALS.add(new Decal(z0 + (z1 - z0 + 1 - sw) / 2f, sy, x1 + 1, sw, sh, 'E', "logo", 0, col));
+                default -> DECALS.add(new Decal(z0 + (z1 - z0 + 1 - sw) / 2f, sy, x0, sw, sh, 'W', "logo", 0, col));
+            }
+        }
         if (h > 80 && !real && hash(x0, h, z0) % 3 == 0) SEARCHLIGHTS.add(new int[]{bx, top + 2, bz});
         if (ad && h > 30) {   // a facade ad facing the nearest street
             int w = Math.min(x1 - x0 - 3, 14), hh = Math.min(10, h / 3);
@@ -312,7 +329,16 @@ public final class CityPlan {
             int x = side * 5, zz = z + (side > 0 ? 4 : 0);
             set(x, G + 6, zz, "chain"); set(x, G + 5, zz, "lantern[hanging=true]");
         }
-        for (int z = z0 + 2; z < z1; z += 6) for (int x = -4; x <= 4; x += 4) set(x, G + 9, z, "light");
+        for (int z = z0 + 2; z < z1; z += 3) for (int x = -4; x <= 4; x += 4) { set(x, G + 4, z, "light"); set(x, G + 10, z, "light"); }
+        if (!real) for (int z = z0 + 3; z < z1 - 2; z += 4) for (int lvl = 0; lvl < 2; lvl++)   // bulb strings zig-zagging over the alley
+            STRINGS.add(new float[]{-5, G + 7 + lvl * 4, z + (lvl == 0 ? 0 : 2), 6, G + 7 + lvl * 4 + 0.5f, z + (lvl == 0 ? 2 : 0)});
+        if (!real) {   // signs like the graffiti, lit, all along both walls up high
+            int[] tint = {0xFF1F3D, 0xF4F4F2, 0xFFD23F, 0xD8C8A8};
+            for (int i = 0; i < 6; i++) {
+                DECALS.add(new Decal(OZ + 14 + i * 7, G + 13 + (i % 2), -5f, 5.5f, 1.6f, 'E', "logo", (i % 3 - 1) * 2f, tint[i % 4]));
+                DECALS.add(new Decal(OZ + 17 + i * 7, G + 13 + ((i + 1) % 2), 6f, 5.5f, 1.6f, 'W', "logo", (i % 3 - 1) * -2f, tint[(i + 2) % 4]));
+            }
+        }
         // fire escapes on the east wall
         for (int y : new int[]{G + 7, G + 11, G + 15}) for (int z = OZ + 34; z <= OZ + 40; z++) {
             set(5, y, z, "dark_oak_slab[type=top]");
