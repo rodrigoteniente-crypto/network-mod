@@ -20,6 +20,25 @@ jobs:
           git init -q && git checkout -q -b dist && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "build ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" dist
 
+  vanilla:
+    # vanilla GUI textures (crafting, inventory, recipe book) to recolour: push with "[vanilla]"
+    if: contains(github.event.head_commit.message, '[vanilla]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10' }
+      - run: gradle compileJava --no-daemon
+      - name: publish vanilla gui textures
+        run: |
+          jar=$(find build ~/.gradle -name '*client-extra*.jar' | head -1); echo "jar=$jar"
+          mkdir v && cd v && unzip -q -o "$jar" 'assets/minecraft/textures/gui/recipe_book.png' 'assets/minecraft/textures/gui/sprites/recipe_book/*' 'assets/minecraft/textures/gui/container/crafting_table.png' 'assets/minecraft/textures/gui/container/inventory.png' || true
+          find . -type f | head -80
+          git init -q && git checkout -q -b vanilla && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "vanilla gui ${GITHUB_SHA}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" vanilla
+
   shots:
     # in-game screenshots: push with "[shots]" in the commit message, or run by hand
     if: contains(github.event.head_commit.message, '[shots]') || github.event_name == 'workflow_dispatch'
