@@ -68,7 +68,7 @@ public final class ShotRunner {
         }),
         new Shot("6_parcela_arriba", 100, (s, p) -> tp(p, Plots.WORLD, p.getX(), Plots.GROUND + 25, p.getZ() + 18, 180, 45)),
         new Shot("6b_casas", 160, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(0) + 30, Plots.GROUND + 34, Plots.lotZ(0) - 26, 200, 42)),
-        new Shot("6c_mercado", 120, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(PlotTown.MARKET_BI * Plots.PER) + 32, Plots.GROUND + 14, Plots.lotZ(0) + 72, 180, 25)),
+        new Shot("6c_mercado", 120, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(PlotTown.MARKET_BI * Plots.PER) + 32, Plots.GROUND + 14, Plots.lotZ(PlotTown.MARKET_BJ * Plots.PER) + 72, 180, 25)),
         new Shot("7_menu", 60, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.INICIO)))),
         new Shot("8_menu_pozo", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.POZO)))),
         new Shot("8b_menu_parcelas", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.PARCELAS)))),

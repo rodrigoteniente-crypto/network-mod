@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.state.properties.SlabType;
  */
 public final class PlotTown {
     static final int HOUSES = 30;
-    static final int MARKET_BI = -1, MARKET_BJ = 0;
+    static int MARKET_BI = -1, MARKET_BJ = 0;
 
     static void set(ServerLevel l, int x, int y, int z, BlockState s) { l.setBlock(new BlockPos(x, y, z), s, 2); }
     static BlockState b(Block blk) { return blk.defaultBlockState(); }
@@ -32,6 +32,14 @@ public final class PlotTown {
     /** Queue: market block, then 30 houses on the free lots nearest the entrance street. */
     static void build(ServerLevel l) {
         Plots d = Plots.get(l.getServer());
+        // the market takes a whole block that nobody owns yet, as close to the entrance as possible
+        search:
+        for (int r = 1; r < 8; r++) for (int bi = -r; bi <= r; bi++) for (int bj = -r; bj <= r; bj++) {
+            if (Math.max(Math.abs(bi), Math.abs(bj)) != r) continue;
+            for (int i = 0; i < Plots.PER; i++) for (int j = 0; j < Plots.PER; j++) if (d.lots.containsKey(Plots.key(bi * Plots.PER + i, bj * Plots.PER + j))) continue search;
+            MARKET_BI = bi; MARKET_BJ = bj;
+            break search;
+        }
         Lobby.PENDING.add(() -> market(l, d));
         java.util.List<Long> spots = new java.util.ArrayList<>();
         for (int r = 0; r < 6 && spots.size() < HOUSES; r++)

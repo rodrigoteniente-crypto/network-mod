@@ -205,11 +205,11 @@ public final class NHud {
         // info box
         String route = ClientEvents.route(mc).replace(" // ", " · ");
         String coords = "X " + mc.player.getBlockX() + "  Y " + mc.player.getBlockY() + "  Z " + mc.player.getBlockZ();
-        float by = y + s + p(8), bw = Math.max(w(route, 20), Math.max(w(coords, 20), w("N MENÚ · M MAPA", 20))) + p(16);
+        float by = y + s + p(8), bw = Math.max(w(route, 20), Math.max(w(coords, 20), w("N MENÚ · M MAPA · K FABRICAR", 20))) + p(16);
         fill(x, by, bw, p(4 + 22 * 3 + 4), a(INK, 0.72f));
         t(route, x + p(8), by + p(4), 20, TEXT);
         t(coords, x + p(8), by + p(26), 20, SOFT);
-        t("N MENÚ · M MAPA", x + p(8), by + p(48), 20, DIM);
+        t("N MENÚ · M MAPA · K FABRICAR", x + p(8), by + p(48), 20, DIM);
     }
 
     /** The design's stylised plan of the lobby, with the three destinations and you. */
@@ -429,6 +429,7 @@ public final class NHud {
     /** Your map images show up in the world: a thumbnail (animated if it's a GIF) over a line to the spot. */
     static void imagePin(MapData.El e, Vec3 me, float pulse) {
         Vec3 at = new Vec3(e.x, me.y, e.z);
+        if (e.type.equals("mark")) { pin(e.name + " · " + Math.round(at.distanceTo(me)) + " M", at, e.color, pulse); return; }
         float[] s = project(at);
         if (s == null) return;
         float size = Math.max(14, p(46)), lineH = p(30);

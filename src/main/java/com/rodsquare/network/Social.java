@@ -182,7 +182,7 @@ public final class Social extends SavedData {
                 String id = d.memberOf.get(me);
                 if (id == null || !o.has("el") || !o.get("el").isJsonObject() || o.get("el").toString().length() > 2000) return;
                 JsonObject el = o.getAsJsonObject("el");
-                if (!Media.valid(Net.s(el, "media", ""))) return;
+                if (!Net.s(el, "type", "img").equals("mark") && !Media.valid(Net.s(el, "media", ""))) return;
                 el.addProperty("author", p.getGameProfile().getName());
                 Map<String, String> m = d.clanEls.computeIfAbsent(id, k -> new LinkedHashMap<>());
                 if (m.size() >= 200 && !m.containsKey(Net.s(el, "id", ""))) { Fx.err(p, "MAPA", "El mapa del clan está lleno (200 elementos)."); return; }

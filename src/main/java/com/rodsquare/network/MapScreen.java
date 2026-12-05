@@ -201,6 +201,20 @@ public class MapScreen extends Screen {
 
     void say(String s) { status = s; statusAt = Util.getMillis(); }
 
+    /** Clan marks are shared: click on one to remove it, elsewhere to add one in the clan colour. */
+    void clanMark(int wx, int wz) {
+        for (MapData.El e : MapData.CLAN) if (e.type.equals("mark") && e.dim.equals(dim()) && Math.hypot(e.x - wx, e.z - wz) <= 6 / zoom + 1) { MapData.remove(e); return; }
+        MapData.El e = new MapData.El();
+        e.id = Long.toHexString(Util.getNanos());
+        e.type = "mark"; e.layer = "clan"; e.dim = dim(); e.x = wx + 0.5; e.z = wz + 0.5; e.w = 1; e.h = 1;
+        JsonObject c = NetClient.obj(NetClient.social, "clan");
+        e.color = 0xFF000000 | NetClient.i(c, "color", 0xFFD23F);
+        e.author = minecraft.player.getGameProfile().getName();
+        e.name = "CLAN " + (int) (MapData.CLAN.stream().filter(x -> x.type.equals("mark")).count() + 1);
+        MapData.add(e);
+        say("Marca compartida con tu clan.");
+    }
+
     // ------------------------------------------------------------------ render
 
     @Override
@@ -409,7 +423,7 @@ public class MapScreen extends Screen {
             List<MapData.El> l = MapData.layer(clan);
             for (int i = l.size() - 1; i >= 0; i--) {
                 MapData.El e = l.get(i);
-                if (!e.dim.equals(dim())) continue;
+                if (!e.dim.equals(dim()) || e.type.equals("mark")) continue;
                 double[] p = local(e, wx, wz);
                 if (Math.abs(p[0]) <= e.w / 2 && Math.abs(p[1]) <= e.h / 2) return e;
             }
@@ -512,7 +526,8 @@ public class MapScreen extends Screen {
                 if (!moved && button == 0) {
                     if (MapData.selected != null) { MapData.selected = null; rebuildWidgets(); return true; }
                     int wx = (int) Math.floor(wx(mx)), wz = (int) Math.floor(wz(my));
-                    if (!WorldMap.removeNear(wx, wz, 6 / zoom + 1)) WorldMap.addMark(wx, wz);
+                    if (clanLayer && hasClan()) clanMark(wx, wz);
+                    else if (!WorldMap.removeNear(wx, wz, 6 / zoom + 1)) WorldMap.addMark(wx, wz);
                     click();
                 }
                 return true;

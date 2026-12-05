@@ -34,7 +34,8 @@ public final class MapData {
     static final int TILE = 16, RES = 4, PX = TILE * RES, MAX_TILES = 4000, MAX_ELS = 200;
 
     static final class El {
-        String id, media = "", dim = "", layer = "me", author = "";
+        String id, type = "img", media = "", dim = "", layer = "me", author = "", name = "";
+        int color = 0xFFFFD23F;
         double x, z, w = 32, h = 32, rot;
         float hue, sat = 1, con = 1;
         double sx, sz, sw, sh, srot;
@@ -42,7 +43,8 @@ public final class MapData {
 
         JsonObject json() {
             JsonObject o = new JsonObject();
-            o.addProperty("id", id); o.addProperty("type", "img"); o.addProperty("media", media); o.addProperty("dim", dim);
+            o.addProperty("id", id); o.addProperty("type", type); o.addProperty("media", media); o.addProperty("dim", dim);
+            o.addProperty("name", name); o.addProperty("color", color);
             o.addProperty("x", x); o.addProperty("z", z); o.addProperty("w", w); o.addProperty("h", h); o.addProperty("rot", rot);
             o.addProperty("hue", hue); o.addProperty("sat", sat); o.addProperty("con", con); o.addProperty("author", author);
             return o;
@@ -56,6 +58,7 @@ public final class MapData {
             e.rot = NetClient.d(o, "rot", 0);
             e.hue = (float) NetClient.d(o, "hue", 0); e.sat = (float) NetClient.d(o, "sat", 1); e.con = (float) NetClient.d(o, "con", 1);
             e.author = NetClient.s(o, "author", ""); e.layer = layer;
+            e.type = NetClient.s(o, "type", "img"); e.name = NetClient.s(o, "name", ""); e.color = NetClient.i(o, "color", 0xFFFFD23F);
             return e;
         }
 
@@ -226,7 +229,8 @@ public final class MapData {
         List<El> l = layer(clan);
         if (l.size() >= MAX_ELS) { NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "MAPA", "Llegaste al máximo de " + MAX_ELS + " imágenes en esta capa.")); return; }
         l.add(e);
-        if (clan) {   // the server needs the file before clan mates can see it
+        if (clan && e.type.equals("mark")) NetClient.send("mapPut", java.util.Map.of("el", e.json()));
+        else if (clan) {   // the server needs the file before clan mates can see it
             WAITING.computeIfAbsent(e.media, k -> new ArrayList<>()).add(e);
             Images.upload(e.media);
         } else saveSoon();
@@ -304,6 +308,13 @@ public final class MapData {
             for (El e : layer(clan)) {
                 if (!e.dim.equals(dim)) continue;
                 e.smooth(0.35f);
+                if (e.type.equals("mark")) {   // a clan mark: diamond pin in the clan colour, with its name
+                    int sx = Math.round(x + w / 2f + (float) ((e.x - cx) * scale)), sy = Math.round(y + h / 2f + (float) ((e.z - cz) * scale));
+                    for (int i = 0; i < 4; i++) g.fill(sx - i, sy - 4 + i, sx + i + 1, sy - 3 + i, e.color);
+                    for (int i = 0; i < 4; i++) g.fill(sx - 3 + i, sy + i, sx + 4 - i, sy + i + 1, e.color);
+                    g.drawString(Minecraft.getInstance().font, ClientEvents.vt(e.name), sx + 6, sy - 4, e.color, true);
+                    continue;
+                }
                 double r = Math.hypot(e.sw, e.sh) / 2;
                 if (e.sx + r < minX || e.sx - r > maxX || e.sz + r < minZ || e.sz - r > maxZ) continue;
                 g.pose().pushPose();
