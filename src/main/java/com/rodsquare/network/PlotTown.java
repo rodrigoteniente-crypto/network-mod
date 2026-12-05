@@ -142,7 +142,7 @@ public final class PlotTown {
                 set(l, x, g + 4, z, b(aw));
                 if ((x == sx || x == sx + 4) && (z == sz || z == sz + 2)) for (int y = g + 1; y <= g + 3; y++) set(l, x, y, z, b(Blocks.SPRUCE_FENCE));
             }
-            for (int x = sx + 1; x < sx + 4; x++) { set(l, x, g + 1, sz, b(Blocks.SPRUCE_SLAB).setValue(net.minecraft.world.level.block.SlabBlock.TYPE, SlabType.TOP)); set(l, x, g + 2, sz, b(goods[(x + n) % goods.length])); }
+            for (int x = sx + 1; x < sx + 4; x++) { set(l, x, g + 1, sz, b(Blocks.SPRUCE_SLAB).setValue(net.minecraft.world.level.block.SlabBlock.TYPE, SlabType.TOP)); set(l, x, g + 2, sz, b(goods[Math.floorMod(x + n, goods.length)])); }
             set(l, sx + 2, g + 3, sz + 1, b(Blocks.LANTERN).setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true));
             n++;
         }

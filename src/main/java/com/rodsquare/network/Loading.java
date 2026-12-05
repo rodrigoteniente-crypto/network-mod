@@ -76,8 +76,10 @@ public final class Loading {
         }
         RenderSystem.enableBlend();
         g.setColor(1, 1, 1, alpha);
-        int ox = (int) (Util.getMillis() / 60 % 128);   // the grain crawls a little, like film
-        g.blit(grainTex, 0, 0, ox, ox / 2, w, h, 128, 128);
+        int ox = (int) (Util.getMillis() / 60 % 128), oy = ox / 2;   // the grain crawls a little, like film
+        g.enableScissor(0, 0, w, h);
+        for (int y = -oy; y < h; y += 128) for (int x = -ox; x < w; x += 128) g.blit(grainTex, x, y, 0, 0, 128, 128, 128, 128);
+        g.disableScissor();
         g.setColor(1, 1, 1, 1);
         RenderSystem.disableBlend();
     }

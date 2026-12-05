@@ -244,7 +244,10 @@ public final class Lobby extends SavedData {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post e) {
-        for (int i = 0; i < 3 && !PENDING.isEmpty(); i++) PENDING.poll().run();
+        for (int i = 0; i < 3 && !PENDING.isEmpty(); i++) {
+            Runnable job = PENDING.poll();
+            try { job.run(); } catch (Exception ex) { NetworkMod.LOG.error("build step failed, skipped", ex); }   // a bad build step must never take the server down
+        }
         MinecraftServer s = e.getServer();
         if (s.getLevel(WORLD) instanceof ServerLevel l) {
             if (s.getTickCount() % 2 == 0)

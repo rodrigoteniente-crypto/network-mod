@@ -453,14 +453,22 @@ public final class NHud {
     static double shownHand;
 
     /** Items carried that are still at risk (picked up in the pozo and not secured). */
+    static int riskCache;
+    static long riskAt;
+
     static int risk() {
+        long now = Util.getMillis();
+        if (now - riskAt < 250) return riskCache;
+        riskAt = now;
         int n = 0;
-        var inv = mc.player.getInventory();
+        var p = Minecraft.getInstance().player;
+        if (p == null) return riskCache = 0;
+        var inv = p.getInventory();
         for (var list : java.util.List.of(inv.items, inv.armor, inv.offhand)) for (ItemStack s : list) {
             var cd = s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
             if (cd != null && cd.copyTag().contains(Loot.RISK)) n += s.getCount();
         }
-        return n;
+        return riskCache = n;
     }
 
     /** Right column: diamonds, what's at risk, your house and clan. Returns its bottom edge. */

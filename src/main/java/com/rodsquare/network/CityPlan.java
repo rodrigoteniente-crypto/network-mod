@@ -207,7 +207,7 @@ public final class CityPlan {
         }
         for (int x = dx - 2; x <= dx + 2; x++) for (int d = 0; d <= 4; d++) set(x, G, fz - d, c);
         // destination screen over the entrance + a side screen toward the crossing
-        screen(dx - 11, G + 10, fz + 1, 23, 13, 'S', DEST, RGB[route], route == 0 ? "MUNDO" : "PARCELAS");
+        screen(dx - 11, G + 10, fz + 1, 23, 13, 'S', DEST, RGB[route], route == 0 ? "EL POZO" : "PARCELAS");
         int sideX = route == 0 ? x1 + 1 : x0 - 1;
         screen(z0 + 4, G + 30, sideX, 28, 10, route == 0 ? 'E' : 'W', LOGO, 0xF4F4F2, "");
         screen(z0 + 4, G + 44, sideX, 28, 8, route == 0 ? 'E' : 'W', TEXT, 0xF4F4F2, route == 0 ? "RODSQUARE.ONLINE" : "NETWORK");
