@@ -227,8 +227,8 @@ public class CraftScreen extends Screen {
             ItemStack show = opts[(int) (now / 1000 % opts.length)];   // tags cycle through their options
             int have = have(en.getKey()), need = en.getValue();
             g.renderItem(show, x + 10, ly);
-            String nm = show.getHoverName().getString();
-            g.drawString(font, ClientEvents.mono(nm.length() > 22 ? nm.substring(0, 21) + "…" : nm), x + 30, ly + 4, SOFT, false);
+            String mat = show.getHoverName().getString();
+            g.drawString(font, ClientEvents.mono(mat.length() > 22 ? mat.substring(0, 21) + "…" : mat), x + 30, ly + 4, SOFT, false);
             String c = Math.min(have, 999) + " / " + need;
             g.drawString(font, ClientEvents.vt(c), x + w - 12 - font.width(ClientEvents.vt(c)), ly + 4, have >= need ? GREEN : RED, false);
             ly += 18;
