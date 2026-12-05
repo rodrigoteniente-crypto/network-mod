@@ -44,6 +44,27 @@ public final class ShotRunner {
         new Shot("4_aerea", 160, (s, p) -> tp(p, Lobby.WORLD, 0.5, CityPlan.G + 34, CityPlan.OZ + 64.5, 180, 38)),
         new Shot("5_ciudad_parcelas", 200, (s, p) -> { Plots.handle(p, NetworkMod.GO_PLOT, ""); p.getAbilities().flying = true; p.onUpdateAbilities(); }),
         new Shot("5b_comprado", 120, (s, p) -> { tp(p, Plots.WORLD, Plots.lotX(1) + 8.5, Plots.GROUND + 1, Plots.lotZ(1) + 8.5, 180, 30); Plots.handle(p, NetworkMod.BUY_LOT, ""); }),
+        new Shot("5c_vecino_mudado", 140, (s, p) -> {
+            // self-check of the relocation: a fake neighbour with a chest holding a diamond, then we buy their lot
+            ServerLevel l = s.getLevel(Plots.WORLD);
+            Plots d = Plots.get(s);
+            java.util.UUID fake = java.util.UUID.nameUUIDFromBytes("vecino".getBytes());
+            long k = Plots.key(2, 1);
+            d.ensureBuilt(l, k);
+            d.lots.put(k, fake); d.homes.put(fake, k);
+            net.minecraft.core.BlockPos c = new net.minecraft.core.BlockPos(Plots.lotX(2) + 8, Plots.GROUND + 1, Plots.lotZ(1) + 8);
+            l.setBlock(c, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
+            if (l.getBlockEntity(c) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
+            for (int y = 1; y <= 4; y++) l.setBlock(c.offset(2, y - 1, 2), net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            tp(p, Plots.WORLD, Plots.lotX(2) + 3.5, Plots.GROUND + 1, Plots.lotZ(1) + 3.5, 180, 30);
+            Plots.handle(p, NetworkMod.BUY_LOT, "");
+            long to = d.homes.get(fake);
+            net.minecraft.core.BlockPos nc = new net.minecraft.core.BlockPos(Plots.lotX(Plots.ki(to)) + 8, Plots.GROUND + 1, Plots.lotZ(Plots.kj(to)) + 8);
+            boolean ok = to != k && l.getBlockEntity(nc) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch2 && ch2.getItem(0).getCount() == 7
+                && l.getBlockState(c).isAir() && p.getUUID().equals(d.lots.get(k));
+            NetworkMod.LOG.info("RELOCATE_CHECK " + (ok ? "OK" : "FAIL") + " to=" + Plots.ki(to) + "," + Plots.kj(to));
+            tp(p, Plots.WORLD, Plots.lotX(2) + 8, Plots.GROUND + 30, Plots.lotZ(1) + 30, 180, 50);
+        }),
         new Shot("6_parcela_arriba", 100, (s, p) -> tp(p, Plots.WORLD, p.getX(), Plots.GROUND + 25, p.getZ() + 18, 180, 45)),
         new Shot("7_menu", 60, (s, p) -> Minecraft.getInstance().execute(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.INICIO)))),
     };
