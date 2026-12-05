@@ -114,14 +114,14 @@ public class TutorialScreen extends Screen {
 
     // ---------------------------------------------------------------- 1. claim: hold on a house
 
-    int[] house(int i) { int cols = 3, w = Math.min(70, (sw() - 40) / cols), h = 46; return new int[]{sx() + 20 + (i % cols) * (w + 10), sy() + 14 + (i / cols) * (h + 10), w, h}; }
+    int[] house(int i) { int cols = 3, w = Math.min(70, (sw() - 40) / cols), h = Math.min(46, (sh() - 44) / 2); return new int[]{sx() + 20 + (i % cols) * (w + 10), sy() + 10 + (i / cols) * (h + 6), w, h}; }
 
     void claim(GuiGraphics g, int mx, int my, long now) {
         for (int i = 0; i < 6; i++) {
             int[] r = house(i);
             boolean sale = i % 2 == 0, mine = i == claimed, hot = mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3];
             g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], 0xFF1E2A1A);   // garden
-            int hx = r[0] + r[2] / 2 - 14, hy = r[1] + 10;
+            int hx = r[0] + r[2] / 2 - 14, hy = r[1] + Math.max(2, r[3] - 36);
             g.fill(hx, hy + 8, hx + 28, hy + 30, mine ? 0xFF6B4A2B : 0xFF3A3A3A);
             for (int k = 0; k < 8; k++) g.fill(hx - 2 + k * 2, hy + 8 - k, hx + 30 - k * 2, hy + 9 - k, 0xFF7A2E22);   // roof
             g.fill(hx + 12, hy + 20, hx + 17, hy + 30, 0xFF201510);

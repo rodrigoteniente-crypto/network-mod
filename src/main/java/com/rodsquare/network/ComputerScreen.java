@@ -26,7 +26,8 @@ public class ComputerScreen extends Screen {
             "> enlace con la ciudad ............ OK",
             fresh ? "> terminal nueva: guardada como spawnpoint" : "> spawnpoint registrado",
             "> terminales descubiertas: " + found,
-            "> lo que llevás sigue EN RIESGO hasta asegurarlo en tu casa",
+            "> lo que llevás sigue EN RIESGO",
+            "> asegurarlo: en tu casa, 5 diamantes",
             "> listo_"};
     }
 

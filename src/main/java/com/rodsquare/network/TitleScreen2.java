@@ -29,9 +29,15 @@ public class TitleScreen2 extends Screen {
         ConnectScreen.startConnecting(this, minecraft, ServerAddress.parseString(ADDRESS), new ServerData("NETWORK", ADDRESS, ServerData.Type.OTHER), false, null);
     }
 
+    int logoW, logoH, top;
+
     @Override
     protected void init() {
-        int cw = Math.min(320, width - 40), x = width / 2 - cw / 2, y = height / 2 + 6;
+        // logo and buttons as one block, sized to fit any GUI scale
+        logoW = Math.max(120, Math.min(Math.min(360, width - 60), Math.round((height - 110) * 600f / 170f)));
+        logoH = Math.round(logoW * 170f / 600f);
+        top = Math.max(6, (height - (logoH + 100)) / 2);
+        int cw = Math.min(320, width - 40), x = width / 2 - cw / 2, y = top + logoH + 16;
         addRenderableWidget(new NButton(x, y, cw, 24, ClientEvents.vt("JUGAR EN NETWORK"), b -> connect(null), false).primary(RED));
         int third = (cw - 8) / 3;
         String[] ways = {"EL POZO", "PARCELAS", "AMIGOS"};
@@ -57,14 +63,13 @@ public class TitleScreen2 extends Screen {
         // vignette bands
         g.fillGradient(0, 0, width, height / 3, 0xC0070707, 0);
         g.fillGradient(0, height * 2 / 3, width, height, 0, 0xE0070707);
-        label(g, "RODSQUARE PRESENTA:", width / 2 - width("RODSQUARE PRESENTA:", 1.2f) / 2, height / 2 - 96, 1.2f, alpha(SOFT, in));
-        int lw = Math.min(360, width - 60), lh = Math.round(lw * 170f / 600f);
+        int lw = logoW, lh = logoH;
         float rise = (1 - in) * 10;
         RenderSystem.enableBlend();
         g.setColor(1, 1, 1, in);
         g.pose().pushPose();
         g.pose().translate(0, rise, 0);
-        g.blit(ClientEvents.LOGO, width / 2 - lw / 2, height / 2 - 82, lw, lh, 0, 0, 600, 170, 600, 170);
+        g.blit(ClientEvents.LOGO, width / 2 - lw / 2, top, lw, lh, 0, 0, 600, 170, 600, 170);
         g.pose().popPose();
         g.setColor(1, 1, 1, 1);
         RenderSystem.disableBlend();
@@ -72,7 +77,7 @@ public class TitleScreen2 extends Screen {
         int[] three = {BONE, RED, YELLOW};
         for (int i = 0; i < 3; i++) {
             float p = 0.6f + 0.4f * (float) Math.sin(now / 700.0 + i * 1.3);
-            g.fill(width / 2 - 25 + i * 18, height / 2 - 8, width / 2 - 25 + i * 18 + 14, height / 2 - 5, alpha(three[i], p * in));
+            g.fill(width / 2 - 25 + i * 18, top + lh + 5, width / 2 - 25 + i * 18 + 14, top + lh + 8, alpha(three[i], p * in));
         }
         super.render(g, mx, my, pt);
         body(g, "NETWORK 0.23  ·  " + ADDRESS, 8, height - 18, MUTED);

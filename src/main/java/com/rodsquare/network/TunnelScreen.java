@@ -24,7 +24,7 @@ public class TunnelScreen extends Screen {
     int sounds;
     boolean sent;
 
-    TunnelScreen() { super(Component.literal("")); start = Util.getMillis(); }
+    TunnelScreen() { super(Component.literal("")); start = Util.getMillis(); Loading.at = 0; }
 
     static long t() { return Util.getMillis() - start; }
 

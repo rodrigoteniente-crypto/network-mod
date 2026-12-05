@@ -54,7 +54,8 @@ public class CraftScreen extends Screen {
                 || id.contains("leggings") || id.contains("boots") || id.contains("mace") || id.contains("trident")) return 4;
             return 3;
         }
-        for (String k : HOUSE[0]) if (id.contains(k)) return 0;
+        boolean vehicle = id.contains("boat") || id.contains("raft") || id.contains("minecart");
+        if (!vehicle) for (String k : HOUSE[0]) if (id.contains(k)) return 0;
         if (r.category() == CraftingBookCategory.BUILDING) return 2;
         return 7;
     }
@@ -211,7 +212,11 @@ public class CraftScreen extends Screen {
         g.renderItem(r.result(), 0, 0);
         g.renderItemDecorations(font, r.result(), 0, 0);
         g.pose().popPose();
-        label(g, r.name().toUpperCase(), x + 48, y + 12, 1.4f, TEXT);
+        String nm = r.name().toUpperCase();
+        float ns = Math.min(1.4f, (w - 56) / (float) Math.max(1, font.width(ClientEvents.vt(nm))));
+        g.pose().pushPose(); g.pose().translate(x + 48, y + 12, 0); g.pose().scale(ns, ns, 1);
+        g.drawString(font, ClientEvents.vt(nm), 0, 0, TEXT, false);
+        g.pose().popPose();
         body(g, CATS[r.cat()].toLowerCase() + (r.result().getCount() > 1 ? "  ·  da " + r.result().getCount() : ""), x + 48, y + 28, MUTED);
         int ly = y + 50;
         label(g, "MATERIALES", x + 10, ly, 1f, SOFT);

@@ -360,10 +360,9 @@ public class MenuScreen extends Screen {
         // sidebar: logo and route
         g.fill(0, 0, 144, height, alpha(SIDEBAR, in));
         g.fill(144, 0, 145, height, alpha(LINE, in));
-        g.drawString(font, ClientEvents.vt("RODSQUARE PRESENTA:"), 10, 10, alpha(MUTED, in), false);
         RenderSystem.enableBlend();
         g.setColor(1, 1, 1, in);
-        g.blit(ClientEvents.LOGO, 10, 22, 124, 35, 0, 0, 600, 170, 600, 170);
+        g.blit(ClientEvents.LOGO, 10, 14, 124, 35, 0, 0, 600, 170, 600, 170);
         g.setColor(1, 1, 1, 1);
         RenderSystem.disableBlend();
         g.drawString(font, ClientEvents.vt("N  CERRAR"), 10, height - 14, alpha(MUTED, in), false);

@@ -106,7 +106,9 @@ public final class Computers extends SavedData {
 
     static void build(ServerLevel l, Pc pc) {
         Computers d = get(l.getServer());
-        if (!d.placed.add(pc.key())) return;
+        if (d.placed.contains(pc.key())) return;
+        l.getChunk(pc.x() >> 4, pc.z() >> 4);   // loaded (or generated) first: an unloaded chunk reports the bottom of the world
+        d.placed.add(pc.key());
         d.setDirty();
         int x = pc.x(), z = pc.z(), y = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         BlockState floor = Blocks.POLISHED_DEEPSLATE.defaultBlockState();

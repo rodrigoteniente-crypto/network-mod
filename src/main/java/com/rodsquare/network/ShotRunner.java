@@ -42,7 +42,9 @@ public final class ShotRunner {
         new Shot("3b_puerta_pvp", 100, (s, p) -> tp(p, Lobby.WORLD, 2.5, CityPlan.G + 1, CityPlan.OZ + 26.5, 90, 0)),
         new Shot("3c_paredes", 100, (s, p) -> tp(p, Lobby.WORLD, 0.5, CityPlan.G + 1, CityPlan.OZ + 38.5, 120, -5)),
         new Shot("4_aerea", 160, (s, p) -> tp(p, Lobby.WORLD, 0.5, CityPlan.G + 34, CityPlan.OZ + 64.5, 180, 38)),
-        new Shot("5_ciudad_parcelas", 200, (s, p) -> { Plots.handle(p, NetworkMod.GO_PLOT, ""); p.getAbilities().flying = true; p.onUpdateAbilities(); }),
+        new Shot("5_ciudad_parcelas", 200, (s, p) -> {
+            try { java.nio.file.Files.writeString(TutorialScreen.file(), "ok"); } catch (Exception ignored) { }   // the tutorial gets its own shot
+            Plots.handle(p, NetworkMod.GO_PLOT, ""); p.getAbilities().flying = true; p.onUpdateAbilities(); }),
         new Shot("5a_casa_en_venta", 120, (s, p) -> { tp(p, Plots.WORLD, Plots.lotX(0) + 7.5, Plots.GROUND + 1, Plots.lotZ(0) + 14.5, 180, 8); p.getAbilities().flying = false; p.onUpdateAbilities(); }),
         new Shot("5b_comprado", 120, (s, p) -> { tp(p, Plots.WORLD, Plots.lotX(1) + 8.5, Plots.GROUND + 1, Plots.lotZ(1) + 8.5, 180, 30); Plots.handle(p, NetworkMod.BUY_LOT, ""); }),
         new Shot("5c_vecino_mudado", 140, (s, p) -> {

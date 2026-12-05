@@ -32,7 +32,7 @@ public class SpawnScreen extends Screen {
     }
 
     int cardX() { return 24; }
-    int cardY(int i) { return 92 + (i - scroll) * 34; }
+    int cardY(int i) { return 94 + (i - scroll) * 34; }
     int cardW() { return Math.min(300, width / 2 - 24); }
     int visible() { return Math.max(1, (height - 92 - 40) / 34); }
 
@@ -45,7 +45,8 @@ public class SpawnScreen extends Screen {
         int slide = Math.round((1 - in) * -14);
         label(g, "EL POZO", 24 + slide, 22, 3f, alpha(BONE, in));
         label(g, "ELEGÍ DÓNDE APARECER", 24 + slide, 52, 1f, alpha(SOFT, in));
-        body(g, "Cada terminal que descubrís queda acá. Todo lo que juntes estará EN RIESGO hasta asegurarlo.", 24 + slide, 66, alpha(MUTED, in));
+        body(g, "Cada terminal que descubrís queda acá.", 24 + slide, 66, alpha(MUTED, in));
+        body(g, "Lo que juntes estará EN RIESGO hasta asegurarlo.", 24 + slide, 76, alpha(MUTED, in));
         hover = -1;
         int end = Math.min(spots.size(), scroll + visible());
         for (int i = scroll; i < end; i++) {
