@@ -417,8 +417,8 @@ public final class CityPlan {
         }
         for (int z = z0 + 2; z < z1; z += 3) for (int x = -4; x <= 4; x += 4) { set(x, G + 4, z, "light"); set(x, G + 10, z, "light"); }
         if (!real) {   // two big NETWORK signs high on the walls instead of many small ones
-            DECALS.add(new Decal(OZ + 16, G + 22, -5f, 20f, 5.6f, 'E', "logo", -2f, 0xFF1F3D));
-            DECALS.add(new Decal(OZ + 30, G + 25, 6f, 20f, 5.6f, 'W', "logo", 2f, 0xD8C8A8));
+            DECALS.add(new Decal(OZ + 16, G + 22, -5f, 20f, 3.8f, 'E', "logo", -2f, 0xFF1F3D));
+            DECALS.add(new Decal(OZ + 30, G + 25, 6f, 20f, 3.8f, 'W', "logo", 2f, 0xD8C8A8));
             TOWERS.add(new int[]{-11, z0, -6, z1 + 1, top});
             TOWERS.add(new int[]{6, z0, 11, z1 + 1, top});
         }
@@ -440,10 +440,10 @@ public final class CityPlan {
                 DECALS.add(new Decal(OZ + 30 + i * 3.2f, G + 1.6f, -5f, 2f, 3f, 'E', "poster", (hash(i, 1, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
                 DECALS.add(new Decal(OZ + 47 + i * 3.2f, G + 1.6f, 6f, 2f, 3f, 'W', "poster", (hash(i, 3, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
             }
-            DECALS.add(new Decal(OZ + 44, G + 1.2f, -5f, 8f, 2.3f, 'E', "logo", -4f, 0xFF1F3D));
-            DECALS.add(new Decal(OZ + 18, G + 2f, 6f, 7f, 2f, 'W', "logo", 3f, 0xF4F4F2));
-            DECALS.add(new Decal(-4.5f, G + 2.5f, z1, 9f, 2.6f, 'N', "logo", -2f, 0xFFD23F));
-            DECALS.add(new Decal(OZ + 51, G + 4.5f, -5f, 5f, 1.4f, 'E', "logo", 6f, 0xD8C8A8));
+            DECALS.add(new Decal(OZ + 44, G + 1.2f, -5f, 8f, 1.55f, 'E', "logo", -4f, 0xFF1F3D));
+            DECALS.add(new Decal(OZ + 18, G + 2f, 6f, 7f, 1.35f, 'W', "logo", 3f, 0xF4F4F2));
+            DECALS.add(new Decal(-4.5f, G + 2.5f, z1, 9f, 1.7f, 'N', "logo", -2f, 0xFFD23F));
+            DECALS.add(new Decal(OZ + 51, G + 4.5f, -5f, 5f, 0.95f, 'E', "logo", 6f, 0xD8C8A8));
         }
     }
 

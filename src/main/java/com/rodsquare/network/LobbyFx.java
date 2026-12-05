@@ -22,7 +22,7 @@ import org.joml.Matrix4f;
 public final class LobbyFx {
     static Matrix4f M;
     static VertexConsumer VC;
-    static final net.minecraft.resources.ResourceLocation LOGO = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "textures/logo.png"),
+    static final net.minecraft.resources.ResourceLocation LOGO = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "textures/network.png"),   // NETWORK alone: the presenta line has its own moment
         POSTER = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "textures/poster.png");
 
     @SubscribeEvent
@@ -231,7 +231,7 @@ public final class LobbyFx {
 
     /** The NETWORK logo, fit to the screen, with a scanline sweep and the odd flicker. */
     static void logo(VertexConsumer lv, CityPlan.Screen s, float t) {
-        float aspect = 600f / 170f, w = s.w() - 1, h = w / aspect;
+        float aspect = 599f / 114f, w = s.w() - 1, h = w / aspect;
         if (h > s.h() - 1) { h = s.h() - 1; w = h * aspect; }
         float u0 = (s.w() - w) / 2, v0 = (s.h() - h) / 2;
         float flick = Mth.sin(t * 9 + s.x0()) > 0.97f ? 0.5f : 1f;

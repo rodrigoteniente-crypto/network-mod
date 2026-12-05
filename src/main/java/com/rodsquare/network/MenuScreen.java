@@ -85,7 +85,7 @@ public class MenuScreen extends Screen {
         boolean lobbyOrPlots = minecraft.level.dimension() == Lobby.WORLD || minecraft.level.dimension() == Plots.WORLD;
         switch (selected) {
             case INICIO -> {
-                int by = 214;
+                int by = 238;
                 Button pozo = primary(lobbyOrPlots ? "ENTRAR AL POZO" : "ESTÁS EN EL POZO", x, by, w / 2 - 3, b -> send(NetworkMod.GO_WORLD, ""));
                 pozo.active = lobbyOrPlots;
                 btn(pi.myLots() > 0 ? "IR A MI CASA" : "ELEGIR MI CASA", x + w / 2 + 3, by + 2, w / 2 - 3, b -> send(NetworkMod.GO_PLOT, ""));

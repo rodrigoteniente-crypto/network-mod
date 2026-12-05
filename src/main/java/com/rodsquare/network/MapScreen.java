@@ -32,6 +32,7 @@ public class MapScreen extends Screen {
     static float brush = 2, hue = 350, sat = 0.88f, val = 1;
     static boolean clanLayer;
     static double camX = Double.NaN, camZ, camXT, camZT;
+    static String camDim = "";
     static float zoom = 1.5f, zoomT = 1.5f;
     static final int[] SWATCHES = {0xFFD8C8A8, 0xFFFF1F3D, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFFF4F4F2, 0xFF070707, 0xFF8A5A2B};
 
@@ -85,7 +86,9 @@ public class MapScreen extends Screen {
         width = Math.round(rw / k); height = Math.round(rh / k);
         MapData.load();
         NHud.menuOpened(MenuScreen.MAPA);
-        if (Double.isNaN(camX) || ping != null && Util.getMillis() - pingAt < 1000) {
+        if (MapData.selected != null && !MapData.selected.dim.equals(dim())) MapData.selected = null;
+        if (Double.isNaN(camX) || !dim().equals(camDim) || ping != null && Util.getMillis() - pingAt < 1000) {   // each zone's map opens on you
+            camDim = dim();
             camX = camXT = minecraft.player.getX(); camZ = camZT = minecraft.player.getZ();
         }
         if (ping != null && Util.getMillis() - pingAt < 60000 && NetClient.s(ping, "dim", "").equals(dim())) {
