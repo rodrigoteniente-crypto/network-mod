@@ -1,0 +1,30 @@
+# Rebuilds NETWORK.mrpack: the same mod list plus Not Enough Animations (client only) and Simple Voice Chat
+# (both sides), the new version number, and our own jar in overrides. Downloads the extra jars to hash them.
+import hashlib, json, sys, urllib.request, zipfile
+
+src, jar, out, version = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+EXTRA = [
+    ("https://cdn.modrinth.com/data/MPCX6s5C/versions/f9RkhlA0/notenoughanimations-neoforge-1.12.7-mc1.21.1.jar",
+     "mods/notenoughanimations-neoforge-1.12.7-mc1.21.1.jar", {"client": "required", "server": "unsupported"}),
+    ("https://cdn.modrinth.com/data/9eGKb6K1/versions/dbzBkplC/voicechat-neoforge-1.21.1-2.6.21.jar",
+     "mods/voicechat-neoforge-1.21.1-2.6.21.jar", {"client": "required", "server": "required"}),
+]
+
+def entry(url, path, env):
+    data = urllib.request.urlopen(url, timeout=60).read()
+    return {"path": path, "hashes": {"sha1": hashlib.sha1(data).hexdigest(), "sha512": hashlib.sha512(data).hexdigest()},
+            "env": env, "downloads": [url], "fileSize": len(data)}
+
+z = zipfile.ZipFile(src)
+idx = json.loads(z.read('modrinth.index.json'))
+idx['versionId'] = version
+names = [e[1].split('/')[-1].split('-')[0] for e in EXTRA]
+idx['files'] = [f for f in idx['files'] if not any(n in f['path'] for n in names)] + [entry(*e) for e in EXTRA]
+with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as o:
+    o.writestr('modrinth.index.json', json.dumps(idx, indent=1))
+    for n in z.namelist():   # keep any other override the pack had
+        if n.startswith('overrides/') and not n.endswith('network-client.jar'):
+            o.writestr(n, z.read(n))
+    o.write(jar, 'overrides/mods/network-client.jar')
+print('pack', version, len(idx['files']), 'mods + network-client.jar')
+for f in idx['files'][-len(EXTRA):]: print(f['path'], f['fileSize'], f['hashes']['sha1'])

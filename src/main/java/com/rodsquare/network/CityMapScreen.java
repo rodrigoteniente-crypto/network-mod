@@ -69,7 +69,7 @@ public class CityMapScreen extends Screen {
     }
 
     void play(net.minecraft.sounds.SoundEvent s, float pitch, float vol) { minecraft.getSoundManager().play(SimpleSoundInstance.forUI(s, pitch, vol)); }
-    void play(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> s, float pitch, float vol) { minecraft.getSoundManager().play(SimpleSoundInstance.forUI(s, pitch, vol)); }
+    void play(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> s, float pitch, float vol) { minecraft.getSoundManager().play(SimpleSoundInstance.forUI(s.value(), pitch, vol)); }
 
     /** Reads the server's map whenever a new one arrives. */
     void parse() {

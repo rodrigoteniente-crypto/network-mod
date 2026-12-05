@@ -60,3 +60,24 @@ jobs:
           tail -200 run/logs/latest.log > shots/latest.log || true
           cd shots && git init -q && git checkout -q -b shots && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "shots ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" shots
+
+  pack:
+    # the modpack (NETWORK.mrpack on the "pack" branch) with this build's jar: push with "[pack]"
+    if: contains(github.event.head_commit.message, '[pack]')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { name: network-client, path: art }
+      - name: build and publish the pack
+        run: |
+          git show origin/pack:NETWORK.mrpack > src.mrpack
+          ver=$(grep -m1 "^version" build.gradle | sed "s/.*'\(.*\)'.*/\1/")
+          jar=$(ls art/*.jar | grep -v sources | head -1)
+          python3 tools/pack/makepack.py src.mrpack "$jar" NETWORK.mrpack "$ver"
+          mkdir packout && cp NETWORK.mrpack packout/ && cd packout
+          git init -q && git checkout -q -b pack && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "pack $ver"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" pack
+
