@@ -55,10 +55,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class Lobby extends SavedData {
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 20, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
+    static final int VERSION = 21, OZ = CityPlan.OZ, FLOOR = CityPlan.G, TOP = FLOOR;
     /** Entrance trigger centers; kept under this name for the HUD and menu. */
     static final int[][] PORTALS = CityPlan.DOORS;
-    static final int MUNDO = 0, PVP = 1, PARCELAS = 2;
+    static final int MUNDO = 0, PVP = 1, PARCELAS = 2;   // MUNDO is EL POZO: the hole in the middle of the alley
     static final Block[] LINE = {Blocks.LIME_CONCRETE, Blocks.RED_CONCRETE, Blocks.YELLOW_CONCRETE};
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity;
@@ -186,13 +186,19 @@ public final class Lobby extends SavedData {
         return -1;
     }
 
+    static final java.util.Map<java.util.UUID, Long> COOLDOWN = new java.util.HashMap<>();
+
     static void enter(ServerPlayer p, int route) {
+        long now = p.server.getTickCount();
+        if (Computers.SUCKING.containsKey(p.getUUID())) return;
+        if (COOLDOWN.getOrDefault(p.getUUID(), 0L) > now) return;
+        COOLDOWN.put(p.getUUID(), now + (route == MUNDO ? 600 : 40));
         p.fallDistance = 0;
         p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         switch (route) {
             case MUNDO -> Plots.handle(p, NetworkMod.GO_WORLD, "");
             case PARCELAS -> Plots.handle(p, NetworkMod.GO_PLOT, "");
-            default -> { Fx.err(p, "PVP", "El pozo todavía está cerrado: las arenas se están construyendo."); p.teleportTo(0.5, FLOOR + 1, PORTALS[PVP][1] + 5.5); }
+            default -> { Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto."); p.teleportTo(-2.5, FLOOR + 1, PORTALS[PVP][1] + 0.5, 90, 0); }
         }
     }
 
@@ -221,7 +227,8 @@ public final class Lobby extends SavedData {
     static void interact(ServerPlayer p) {
         HitResult h = p.pick(5, 0, false);
         if (h instanceof BlockHitResult b && p.level().getBlockState(b.getBlockPos()).getBlock() instanceof StairBlock
-            && Plots.access(p, p.level(), b.getBlockPos()) != Plots.Access.NONE) Seats.sit(p, b.getBlockPos());
+            && Plots.access(p, p.level(), b.getBlockPos()) != Plots.Access.NONE) { Seats.sit(p, b.getBlockPos()); return; }
+        if (h instanceof BlockHitResult b && p.level().getBlockState(b.getBlockPos()).getBlock() instanceof ComputerBlock) Computers.use(p, b.getBlockPos());
     }
 
     @SubscribeEvent
@@ -232,6 +239,7 @@ public final class Lobby extends SavedData {
         if (d.built < VERSION) { build(l); d.built = VERSION; d.setDirty(); }
         ServerLevel pl = e.getServer().getLevel(Plots.WORLD);
         if (pl != null && d.plotCity < 1) { Plots.prefill(pl); d.plotCity = 1; d.setDirty(); }
+        if (pl != null && d.plotCity < 2) { PlotTown.build(pl); d.plotCity = 2; d.setDirty(); }
     }
 
     @SubscribeEvent
@@ -241,10 +249,12 @@ public final class Lobby extends SavedData {
         if (s.getLevel(WORLD) instanceof ServerLevel l) {
             if (s.getTickCount() % 2 == 0)
                 for (ServerPlayer p : java.util.List.copyOf(l.players())) { int r = portalAt(p); if (r >= 0) enter(p, r); else if (p.getY() < FLOOR - 20 && !FALLING.containsKey(p.getUUID())) send(p); }
+            boolean cars = !"off".equals(Social.get(s).cfg.get("cars"));   // admin switch
+            if (!cars && !TRAIN.isEmpty()) { TRAIN.forEach(Entity::discard); TRAIN.clear(); OFFSETS.clear(); CARS.clear(); }
             if (PENDING.isEmpty() && !l.players().isEmpty()) {
                 TRAIN.removeIf(Entity::isRemoved);
-                if (TRAIN.isEmpty()) { OFFSETS.clear(); CARS.clear(); spawnTrain(l); }
-                moveTrain(l, s.getTickCount());
+                if (cars && TRAIN.isEmpty()) { OFFSETS.clear(); CARS.clear(); spawnTrain(l); }
+                if (cars) moveTrain(l, s.getTickCount());
                 if (s.getTickCount() % 20 == 0) {   // rooftop aviation lights blink together
                     boolean on = s.getTickCount() % 40 == 0;
                     BlockState lamp = b(Blocks.REDSTONE_LAMP).setValue(net.minecraft.world.level.block.RedstoneLampBlock.LIT, on);

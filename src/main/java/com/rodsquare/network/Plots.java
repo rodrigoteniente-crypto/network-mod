@@ -52,6 +52,16 @@ public final class Plots extends SavedData {
     final Set<Long> builtBlocks = new HashSet<>();
     final Map<UUID, Set<UUID>> guests = new HashMap<>();
     final Map<UUID, Integer> limits = new HashMap<>();
+    /** House level per owner (upgrades), and the numbered pre-built houses: lot -> house number. */
+    final Map<UUID, Integer> level = new HashMap<>();
+    final Map<Long, Integer> houses = new HashMap<>();
+    static final UUID CITY = UUID.nameUUIDFromBytes("network-city".getBytes());
+    static final int MAX_LEVEL = 8;
+
+    int level(UUID u) { return level.getOrDefault(u, 0); }
+    /** Exponential: 10, 20, 40, 80 ... secured diamonds. */
+    static int levelCost(int lvl) { return 10 << lvl; }
+    int maxLots(UUID u) { return 1 + 2 * level(u); }
 
     static long key(int i, int j) { return ((long) i << 32) | (j & 0xFFFFFFFFL); }
     static int ki(long k) { return (int) (k >> 32); }
@@ -68,6 +78,9 @@ public final class Plots extends SavedData {
         for (String k : h.getAllKeys()) d.homes.put(UUID.fromString(k), h.getLong(k));
         for (long b : t.getLongArray("built")) d.builtBlocks.add(b);
         for (String k : l.getAllKeys()) d.limits.put(UUID.fromString(k), l.getInt(k));
+        CompoundTag lv = t.getCompound("level"), hs = t.getCompound("houses");
+        for (String k : lv.getAllKeys()) d.level.put(UUID.fromString(k), lv.getInt(k));
+        for (String k : hs.getAllKeys()) d.houses.put(Long.parseLong(k), hs.getInt(k));
         for (String k : g.getAllKeys()) {
             Set<UUID> s = new HashSet<>();
             for (Tag e : g.getList(k, Tag.TAG_STRING)) s.add(UUID.fromString(e.getAsString()));
@@ -87,6 +100,10 @@ public final class Plots extends SavedData {
         limits.forEach((k, v) -> l.putInt(k.toString(), v));
         guests.forEach((k, v) -> { ListTag gl = new ListTag(); v.forEach(u -> gl.add(StringTag.valueOf(u.toString()))); g.put(k.toString(), gl); });
         t.put("lots", lt); t.put("homes", h); t.put("guests", g); t.put("limits", l);
+        CompoundTag lv = new CompoundTag(), hs = new CompoundTag();
+        level.forEach((k, v) -> lv.putInt(k.toString(), v));
+        houses.forEach((k, v) -> hs.putInt(Long.toString(k), v));
+        t.put("level", lv); t.put("houses", hs);
         t.putLongArray("built", builtBlocks.stream().mapToLong(Long::longValue).toArray());
         return t;
     }
@@ -105,7 +122,7 @@ public final class Plots extends SavedData {
         return i == null || j == null ? null : key(i, j);
     }
 
-    int limit(UUID host) { return limits.getOrDefault(host, BASE_GUESTS); }
+    int limit(UUID host) { return Math.max(limits.getOrDefault(host, BASE_GUESTS), BASE_GUESTS + 2 * level(host)); }
     Set<UUID> guestsOf(UUID host) { return guests.computeIfAbsent(host, k -> new HashSet<>()); }
     int lotsOf(UUID u) { return (int) lots.values().stream().filter(u::equals).count(); }
 
@@ -156,12 +173,7 @@ public final class Plots extends SavedData {
         Plots d = get(s);
         switch (action) {
             case NetworkMod.GO_SPAWN -> Lobby.send(p);
-            case NetworkMod.GO_WORLD -> {
-                ServerLevel ow = s.overworld();
-                BlockPos sp = ow.getSharedSpawnPos();
-                Fx.travel(p);
-                p.teleportTo(ow, sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, p.getYRot(), p.getXRot());
-            }
+            case NetworkMod.GO_WORLD -> Computers.offerSpawns(p);
             case NetworkMod.GO_PLOT -> {
                 Long k = d.homes.get(p.getUUID());
                 if (k == null) {   // no home yet: drop them on the main street to pick a lot
@@ -179,17 +191,21 @@ public final class Plots extends SavedData {
                 if (k == null) { no(p, "Parate adentro de un lote."); return; }
                 boolean home = d.homes.containsKey(p.getUUID());
                 UUID owner = d.lots.get(k);
-                if (!home) {   // first lot: any free one, it becomes your house
+                if (!home) {   // first lot: any free one (or a pre-built house), it becomes your house
                     if (owner != null) { no(p, "Ese lote ya tiene dueño. Buscá uno con bandera amarilla."); return; }
                     if (!pay(p, HOME_PRICE)) { no(p, "Tu primer lote cuesta " + HOME_PRICE + " diamantes en el inventario."); return; }
                     d.lots.put(k, p.getUUID()); d.homes.put(p.getUUID(), k); d.setDirty();
-                    floor(s.getLevel(WORLD), k, true);
+                    if (d.houses.containsKey(k)) set(s.getLevel(WORLD), lotX(ki(k)) + 1, GROUND + 1, lotZ(kj(k)) + 1, Blocks.AIR.defaultBlockState());
+                    else floor(s.getLevel(WORLD), k, true);
                     Fx.burst(p, net.minecraft.core.particles.ParticleTypes.WAX_ON, 30);
-                    msg(p, "¡Es tuyo! Construí tu casa adentro del borde amarillo. Tus cofres acá están a salvo.");
+                    msg(p, d.houses.containsKey(k) ? "¡La CASA " + d.houses.get(k) + " es tuya! Lo que asegures acá queda a salvo." : "¡Es tuyo! Construí tu casa adentro del borde amarillo.");
+                    Net.send(p, "claimed", java.util.Map.of("house", d.houses.getOrDefault(k, 0)));
                     break;
                 }
                 if (p.getUUID().equals(owner)) { no(p, "Ese lote ya es tuyo."); return; }
                 if (!d.touches(p.getUUID(), k)) { no(p, "Para crecer, el lote tiene que estar pegado a los tuyos."); return; }
+                if (CITY.equals(owner)) { no(p, "Ese lote es de la ciudad: no se vende."); return; }
+                if (!p.hasPermissions(2) && d.lotsOf(p.getUUID()) >= d.maxLots(p.getUUID())) { no(p, "Tu casa nivel " + d.level(p.getUUID()) + " permite " + d.maxLots(p.getUUID()) + " lotes. Mejorala para crecer."); return; }
                 if (!pay(p, LOT_PRICE)) { no(p, "Agrandar cuesta " + LOT_PRICE + " diamantes en el inventario."); return; }
                 if (owner != null) {   // a neighbour: their whole build moves to a free lot nearby
                     long to = d.relocate(s.getLevel(WORLD), k, owner);
@@ -219,13 +235,7 @@ public final class Plots extends SavedData {
             case NetworkMod.VISIT -> d.homes.entrySet().stream()
                 .filter(e -> name(s, e.getKey()).equalsIgnoreCase(arg) && d.guestsOf(e.getKey()).contains(p.getUUID()))
                 .findFirst().ifPresentOrElse(e -> tp(p, e.getValue()), () -> no(p, "No tenés invitación a esa parcela."));
-            case NetworkMod.UPGRADE -> {
-                int lim = d.limit(p.getUUID());
-                if (lim >= MAX_GUESTS) { no(p, "Ya tenés el máximo de invitados."); return; }
-                if (!pay(p, UPGRADE_PRICE)) { no(p, "Necesitás " + UPGRADE_PRICE + " diamantes en el inventario."); return; }
-                d.limits.put(p.getUUID(), lim + UPGRADE_STEP); d.setDirty();
-                msg(p, "Ahora podés invitar hasta " + (lim + UPGRADE_STEP) + " personas.");
-            }
+            case NetworkMod.UPGRADE -> levelUp(p);
             default -> { }
         }
         sync(p);
@@ -289,6 +299,27 @@ public final class Plots extends SavedData {
         return to;
     }
 
+    /** Next house level: secured diamonds only, cost doubles every level, and one secured expedition per level. */
+    static void levelUp(ServerPlayer p) {
+        Plots d = get(p.server);
+        UUID u = p.getUUID();
+        if (!d.homes.containsKey(u)) { no(p, "Primero reclamá una casa."); return; }
+        int lvl = d.level(u);
+        if (lvl >= MAX_LEVEL) { no(p, "Tu casa ya está al máximo."); return; }
+        Long k = p.level().dimension() == WORLD ? lotAt(p.blockPosition()) : null;
+        if (k == null || !u.equals(d.lots.get(k))) { no(p, "Para mejorar tenés que estar en tu casa."); return; }
+        int exp = Loot.get(p.server).of(u)[0];
+        if (exp < lvl + 1) { no(p, "Nivel " + (lvl + 1) + " pide " + (lvl + 1) + " expediciones aseguradas. Llevás " + exp + "."); return; }
+        int cost = levelCost(lvl);
+        if (!Loot.paySafe(p, cost)) { no(p, "Nivel " + (lvl + 1) + " cuesta " + cost + " diamantes ASEGURADOS."); return; }
+        d.level.put(u, lvl + 1);
+        d.setDirty();
+        Fx.burst(p, net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, 60);
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 0.8f);
+        Fx.toast(p, Fx.YELLOW, "CASA MEJORADA", "NIVEL " + (lvl + 1) + "|Hasta " + d.maxLots(u) + " lotes y " + d.limit(u) + " invitados. Próximo nivel: " + levelCost(lvl + 1) + " diamantes.");
+        sync(p);
+    }
+
     /** The plot city is there from the start: streets and every lot for sale, around the center. */
     static void prefill(ServerLevel l) {
         Plots d = get(l.getServer());
@@ -350,6 +381,17 @@ public final class Plots extends SavedData {
             }
         }
         PacketDistributor.sendToPlayer(p, new NetworkMod.PlotInfo(host, guestsN, lim, my, to, d.lotsOf(p.getUUID()) * 4 + here));
+        // progress for the HUD and menus: house level, next cost, the pozo record
+        int lvl = d.level(p.getUUID());
+        int[] pr = Loot.get(s).of(p.getUUID());
+        Long homeK = d.homes.get(p.getUUID());
+        java.util.Map<String, Object> me = new java.util.LinkedHashMap<>();
+        me.put("level", lvl); me.put("next", lvl >= MAX_LEVEL ? 0 : levelCost(lvl)); me.put("maxLevel", MAX_LEVEL);
+        me.put("exp", pr[0]); me.put("secured", pr[1]); me.put("lost", pr[2]);
+        me.put("lots", d.lotsOf(p.getUUID())); me.put("maxLots", d.maxLots(p.getUUID())); me.put("guests", d.limit(p.getUUID()));
+        me.put("house", homeK == null ? -1 : d.houses.getOrDefault(homeK, 0));
+        me.put("safe", Loot.safeDiamonds(p));
+        Net.send(p, "me", me);
     }
 
     enum Access { NONE, GUEST, OWNER }
@@ -405,7 +447,7 @@ public final class Plots extends SavedData {
             UUID o = d.lots.get(k);
             boolean home = d.homes.containsKey(p.getUUID());
             int kind = o == null ? (!home || d.touches(p.getUUID(), k) ? 1 : -1) : o.equals(p.getUUID()) ? 0 : home && d.touches(p.getUUID(), k) ? 3 : 2;
-            if (kind >= 0) b.append(i).append(',').append(j).append(',').append(kind).append(';');
+            if (kind >= 0) b.append(i).append(',').append(j).append(',').append(kind).append(',').append(d.houses.getOrDefault(k, 0)).append(';');
         }
         Long home = d.homes.get(p.getUUID());
         b.append("H").append(home == null ? "" : ki(home) + "," + kj(home));

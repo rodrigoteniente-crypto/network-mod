@@ -20,7 +20,7 @@ public final class CityPlan {
     public static final String[] LINE = {"bone_block", "red_concrete", "yellow_concrete"};
     public static final int[] RGB = {0xD8C8A8, 0xFF1F3D, 0xFFD23F};   // palette: hueso WORLD, rojo PVP, obra PARCELAS
     /** Entrances in the alley (x, z, kind): 0/2 side doors (recess along x), 1 the pozo in the middle. Index = route. */
-    public static final int[][] DOORS = {{-8, OZ + 26, 1}, {0, OZ + 20, 2}, {7, OZ + 26, 1}};
+    public static final int[][] DOORS = {{0, OZ + 20, 2}, {-8, OZ + 26, 1}, {7, OZ + 26, 1}};
     /** The old landmark entrances across the avenue: kept as buildings only. */
     static final int[][] LANDMARK_DOORS = {{-20, OZ - 14}, {0, OZ - 76}, {20, OZ - 14}};
     /** Textured decals (posters, graffiti) on walls; face like screens. */
@@ -261,10 +261,10 @@ public final class CityPlan {
 
     /** Colored lines from the subway exit to each entrance. */
     void lines() {
-        for (int z = OZ + 49; z >= OZ + 26; z--) { set(-1, G, z, LINE[0]); set(1, G, z, LINE[2]); }
-        for (int x = -5; x <= -1; x++) set(x, G, OZ + 26, LINE[0]);
+        for (int z = OZ + 49; z >= OZ + 26; z--) { set(-1, G, z, LINE[1]); set(1, G, z, LINE[2]); }
+        for (int x = -5; x <= -1; x++) set(x, G, OZ + 26, LINE[1]);
         for (int x = 1; x <= 5; x++) set(x, G, OZ + 26, LINE[2]);
-        for (int z = OZ + 49; z >= OZ + 24; z--) set(0, G, z, LINE[1]);
+        for (int z = OZ + 49; z >= OZ + 24; z--) set(0, G, z, LINE[0]);
     }
 
     /**
@@ -304,8 +304,8 @@ public final class CityPlan {
             set(x, G + 5, z0, x % 2 == 0 ? "yellow_concrete" : "black_concrete");
         }
         // side doors: a lit recess per route
-        for (int r : new int[]{0, 2}) {
-            int side = r == 0 ? -1 : 1, cz = DOORS[r][1];
+        for (int r : new int[]{1, 2}) {
+            int side = r == 1 ? -1 : 1, cz = DOORS[r][1];
             String c = LINE[r];
             for (int d = 6; d <= 9; d++) for (int z = cz - 2; z <= cz + 2; z++) {
                 set(side * d, G, z, c);
@@ -313,10 +313,10 @@ public final class CityPlan {
             }
             for (int z = cz - 3; z <= cz + 3; z++) for (int y = G + 1; y <= G + 6; y++)
                 if (Math.abs(z - cz) == 3 || y == G + 6) set(side * 6, y, z, c);
-            screen(cz - 5, G + 8, side * 6, 11, 5, side < 0 ? 'E' : 'W', DEST, RGB[r], r == 0 ? "MUNDO" : "PARCELAS");
+            screen(cz - 5, G + 8, side * 6, 11, 5, side < 0 ? 'E' : 'W', DEST, RGB[r], r == 1 ? "PVP" : "PARCELAS");
         }
         // the pozo: concentric squares in the ground (the logo's eye) with a red light deep inside
-        int pz = DOORS[1][1];
+        int pz = DOORS[0][1];
         for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
             int ring = Math.max(Math.abs(dx), Math.abs(dz));
             if (ring <= 1) { for (int y = G - 5; y <= G; y++) set(dx, y, pz + dz, "air"); set(dx, G - 6, pz + dz, "redstone_lamp[lit=true]"); }

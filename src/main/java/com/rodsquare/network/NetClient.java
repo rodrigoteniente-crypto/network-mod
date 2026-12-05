@@ -1,0 +1,74 @@
+package com.rodsquare.network;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * Client side of the JSON message channel: keeps what the server told us (friends, clan, terminals, progress,
+ * admin overrides) and reacts to events (spawn list, terminal screen, extraction, death, securing).
+ */
+public final class NetClient {
+    static final Gson G = new Gson();
+
+    static JsonObject social = new JsonObject(), me = new JsonObject();
+    static JsonArray pcs = new JsonArray();
+    static final Map<String, String> screens = new HashMap<>(), cfg = new HashMap<>();
+    static float signal;
+    static long signalAt;
+    static int lastLost;
+    static boolean lastPozo;
+    static long diedAt, suckAt, securedAt;
+    static double suckX, suckY, suckZ;
+
+    static void send(String kind, Object body) {
+        PacketDistributor.sendToServer(new NetworkMod.Msg(kind, body == null ? "" : body instanceof String s ? s : G.toJson(body)));
+    }
+
+    static int i(JsonObject o, String k, int def) { return o != null && o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsInt() : def; }
+    static long l(JsonObject o, String k, long def) { return o != null && o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsLong() : def; }
+    static double d(JsonObject o, String k, double def) { return o != null && o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsDouble() : def; }
+    static String s(JsonObject o, String k, String def) { return o != null && o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : def; }
+    static boolean b(JsonObject o, String k) { return o != null && o.has(k) && o.get(k).isJsonPrimitive() && o.get(k).getAsBoolean(); }
+    static JsonArray arr(JsonObject o, String k) { return o != null && o.has(k) && o.get(k).isJsonArray() ? o.getAsJsonArray(k) : new JsonArray(); }
+    static JsonObject obj(JsonObject o, String k) { return o != null && o.has(k) && o.get(k).isJsonObject() ? o.getAsJsonObject(k) : null; }
+
+    static void msg(NetworkMod.Msg m) {
+        JsonElement e;
+        try { e = m.json().isEmpty() ? JsonNull.INSTANCE : JsonParser.parseString(m.json()); }
+        catch (Exception ex) { NetworkMod.LOG.warn("bad server message {}", m.kind()); return; }
+        Minecraft.getInstance().execute(() -> {
+            try { handle(m.kind(), e); } catch (Exception ex) { NetworkMod.LOG.warn("message {} failed: {}", m.kind(), ex.toString()); }
+        });
+    }
+
+    static void handle(String kind, JsonElement e) {
+        Minecraft mc = Minecraft.getInstance();
+        JsonObject o = e.isJsonObject() ? e.getAsJsonObject() : null;
+        long now = Util.getMillis();
+        switch (kind) {
+            case "social" -> { social = o; MapData.track(o); }
+            case "me" -> me = o;
+            case "pcs" -> pcs = e.getAsJsonArray();
+            case "sig" -> { signal = (float) d(o, "s", 0); signalAt = now; }
+            case "screens" -> { screens.clear(); o.entrySet().forEach(en -> screens.put(en.getKey(), en.getValue().getAsString())); }
+            case "cfg" -> { cfg.clear(); o.entrySet().forEach(en -> cfg.put(en.getKey(), en.getValue().getAsString())); WorldMap.recolor(); }
+            case "died" -> { lastLost = i(o, "lost", 0); lastPozo = b(o, "pozo"); diedAt = now; }
+            case "suck" -> { suckAt = now; suckX = d(o, "x", 0); suckY = d(o, "y", 0); suckZ = d(o, "z", 0); if (mc.screen != null) mc.setScreen(null); }
+            case "secured" -> { securedAt = now; Loading.start("ASEGURANDO BOTÍN", Ui.BONE, 2600, i(o, "n", 0) + " objetos a salvo · expedición " + i(o, "exp", 0)); }
+            case "back" -> Loading.start("REGRESANDO A NETWORK", Ui.BONE, 2400, null);
+            case "load" -> Loading.start(s(o, "title", "CARGANDO"), 0xFF000000 | i(o, "color", 0xD8C8A8), i(o, "ms", 2200), null);
+            default -> Screens.handle(kind, e, o);
+        }
+    }
+
+    static void blob(NetworkMod.Blob b) { Minecraft.getInstance().execute(() -> Images.receive(b)); }
+}

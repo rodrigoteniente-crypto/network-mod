@@ -41,22 +41,34 @@ public final class LobbyFx {
         ps.translate(-cam.x, -cam.y, -cam.z);
         M = ps.last().pose();
         VC = buf.getBuffer(RenderType.lightning());
-        for (CityPlan.Screen s : CityPlan.SCREENS) if (near(cam, s)) pixels(s, t);
-        planes(t);
-        searchlights(t);
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (near(cam, s) && custom(i) == null) pixels(s, t); }
+        if (!off("planes")) planes(t);
+        if (!off("searchlights")) searchlights(t);
         neon(cam, t);
         bulbs(t);
         glows(cam, t);
         buf.endBatch(RenderType.lightning());
         VertexConsumer lv = buf.getBuffer(RenderType.entityTranslucentEmissive(LOGO));
-        for (CityPlan.Screen s : CityPlan.SCREENS) if (s.kind() == CityPlan.LOGO && near(cam, s)) logo(lv, s, t);
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (s.kind() == CityPlan.LOGO && near(cam, s) && custom(i) == null) logo(lv, s, t); }
         for (CityPlan.Decal d : CityPlan.DECALS) if (d.tex().equals("logo")) decal(lv, d);
         buf.endBatch(RenderType.entityTranslucentEmissive(LOGO));
         VertexConsumer pv = buf.getBuffer(RenderType.entityCutoutNoCull(POSTER));
         for (CityPlan.Decal d : CityPlan.DECALS) if (d.tex().equals("poster")) decal(pv, d);
         buf.endBatch(RenderType.entityCutoutNoCull(POSTER));
-        for (CityPlan.Screen s : CityPlan.SCREENS) if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s)) text(ps, buf, mc.font, s, t);
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s) && custom(i) == null) text(ps, buf, mc.font, s, t); }
         buf.endBatch();
+        // screens an admin replaced with an image or GIF
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
+            String key = custom(i);
+            CityPlan.Screen s = CityPlan.SCREENS.get(i);
+            if (key == null || !near(cam, s)) continue;
+            Images.Img img = Images.get(key);
+            if (img == null) continue;
+            net.minecraft.resources.ResourceLocation rl = Images.texture(img, img.frame(Util.getMillis()), 0, 1, 1);
+            VertexConsumer iv = buf.getBuffer(RenderType.entityTranslucentEmissive(rl));
+            image(iv, s, img.w / (float) img.h);
+            buf.endBatch(RenderType.entityTranslucentEmissive(rl));
+        }
         ps.popPose();
     }
 
@@ -186,6 +198,25 @@ public final class LobbyFx {
         }
     }
 
+    static boolean off(String k) { return "off".equals(NetClient.cfg.get(k)); }
+
+    /** Media key an admin put on screen i, or null. */
+    static String custom(int i) { return NetClient.screens.get(Integer.toString(i)); }
+
+    /** An uploaded image or GIF frame, fit inside the screen, lit like a display. */
+    static void image(VertexConsumer v, CityPlan.Screen s, float aspect) {
+        float w = s.w() - 0.4f, h = w / aspect;
+        if (h > s.h() - 0.4f) { h = s.h() - 0.4f; w = h * aspect; }
+        float u0 = (s.w() - w) / 2, v0 = (s.h() - h) / 2;
+        float[][] c = {at(s, u0, v0), at(s, u0 + w, v0), at(s, u0 + w, v0 + h), at(s, u0, v0 + h)};
+        float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
+        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
+            int k = pass == 0 ? i : 3 - i;
+            v.addVertex(M, c[k][0], c[k][1], c[k][2]).setColor(255, 255, 255, 255).setUv(uv[k][0], uv[k][1])
+                .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 0, 1);
+        }
+    }
+
     /** The NETWORK logo, fit to the screen, with a scanline sweep and the odd flicker. */
     static void logo(VertexConsumer lv, CityPlan.Screen s, float t) {
         float aspect = 600f / 170f, w = s.w() - 1, h = w / aspect;
@@ -288,7 +319,7 @@ public final class LobbyFx {
                 vtx(x0, CityPlan.G + 1.02f, z0, 0xFFC27A, 0); vtx(x1, CityPlan.G + 1.02f, z1, 0xFFC27A, 0); vtx(x, y, z, 0xFFC27A, a); vtx(x, y, z, 0xFFC27A, a);
             }
         }
-        float pz = CityPlan.DOORS[1][1] + 0.5f, breath = 0.25f + 0.2f * Mth.sin(t * 1.8f);
+        float pz = CityPlan.DOORS[0][1] + 0.5f, breath = 0.25f + 0.2f * Mth.sin(t * 1.8f);
         for (int k = 1; k <= 4; k++) {   // stacked red squares rising out of the pozo
             float y = CityPlan.G + 0.2f + k * 0.8f, s = 1.6f + k * 0.5f, a = breath / k;
             quad(new float[]{0.5f - s, y, pz - s, 0.5f + s, y, pz - s, 0.5f + s, y, pz + s, 0.5f - s, y, pz + s}, 0xFF1F3D, a);
@@ -311,16 +342,19 @@ public final class LobbyFx {
     @SubscribeEvent
     static void steam(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.isPaused() || mc.level.dimension() != Lobby.WORLD) return;
+        if (mc.level == null || mc.isPaused() || mc.level.dimension() != Lobby.WORLD || off("steam")) return;
         var r = mc.level.random;
         for (int[] m : CityPlan.MANHOLES) if (r.nextInt(3) == 0)
             mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_COSY_SMOKE, m[0] + 0.2 + r.nextDouble() * 0.6, CityPlan.G + 1.0, m[1] + 0.2 + r.nextDouble() * 0.6, 0, 0.03, 0);
         if (r.nextInt(4) == 0)   // a faint red haze climbing out of the pozo
-            mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, 0.5 + (r.nextDouble() - 0.5) * 2.5, CityPlan.G - 1.5, CityPlan.DOORS[1][1] + 0.5 + (r.nextDouble() - 0.5) * 2.5, 0, 0.02, 0);
+            mc.level.addParticle(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME, 0.5 + (r.nextDouble() - 0.5) * 2.5, CityPlan.G - 1.5, CityPlan.DOORS[0][1] + 0.5 + (r.nextDouble() - 0.5) * 2.5, 0, 0.02, 0);
     }
 
     /** Big text: DEST centered and steady, TEXT scrolling across the screen. */
-    static void text(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s, float t) {
+    static void text(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s0, float t) {
+        // LED texts an admin rewrote (the two slogans), everything else as built
+        String txt = s0.text().equals("RODSQUARE.ONLINE") ? NetClient.cfg.getOrDefault("led1", s0.text()) : s0.text().equals("NETWORK") && s0.kind() == CityPlan.TEXT ? NetClient.cfg.getOrDefault("led2", s0.text()) : s0.text();
+        CityPlan.Screen s = txt.equals(s0.text()) ? s0 : new CityPlan.Screen(s0.x0(), s0.y0(), s0.z0(), s0.w(), s0.h(), s0.face(), s0.kind(), s0.rgb(), txt.toUpperCase());
         boolean dest = s.kind() == CityPlan.DEST;
         int tw = Math.max(1, font.width(ClientEvents.vt(s.text())));
         float scale = dest ? Math.min(s.h() * 0.42f / 8f, s.w() * 0.9f / tw) : s.h() * 0.5f / 8f;

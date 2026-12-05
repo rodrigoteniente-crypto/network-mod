@@ -1,0 +1,52 @@
+package com.rodsquare.network;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * Server side of the generic message channel: every feature speaks JSON on one payload type
+ * ("kind" + body), so adding a system doesn't mean adding a packet. Bad input is logged and dropped.
+ */
+public final class Net {
+    static final Gson G = new Gson();
+
+    static void send(ServerPlayer p, String kind, Object body) {
+        PacketDistributor.sendToPlayer(p, new NetworkMod.Msg(kind, body instanceof String s ? s : G.toJson(body)));
+    }
+
+    static int i(JsonObject o, String k, int def) { return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsInt() : def; }
+    static long l(JsonObject o, String k, long def) { return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsLong() : def; }
+    static String s(JsonObject o, String k, String def) { return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : def; }
+
+    /** Per-player budget: 200 messages per 5 s window (a long brush stroke sends a handful of tiles). */
+    static final java.util.Map<java.util.UUID, int[]> BUDGET = new java.util.HashMap<>();
+
+    static boolean allowed(ServerPlayer p) {
+        int window = p.server.getTickCount() / 100;
+        int[] b = BUDGET.computeIfAbsent(p.getUUID(), k -> new int[]{window, 0});
+        if (b[0] != window) { b[0] = window; b[1] = 0; }
+        return ++b[1] <= 200;
+    }
+
+    static void msg(ServerPlayer p, NetworkMod.Msg m) {
+        if (!allowed(p)) return;
+        try {
+            JsonObject o = m.json().isEmpty() ? new JsonObject() : JsonParser.parseString(m.json()).getAsJsonObject();
+            switch (m.kind()) {
+                case "secure" -> Loot.secure(p);
+                case "spawnGo" -> Computers.go(p, l(o, "key", 0));
+                case "spawnCancel" -> Computers.cancel(p);
+                case "pcExtract" -> Computers.extract(p);
+                case "pcFav" -> Computers.favorite(p, l(o, "key", 0));
+                case "houseUp" -> Plots.levelUp(p);
+                case "craft" -> Craft.craft(p, s(o, "id", ""), i(o, "times", 1));
+                default -> Social.msg(p, m.kind(), o);
+            }
+        } catch (Exception e) {
+            NetworkMod.LOG.warn("bad message {} from {}: {}", m.kind(), p.getGameProfile().getName(), e.toString());
+        }
+    }
+}

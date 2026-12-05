@@ -82,12 +82,33 @@ public class NetworkMod {
         @Override public Type<Live> type() { return TYPE; }
     }
 
+    public record Msg(String kind, String json) implements CustomPacketPayload {
+        public static final Type<Msg> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "msg"));
+        public static final StreamCodec<ByteBuf, Msg> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Msg::kind, ByteBufCodecs.stringUtf8(1 << 20), Msg::json, Msg::new);
+        @Override public Type<Msg> type() { return TYPE; }
+    }
+
+    /** A slice of a file (images, GIFs) moving between client and server; key = content hash. */
+    public record Blob(String key, int part, int total, byte[] data) implements CustomPacketPayload {
+        public static final Type<Blob> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "blob"));
+        public static final StreamCodec<ByteBuf, Blob> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Blob::key, ByteBufCodecs.VAR_INT, Blob::part,
+            ByteBufCodecs.VAR_INT, Blob::total, ByteBufCodecs.byteArray(40000), Blob::data, Blob::new);
+        @Override public Type<Blob> type() { return TYPE; }
+    }
+
+    public static final net.neoforged.neoforge.registries.DeferredRegister.Blocks BLOCKS = net.neoforged.neoforge.registries.DeferredRegister.createBlocks("network");
+    public static final net.neoforged.neoforge.registries.DeferredRegister.Items ITEMS = net.neoforged.neoforge.registries.DeferredRegister.createItems("network");
+    public static final net.neoforged.neoforge.registries.DeferredBlock<ComputerBlock> COMPUTER = BLOCKS.register("computer",
+        () -> new ComputerBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(-1f, 3600000f).lightLevel(s -> 10)
+            .sound(net.minecraft.world.level.block.SoundType.METAL).noLootTable().noOcclusion()));
+    static { ITEMS.registerSimpleBlockItem(COMPUTER); }
+
     /** Client UI queues; filled on the main thread by the payload handlers. */
     public static final java.util.ArrayDeque<Toast> toasts = new java.util.ArrayDeque<>();
     public static volatile long fadeAt;
 
     public NetworkMod(IEventBus modBus) {
-        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("8")
+        modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("9")
             .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> {
                 ServerPlayer p = (ServerPlayer) ctx.player();
                 switch (a.id()) {
@@ -103,7 +124,20 @@ public class NetworkMod {
             .playToClient(Ranking.TYPE, Ranking.CODEC, (r, ctx) -> clientRanking = r.csv())
             .playToClient(Live.TYPE, Live.CODEC, (r, ctx) -> clientLive = r.on())
             .playToClient(LotMap.TYPE, LotMap.CODEC, (r, ctx) -> clientLots = r.csv())
-            .playToClient(Fade.TYPE, Fade.CODEC, (f, ctx) -> fadeAt = net.minecraft.Util.getMillis()));
+            .playToClient(Fade.TYPE, Fade.CODEC, (f, ctx) -> fadeAt = net.minecraft.Util.getMillis())
+            .playBidirectional(Msg.TYPE, Msg.CODEC, (m, ctx) -> {
+                if (ctx.flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) NetClient.msg(m);
+                else Net.msg((ServerPlayer) ctx.player(), m);
+            })
+            .playBidirectional(Blob.TYPE, Blob.CODEC, (b, ctx) -> {
+                if (ctx.flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) NetClient.blob(b);
+                else Media.blob((ServerPlayer) ctx.player(), b);
+            }));
+        BLOCKS.register(modBus);
+        ITEMS.register(modBus);
+        NeoForge.EVENT_BUS.register(Loot.class);
+        NeoForge.EVENT_BUS.register(Computers.class);
+        NeoForge.EVENT_BUS.register(Social.class);
         NeoForge.EVENT_BUS.register(Plots.class);
         NeoForge.EVENT_BUS.register(Economy.class);
         NeoForge.EVENT_BUS.register(Lobby.class);

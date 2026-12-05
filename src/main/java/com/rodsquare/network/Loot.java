@@ -1,0 +1,216 @@
+package com.rodsquare.network;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * EL POZO loop. Everything you get in the world (overworld, nether, end) is AT RISK: it drops if you die.
+ * Back home, standing in your own lot, you pay 5 diamonds to SECURE the haul: risk becomes safe, progress is saved.
+ * Safe items survive death; at-risk items can't be stored or placed inside plots until secured.
+ */
+public final class Loot extends SavedData {
+    static final String RISK = "network_risk", SAFE = "network_safe";
+    static final int FEE = 5;
+
+    final Map<UUID, int[]> progress = new HashMap<>();   // expeditions secured, items secured, items lost
+    static final Map<UUID, List<ItemStack>> KEPT = new HashMap<>();
+
+    static Loot get(net.minecraft.server.MinecraftServer s) {
+        return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Loot::new, (t, p) -> {
+            Loot d = new Loot();
+            CompoundTag g = t.getCompound("progress");
+            for (String k : g.getAllKeys()) d.progress.put(UUID.fromString(k), g.getIntArray(k));
+            return d;
+        }, null), "network_loot");
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag t, net.minecraft.core.HolderLookup.Provider p) {
+        CompoundTag g = new CompoundTag();
+        progress.forEach((k, v) -> g.putIntArray(k.toString(), v));
+        t.put("progress", g);
+        return t;
+    }
+
+    int[] of(UUID u) { return progress.computeIfAbsent(u, k -> new int[3]); }
+
+    // ------------------------------------------------------------------ tags
+
+    static boolean has(ItemStack s, String k) {
+        CustomData d = s.get(DataComponents.CUSTOM_DATA);
+        return d != null && d.copyTag().contains(k);
+    }
+
+    static void mark(ItemStack s, String add, String remove) {
+        CustomData.update(DataComponents.CUSTOM_DATA, s, t -> { t.remove(remove); t.putBoolean(add, true); });
+    }
+
+    static boolean inPozo(Level l) { return l.dimension() != Lobby.WORLD && l.dimension() != Plots.WORLD; }
+
+    static List<ItemStack> all(Inventory inv) {
+        List<ItemStack> out = new ArrayList<>(inv.items);
+        out.addAll(inv.armor);
+        out.addAll(inv.offhand);
+        return out;
+    }
+
+    static int atRisk(ServerPlayer p) {
+        int n = 0;
+        for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && has(s, RISK)) n += 1;
+        return n;
+    }
+
+    /** Once a second: what you hold in the pozo becomes at-risk unless it was secured; what you make at home is safe. */
+    @SubscribeEvent
+    public static void tick(ServerTickEvent.Post e) {
+        if (e.getServer().getTickCount() % 20 != 7) return;
+        for (ServerPlayer p : e.getServer().getPlayerList().getPlayers()) {
+            if (p.isCreative() || p.isSpectator()) continue;
+            boolean pozo = inPozo(p.level());
+            for (ItemStack s : all(p.getInventory())) {
+                if (s.isEmpty() || has(s, SAFE) && !pozo || has(s, RISK)) continue;
+                if (pozo && !has(s, SAFE)) mark(s, RISK, SAFE);
+                else if (!pozo) mark(s, SAFE, RISK);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ securing
+
+    /** Standing in your own lot: pay the extraction fee and everything at risk becomes yours for good. */
+    static void secure(ServerPlayer p) {
+        Plots d = Plots.get(p.server);
+        Long k = p.level().dimension() == Plots.WORLD ? Plots.lotAt(p.blockPosition()) : null;
+        if (k == null || !p.getUUID().equals(d.lots.get(k))) { Fx.err(p, "BOTÍN", "Para asegurar tenés que estar dentro de tu parcela."); return; }
+        int n = atRisk(p);
+        if (n == 0) { Fx.err(p, "BOTÍN", "No tenés nada en riesgo: todo lo que llevás ya está asegurado."); return; }
+        if (!Plots.pay(p, FEE)) { Fx.err(p, "BOTÍN", "Asegurar cuesta " + FEE + " diamantes. Traelos del pozo."); return; }
+        for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && has(s, RISK)) mark(s, SAFE, RISK);
+        Loot l = get(p.server);
+        int[] pr = l.of(p.getUUID());
+        pr[0]++; pr[1] += n;
+        l.setDirty();
+        Net.send(p, "secured", java.util.Map.of("n", n, "exp", pr[0]));
+        Fx.toast(p, Fx.BONE, "BOTÍN ASEGURADO", n + (n == 1 ? " objeto" : " objetos") + " a salvo. Expedición " + pr[0] + " completa: ya podés mejorar tu casa.");
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, 0.8f, 1.3f);
+        Plots.sync(p);
+    }
+
+    // ------------------------------------------------------------------ death
+
+    /** Safe things stay with you; at-risk things fall where you died. */
+    @SubscribeEvent
+    public static void drops(LivingDropsEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        List<ItemStack> keep = new ArrayList<>();
+        e.getDrops().removeIf((ItemEntity it) -> {
+            if (has(it.getItem(), SAFE)) { keep.add(it.getItem().copy()); return true; }
+            return false;
+        });
+        if (!keep.isEmpty()) KEPT.put(p.getUUID(), keep);
+    }
+
+    @SubscribeEvent
+    public static void death(LivingDeathEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        int lost = 0;
+        for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && !has(s, SAFE)) lost += s.getCount();
+        Loot l = get(p.server);
+        l.of(p.getUUID())[2] += lost;
+        l.setDirty();
+        Net.send(p, "died", java.util.Map.of("lost", lost, "pozo", inPozo(p.level())));
+    }
+
+    @SubscribeEvent
+    public static void clone(PlayerEvent.Clone e) {
+        if (!e.isWasDeath() || !(e.getEntity() instanceof ServerPlayer p)) return;
+        List<ItemStack> keep = KEPT.remove(p.getUUID());
+        if (keep != null) for (ItemStack s : keep) if (!p.getInventory().add(s)) p.drop(s, false);
+    }
+
+    // ------------------------------------------------------------------ rules inside plots
+
+    /** At-risk items can't be parked in a chest at home: that's what the fee is for. */
+    @SubscribeEvent
+    public static void close(PlayerContainerEvent.Close e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || p.level().dimension() != Plots.WORLD || e.getContainer() instanceof InventoryMenu) return;
+        int back = 0;
+        for (Slot slot : e.getContainer().slots) {
+            if (slot.container instanceof Inventory) continue;
+            ItemStack s = slot.getItem();
+            if (s.isEmpty() || !has(s, RISK)) continue;
+            ItemStack out = s.copy();
+            slot.set(ItemStack.EMPTY);
+            if (!p.getInventory().add(out)) p.drop(out, false);
+            back++;
+        }
+        if (back > 0) Fx.err(p, "BOTÍN EN RIESGO", "Lo que traés del pozo no se guarda hasta que lo asegures: N → PARCELAS → ASEGURAR (" + FEE + " diamantes).");
+    }
+
+    @SubscribeEvent
+    public static void place(BlockEvent.EntityPlaceEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || p.level().dimension() != Plots.WORLD) return;
+        for (ItemStack s : new ItemStack[]{p.getMainHandItem(), p.getOffhandItem()})
+            if (s.getItem() instanceof BlockItem bi && bi.getBlock() == e.getPlacedBlock().getBlock() && has(s, RISK)) {
+                e.setCanceled(true);
+                Fx.err(p, "BOTÍN EN RIESGO", "Asegurá tu botín antes de construir con él.");
+                return;
+            }
+    }
+
+    /** Ender chests would be free, invisible extraction: off. */
+    @SubscribeEvent
+    public static void ender(PlayerInteractEvent.RightClickBlock e) {
+        if (e.getLevel().getBlockState(e.getPos()).is(Blocks.ENDER_CHEST)) {
+            e.setCanceled(true);
+            if (e.getEntity() instanceof ServerPlayer p) Fx.err(p, "NETWORK", "Los cofres de ender están cerrados: el botín se asegura en tu parcela.");
+        }
+    }
+
+    /** Crafting with at-risk ingredients gives an at-risk result. */
+    @SubscribeEvent
+    public static void crafted(PlayerEvent.ItemCraftedEvent e) {
+        var inv = e.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++)
+            if (has(inv.getItem(i), RISK)) { mark(e.getCrafting(), RISK, SAFE); return; }
+    }
+
+    /** Diamonds you can spend on upgrades: secured ones only. */
+    static int safeDiamonds(ServerPlayer p) {
+        int n = 0;
+        for (ItemStack s : p.getInventory().items) if (s.is(Items.DIAMOND) && !has(s, RISK)) n += s.getCount();
+        return n;
+    }
+
+    static boolean paySafe(ServerPlayer p, int n) {
+        if (p.hasPermissions(2)) return true;
+        if (safeDiamonds(p) < n) return false;
+        p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.DIAMOND) && !has(s, RISK), n, p.inventoryMenu.getCraftSlots());
+        return true;
+    }
+}

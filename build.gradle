@@ -1,10 +1,22 @@
 plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.+' }
-version = '0.22.0'
+version = '0.23.0'
 group = 'com.rodsquare.network'
 base { archivesName = 'network-client' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories { mavenCentral() }
 neoForge {
     version = '21.1.268'
     mods { network { sourceSet(sourceSets.main) } }
     runs { client { client(); gameDirectory = project.file('run') } }
+}
+// WEBP decoding for map images (ImageIO has no WEBP): TwelveMonkeys, nested in our jar
+def webp = ['imageio-webp', 'imageio-core', 'imageio-metadata', 'common-lang', 'common-io', 'common-image'].collect {
+    (it.startsWith('common') ? 'com.twelvemonkeys.common:' : 'com.twelvemonkeys.imageio:') + it + ':3.12.0'
+}
+dependencies {
+    webp.each {
+        implementation(it) { transitive = false }
+        jarJar(it) { transitive = false }
+        additionalRuntimeClasspath(it) { transitive = false }
+    }
 }

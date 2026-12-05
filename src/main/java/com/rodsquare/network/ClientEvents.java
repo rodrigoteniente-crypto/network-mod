@@ -29,18 +29,19 @@ public final class ClientEvents {
     static final ResourceLocation VT323 = ResourceLocation.fromNamespaceAndPath("network", "vt323"), MONO = ResourceLocation.fromNamespaceAndPath("network", "mono");
     static final KeyMapping MAP = new KeyMapping("key.network.map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, "key.categories.network");
     static final KeyMapping MENU = new KeyMapping("key.network.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.network");
+    static final KeyMapping CRAFT = new KeyMapping("key.network.craft", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.network");
     static final long TOAST_MS = 4200, FADE_MS = 650;
 
     // animation state (render thread only)
     static long joinedAt, toastAt;
     static double shownBalance, shownHand;
 
-    static Component vt(String s) { return Component.literal(s).withStyle(st -> st.withFont(VT323)); }
-    static Component mono(String s) { return Component.literal(s).withStyle(st -> st.withFont(MONO)); }
+    static net.minecraft.network.chat.MutableComponent vt(String s) { return Component.literal(s).withStyle(st -> st.withFont(VT323)); }
+    static net.minecraft.network.chat.MutableComponent mono(String s) { return Component.literal(s).withStyle(st -> st.withFont(MONO)); }
 
     static String route(Minecraft mc) {
         var d = mc.level.dimension();
-        return d == Lobby.WORLD ? "LOBBY // CIUDAD" : d == Plots.WORLD ? "PARCELAS" : "MUNDO";
+        return d == Lobby.WORLD ? "LOBBY // CIUDAD" : d == Plots.WORLD ? "PARCELAS" : "EL POZO";
     }
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
@@ -48,6 +49,7 @@ public final class ClientEvents {
         if (!(mc.hitResult instanceof BlockHitResult hit) || mc.level == null || mc.player == null) return null;
         var st = mc.level.getBlockState(hit.getBlockPos());
         if (st.getBlock() instanceof StairBlock && !mc.player.isPassenger()) return "SENTARSE";
+        if (st.getBlock() instanceof ComputerBlock) return "USAR TERMINAL";
         return null;
     }
 
@@ -72,7 +74,8 @@ public final class ClientEvents {
         }
         intro(g, mc, now);
         if (landedAt > 0 && now - landedAt < 2000) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut((now - landedAt) / 2000f)));
-        loadingScreen(g, mc, now);
+        Suck.overlay(g, mc, now);
+        Loading.draw(g, mc, now);
         long f = now - NetworkMod.fadeAt;
         if (f < FADE_MS) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut(f / (float) FADE_MS)));
     }
@@ -143,7 +146,7 @@ public final class ClientEvents {
     }
 
     static final String[][] PLACES = {
-        {"MUNDO", "Supervivencia con diamantes escasos"},
+        {"EL POZO", "Bajá, explorá y volvé con el botín"},
         {"PVP", "Arenas cerradas, muy pronto"},
         {"PARCELAS", "La ciudad: tu casa y tus vecinos"}};
     static final int[] PLACE_COLORS = {BONE, RED, YELLOW};
@@ -165,7 +168,7 @@ public final class ClientEvents {
         int accent = PLACE_COLORS[place];
         centered(g, mc, vt(PLACES[place][0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(PLACES[place][1]), y + 24, 1f, alpha(BONE, a));
-        centered(g, mc, vt("ENTRÁ POR LA PUERTA"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
+        centered(g, mc, vt(place == 0 ? "TIRATE AL POZO" : "ENTRÁ POR LA PUERTA"), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
     }
 
     static long introAt;
@@ -187,7 +190,7 @@ public final class ClientEvents {
     /** Joining: you fall down the shaft; the screen opens from black and the logo fades in from 0 to 100%. */
     static void intro(GuiGraphics g, Minecraft mc, long now) {
         var d = mc.level.dimension();
-        if (d != lastDim) { boolean first = lastDim == null; lastDim = d; NHud.dimension(); if (!first || d != Lobby.WORLD) loading(now, mc); }
+        if (d != lastDim) { boolean first = lastDim == null; lastDim = d; NHud.dimension(); if (!first || d != Lobby.WORLD) Loading.auto(mc, now); }
         boolean shaft = d == Lobby.WORLD && Math.abs(mc.player.getX() - CityPlan.SHAFT_X) < 6 && Math.abs(mc.player.getZ() - CityPlan.SHAFT_Z) < 6 && mc.player.getY() > CityPlan.SHAFT_BOTTOM;
         if (shaft && !inShaft) shaftAt = now;
         if (!shaft && inShaft) landedAt = now;
@@ -204,38 +207,6 @@ public final class ClientEvents {
         g.blit(LOGO, W / 2 - lw / 2, H / 2 - lh / 2, lw, lh, 0, 0, 600, 170, 600, 170);
         g.setColor(1, 1, 1, 1);
         com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-    }
-
-    static long loadAt;
-    static String loadName = "", loadTip = "";
-    static final String[] TIPS = {
-        "Tu parcela cuesta 5 diamantes: es el único lugar donde tus cosas están a salvo.",
-        "Los lotes vecinos se compran pegados al tuyo. Así tu casa crece en la ciudad.",
-        "Cada mejora de tu casa cuesta más que la anterior: planificá.",
-        "Invitá amigos a tu parcela desde N → PARCELAS.",
-        "Guardá los diamantes en cofres de tu parcela: si morís afuera, se caen.",
-        "Los diamantes son un 80% más escasos que en vanilla. Cada uno vale."};
-
-    static void loading(long now, Minecraft mc) {
-        loadAt = now;
-        loadName = mc.level.dimension() == Lobby.WORLD ? "LA CIUDAD" : mc.level.dimension() == Plots.WORLD ? "PARCELAS" : "MUNDO";
-        loadTip = TIPS[(int) (now / 1000 % TIPS.length)];
-    }
-
-    /** Between worlds: black, the pozo mark, ENTRANDO A …, a red rule and a tip about plots. */
-    static void loadingScreen(GuiGraphics g, Minecraft mc, long now) {
-        long t = now - loadAt;
-        if (loadAt == 0 || t > 2300) return;
-        float a = t < 1800 ? 1 : 1 - easeOut((t - 1800) / 500f);
-        int W = g.guiWidth(), H = g.guiHeight(), cx = W / 2, cy = H / 2 - 20;
-        g.fill(0, 0, W, H, alpha(0xFF070707, a));
-        int s = 26;   // the pozo: three nested squares and a red core
-        for (int i = 0; i < 3; i++) { int r = s / 2 - i * 4; g.renderOutline(cx - r, cy - 24 - r, r * 2, r * 2, alpha(0xFFF4F4F2, a)); }
-        g.fill(cx - 2, cy - 26, cx + 2, cy - 22, alpha(0xFFFF1F3D, a * (0.6f + 0.4f * (float) Math.sin(now / 200.0))));
-        centered(g, mc, vt("ENTRANDO A " + loadName), cy, 2.2f, alpha(0xFFF4F4F2, a));
-        float bar = easeOut(Math.min(1, t / 1500f));
-        g.fill(cx - 60, cy + 26, cx - 60 + Math.round(120 * bar), cy + 27, alpha(0xFFFF1F3D, a));
-        centered(g, mc, vt("CONSEJO · " + loadTip), H - 30, 1f, alpha(0xFFC9C9C4, a));
     }
 
     /** A subway door leaf (unused since the shaft intro): dark panel, tall window, rubber edge, yellow warning strip. */
@@ -279,7 +250,7 @@ public final class ClientEvents {
     @EventBusSubscriber(modid = "network", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static final class Mod {
         @SubscribeEvent
-        static void keys(RegisterKeyMappingsEvent e) { e.register(MENU); e.register(MAP); }
+        static void keys(RegisterKeyMappingsEvent e) { e.register(MENU); e.register(MAP); e.register(CRAFT); }
 
         @SubscribeEvent
         static void effects(net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent e) {
@@ -311,13 +282,17 @@ public final class ClientEvents {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null && mc.screen == null && prompt(mc) != null && mc.options.keyInventory.consumeClick())
                 PacketDistributor.sendToServer(new NetworkMod.Action(NetworkMod.INTERACT, ""));
+            else if (mc.player != null) Lots.holdE(mc);
         }
 
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
             while (MENU.consumeClick()) Minecraft.getInstance().setScreen(new MenuScreen());
-            while (MAP.consumeClick()) Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.MAPA));
+            while (MAP.consumeClick()) Minecraft.getInstance().setScreen(new MapScreen());
+            while (CRAFT.consumeClick()) Minecraft.getInstance().setScreen(new CraftScreen());
             WorldMap.tick(Minecraft.getInstance());
+            MapData.tick();
+            Suck.tick(Minecraft.getInstance());
             Minecraft.getInstance().getToasts().clear();   // vanilla advancement/recipe toasts covered our HUD
         }
 
@@ -340,20 +315,31 @@ public final class ClientEvents {
         @SubscribeEvent
         static void hand(net.neoforged.neoforge.client.event.RenderHandEvent e) {
             float ap = appear(Util.getMillis());
-            if (ap <= 0) { e.setCanceled(true); return; }
+            if (ap <= 0 || Suck.active()) { e.setCanceled(true); return; }
             e.getPoseStack().translate(0, -(1 - ap) * 0.6f, 0);
+            FirstPerson.hand(e);
         }
 
         /** The camera looks straight down the shaft and can't be moved while you fall. */
         @SubscribeEvent
         static void camera(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles e) {
-            if (inShaft) { e.setYaw(0); e.setPitch(90); e.setRoll(0); }
+            if (inShaft) { e.setYaw(0); e.setPitch(90); e.setRoll(0); return; }
+            Suck.camera(e);
+            TunnelScreen.camera(e);
+            FirstPerson.camera(e);
+        }
+
+        @SubscribeEvent
+        static void fov(net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov e) {
+            Suck.fov(e);
+            TunnelScreen.fov(e);
+            FirstPerson.fov(e);
         }
 
         /** No walking for a moment after landing: the city comes in first. */
         @SubscribeEvent
         static void input(net.neoforged.neoforge.client.event.MovementInputUpdateEvent e) {
-            if (inShaft || landedAt > 0 && Util.getMillis() - landedAt < 2600) {
+            if (inShaft || landedAt > 0 && Util.getMillis() - landedAt < 2600 || Suck.active()) {
                 var in = e.getInput();
                 in.forwardImpulse = 0; in.leftImpulse = 0; in.jumping = false; in.shiftKeyDown = false;
                 in.up = in.down = in.left = in.right = false;
@@ -375,6 +361,34 @@ public final class ClientEvents {
         @SubscribeEvent
         static void death(net.neoforged.neoforge.client.event.ScreenEvent.Opening e) {
             if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.DeathScreen) e.setNewScreen(new TunnelScreen());
+            if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.TitleScreen && !(e.getCurrentScreen() instanceof TitleScreen2)) e.setNewScreen(new TitleScreen2());
+        }
+
+        /** Vanilla's waits (connecting, terrain, world generation) wear the NETWORK loading screen. */
+        @SubscribeEvent
+        static void loadingOverlay(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post e) {
+            var s = e.getScreen();
+            if (s instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen || s instanceof net.minecraft.client.gui.screens.LevelLoadingScreen
+                || s instanceof net.minecraft.client.gui.screens.ConnectScreen || s instanceof net.minecraft.client.gui.screens.ProgressScreen
+                || s instanceof net.minecraft.client.gui.screens.GenericMessageScreen) Loading.overlay(e.getGuiGraphics(), s);
+        }
+
+        /** Loot state on every item: what you can lose and what is yours for good. */
+        @SubscribeEvent
+        static void tooltip(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) {
+            var cd = e.getItemStack().get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+            if (cd == null) return;
+            var t = cd.copyTag();
+            if (t.contains(Loot.RISK)) e.getToolTip().add(1, vt("■ EN RIESGO · se pierde si morís sin asegurarlo").withColor(RED));
+            else if (t.contains(Loot.SAFE)) e.getToolTip().add(1, vt("■ ASEGURADO · vuelve con vos si morís").withColor(BONE));
+        }
+
+        /** The crafting list from the inventory too. */
+        @SubscribeEvent
+        static void inventoryButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
+            if (e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv) {
+                e.addListener(new Ui.NButton(inv.width / 2 - 44, inv.height / 2 - 83 - 20, 88, 16, vt("FABRICAR  [K]"), b -> Minecraft.getInstance().setScreen(new CraftScreen()), false).accent(YELLOW));
+            }
         }
 
         @SubscribeEvent

@@ -1,0 +1,68 @@
+package com.rodsquare.network;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * Images and GIFs shared through the server (clan map layer, city screens). Content-addressed by SHA-1,
+ * stored under world/network-media, streamed in 30 KB slices, with size and per-player quotas.
+ */
+public final class Media {
+    static final int CHUNK = 30000, MAX = 2_500_000, QUOTA = 24_000_000;
+    static final Map<UUID, Map<String, ByteArrayOutputStream>> UPLOADS = new HashMap<>();
+    static final Map<UUID, Integer> USED = new HashMap<>();
+
+    static Path dir(MinecraftServer s) { return s.getWorldPath(LevelResource.ROOT).resolve("network-media"); }
+    static boolean valid(String key) { return key.matches("[0-9a-f]{40}"); }
+    static boolean exists(MinecraftServer s, String key) { return valid(key) && Files.exists(dir(s).resolve(key)); }
+
+    static String sha1(byte[] b) {
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(b)); } catch (Exception e) { return ""; }
+    }
+
+    /** A slice from a client: an upload (part >= 0) or a request for a file it lacks (part == -1). */
+    static void blob(ServerPlayer p, NetworkMod.Blob b) {
+        MinecraftServer s = p.server;
+        if (!valid(b.key())) return;
+        if (b.part() == -1) { sendTo(p, b.key()); return; }
+        boolean allowed = p.hasPermissions(2) || Social.get(s).memberOf.containsKey(p.getUUID());
+        if (!allowed) return;
+        int used = USED.merge(p.getUUID(), b.data().length, Integer::sum);
+        if (used > QUOTA || b.total() * (long) CHUNK > MAX + CHUNK) { UPLOADS.remove(p.getUUID()); return; }
+        var mine = UPLOADS.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
+        var out = mine.computeIfAbsent(b.key(), k -> new ByteArrayOutputStream());
+        out.writeBytes(b.data());
+        if (b.part() + 1 < b.total()) return;
+        mine.remove(b.key());
+        byte[] all = out.toByteArray();
+        if (all.length > MAX || !sha1(all).equals(b.key())) { Fx.err(p, "IMAGEN", "La imagen no llegó bien. Probá de nuevo."); return; }
+        try {
+            Files.createDirectories(dir(s));
+            Files.write(dir(s).resolve(b.key()), all);
+            Net.send(p, "uploaded", Map.of("key", b.key()));
+        } catch (Exception e) { NetworkMod.LOG.warn("media write failed: {}", e.toString()); }
+    }
+
+    static void sendTo(ServerPlayer p, String key) {
+        try {
+            if (!exists(p.server, key)) return;
+            byte[] all = Files.readAllBytes(dir(p.server).resolve(key));
+            int total = Math.max(1, (all.length + CHUNK - 1) / CHUNK);
+            for (int i = 0; i < total; i++) {
+                int from = i * CHUNK, to = Math.min(all.length, from + CHUNK);
+                byte[] part = java.util.Arrays.copyOfRange(all, from, to);
+                PacketDistributor.sendToPlayer(p, new NetworkMod.Blob(key, i, total, part));
+            }
+        } catch (Exception e) { NetworkMod.LOG.warn("media read failed: {}", e.toString()); }
+    }
+}

@@ -125,12 +125,70 @@ public final class NHud {
         g.fillGradient(0, Math.round(H * 0.72f), W, H, 0, a(INK, 0.4f));
         markers(now);
         minimap();
+        signal(now);
         card(now);
-        stats();
-        toast(now);
+        float bottom = stats();
+        toast(now, bottom + p(12));
         crosshair();
         hotbar();
         avatar();
+        friends(now);
+        Lots.draw(g, mc, now);
+        if (tutorialAt > 0 && now > tutorialAt && mc.screen == null && ClientEvents.appear(now) >= 1) { tutorialAt = 0; mc.setScreen(new TutorialScreen()); }
+        if (TitleScreen2.intent != null && ClientEvents.appear(now) >= 1 && mc.screen == null) intent();
+    }
+
+    static long tutorialAt;
+
+    /** What the title screen asked for, once we've landed. */
+    static void intent() {
+        String i = TitleScreen2.intent;
+        TitleScreen2.intent = null;
+        switch (i) {
+            case "pozo" -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new NetworkMod.Action(NetworkMod.GO_WORLD, ""));
+            case "parcelas" -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new NetworkMod.Action(NetworkMod.GO_PLOT, ""));
+            case "amigos" -> mc.setScreen(MenuScreen.open(MenuScreen.AMIGOS));
+            default -> { }
+        }
+    }
+
+    static void claimed(int house) {
+        if (mc == null) mc = Minecraft.getInstance();
+        NetworkMod.toasts.add(new NetworkMod.Toast(0xFFD23F, "PARCELAS · TU CASA", (house > 0 ? "CASA " + String.format("%02d", house) : "TU LOTE") + "|Desde ahora, parado acá adentro MANTENÉ [E] para asegurar tu botín."));
+    }
+
+    /** In the pozo, near a terminal you haven't found: signal bars that fill as you get closer. */
+    static void signal(long now) {
+        if (now - NetClient.signalAt > 2500 || NetClient.signal <= 0) return;
+        float x = p(24), y = p(24) + Math.max(72, p(220)) + p(40), s = NetClient.signal;
+        fill(x, y, p(200), p(30), a(INK, 0.72f));
+        fill(x, y, p(4), p(30), Ui.BONE);
+        t("SEÑAL DE TERMINAL", x + p(14), y + p(7), 18, SOFT);
+        for (int i = 0; i < 5; i++) {
+            boolean on = s > i / 5f;
+            float bh = p(6 + i * 3), bx = x + p(150) + i * p(9);
+            fill(bx, y + p(24) - bh, p(6), bh, on ? a(Ui.BONE, 0.6f + 0.4f * (float) Math.sin(now / (120.0 + 400 * (1 - s)))) : LINE);
+        }
+    }
+
+    /** Friends and clan mates online, as small faces above your avatar. */
+    static void friends(long now) {
+        if (!Settings.friendsHud || MapData.TRACKS.isEmpty()) return;
+        int size = Math.max(10, p(36)), gap = p(6);
+        float x = g.guiWidth() - p(24) - size, y = g.guiHeight() - p(24) - Math.max(72, p(230)) - size - p(10);
+        int n = 0;
+        for (MapData.Track t : MapData.TRACKS.values()) {
+            if (n >= 5) break;
+            float yy = y - n * (size + gap);
+            fill(x - 1, yy - 1, size + 2, size + 2, t.clan ? Ui.YELLOW : CYAN);
+            net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, MapData.skin(t.uuid), Math.round(x), Math.round(yy), size);
+            String where = t.dim.contains("overworld") ? "POZO" : t.dim.contains("parcelas") ? "PARCELAS" : t.dim.contains("lobby") ? "CIUDAD" : "";
+            String lbl = t.name.toUpperCase() + (where.isEmpty() ? "" : " · " + where);
+            float lw = w(lbl, 16) + p(10);
+            fill(x - lw - p(4), yy + size / 2f - p(10), lw, p(20), a(INK, 0.7f));
+            t(lbl, x - lw + p(1), yy + size / 2f - p(8), 16, SOFT);
+            n++;
+        }
     }
 
     /** Top-left: map with a north tab, then route and coordinates. */
@@ -180,26 +238,12 @@ public final class NHud {
     record Step(String title, String body, String chip, String action, int target) {}
     static final Step[] STEPS = {
         new Step("BIENVENIDO", "NETWORK es la ciudad de la comunidad de rodsquare.", "N", "Abrí el menú", -1),
-        new Step("EL MAPA", "Marcá lugares y seguilos con los marcadores.", "M", "Abrí el mapa", -1),
-        new Step("DIAMANTES", "Son escasos y son la moneda. Guardalos en tu parcela.", "N", "Mirá ECONOMÍA", -1),
-        new Step("LA CIUDAD", "Acá viven todos. Cuando juntes 5 diamantes comprás tu lote.", "CAMINÁ", "Seguí la línea amarilla", 2),
-        new Step("MUNDO", "Salí a minar: los diamantes están en MUNDO.", "N", "INICIO → o la línea verde", 0)};
-    static final Step[] PLOT_STEPS = {
-        new Step("TU LOTE", "El borde amarillo es tuyo: construí adentro, nadie más puede romper nada ahí.", "CAMINÁ", "Seguí el marcador TU CASA", -1),
-        new Step("CRECER", "Bordes blancos: lotes libres pegados al tuyo. Bordes rojos: vecinos que se mudan si comprás su lote. 16 diamantes.", "N", "Parado adentro: PARCELAS → COMPRAR", -1),
-        new Step("A SALVO", "Tus cofres solo están seguros dentro de tu lote. Lo que llevás encima se cae si morís.", "N", "PARCELAS → invitar amigos", -1)};
-    static final Step NO_LOT = new Step("ELEGÍ TU LOTE", "Los lotes con bandera amarilla están en venta. Parate en el que quieras y compralo por 5 diamantes.", "N", "PARCELAS → COMPRAR ESTE LOTE", -1);
-    static int plotStep = -1;
+        new Step("EL MAPA", "Marcá lugares, dibujá y pegá imágenes.", "M", "Abrí el mapa", -1),
+        new Step("EL CICLO", "Explorar, lootear, diamantes, regresar, asegurar, mejorar tu casa.", "N", "Mirá EL POZO", -1),
+        new Step("TU CASA", "En PARCELAS hay 30 casas en venta. Ahí asegurás lo que traés.", "CAMINÁ", "Seguí el marcador PARCELAS", 2),
+        new Step("EL POZO", "Tirate al pozo del callejón y elegí dónde aparecer.", "CAMINÁ", "Seguí el marcador EL POZO", 0)};
+    static final Step NO_LOT = new Step("ELEGÍ TU CASA", "Las casas con bandera amarilla están en venta. Entrá a la que quieras: cuesta 5 diamantes.", "E", "Mantené adentro de la casa", -1);
     static long plotAt;
-    static int plotStep() {
-        if (plotStep < 0) {
-            try { plotStep = Files.exists(plotFile()) ? Integer.parseInt(Files.readString(plotFile()).trim()) : 0; } catch (Exception e) { plotStep = 0; }
-            plotAt = Util.getMillis();
-        }
-        return plotStep;
-    }
-    static Path plotFile() { return mc.gameDirectory.toPath().resolve("network-tutorial-parcelas.txt"); }
-    static void savePlot() { try { Files.writeString(plotFile(), Integer.toString(plotStep)); } catch (Exception ignored) { } }
 
     static int step = -1;
     static long stepAt, doneAt;
@@ -226,10 +270,10 @@ public final class NHud {
         if (mc == null) mc = Minecraft.getInstance();
         advance(0);
         if (section == MenuScreen.MAPA) advance(1);
-        if (section == MenuScreen.ECONOMIA) advance(2);
+        if (section == MenuScreen.POZO || section == MenuScreen.ECONOMIA) advance(2);
     }
     static void dimension() {
-        if (mc.level.dimension() == Plots.WORLD) advance(3);
+        if (mc.level.dimension() == Plots.WORLD) { advance(3); plotAt = Util.getMillis(); if (!TutorialScreen.seen()) tutorialAt = Util.getMillis() + 2800; }
         if (mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { advance(3); advance(4); }
     }
 
@@ -240,14 +284,11 @@ public final class NHud {
         String head, title, body, chip, action, foot, foot2;
         int accent = RED;
         float alpha;
-        if (mc.level.dimension() == Plots.WORLD && plotStep() < PLOT_STEPS.length) {
-            boolean owner = NetworkMod.clientPlot.myLots() > 0;
-            Step s = owner ? PLOT_STEPS[plotStep] : NO_LOT;
-            head = owner ? "PARCELAS · " + (plotStep + 1) + " DE " + PLOT_STEPS.length : "PARCELAS · SIN LOTE";
-            title = s.title(); body = s.body(); chip = s.chip(); action = s.action();
-            foot = "MIRÁ LOS BORDES EN EL PISO"; foot2 = owner ? "SIGUE EN " + Math.max(0, 10 - (now - plotAt) / 1000) + " S" : "";
+        if (mc.level.dimension() == Plots.WORLD && NetworkMod.clientPlot.myLots() == 0 && !Lots.showing) {
+            Step s = NO_LOT;
+            head = "PARCELAS · SIN CASA"; title = s.title(); body = s.body(); chip = s.chip(); action = s.action();
+            foot = "BUSCÁ LA BANDERA AMARILLA"; foot2 = "";
             accent = Ui.YELLOW; alpha = Ui.easeOut((now - plotAt) / 400f);
-            if (owner && now - plotAt > 10000) { plotStep++; plotAt = now; savePlot(); }
         } else if (step < STEPS.length) {
             Step s = STEPS[step];
             head = "TUTORIAL · PASO " + (step + 1) + " DE " + STEPS.length;
@@ -263,8 +304,8 @@ public final class NHud {
             else return;
             foot = null; foot2 = null; accent = Ui.YELLOW; alpha = 1;
         }
-        boolean plotCard = mc.level.dimension() == Plots.WORLD && plotStep() < PLOT_STEPS.length;
-        if (plotCard && NetworkMod.clientPlot.myLots() == 0 && now - plotAt > 12000 || !plotCard && step < STEPS.length && now - stepAt > 12000) {   // after a while it shrinks to one quiet line
+        boolean plotCard = mc.level.dimension() == Plots.WORLD && NetworkMod.clientPlot.myLots() == 0;
+        if (plotCard && now - plotAt > 12000 || !plotCard && step < STEPS.length && now - stepAt > 12000) {   // after a while it shrinks to one quiet line
             String pill = (plotCard ? "PARCELAS" : "TUTORIAL " + (step + 1) + "/" + STEPS.length) + " · " + title + "   [" + chip + "] " + action;
             float pw = Math.min(cw, w(pill.replace("[", "").replace("]", ""), 18) + p(36));
             float ph = p(30);
@@ -367,18 +408,68 @@ public final class NHud {
             Vec3 at = new Vec3(m.x() + 0.5, mc.player.getY(), m.z() + 0.5);
             pin(m.name() + " · " + Math.round(at.distanceTo(me)) + " M", at, m.color(), pulse);
             }
+            String dim = mc.level.dimension().location().toString();
+            for (MapData.El e : MapData.near(dim, me.x, me.z, 700, 6)) imagePin(e, me, pulse);
+            if (MapScreen.ping != null && now - MapScreen.pingAt < 60000 && dim.equals(NetClient.s(MapScreen.ping, "dim", ""))) {   // a friend who sent where they are
+                MapData.Track tr = MapData.TRACKS.get(NetClient.s(MapScreen.ping, "uuid", ""));
+                double px = NetClient.d(MapScreen.ping, "x", 0), pz = NetClient.d(MapScreen.ping, "z", 0);
+                if (tr != null && dim.equals(tr.dim)) { double[] p = tr.pos(now); px = p[0]; pz = p[1]; }
+                Vec3 at = new Vec3(px, NetClient.d(MapScreen.ping, "y", me.y), pz);
+                pin(NetClient.s(MapScreen.ping, "name", "?").toUpperCase() + " · " + Math.round(at.distanceTo(me)) + " M", at, CYAN, pulse);
+            }
+            if (dim.equals("minecraft:overworld")) for (var e : NetClient.pcs) {   // terminals you found, when close
+                var o = e.getAsJsonObject();
+                Vec3 at = new Vec3(NetClient.d(o, "x", 0) + 0.5, me.y, NetClient.d(o, "z", 0) + 0.5);
+                double d = at.distanceTo(me);
+                if (d < 160 && d > 4) pin("TERMINAL #" + NetClient.i(o, "num", 0) + " · " + Math.round(d) + " M", at, Ui.BONE, pulse * 0.8f);
+            }
         }
+    }
+
+    /** Your map images show up in the world: a thumbnail (animated if it's a GIF) over a line to the spot. */
+    static void imagePin(MapData.El e, Vec3 me, float pulse) {
+        Vec3 at = new Vec3(e.x, me.y, e.z);
+        float[] s = project(at);
+        if (s == null) return;
+        float size = Math.max(14, p(46)), lineH = p(30);
+        float top = s[1] - lineH - size;
+        for (int i = 0; i < lineH; i++) fill(s[0] - Math.max(1, p(1)), s[1] - lineH + i, Math.max(1, p(2)), 1, a(TEXT, pulse * (1 - i / lineH)));
+        int c = e.layer.equals("clan") ? Ui.YELLOW : TEXT;
+        fill(s[0] - size / 2 - 2, top - 2, size + 4, size + 4, a(c, pulse));
+        g.pose().pushPose();
+        g.pose().translate(s[0] - size / 2, top, 0);
+        float asp = Images.aspect(e.media);
+        float iw = asp >= 1 ? size : size * asp, ih = asp >= 1 ? size / asp : size;
+        g.pose().translate((size - iw) / 2, (size - ih) / 2, 0);
+        Images.draw(g, e.media, iw, ih, e.hue, e.sat, e.con, 1);
+        g.pose().popPose();
+        String lbl = Math.round(at.distanceTo(me)) + " M";
+        t(lbl, s[0] - w(lbl, 18) / 2, top - p(22), 18, a(c, pulse));
     }
 
     // ------------------------------------------------------------------ right column
 
     static double shownHand;
-    static void stats() {
+
+    /** Items carried that are still at risk (picked up in the pozo and not secured). */
+    static int risk() {
+        int n = 0;
+        var inv = mc.player.getInventory();
+        for (var list : java.util.List.of(inv.items, inv.armor, inv.offhand)) for (ItemStack s : list) {
+            var cd = s.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+            if (cd != null && cd.copyTag().contains(Loot.RISK)) n += s.getCount();
+        }
+        return n;
+    }
+
+    /** Right column: diamonds, what's at risk, your house and clan. Returns its bottom edge. */
+    static float stats() {
         float pw = p(268), x = g.guiWidth() - p(24) - pw, y = p(24), pad = p(14);
         int hand = mc.player.getInventory().countItem(Items.DIAMOND);
         shownHand += (hand - shownHand) * 0.2;
+        int risk = risk();
         boolean live = NetworkMod.clientLive;
-        float h = p(12) + p(34) + p(8) + p(34) + p(8) + p(8) + p(22) + p(5) + p(4) + (live ? p(8) + p(20) : 0) + p(12);
+        float h = p(12) + 3 * (p(34) + p(8)) + p(8) + p(22) + p(5) + p(4) + (live ? p(8) + p(20) : 0) + p(12);
         fill(x, y, pw, h, a(INK, 0.78f));
         frame(x, y, pw, h, 1, LINE);
         float cy = y + p(12);
@@ -387,17 +478,31 @@ public final class NHud {
         t(n1, x + pad + p(32), cy, 34, CYAN);
         t("EN MANO", x + pad + p(32) + w(n1, 34) + p(10), cy + p(12), 18, SOFT);
         cy += p(34) + p(8);
-        plotIcon(x + pad, cy + p(6), p(22), CYAN);
+        boolean pozo = mc.level.dimension() != Lobby.WORLD && mc.level.dimension() != Plots.WORLD;
+        int rc = risk > 0 ? (pozo ? RED : Ui.YELLOW) : DIM;
+        frame(x + pad + p(3), cy + p(6), p(20), p(20), Math.max(1, p(2)), rc);
+        if (risk > 0) fill(x + pad + p(9), cy + p(12), p(8), p(8), rc);
+        String n3 = Integer.toString(risk);
+        t(n3, x + pad + p(32), cy, 34, rc);
+        t(risk > 0 ? (pozo ? "EN RIESGO" : "SIN ASEGURAR") : "TODO A SALVO", x + pad + p(32) + w(n3, 34) + p(10), cy + p(12), 18, SOFT);
+        cy += p(34) + p(8);
+        plotIcon(x + pad, cy + p(6), p(22), Ui.YELLOW);
+        int lvl = NetClient.i(NetClient.me, "level", 0);
         String n2 = Integer.toString(NetworkMod.clientPlot.myLots());
-        t(n2, x + pad + p(32), cy, 34, CYAN);
-        t(NetworkMod.clientPlot.myLots() == 1 ? "LOTE" : "LOTES", x + pad + p(32) + w(n2, 34) + p(10), cy + p(12), 18, SOFT);
+        t(n2, x + pad + p(32), cy, 34, Ui.YELLOW);
+        t((NetworkMod.clientPlot.myLots() == 1 ? "LOTE" : "LOTES") + " · CASA NV " + lvl, x + pad + p(32) + w(n2, 34) + p(10), cy + p(12), 18, SOFT);
         cy += p(34) + p(8);
         fill(x + pad, cy, pw - 2 * pad, 1, LINE);
         cy += p(8);
-        t("SIN CLAN", x + pad, cy, 20, TEXT);
-        t("NV 0", x + pw - pad - w("NV 0", 20), cy, 20, SOFT);
+        com.google.gson.JsonObject clan = NetClient.obj(NetClient.social, "clan");
+        String cn = clan == null ? "SIN CLAN" : NetClient.s(clan, "name", "CLAN");
+        int cc = clan == null ? TEXT : 0xFF000000 | NetClient.i(clan, "color", 0xF4F4F2);
+        t(cn, x + pad, cy, 20, cc);
+        String exp = "EXP " + NetClient.i(NetClient.me, "exp", 0);
+        t(exp, x + pw - pad - w(exp, 20), cy, 20, SOFT);
         cy += p(22) + p(5);
         fill(x + pad, cy, pw - 2 * pad, Math.max(1, p(4)), LINE);
+        if (clan != null) fill(x + pad, cy, (pw - 2 * pad) * Math.min(1, NetClient.arr(clan, "members").size() / 10f), Math.max(1, p(4)), cc);
         cy += p(4);
         if (live) {
             cy += p(8);
@@ -405,12 +510,13 @@ public final class NHud {
             fill(x + pad, cy, w(b, 18) + p(16), p(20), GREEN);
             t(b, x + pad + p(8), cy + p(2), 18, INK);
         }
+        return y + h;
     }
 
     // ------------------------------------------------------------------ toast
 
     static long toastAt;
-    static void toast(long now) {
+    static void toast(long now, float top) {
         NetworkMod.Toast tt = NetworkMod.toasts.peek();
         if (tt == null) return;
         if (toastAt == 0) toastAt = now;
@@ -420,7 +526,7 @@ public final class NHud {
         String head = tt.title(), big = null, body = tt.body();
         int bar = body.indexOf('|');
         if (bar >= 0) { big = body.substring(0, bar); body = body.substring(bar + 1); }
-        float tw = p(340), x = g.guiWidth() - p(24) - tw + (1 - f) * p(24), y = p(236), pad = p(14);
+        float tw = p(340), x = g.guiWidth() - p(24) - tw + (1 - f) * p(24), y = top, pad = p(14);
         List<String> lines = wrap(body, 20, tw - p(6) - 2 * pad);
         float h = p(10) + p(18) + p(4) + (big != null ? p(30) + p(4) : 0) + lines.size() * p(23) + p(10);
         fill(x, y, tw, h, a(PANEL, f));

@@ -137,7 +137,26 @@ public final class WorldMap {
     static void paint(NativeImage img, int cx, int cz, int[] c) {
         int bx = (cx << 4) - ox, bz = (cz << 4) - oz;
         if (bx < 0 || bz < 0 || bx + 16 > SIZE || bz + 16 > SIZE) return;
-        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) img.setPixelRGBA(bx + x, bz + z, c[z * 16 + x]);
+        float hue = (float) MenuScreen.parse(NetClient.cfg.get("mapHue"), 0), sat = (float) MenuScreen.parse(NetClient.cfg.get("mapSat"), 1), con = (float) MenuScreen.parse(NetClient.cfg.get("mapCon"), 1);
+        boolean plain = Math.abs(hue) < 0.5f && Math.abs(sat - 1) < 0.01f && Math.abs(con - 1) < 0.01f;
+        for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
+            int v = c[z * 16 + x];
+            if (!plain && v != 0) {   // the admin's look for the map: ABGR -> ARGB, tint, back
+                int argb = (v & 0xFF00FF00) | (v >> 16 & 0xFF) | (v & 0xFF) << 16;
+                int t = Images.tint(new int[]{argb}, hue, sat, con)[0];
+                v = (t & 0xFF00FF00) | (t >> 16 & 0xFF) | (t & 0xFF) << 16;
+            }
+            img.setPixelRGBA(bx + x, bz + z, v);
+        }
+    }
+
+    /** The admin changed the map's colours: repaint everything we have. */
+    static void recolor() {
+        if (tex == null || ox == Integer.MIN_VALUE) return;
+        NativeImage img = tex.getPixels();
+        img.fillRect(0, 0, SIZE, SIZE, 0);
+        for (var e : CHUNKS.computeIfAbsent(dim, k -> new HashMap<>()).entrySet()) paint(img, (int) (e.getKey() >> 32), (int) (long) e.getKey(), e.getValue());
+        dirty = true;
     }
 
     /** Draws the map centered on world (cx, cz) at `scale` px per block, with players and marks. */
@@ -151,6 +170,9 @@ public final class WorldMap {
         g.pose().scale(scale, scale, 1);
         g.blit(TEX, 0, 0, 0, 0, SIZE, SIZE, SIZE, SIZE);
         g.pose().popPose();
+        MapData.drawOverlay(g, x, y, w, h, cx, cz, scale, dim);
+        MapData.drawPcs(g, x, y, w, h, cx, cz, scale, dim, labels);
+        MapData.drawPeople(g, x, y, w, h, cx, cz, scale, dim, labels);
         long now = Util.getMillis();
         float pulse = 0.5f + 0.5f * (float) Math.sin(now / 220.0);
         java.util.List<int[]> taken = new ArrayList<>();
@@ -174,6 +196,7 @@ public final class WorldMap {
         for (Player p : mc.level.players()) {
             int sx = Math.round(x + w / 2f + (float) (p.getX() - cx) * scale), sy = Math.round(y + h / 2f + (float) (p.getZ() - cz) * scale);
             boolean me = p == mc.player;
+            if (!me && MapData.TRACKS.containsKey(p.getUUID().toString())) continue;   // friends are drawn with their face
             if (me) {
                 // facing tick + pulsing halo
                 double a = Math.toRadians(p.getYRot());

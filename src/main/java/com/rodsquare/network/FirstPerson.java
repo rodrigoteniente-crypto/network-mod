@@ -1,0 +1,116 @@
+package com.rodsquare.network;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+
+/**
+ * First-person motion with weight: arms and weapons lag behind the look (sway), bob on an eased figure-eight when
+ * walking, drop and tilt when sprinting, lift on jumps and float when falling, sink on landing with a spring,
+ * lower when crouching, slide up when you switch items, and swings get a fuller arc. The camera dips on landing
+ * and leans into strafes. All springs run on real time, so they feel the same at any frame rate.
+ */
+public final class FirstPerson {
+    static long last;
+    static float swayX, swayY, lastYaw, lastPitch, bob, bobAmp, sprint, crouch, air, landPos, landVel, roll, equip = 1;
+    static boolean wasOnGround = true;
+    static double lastVy;
+    static int lastSlot = -1;
+    static net.minecraft.world.item.ItemStack lastStack = net.minecraft.world.item.ItemStack.EMPTY;
+
+    static float approach(float cur, float target, float rate, float dt) { return cur + (target - cur) * (1 - (float) Math.exp(-rate * dt)); }
+
+    /** Advances every spring once per frame (the hand event fires per hand; the camera event once). */
+    static void update(LocalPlayer p) {
+        long now = Util.getMillis();
+        float dt = last == 0 ? 0.016f : Math.min(0.1f, (now - last) / 1000f);
+        if (now == last) return;
+        last = now;
+        float yaw = p.getViewYRot(1), pitch = p.getViewXRot(1);
+        float dYaw = Mth.wrapDegrees(yaw - lastYaw), dPitch = pitch - lastPitch;
+        lastYaw = yaw; lastPitch = pitch;
+        // look sway: the arm trails the camera and settles back
+        swayX = approach(swayX + Mth.clamp(dYaw, -12, 12) * 0.12f, 0, 9, dt);
+        swayY = approach(swayY + Mth.clamp(dPitch, -12, 12) * 0.12f, 0, 9, dt);
+        double vx = p.getDeltaMovement().x, vz = p.getDeltaMovement().z, vy = p.getDeltaMovement().y;
+        float speed = (float) Math.min(1, Math.sqrt(vx * vx + vz * vz) / 0.28);
+        boolean ground = p.onGround();
+        bobAmp = approach(bobAmp, ground ? speed : 0, 8, dt);
+        bob += dt * (6.5f + 4.5f * speed) * (p.isSprinting() ? 1.25f : 1);
+        sprint = approach(sprint, p.isSprinting() && speed > 0.3f ? 1 : 0, 7, dt);
+        crouch = approach(crouch, p.isCrouching() ? 1 : 0, 10, dt);
+        air = approach(air, ground ? 0 : (float) Mth.clamp(-vy * 2.2, -0.6, 1), 6, dt);
+        if (ground && !wasOnGround && lastVy < -0.25) landVel -= (float) Math.min(1.6, -lastVy * 2.4);   // impact
+        wasOnGround = ground;
+        lastVy = vy;
+        // landing spring: stiff, a little bounce
+        landVel += (-90 * landPos - 11 * landVel) * dt;
+        landPos += landVel * dt;
+        float strafe = p.input == null ? 0 : -p.input.leftImpulse;
+        roll = approach(roll, strafe * 1.6f, 6, dt);
+        // equip: a new item rises from below
+        net.minecraft.world.item.ItemStack held = p.getMainHandItem();
+        if (p.getInventory().selected != lastSlot || !net.minecraft.world.item.ItemStack.isSameItem(held, lastStack)) {
+            if (lastSlot != -1) equip = 0;
+            lastSlot = p.getInventory().selected; lastStack = held.copy();
+        }
+        equip = approach(equip, 1, 7, dt);
+    }
+
+    static void hand(RenderHandEvent e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!Settings.sway || Settings.anim <= 0 || mc.player == null) return;
+        update(mc.player);
+        float s = Settings.anim;
+        PoseStack ps = e.getPoseStack();
+        boolean main = e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND;
+        float side = main ? 1 : -1;
+        // sway (lags behind the look)
+        ps.translate(-swayX * 0.012f * s, swayY * 0.012f * s, 0);
+        ps.mulPose(Axis.YP.rotationDegrees(-swayX * 0.6f * s));
+        ps.mulPose(Axis.XP.rotationDegrees(-swayY * 0.5f * s));
+        // eased figure-eight bob
+        float bx = Mth.sin(bob) * 0.022f * bobAmp * s, by = -Math.abs(Mth.cos(bob)) * 0.03f * bobAmp * s;
+        ps.translate(bx * side, by, 0);
+        ps.mulPose(Axis.ZP.rotationDegrees(Mth.sin(bob) * 1.6f * bobAmp * s * side));
+        // sprint: lower, pull in and tilt the weapon
+        ps.translate(0.04f * sprint * s * side, -0.07f * sprint * s, 0.03f * sprint * s);
+        ps.mulPose(Axis.XP.rotationDegrees(9 * sprint * s));
+        ps.mulPose(Axis.YP.rotationDegrees(-14 * sprint * s * side));
+        // airborne: rises on the jump, floats up when falling
+        ps.translate(0, air * 0.05f * s, 0);
+        ps.mulPose(Axis.XP.rotationDegrees(-air * 5 * s));
+        // landing and crouch
+        ps.translate(0, landPos * 0.09f * s - 0.05f * crouch * s, 0.04f * crouch * s);
+        // equip slide
+        float eq = Ui.easeOut(equip);
+        ps.translate(0, -(1 - eq) * 0.5f, 0);
+        ps.mulPose(Axis.XP.rotationDegrees(-(1 - eq) * 35));
+        // fuller swing arc for weapons and tools
+        float sw = e.getSwingProgress();
+        if (sw > 0 && main) {
+            float arc = Mth.sin(Ui.smooth(sw) * Mth.PI);
+            ps.mulPose(Axis.YP.rotationDegrees(-arc * 10 * s));
+            ps.mulPose(Axis.ZP.rotationDegrees(arc * 6 * s));
+        }
+    }
+
+    static void camera(ViewportEvent.ComputeCameraAngles e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (Settings.anim <= 0 || mc.player == null || !mc.options.getCameraType().isFirstPerson()) return;
+        update(mc.player);
+        float s = Settings.anim;
+        e.setPitch(e.getPitch() - landPos * 3.2f * s);
+        e.setRoll(e.getRoll() + roll * s);
+    }
+
+    static void fov(ViewportEvent.ComputeFov e) {
+        if (Settings.anim <= 0 || !e.usedConfiguredFov()) return;
+        e.setFOV(e.getFOV() * (1 + 0.035 * Math.max(0, air) * Settings.anim));   // falling widens the view a touch
+    }
+}
