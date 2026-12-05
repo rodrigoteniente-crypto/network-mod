@@ -46,6 +46,7 @@ public final class LobbyFx {
         searchlights(t);
         neon(cam, t);
         bulbs(t);
+        glows(cam, t);
         buf.endBatch(RenderType.lightning());
         VertexConsumer lv = buf.getBuffer(RenderType.entityTranslucentEmissive(LOGO));
         for (CityPlan.Screen s : CityPlan.SCREENS) if (s.kind() == CityPlan.LOGO && near(cam, s)) logo(lv, s, t);
@@ -263,6 +264,46 @@ public final class LobbyFx {
                 lamp(x, y, z, 0.12f, rgb, 0.08f * chase);   // halo
             }
             i++;
+        }
+    }
+
+    /** Light play: window glows down the shaft, warm cones under the alley lamps, a red breath from the pozo, halos on the signs. */
+    static void glows(Vec3 cam, float t) {
+        for (int[] w : CityPlan.GLOWS) {
+            if (cam.distanceToSqr(w[0], w[1], w[2]) > 120 * 120) continue;
+            float a = 0.22f + 0.12f * Mth.sin(t * 0.7f + w[1] * 0.3f);
+            if (Mth.sin(t * 9 + w[1] * 7 + w[0]) > 0.985f) a = 0.03f;   // a bulb that stutters
+            float x = w[0] + 0.5f + w[3] * 1.05f, z = w[2] + 0.5f + w[4] * 1.05f, y = w[1] + 0.5f, r = 1.6f;
+            if (w[3] != 0) quad(new float[]{x, y - r, z - r, x, y - r, z + r, x, y + r, z + r, x, y + r, z - r}, 0xFFF2D6, a * 0.6f);
+            else quad(new float[]{x - r, y - r, z, x + r, y - r, z, x + r, y + r, z, x - r, y + r, z}, 0xFFF2D6, a * 0.6f);
+            lamp(x, y, z, 0.6f, 0xFFF2D6, a * 0.25f);
+        }
+        for (int[] l : CityPlan.LAMPS) {   // a soft cone of light under each hanging lantern
+            float x = l[0] + 0.5f, y = l[1] + 0.3f, z = l[2] + 0.5f, a = 0.10f + 0.03f * Mth.sin(t * 2 + l[2]);
+            int n = 10;
+            for (int i = 0; i < n; i++) {
+                double a0 = i * Math.PI * 2 / n, a1 = (i + 1) * Math.PI * 2 / n;
+                float r = 2.6f, x0 = x + (float) Math.cos(a0) * r, z0 = z + (float) Math.sin(a0) * r, x1 = x + (float) Math.cos(a1) * r, z1 = z + (float) Math.sin(a1) * r;
+                vtx(x, y, z, 0xFFC27A, a); vtx(x, y, z, 0xFFC27A, a); vtx(x1, CityPlan.G + 1.02f, z1, 0xFFC27A, 0); vtx(x0, CityPlan.G + 1.02f, z0, 0xFFC27A, 0);
+                vtx(x0, CityPlan.G + 1.02f, z0, 0xFFC27A, 0); vtx(x1, CityPlan.G + 1.02f, z1, 0xFFC27A, 0); vtx(x, y, z, 0xFFC27A, a); vtx(x, y, z, 0xFFC27A, a);
+            }
+        }
+        float pz = CityPlan.DOORS[1][1] + 0.5f, breath = 0.25f + 0.2f * Mth.sin(t * 1.8f);
+        for (int k = 1; k <= 4; k++) {   // stacked red squares rising out of the pozo
+            float y = CityPlan.G + 0.2f + k * 0.8f, s = 1.6f + k * 0.5f, a = breath / k;
+            quad(new float[]{0.5f - s, y, pz - s, 0.5f + s, y, pz - s, 0.5f + s, y, pz + s, 0.5f - s, y, pz + s}, 0xFF1F3D, a);
+        }
+        for (CityPlan.Decal d : CityPlan.DECALS) {   // halo behind every sign, in its color
+            if (!d.tex().equals("logo") || cam.distanceToSqr(d.face() == 'E' || d.face() == 'W' ? d.plane() : d.x0(), d.y0(), d.face() == 'E' || d.face() == 'W' ? d.x0() : d.plane()) > 160 * 160) continue;
+            float pad = 0.6f, a = 0.10f + 0.05f * Mth.sin(t * 2.2f + d.x0());
+            float u0 = -pad, u1 = d.w() + pad, v0 = d.y0() - pad, v1 = d.y0() + d.h() + pad;
+            float[] p = switch (d.face()) {
+                case 'S' -> new float[]{d.x0() + u0, v0, d.plane() + 0.01f, d.x0() + u1, v0, d.plane() + 0.01f, d.x0() + u1, v1, d.plane() + 0.01f, d.x0() + u0, v1, d.plane() + 0.01f};
+                case 'N' -> new float[]{d.x0() + u0, v0, d.plane() - 0.01f, d.x0() + u1, v0, d.plane() - 0.01f, d.x0() + u1, v1, d.plane() - 0.01f, d.x0() + u0, v1, d.plane() - 0.01f};
+                case 'E' -> new float[]{d.plane() + 0.01f, v0, d.x0() + u0, d.plane() + 0.01f, v0, d.x0() + u1, d.plane() + 0.01f, v1, d.x0() + u1, d.plane() + 0.01f, v1, d.x0() + u0};
+                default -> new float[]{d.plane() - 0.01f, v0, d.x0() + u0, d.plane() - 0.01f, v0, d.x0() + u1, d.plane() - 0.01f, v1, d.x0() + u1, d.plane() - 0.01f, v1, d.x0() + u0};
+            };
+            quad(p, d.rgb(), a);
         }
     }
 

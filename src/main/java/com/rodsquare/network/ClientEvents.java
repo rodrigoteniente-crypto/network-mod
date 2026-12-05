@@ -53,7 +53,15 @@ public final class ClientEvents {
 
     static void hud(GuiGraphics g, Minecraft mc, float dt) {
         long now = Util.getMillis();
-        if (!inShaft) NHud.draw(g, mc, now);
+        float ap = appear(now);
+        if (ap > 0) {
+            g.setColor(1, 1, 1, ap);
+            g.pose().pushPose();
+            g.pose().translate(0, (1 - ap) * 8, 0);
+            NHud.draw(g, mc, now);
+            g.pose().popPose();
+            g.setColor(1, 1, 1, 1);
+        }
         String prompt = prompt(mc);
         if (prompt != null) {
             Component c = vt("[E] " + prompt);
@@ -63,6 +71,7 @@ public final class ClientEvents {
             g.drawString(mc.font, c, cx, cy, YELLOW, false);
         }
         intro(g, mc, now);
+        if (landedAt > 0 && now - landedAt < 2000) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut((now - landedAt) / 2000f)));
         loadingScreen(g, mc, now);
         long f = now - NetworkMod.fadeAt;
         if (f < FADE_MS) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut(f / (float) FADE_MS)));
@@ -164,7 +173,15 @@ public final class ClientEvents {
     static Object lastDim;
 
     static final ResourceLocation LOGO = ResourceLocation.fromNamespaceAndPath("network", "textures/logo.png");
-    static long shaftAt;
+    static long shaftAt, landedAt;
+
+    /** 0 → 1: how much of the HUD and hand is shown after landing (smooth). */
+    static float appear(long now) {
+        if (inShaft) return 0;
+        if (landedAt == 0) return 1;
+        float f = (now - landedAt - 1600) / 1100f;
+        return f <= 0 ? 0 : f >= 1 ? 1 : f * f * (3 - 2 * f);
+    }
     static boolean inShaft;
 
     /** Joining: you fall down the shaft; the screen opens from black and the logo fades in from 0 to 100%. */
@@ -173,7 +190,7 @@ public final class ClientEvents {
         if (d != lastDim) { boolean first = lastDim == null; lastDim = d; NHud.dimension(); if (!first || d != Lobby.WORLD) loading(now, mc); }
         boolean shaft = d == Lobby.WORLD && Math.abs(mc.player.getX() - CityPlan.SHAFT_X) < 6 && Math.abs(mc.player.getZ() - CityPlan.SHAFT_Z) < 6 && mc.player.getY() > CityPlan.SHAFT_BOTTOM;
         if (shaft && !inShaft) shaftAt = now;
-        if (!shaft && inShaft) { loading(now, mc); loadName = "LA CIUDAD"; }
+        if (!shaft && inShaft) landedAt = now;
         inShaft = shaft;
         if (!shaft) return;
         long t = now - shaftAt;
@@ -265,6 +282,11 @@ public final class ClientEvents {
         static void keys(RegisterKeyMappingsEvent e) { e.register(MENU); e.register(MAP); }
 
         @SubscribeEvent
+        static void effects(net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent e) {
+            e.register(ResourceLocation.fromNamespaceAndPath("network", "night"), new NightEffects());
+        }
+
+        @SubscribeEvent
         static void layers(RegisterGuiLayersEvent e) {
             e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("network", "hud"), (g, dt) -> {
                 Minecraft mc = Minecraft.getInstance();
@@ -300,11 +322,49 @@ public final class ClientEvents {
         }
 
         /** Background music off: the server sets the mood with ambient sound only. */
-        /** Our crosshair and hotbar replace the vanilla ones (NHud). */
+        /** Our crosshair and hotbar replace the vanilla ones; during the intro nothing but our layer draws; after it everything fades in. */
         @SubscribeEvent
         static void layer(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre e) {
             var n = e.getName();
-            if (n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR) || n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR)) e.setCanceled(true);
+            if (n.getNamespace().equals("network")) return;
+            if (n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR) || n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR)) { e.setCanceled(true); return; }
+            float ap = appear(Util.getMillis());
+            if (ap <= 0) { e.setCanceled(true); return; }
+            if (ap < 1) e.getGuiGraphics().setColor(1, 1, 1, ap);
+        }
+
+        @SubscribeEvent
+        static void layerPost(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Post e) { e.getGuiGraphics().setColor(1, 1, 1, 1); }
+
+        /** The hand slides up into view after landing; hidden during the intro. */
+        @SubscribeEvent
+        static void hand(net.neoforged.neoforge.client.event.RenderHandEvent e) {
+            float ap = appear(Util.getMillis());
+            if (ap <= 0) { e.setCanceled(true); return; }
+            e.getPoseStack().translate(0, -(1 - ap) * 0.6f, 0);
+        }
+
+        /** The camera looks straight down the shaft and can't be moved while you fall. */
+        @SubscribeEvent
+        static void camera(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles e) {
+            if (inShaft) { e.setYaw(0); e.setPitch(90); e.setRoll(0); }
+        }
+
+        /** No walking for a moment after landing: the city comes in first. */
+        @SubscribeEvent
+        static void input(net.neoforged.neoforge.client.event.MovementInputUpdateEvent e) {
+            if (inShaft || landedAt > 0 && Util.getMillis() - landedAt < 2600) {
+                var in = e.getInput();
+                in.forwardImpulse = 0; in.leftImpulse = 0; in.jumping = false; in.shiftKeyDown = false;
+                in.up = in.down = in.left = in.right = false;
+            }
+        }
+
+        /** Lobby night is pitch black behind the city. */
+        @SubscribeEvent
+        static void fog(net.neoforged.neoforge.client.event.ViewportEvent.ComputeFogColor e) {
+            var mc = Minecraft.getInstance();
+            if (mc.level != null && mc.level.dimension() == Lobby.WORLD) { e.setRed(0); e.setGreen(0); e.setBlue(0); }
         }
 
         @SubscribeEvent

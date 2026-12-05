@@ -31,6 +31,9 @@ public final class CityPlan {
     public static final List<int[]> TOWERS = new ArrayList<>();
     /** Strings of bulbs hung across the alley: x0,y0,z0, x1,y1,z1. */
     public static final List<float[]> STRINGS = new ArrayList<>();
+    /** Lit shaft windows (x, y, z, inward dx, inward dz) and alley lamp heads, for the client's glows. */
+    public static final List<int[]> GLOWS = new ArrayList<>();
+    public static final List<int[]> LAMPS = new ArrayList<>();
 
     /** An LED billboard on a facade: x0..x0+w along the face, y0..y0+h, at plane z (or x); face = direction it looks at. */
     public record Screen(int x0, int y0, int z0, int w, int h, char face, int kind, int rgb, String text) {}
@@ -57,7 +60,7 @@ public final class CityPlan {
     boolean real;
     void build(boolean real) {
         this.real = real;
-        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); }
+        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); }
         ground();
         for (int bi = -R; bi < R; bi++) for (int bj = -R; bj < R; bj++) block(bi, bj);
         lamps();
@@ -328,6 +331,7 @@ public final class CityPlan {
         for (int z = OZ + 16; z <= OZ + 54; z += 8) for (int side = -1; side <= 1; side += 2) {   // hanging wall lamps
             int x = side * 5, zz = z + (side > 0 ? 4 : 0);
             set(x, G + 6, zz, "chain"); set(x, G + 5, zz, "lantern[hanging=true]");
+            if (!real) LAMPS.add(new int[]{x, G + 5, zz});
         }
         for (int z = z0 + 2; z < z1; z += 3) for (int x = -4; x <= 4; x += 4) { set(x, G + 4, z, "light"); set(x, G + 10, z, "light"); }
         if (!real) for (int z = z0 + 3; z < z1 - 2; z += 4) for (int lvl = 0; lvl < 2; lvl++)   // bulb strings zig-zagging over the alley
@@ -389,7 +393,11 @@ public final class CityPlan {
                 if (!win) b = "mushroom_stem";
                 else if (depth == 1) b = "air";
                 else if (depth == 2) b = "glass_pane";
-                else b = hash(x, y, z) % 5 == 0 ? "sea_lantern" : "white_concrete";
+                else {
+                    b = hash(x, y, z) % 5 == 0 ? "sea_lantern" : "white_concrete";
+                    if (!real && b.equals("sea_lantern") && Math.abs(along) == 2)   // one glow per window
+                        GLOWS.add(new int[]{x, y, z, ax <= 4 ? 0 : -Integer.signum(dx), ax <= 4 ? -Integer.signum(dz) : 0});
+                }
             }
             set(x, y, z, b);
         }
