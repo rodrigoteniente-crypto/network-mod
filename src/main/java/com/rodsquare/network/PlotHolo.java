@@ -28,7 +28,7 @@ import org.joml.Matrix4f;
 public final class PlotHolo {
     record Opt(String label, String price, int color, boolean hold, Runnable act) {}
 
-    static final float S = 0.018f;   // blocks per panel pixel
+    static final float S = 0.022f;   // blocks per panel pixel
     static final int W = 128, ROW = 16;
     static boolean visible;
     static long changeAt, holdStart, growAt;
