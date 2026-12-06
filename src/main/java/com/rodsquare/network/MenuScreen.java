@@ -141,10 +141,10 @@ public class MenuScreen extends DeckScreen {
             }
             case AMIGOS -> { amigos(FX, FW); clan(KX, FW); }   // side by side on the notebook: your friends, your clan
             case RANKING -> {
-                String[] tabs = {"DIAMANTES", "MUERTES", "CASA", "VOS"};
+                String[] tabs = {"DIAMANTES", "MUERTES", "CASAS", "VIAJES", "VOS"};
                 for (int i = 0; i < tabs.length; i++) {
                     int idx = i;
-                    addRenderableWidget(new NButton(x + i * 74, 60, 70, 18, ClientEvents.vt(tabs[i]), b -> { rankTab = idx; rebuildWidgets(); }, rankTab == i).accent(YELLOW));
+                    addRenderableWidget(new NButton(x + i * 66, 60, 62, 18, ClientEvents.vt(tabs[i]), b -> { rankTab = idx; rebuildWidgets(); }, rankTab == i).accent(YELLOW));
                 }
             }
             case AJUSTES -> {
@@ -585,7 +585,7 @@ public class MenuScreen extends DeckScreen {
     /** RANKING: diamonds secured, deaths and house level for everyone; VOS: your own numbers. */
     void ranking(GuiGraphics g, int x, int w, float a) {
         int y = 88;
-        if (rankTab == 3) {
+        if (rankTab == 4) {
             var st = minecraft.player.getStats();
             int tw = (w - 6) / 2;
             int ore = st.getValue(Stats.BLOCK_MINED.get(Blocks.DIAMOND_ORE)) + st.getValue(Stats.BLOCK_MINED.get(Blocks.DEEPSLATE_DIAMOND_ORE));
@@ -599,12 +599,12 @@ public class MenuScreen extends DeckScreen {
         }
         List<JsonObject> rows = new ArrayList<>();
         for (var e : NetClient.rank) rows.add(e.getAsJsonObject());
-        String key = rankTab == 0 ? "diamonds" : rankTab == 1 ? "deaths" : "level";
+        String key = rankTab == 0 ? "diamonds" : rankTab == 1 ? "deaths" : rankTab == 2 ? "level" : "trips";
         rows.sort((p, q) -> Integer.compare(NetClient.i(q, key, 0), NetClient.i(p, key, 0)));
-        int cw = (w - 150) / 3;
+        int cw = (w - 150) / 4;
         title(g, "JUGADOR", x + 26, y, 1f, MUTED, a);
-        String[] cols = {"DIAMANTES", "MUERTES", "CASA"};
-        for (int c = 0; c < 3; c++) title(g, cols[c], x + 150 + c * cw, y, 1f, c == rankTab ? YELLOW : MUTED, a);
+        String[] cols = {"DIAMANTES", "MUERTES", "CASA", "VIAJES"};
+        for (int c = 0; c < 4; c++) title(g, cols[c], x + 150 + c * cw, y, 1f, c == rankTab ? YELLOW : MUTED, a);
         int i = 0;
         for (JsonObject r : rows) {
             int ry = y + 16 + i * 18;
@@ -613,8 +613,8 @@ public class MenuScreen extends DeckScreen {
             if (me) g.fill(x - 4, ry - 3, x + w, ry + 12, alpha(ACTIVE, a));
             title(g, String.format("%02d", i + 1), x, ry, 1.1f, i == 0 ? YELLOW : MUTED, a);
             title(g, NetClient.s(r, "name", "?").toUpperCase(), x + 26, ry, 1.1f, me ? YELLOW : TEXT, a);
-            int[] v = {NetClient.i(r, "diamonds", 0), NetClient.i(r, "deaths", 0), NetClient.i(r, "level", 0)};
-            for (int c = 0; c < 3; c++) title(g, String.valueOf(v[c]), x + 150 + c * cw, ry, 1.1f, c == 0 ? CYAN : c == 1 ? RED : YELLOW, a);
+            int[] v = {NetClient.i(r, "diamonds", 0), NetClient.i(r, "deaths", 0), NetClient.i(r, "level", 0), NetClient.i(r, "trips", 0)};
+            for (int c = 0; c < 4; c++) title(g, String.valueOf(v[c]), x + 150 + c * cw, ry, 1.1f, c == 0 ? CYAN : c == 1 ? RED : c == 2 ? YELLOW : BONE, a);
             i++;
         }
         if (rows.isEmpty()) text(g, "Cargando… (los diamantes cuentan cuando los guardás)", x, y + 18, MUTED, a);

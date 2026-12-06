@@ -97,6 +97,7 @@ public class MapScreen extends DeckScreen {
         }
         if (!hasClan()) clanLayer = false;
         if (!editing) {   // at the side: the map alone and two big words
+            addRenderableWidget(new Tab(8, 6, "◀ VOLVER", 1.5f, false, b -> { RoomScreen.warm = true; NetClient.send("roomPc", null); }).hover().color(TEXT));
             addRenderableWidget(new Tab(8, VH - 32, "CENTRAR", 2f, false, b -> { follow = true; camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); }).hover().color(TEXT));
             addRenderableWidget(new Tab(VW - 8 - (width("EDITAR", 2f) + 10), VH - 32, "EDITAR", 2f, false, b -> { editing = true; follow = false; rebuildWidgets(); }).hover().color(TEXT));
             return;

@@ -300,7 +300,7 @@ final class RadioClient {
     static final int NBUF = 10;
     static int[] bufs;
     static final java.util.ArrayDeque<Integer> free = new java.util.ArrayDeque<>();
-    static volatile boolean flushAL;
+    static volatile boolean flushAL, teardownSoon;
     static float shown;
 
     static void tick(Minecraft mc) {

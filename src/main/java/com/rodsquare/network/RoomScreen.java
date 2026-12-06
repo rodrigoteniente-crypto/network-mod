@@ -125,7 +125,8 @@ public class RoomScreen extends DeckScreen {
                 }).hover(), 500);
                 if (!entry) {   // the pages that have no tab of their own
                     Tab t1 = add(new Tab(199, 298, "MI CASA", 1f, false, b -> minecraft.setScreen(MenuScreen.open(MenuScreen.CASA))).hover(), 460);
-                    add(new Tab(199 + t1.getWidth() + 4, 298, "PERSONALIZACIÓN", 1f, false, b -> minecraft.setScreen(MenuScreen.open(MenuScreen.AJUSTES))).hover(), 500);
+                    t1.visible = owned();   // it unlocks when you buy your house
+                    add(new Tab(owned() ? 199 + t1.getWidth() + 4 : 199, 298, "PERSONALIZACIÓN", 1f, false, b -> minecraft.setScreen(MenuScreen.open(MenuScreen.AJUSTES))).hover(), 500);
                 }
             }
             case TIENDA -> {
@@ -480,10 +481,21 @@ public class RoomScreen extends DeckScreen {
             if (slot(g, st, null, x, y, pa) && !st.isEmpty()) { hot = st; hx = Math.min(x, 440); hy = y + 24; }
         }
         JsonArray ch = NetClient.arr(NetClient.roomPc, "chest");
-        label(g, "EN TUS COFRES  ·  " + NetClient.i(NetClient.roomPc, "stored", 0), 396, 164, 1f, alpha(TEXT, pa));
+        label(g, "EN TU CASA  ·  " + NetClient.i(NetClient.roomPc, "stored", 0), 396, 164, 1f, alpha(TEXT, pa));
         if (!owned()) body(g, "Todavía no tenés casa.", 396, 180, alpha(MUTED, pa));
-        else if (ch.isEmpty()) body(g, "Tus cofres están vacíos.", 396, 180, alpha(MUTED, pa));
-        for (int i = 0; i < Math.min(45, ch.size()); i++) {
+        else if (ch.isEmpty()) body(g, "Los cofres de tu casa están vacíos.", 396, 180, alpha(MUTED, pa));
+        boolean many = ch.size() > 45;   // many kinds of things: smaller squares, so they all fit
+        for (int i = 0; many && i < Math.min(117, ch.size()); i++) {
+            JsonArray e = ch.get(i).getAsJsonArray();
+            ItemStack st = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString())));
+            int x = 394 + (i % 13) * 14, y = 178 + (i / 13) * 14;
+            boolean over = mouseX >= x && mouseX < x + 13 && mouseY >= y && mouseY < y + 13;
+            g.fill(x, y, x + 13, y + 13, alpha(0xFF0C0C0C, pa));
+            g.renderOutline(x, y, 13, 13, alpha(over ? TEXT : LINE, pa));
+            if (pa > 0.5f) { g.pose().pushPose(); g.pose().translate(x + 1.5f, y + 1.5f, 0); g.pose().scale(0.625f, 0.625f, 1); g.renderItem(st, 0, 0); g.pose().popPose(); }
+            if (over) { hot = st; hx = Math.min(x, 440); hy = y + 16; }
+        }
+        for (int i = 0; !many && i < Math.min(45, ch.size()); i++) {
             JsonArray e = ch.get(i).getAsJsonArray();
             Item it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString()));
             int n = e.get(1).getAsInt();
@@ -527,8 +539,7 @@ public class RoomScreen extends DeckScreen {
         if (st.isEnchanted()) lines.add("encantado");
         if (st.getCount() > 1) lines.add("llevás " + st.getCount());
         var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-        if (cd != null && cd.copyTag().contains(Loot.RISK)) lines.add("SIN GUARDAR: se pierde si morís en el pozo");
-        else if (cd != null && cd.copyTag().contains(Loot.SAFE)) lines.add("GUARDADO: es tuyo");
+// (no "SIN GUARDAR" line: asked)
         String name = st.getHoverName().getString().toUpperCase();
         int w = width(name, 1.3f) + 12;
         for (String l : lines) w = Math.max(w, minecraft.font.width(ClientEvents.mono(l)) + 12);

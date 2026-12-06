@@ -38,6 +38,7 @@ public final class Ui {
     }
 
     static void label(GuiGraphics g, String s, int x, int y, float scale, int color) {
+        if ((color >>> 24) < 4) return;   // the font would draw it solid
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
         g.pose().scale(scale, scale, 1);
@@ -45,7 +46,7 @@ public final class Ui {
         g.pose().popPose();
     }
 
-    static void body(GuiGraphics g, String s, int x, int y, int color) { g.drawString(Minecraft.getInstance().font, ClientEvents.mono(s), x, y, color, false); }
+    static void body(GuiGraphics g, String s, int x, int y, int color) { if ((color >>> 24) >= 4) g.drawString(Minecraft.getInstance().font, ClientEvents.mono(s), x, y, color, false); }
 
     static int width(String s, float scale) { return Math.round(Minecraft.getInstance().font.width(ClientEvents.vt(s)) * scale); }
 

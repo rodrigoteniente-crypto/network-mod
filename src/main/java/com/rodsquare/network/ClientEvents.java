@@ -391,8 +391,12 @@ public final class ClientEvents {
     @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
     public static final class Game {
         @SubscribeEvent
+        static void logout(ClientPlayerNetworkEvent.LoggingOut e) { RadioClient.stop(); RadioClient.teardownSoon = true; }
+
+        @SubscribeEvent
         static void login(ClientPlayerNetworkEvent.LoggingIn e) {
             joinedAt = Util.getMillis();
+            RadioClient.stop();   // the radio does not come along from the last session
             fpSet(Settings.body);
             NetworkMod.toasts.clear();
             toastAt = 0;
@@ -594,8 +598,7 @@ public final class ClientEvents {
             var cd = e.getItemStack().get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
             if (cd == null) return;
             var t = cd.copyTag();
-            if (t.contains(Loot.RISK)) e.getToolTip().add(1, vt("■ SIN GUARDAR · si morís en el pozo, se pierde").withColor(RED));
-            else if (t.contains(Loot.SAFE)) e.getToolTip().add(1, vt("■ GUARDADO · es tuyo: vuelve con vos si morís").withColor(BONE));
+// (no "SIN GUARDAR" line on every item: asked)
         }
 
         /** Inventories and chests in the NETWORK look: dark panel, square slots, a red bar on top. */
@@ -641,7 +644,7 @@ public final class ClientEvents {
         /** Your PC, reachable from the inventory: a little notebook next to the recipe book. */
         static net.minecraft.client.gui.components.Button pcButton;
 
-        static net.minecraft.client.gui.components.Button sgButton;
+        static net.minecraft.client.gui.components.Button sgButton, flatButton;
 
 
         /** Spatial GUI's settings, reached by name: the mod may not be there, or be another version. */
@@ -666,11 +669,13 @@ public final class ClientEvents {
             pcButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { Minecraft.getInstance().player.closeContainer(); notebook(); }).bounds(inv.getGuiLeft() + 126, inv.height / 2 - 22, 20, 18)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("TU PC  [N]"))).build();
             e.addListener(pcButton);
-            if (spatial() != null) {   // Spatial GUI (the inventory as a plane in the air) on and off from here
-                sgButton = new net.minecraft.client.gui.components.Button.Builder(vt(spatialOn() ? "3D" : "2D"), b -> { spatialSet(!spatialOn()); Minecraft.getInstance().player.closeContainer(); })
-                    .bounds(inv.getGuiLeft() + 148, inv.height / 2 - 22, 22, 18).tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("INVENTARIO EN 3D: SÍ / NO"))).build();
-                e.addListener(sgButton);
-            }
+            if (spatial() != null) {   // Spatial GUI: the inventory in the air (3D) or flat (2D), two buttons by FABRICAR
+                sgButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { if (!spatialOn()) { spatialSet(true); Minecraft.getInstance().player.closeContainer(); } })
+                    .bounds(inv.getGuiLeft() + 141, inv.getGuiTop() + 5, 14, 13).tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("INVENTARIO EN 3D"))).build();
+                flatButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { if (spatialOn()) { spatialSet(false); Minecraft.getInstance().player.closeContainer(); } })
+                    .bounds(inv.getGuiLeft() + 157, inv.getGuiTop() + 5, 14, 13).tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("INVENTARIO EN 2D"))).build();
+                e.addListener(sgButton); e.addListener(flatButton);
+            } else sgButton = flatButton = null;
         }
 
         /** It follows the inventory when the recipe book slides it, and is drawn our way: dark, a white notebook on it. */
@@ -678,7 +683,6 @@ public final class ClientEvents {
         static void inventoryButtonDraw(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post e) {
             if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv) || pcButton == null) return;
             pcButton.setPosition(inv.getGuiLeft() + 126, inv.height / 2 - 22);
-            if (sgButton != null) sgButton.setPosition(inv.getGuiLeft() + 148, inv.height / 2 - 22);
             GuiGraphics g = e.getGuiGraphics();
             int x = pcButton.getX(), y = pcButton.getY();
             g.pose().pushPose();
@@ -686,6 +690,20 @@ public final class ClientEvents {
             g.fill(x, y, x + 20, y + 18, pcButton.isHovered() ? 0xFFFF1F3D : 0xFF141414);
             g.renderOutline(x, y, 20, 18, pcButton.isHovered() ? 0xFFF4F4F2 : 0xFF2E2E2E);
             Ui.bitmap(g, Ui.PC, x + 4, y + 3, 1, 0xFFF4F4F2);
+            if (sgButton != null && flatButton != null) {   // a little person alone (3D); a little person in a frame (2D); the one in use is lit
+                boolean on3 = spatialOn();
+                for (var b : new net.minecraft.client.gui.components.Button[]{sgButton, flatButton}) {
+                    boolean is3 = b == sgButton, lit = is3 == on3;
+                    b.setPosition(inv.getGuiLeft() + (is3 ? 141 : 157), inv.getGuiTop() + 5);
+                    int bx = b.getX(), by = b.getY(), col = lit ? 0xFF070707 : 0xFFF4F4F2;
+                    g.fill(bx, by, bx + 14, by + 13, lit ? 0xFFF4F4F2 : b.isHovered() ? 0xFFFF1F3D : 0xFF141414);
+                    g.renderOutline(bx, by, 14, 13, 0xFF2E2E2E);
+                    g.fill(bx + 6, by + 3, bx + 8, by + 5, col);                       // head
+                    g.fill(bx + 5, by + 6, bx + 9, by + 9, col);                       // body
+                    g.fill(bx + 5, by + 9, bx + 6, by + 11, col); g.fill(bx + 8, by + 9, bx + 9, by + 11, col);   // legs
+                    if (!is3) g.renderOutline(bx + 2, by + 1, 10, 11, col);
+                }
+            }
             g.pose().popPose();
         }
 

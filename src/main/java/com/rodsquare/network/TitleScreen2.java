@@ -44,10 +44,7 @@ public class TitleScreen2 extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         long t = t();
-        renderPanorama(g, pt);
-        renderBlurredBackground(pt);
-        float bg = easeOut(t / 1200f);
-        g.fill(0, 0, width, height, alpha(0xFF070707, 1 - bg * 0.32f));
+        g.fill(0, 0, width, height, 0xFF050505);   // black and grain only: no Minecraft landscape behind
         Loading.grain(g, width, height, 0.55f);
         g.fillGradient(0, 0, width, height / 3, 0xC0070707, 0);
         g.fillGradient(0, height * 2 / 3, width, height, 0, 0xE0070707);
@@ -60,6 +57,7 @@ public class TitleScreen2 extends Screen {
         float lw = logoW() * (1.05f - 0.05f * easeOut((t - 2900) / 1200f));
         float logoY = logoY() + (1 - n) * 8;
         Brand.network(g, width / 2f, logoY, lw, n, Math.max(0, 1 - (t - 2900) / 700f));
+        Brand.presenta(g, width / 2f, logoY - 14 * Math.max(1, sc * 0.45f), Math.max(1, sc * 0.45f), n, 0);   // and it stays, small, over the name
         // beat three: the buttons
         float b = easeOut((t - 3700) / 600f);
         for (var w : children()) if (w instanceof net.minecraft.client.gui.components.AbstractWidget aw) { aw.setAlpha(b); aw.active = b > 0.6f; }

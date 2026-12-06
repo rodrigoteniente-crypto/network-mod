@@ -12,7 +12,7 @@ final class Brand {
 
     /** RODSQUARE, then .ONLINE in a white box (the brand's mark), then PRESENTA: in white. Centred on cx. */
     static void presenta(GuiGraphics g, float cx, float y, float scale, float alpha, float spread) {
-        if (alpha <= 0.01f) return;
+        if (alpha <= 0.03f) return;   // (under 4/255 the font draws it solid: one frame of it flashed)
         var font = Minecraft.getInstance().font;
         String a = "RODSQUARE", b = ".ONLINE", c = "PRESENTA:";
         float wa = font.width(ClientEvents.vt(a)) + spread * a.length(), wb = font.width(ClientEvents.vt(b)) + 6, gap = 5;
@@ -40,7 +40,7 @@ final class Brand {
 
     /** The NETWORK wordmark, w pixels wide, centred on cx; a few horizontal slices slip sideways while it lands. */
     static void network(GuiGraphics g, float cx, float y, float w, float alpha, float glitch) {
-        if (alpha <= 0.01f) return;
+        if (alpha <= 0.03f) return;   // (under 4/255 the font draws it solid: one frame of it flashed)
         float h = w * NH / NW;
         RenderSystem.enableBlend();
         g.setColor(1, 1, 1, alpha);

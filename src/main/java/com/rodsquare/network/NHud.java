@@ -645,6 +645,8 @@ public final class NHud {
         float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f, s = Math.max(9, p(20)), th = Math.max(1, p(2));
         fill(cx - th / 2, cy - s / 2, th, s, a(TEXT, 0.9f));
         fill(cx - s / 2, cy - th / 2, s, th, a(TEXT, 0.9f));
+        float cd = mc.player.getAttackStrengthScale(0);   // (the vanilla crosshair, which we replace, was what showed it)
+        if (cd < 1) { float bw = Math.max(16, p(34)); fill(cx - bw / 2, cy + s / 2 + p(8), bw, th + 1, a(INK, 0.6f)); fill(cx - bw / 2, cy + s / 2 + p(8), bw * cd, th + 1, a(TEXT, 0.9f)); }
     }
 
     static void hotbar() {

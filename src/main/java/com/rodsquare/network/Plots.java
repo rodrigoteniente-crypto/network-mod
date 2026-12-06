@@ -572,7 +572,7 @@ public final class Plots extends SavedData {
             }
         });
         List<Object> out = new ArrayList<>();
-        sum.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(52).forEach(e -> out.add(List.of(e.getKey(), e.getValue())));
+        sum.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(117).forEach(e -> out.add(List.of(e.getKey(), e.getValue())));
         return out;
     }
 

@@ -104,6 +104,16 @@ public final class Loot extends SavedData {
         }
     }
 
+    /** What you pick up is marked before it lands in your inventory: unmarked, it would not merge with the stack you already carry (one log per slot). */
+    @SubscribeEvent
+    public static void pickup(net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre e) {
+        if (!(e.getPlayer() instanceof ServerPlayer p) || p.isCreative() || p.isSpectator()) return;
+        ItemStack s = e.getItemEntity().getItem();
+        if (s.isEmpty()) return;
+        if (inPozo(p.level())) { if (!has(s, SAFE) && !has(s, RISK)) mark(s, RISK, SAFE); }
+        else if (!has(s, RISK) && !has(s, SAFE)) mark(s, SAFE, RISK);
+    }
+
     // ------------------------------------------------------------------ securing
 
     /** Standing in your own lot: pay the extraction fee and everything at risk becomes yours for good. */

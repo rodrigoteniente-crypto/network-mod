@@ -73,7 +73,7 @@ public final class Net {
         for (java.util.UUID u : all) {
             int[] pr = l.of(u);
             java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
-            m.put("name", Plots.name(s, u)); m.put("diamonds", pr[3]); m.put("deaths", pr[4]); m.put("level", d.size(u)); m.put("me", u.equals(p.getUUID()));
+            m.put("name", Plots.name(s, u)); m.put("diamonds", pr[3]); m.put("deaths", pr[4]); m.put("level", d.size(u)); m.put("trips", pr[0]); m.put("me", u.equals(p.getUUID()));
             out.add(m);
         }
         out.sort((a, b) -> Integer.compare((Integer) b.get("diamonds"), (Integer) a.get("diamonds")));
