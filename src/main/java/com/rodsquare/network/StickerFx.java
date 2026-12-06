@@ -23,7 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
 /** Draws stickers: on the flat things you hold (both faces) and on the back of a notebook's lid. Sharp, not blocky. */
-final class StickerFx extends RenderType {
+public final class StickerFx extends RenderType {
     private StickerFx() { super("network_sticker_ctor", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, false, false, () -> { }, () -> { }); }
 
     /** As the game's cut-out for entities, but the picture is smoothed: a 256 px sticker on a small thing stays clean. */
@@ -36,7 +36,7 @@ final class StickerFx extends RenderType {
     /** The stickers on each person's notebook: {key, x, y, rot, size}. */
     static final Map<UUID, Object[][]> NOTEBOOKS = new HashMap<>();
 
-    static void item(ItemStack st, PoseStack ps, MultiBufferSource buf, int light, BakedModel model) {
+    public static void item(ItemStack st, PoseStack ps, MultiBufferSource buf, int light, BakedModel model) {
         CustomData cd = st.get(DataComponents.CUSTOM_DATA);
         if (cd == null || !cd.contains(Stickers.TAG) || model.isGui3d() || model.isCustomRenderer()) return;
         ListTag l = cd.getUnsafe().getList(Stickers.TAG, 10);
