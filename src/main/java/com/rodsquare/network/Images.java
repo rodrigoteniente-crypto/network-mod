@@ -465,12 +465,15 @@ public final class Images {
         }
     }
 
+    /** How many squares across an image has on the map: still pixel-art, but you can tell what it is. */
+    static final int MAP_SIDE = 112;
+
     /** Like draw, but blocky: how images look on the map. */
     static boolean drawPixel(GuiGraphics g, String key, float w, float h, float hue, float sat, float con, float alpha) {
         Img i = get(key);
         if (i == null) return draw(g, key, w, h, hue, sat, con, alpha);
-        ResourceLocation rl = pixelated(i, i.frame(Util.getMillis()), 36, hue, sat, con);
-        float sc = Math.min(1f, 36 / (float) Math.max(i.w, i.h));
+        ResourceLocation rl = pixelated(i, i.frame(Util.getMillis()), MAP_SIDE, hue, sat, con);
+        float sc = Math.min(1f, MAP_SIDE / (float) Math.max(i.w, i.h));
         int pw = Math.max(1, Math.round(i.w * sc)), ph = Math.max(1, Math.round(i.h * sc));
         RenderSystem.enableBlend();
         g.setColor(1, 1, 1, alpha);

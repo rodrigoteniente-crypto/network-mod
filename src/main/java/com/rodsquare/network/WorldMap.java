@@ -163,7 +163,7 @@ public final class WorldMap {
         Minecraft mc = Minecraft.getInstance();
         g.fill(x, y, x + w, y + h, 0xFF0B0B0B);
         if (tex == null || ox == Integer.MIN_VALUE) return;
-        g.enableScissor(x, y, x + w, y + h);
+        DeckScreen.scissor(g, x, y, x + w, y + h);
         g.pose().pushPose();
         g.pose().translate(x + w / 2f - (float) (cx - ox) * scale, y + h / 2f - (float) (cz - oz) * scale, 0);
         g.pose().scale(scale, scale, 1);
@@ -206,6 +206,6 @@ public final class WorldMap {
             g.fill(sx - 2, sy - 2, sx + 3, sy + 3, me ? 0xFFF4F4F2 : 0xFF00E5FF);
             if (labels && !me) g.drawString(mc.font, ClientEvents.vt(p.getGameProfile().getName()), sx + 5, sy - 4, 0xFF00E5FF, true);
         }
-        g.disableScissor();
+        DeckScreen.unscissor(g);
     }
 }

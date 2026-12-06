@@ -59,7 +59,10 @@ jobs:
           sha1sum run/mods/*.jar
       - name: run client and take screenshots
         env: { NETWORK_SHOTS: '1', LIBGL_ALWAYS_SOFTWARE: '1', MESA_GL_VERSION_OVERRIDE: '4.5' }
-        run: timeout 1500 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClient --no-daemon || true
+        # 1280x720: the notebook's small print has to be judged at a size close to a real window
+        run: |
+          mkdir -p run && printf 'overrideWidth:1280\noverrideHeight:720\n' > run/options.txt
+          timeout 1500 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClient --no-daemon || true
       - name: publish screenshots
         run: |
           mkdir shots && cp run/screenshots/*.png shots/ || true

@@ -87,6 +87,7 @@ public final class NetClient {
                 roomPc = o; entryOn = b(o, "entry");
                 if (mc.screen instanceof RoomScreen rs) rs.refresh(); else mc.setScreen(new RoomScreen());
             }
+            case "pcPeek" -> { if (roomPc == null) roomPc = new JsonObject(); roomPc.addProperty("safe", i(o, "safe", 0)); roomPc.addProperty("city", i(o, "city", 0)); }
             case "framePick" -> RoomScreen.pick(i(o, "i", 0));
             case "cityMap" -> { cityMap = o; cityMapAt = now; }
             case "cityDirty" -> cityDirty = true;

@@ -323,7 +323,7 @@ public final class MapData {
                 float pw = (float) (e.sw * scale), ph = (float) (e.sh * scale);
                 g.pose().translate(-pw / 2, -ph / 2, 0);
                 Images.drawPixel(g, e.media, pw, ph, e.hue, e.sat, e.con, 1);   // pixel-art on the map
-                if (e == MapData.selected) {
+                if (e == MapData.selected && Minecraft.getInstance().screen instanceof MapScreen) {   // the edit box belongs to the map, never to the minimap
                     int c = e.layer.equals("clan") ? Ui.YELLOW : Ui.TEXT;
                     g.renderOutline(-1, -1, Math.round(pw) + 2, Math.round(ph) + 2, c);
                     for (float[] k : new float[][]{{0, 0}, {pw, 0}, {0, ph}, {pw, ph}}) g.fill(Math.round(k[0]) - 3, Math.round(k[1]) - 3, Math.round(k[0]) + 3, Math.round(k[1]) + 3, c);

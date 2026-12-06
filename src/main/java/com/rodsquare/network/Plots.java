@@ -742,6 +742,7 @@ public final class Plots extends SavedData {
             others.add(List.of("Bot" + (i + 1), (int) (CityPlan.CX + Math.cos(a) * r), (int) (CityPlan.CZ + Math.sin(a) * r)));
         }
         out.put("players", others);
+        out.put("online", s.getPlayerCount() + (FAKES ? 8 : 0));
         Social.Clan c = Social.get(s).clanOf(me);
         if (c != null) {
             out.put("clanName", c.name); out.put("clanColor", c.color); out.put("clanHas", d.homes.containsKey(clan));

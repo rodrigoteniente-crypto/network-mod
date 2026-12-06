@@ -48,6 +48,7 @@ public final class Net {
                 case "roomGo" -> Rooms.toCity(p);
                 case "entryGo" -> Lobby.entryGo(p, s(o, "to", "city"));
                 case "roomPc" -> Rooms.pc(p);
+                case "pcPeek" -> send(p, "pcPeek", java.util.Map.of("safe", Loot.safeDiamonds(p), "city", p.server.getLevel(Plots.WORLD) == null ? 0 : p.server.getLevel(Plots.WORLD).players().size()));
                 case "quitToRoom" -> Lobby.quitToRoom(p);
                 case "shopBuy" -> Rooms.buy(p, s(o, "item", ""));
                 case "frameSet" -> Rooms.setFrame(p, i(o, "i", -1), s(o, "key", ""));

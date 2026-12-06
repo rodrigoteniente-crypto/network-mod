@@ -164,7 +164,7 @@ public final class Rooms extends SavedData {
     static void pc(ServerPlayer p) {
         Plots.sync(p);
         state(p);
-Map<String, Object> m = new LinkedHashMap<>();
+        Map<String, Object> m = new LinkedHashMap<>();
         m.put("notebook", get(p.server).notebook.contains(p.getUUID())); m.put("parcel", get(p.server).parcel.contains(p.getUUID()));
         m.put("stored", Plots.stored(p)); m.put("inRoom", inRoom(p)); m.put("entry", Lobby.ENTRY.contains(p.getUUID()));
         m.put("safe", Loot.safeDiamonds(p)); m.put("have", p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND));

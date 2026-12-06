@@ -26,7 +26,7 @@ import static com.rodsquare.network.Ui.*;
  * IMAGEN: import PNG/JPG/WEBP/GIF from the PC (dialog, drag-and-drop or the images folder). Layers YO / CLAN.
  * A location sent by a friend opens it with the friend's marker popping in.
  */
-public class MapScreen extends Screen {
+public class MapScreen extends DeckScreen {
     static final int HAND = 0, PENCIL = 1, ERASER = 2;
     static int tool = HAND, cell = 2;
     static float brush = 2, hue = 350, sat = 0.88f, val = 1;
@@ -51,9 +51,13 @@ public class MapScreen extends Screen {
     long statusAt;
     final long openedAt = Util.getMillis();
 
-    float k = 1;
+    /** At the side you only look at it (and keep walking); EDITAR brings it in front of you with all its tools. */
+    static boolean editing;
+    boolean follow = true, placed;
 
-    MapScreen() { super(Component.literal("MAPA")); }
+    MapScreen() { super(Component.literal("MAPA")); editing = false; NetClient.send("pcPeek", null); }
+
+    @Override int mode() { return editing ? FRONT : SIDE; }
 
     /** A friend sent where they are: open the map on them (or tell, if a screen is open). */
     static void ping(JsonObject o) {
@@ -66,10 +70,10 @@ public class MapScreen extends Screen {
 
     // ------------------------------------------------------------------ layout
 
-    int bx() { return 128; }
-    int by() { return 8; }
-    int bw() { return width - bx() - 8; }
-    int bh() { return height - 16; }
+    int bx() { return editing ? 128 : 0; }
+    int by() { return editing ? 40 : 0; }
+    int bw() { return width - bx() - (editing ? 8 : 0); }
+    int bh() { return height - by() - (editing ? 8 : 0); }
 
     boolean inMap(double mx, double my) { return mx >= bx() && my >= by() && mx < bx() + bw() && my < by() + bh(); }
     double wx(double mx) { return camX + (mx - bx() - bw() / 2.0) / zoom; }
@@ -80,21 +84,24 @@ public class MapScreen extends Screen {
     boolean hasClan() { return NetClient.obj(NetClient.social, "clan") != null; }
 
     @Override
-    protected void init() {
-        int rw = minecraft.getWindow().getGuiScaledWidth(), rh = minecraft.getWindow().getGuiScaledHeight();
-        k = Math.min(1f, Math.min(rw / 520f, rh / 300f));
-        width = Math.round(rw / k); height = Math.round(rh / k);
+    void build() {
         MapData.load();
         NHud.menuOpened(MenuScreen.MAPA);
         if (MapData.selected != null && !MapData.selected.dim.equals(dim())) MapData.selected = null;
-        if (Double.isNaN(camX) || !dim().equals(camDim) || ping != null && Util.getMillis() - pingAt < 1000) {   // each zone's map opens on you
-            camDim = dim();
+        if (!placed || !dim().equals(camDim)) {   // every time it opens, the map is on you
+            placed = true; camDim = dim();
             camX = camXT = minecraft.player.getX(); camZ = camZT = minecraft.player.getZ();
-        }
-        if (ping != null && Util.getMillis() - pingAt < 60000 && NetClient.s(ping, "dim", "").equals(dim())) {
-            camXT = NetClient.d(ping, "x", camX); camZT = NetClient.d(ping, "z", camZ); zoomT = Math.max(zoomT, 2.5f);
+            if (ping != null && Util.getMillis() - pingAt < 60000 && NetClient.s(ping, "dim", "").equals(dim())) {   // ...unless a friend has just sent where they are
+                camXT = NetClient.d(ping, "x", camX); camZT = NetClient.d(ping, "z", camZ); zoomT = Math.max(zoomT, 2.5f); follow = false;
+            }
         }
         if (!hasClan()) clanLayer = false;
+        if (!editing) {   // at the side: the map alone and two big words
+            addRenderableWidget(new Tab(8, VH - 32, "CENTRAR", 2f, false, b -> { follow = true; camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); }).hover().color(TEXT));
+            addRenderableWidget(new Tab(VW - 8 - (width("EDITAR", 2f) + 10), VH - 32, "EDITAR", 2f, false, b -> { editing = true; follow = false; rebuildWidgets(); }).hover().color(TEXT));
+            return;
+        }
+        tabs(RoomScreen.MAPA);
         int x = 8, w = 112;
         String[] tools = {"MANO", "LÁPIZ", "GOMA", "IMAGEN"};
         net.minecraft.world.item.Item[] icons = {net.minecraft.world.item.Items.LEAD, net.minecraft.world.item.Items.FEATHER, net.minecraft.world.item.Items.SPONGE, net.minecraft.world.item.Items.PAINTING};
@@ -139,7 +146,11 @@ public class MapScreen extends Screen {
         addRenderableWidget(new NButton(x, fy - 36, w, 16, ClientEvents.vt("CENTRAR EN MÍ"), b -> { camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); }, false));
         addRenderableWidget(new NButton(x, fy - 18, 55, 16, ClientEvents.vt("SIN MARCAS"), b -> WorldMap.clearMarks(), false));
         addRenderableWidget(new NButton(x + 57, fy - 18, 55, 16, ClientEvents.vt("SIN TINTA"), b -> MapData.clearInk(clanLayer, dim()), false));
+        addRenderableWidget(new NButton(x, fy, w, 18, ClientEvents.vt("LISTO: AL COSTADO"), b -> side(), false).primary(RED));
     }
+
+    /** Back to the small map at the side, following you. */
+    void side() { editing = false; importPanel = false; MapData.selected = null; follow = true; rebuildWidgets(); }
 
     // ------------------------------------------------------------------ import
 
@@ -196,7 +207,7 @@ public class MapScreen extends Screen {
             e.x = Double.isNaN(wx) ? camX : wx; e.z = Double.isNaN(wz) ? camZ : wz;
             MapData.add(e);
             MapData.selected = e;
-            tool = HAND; importPanel = false;
+            tool = HAND; importPanel = false; editing = true; follow = false;   // an image has just landed: it is placed with the tools in front of you
             say(e.layer.equals("clan") ? "Imagen compartida con tu clan." : "Imagen agregada: solo la ves vos.");
             rebuildWidgets();
         } catch (Exception ex) {
@@ -223,50 +234,39 @@ public class MapScreen extends Screen {
     // ------------------------------------------------------------------ render
 
     @Override
-    public void render(GuiGraphics g, int rmx, int rmy, float pt) {
-        int mx = Math.round(rmx / k), my = Math.round(rmy / k);
-        g.pose().pushPose();
-        g.pose().scale(k, k, 1);
-        draw(g, mx, my, pt);
-        g.pose().popPose();
-    }
-
-    void draw(GuiGraphics g, int mx, int my, float pt) {
+    void drawUi(GuiGraphics g, int mx, int my, float pt) {
         long now = Util.getMillis();
         float in = easeOut((now - openedAt) / 300f);
+        boolean gps = follow && !editing;
+        if (gps && drag == Drag.NONE && minecraft.player != null) { camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); }   // at the side it goes with you
         camX += (camXT - camX) * 0.22; camZ += (camZT - camZ) * 0.22;
-        if (Math.abs(zoomT - zoom) > 0.001f) {   // zoom glides around the point under the mouse
+        if (Math.abs(zoomT - zoom) > 0.001f) {   // zoom glides around the point under the mouse (around you while it follows you)
             double wx = wx(mx), wz = wz(my);
             zoom += (zoomT - zoom) * 0.3f;
-            if (inMap(mx, my) && drag == Drag.NONE) { camX = wx - (mx - bx() - bw() / 2.0) / zoom; camZ = wz - (my - by() - bh() / 2.0) / zoom; camXT = camX; camZT = camZ; }
+            if (inMap(mx, my) && drag == Drag.NONE && !gps) { camX = wx - (mx - bx() - bw() / 2.0) / zoom; camZ = wz - (my - by() - bh() / 2.0) / zoom; camXT = camX; camZT = camZ; }
         }
-        g.fill(0, 0, width, height, alpha(0xF5070707, in));
-        Loading.grain(g, width, height, 0.85f);
-        float scan = (now % 6000) / 6000f;   // a slow light band and dark edges: the screen breathes
-        int sy = Math.round(scan * height);
-        g.fillGradient(0, sy - 40, width, sy, 0, 0x10F4F4F2);
-        g.fillGradient(0, 0, width, 40, 0x90000000, 0);
-        g.fillGradient(0, height - 40, width, height, 0, 0x90000000);
-        // left column
-        g.fill(0, 0, 124, height, SIDEBAR);
-        g.fill(124, 0, 125, height, LINE);
-        label(g, "MAPA", 8, 8, 2f, TEXT);
+        g.fill(0, 0, width, height, 0xFF070707);
         String place = dim().contains("overworld") ? "EL POZO" : dim().contains("ciudad") ? "LA CIUDAD" : dim().contains("nether") ? "NETHER" : dim().isEmpty() ? "—" : "OTRO";
-        label(g, place, 8, 26, 1f, MUTED);
-        label(g, "HERRAMIENTA", 8, 40, 0.75f, MUTED);
-        label(g, "QUIÉN LO VE", 8, 94, 0.75f, MUTED);
-        String opts = importPanel ? "IMÁGENES DE LA CARPETA" : tool == PENCIL ? "PINCEL Y COLOR" : tool == ERASER ? "GOMA" : MapData.selected != null ? "IMAGEN ELEGIDA" : "";
-        if (!opts.isEmpty()) label(g, opts, 8, 126, 0.75f, MUTED);
-        if (tool == PENCIL) wheel(g, 8, 182, mx, my);
-        if (importPanel) label(g, "O SOLTÁ ARCHIVOS EN EL MAPA", 8, height - 80, 0.75f, MUTED);
+        if (editing) {
+            header(g, in);
+            g.fill(0, 36, 124, height, SIDEBAR);
+            g.fill(124, 36, 125, height, LINE);
+            label(g, "HERRAMIENTA", 8, 40, 0.75f, MUTED);
+            label(g, "QUIÉN LO VE", 8, 94, 0.75f, MUTED);
+            String opts = importPanel ? "IMÁGENES DE LA CARPETA" : tool == PENCIL ? "PINCEL Y COLOR" : tool == ERASER ? "GOMA" : MapData.selected != null ? "IMAGEN ELEGIDA" : "";
+            if (!opts.isEmpty()) label(g, opts, 8, 126, 0.75f, MUTED);
+            if (tool == PENCIL) wheel(g, 8, 182, mx, my);
+            if (importPanel) label(g, "O SOLTÁ ARCHIVOS EN EL MAPA", 8, height - 80, 0.75f, MUTED);
+        }
         // the map
         int bx = bx(), by = by(), bw = bw(), bh = bh();
-        if (!WorldMap.usable(minecraft)) {
+        boolean usable = WorldMap.usable(minecraft);
+        if (!usable) {
             g.fill(bx, by, bx + bw, by + bh, 0xFF0B0B0B);
             label(g, "EL MAPA NO EXISTE EN LA AZOTEA", bx + bw / 2 - width("EL MAPA NO EXISTE EN LA AZOTEA", 1.4f) / 2, by + bh / 2 - 6, 1.4f, MUTED);
         } else {
             WorldMap.draw(g, bx, by, bw, bh, camX, camZ, zoom, true);
-            g.enableScissor(bx, by, bx + bw, by + bh);
+            scissor(g, bx, by, bx + bw, by + bh);
             float step = 16 * zoom;
             if (step >= 8) {   // a faint grid every 16 blocks
                 double gx0 = Math.floor(wx(bx) / 16) * 16, gz0 = Math.floor(wz(by) / 16) * 16;
@@ -274,25 +274,46 @@ public class MapScreen extends Screen {
                 for (double gz = gz0; sy(gz) < by + bh; gz += 16) g.fill(bx, Math.round(sy(gz)), bx + bw, Math.round(sy(gz)) + 1, 0x14FFFFFF);
             }
             pingFx(g, now);
-            cursor(g, mx, my);
-            g.disableScissor();
+            if (editing) cursor(g, mx, my);
+            unscissor(g);
         }
-        g.renderOutline(bx - 1, by - 1, bw + 2, bh + 2, LINE);
-        if (inMap(mx, my) && WorldMap.usable(minecraft)) {
-            String c = (int) Math.floor(wx(mx)) + ", " + (int) Math.floor(wz(my));
-            g.drawString(font, ClientEvents.mono(c), bx + 6, by + bh - 12, TEXT, true);
+        if (editing) {
+            g.renderOutline(bx - 1, by - 1, bw + 2, bh + 2, LINE);
+            if (inMap(mx, my) && usable) {
+                String c = (int) Math.floor(wx(mx)) + ", " + (int) Math.floor(wz(my));
+                g.drawString(font, ClientEvents.mono(c), bx + 6, by + bh - 12, TEXT, true);
+            }
+            if (usable) {   // one quiet line for the tool in hand instead of a manual
+                String hint = MapData.selected != null ? "ARRASTRÁ: MOVER  ·  ESQUINAS: ESTIRAR  ·  CLICK + RUEDA: TAMAÑO  ·  R: GIRAR  ·  SUPR: BORRAR"
+                    : tool == PENCIL ? "CLICK: PINTAR  ·  CLICK DERECHO: BORRAR  ·  RUEDA: ZOOM"
+                    : tool == ERASER ? "ARRASTRÁ PARA BORRAR LA TINTA  ·  RUEDA: ZOOM"
+                    : "CLICK: MARCA  ·  ARRASTRÁ: MOVER EL MAPA  ·  RUEDA: ZOOM";
+                g.fill(bx + 4, by + 4, bx + 10 + width(hint, 1), by + 15, 0xC0070707);
+                label(g, hint, bx + 7, by + 6, 1f, MUTED);
+                dropZone(g, now, bx, by, bw, bh);
+            }
+            String z = place + "  ·  ZOOM " + Math.round(zoom * 100) + "%";
+            label(g, z, bx + bw - 6 - width(z, 1), by + bh - 12, 1f, MUTED);
+        } else {
+            // at the side it is read from further away: few words, twice the size
+            int pw = width(place, 2f);
+            g.fill(0, 0, pw + 20, 28, 0xE6070707);
+            g.fill(0, 0, 4, 28, RED);
+            label(g, place, 12, 6, 2f, TEXT);
+            if (minecraft.player != null) {
+                String c = (int) Math.floor(minecraft.player.getX()) + ", " + (int) Math.floor(minecraft.player.getZ());
+                int cw = width(c, 2f);
+                g.fill(VW - cw - 20, 0, VW, 28, 0xE6070707);
+                label(g, c, VW - cw - 10, 6, 2f, gps ? TEXT : MUTED);
+            }
+            g.fill(0, VH - 38, VW, VH, 0xD0070707);   // the two words stand on a dark strip
+            g.fill(0, VH - 39, VW, VH - 38, LINE);
+            float fade = 1 - Ui.smooth((now - openedAt - 9000) / 1500f);
+            if (fade > 0) {
+                String how = "WASD: CAMINAR  ·  ARRASTRÁ AFUERA: MIRAR  ·  RUEDA: ZOOM";
+                label(g, how, VW / 2 - width(how, 1.2f) / 2, VH - 26, 1.2f, alpha(SOFT, fade));
+            }
         }
-        if (WorldMap.usable(minecraft)) {   // one quiet line for the tool in hand instead of a manual
-            String hint = MapData.selected != null ? "ARRASTRÁ: MOVER  ·  ESQUINAS: ESTIRAR  ·  CLICK + RUEDA: TAMAÑO  ·  R: GIRAR  ·  SUPR: BORRAR"
-                : tool == PENCIL ? "CLICK: PINTAR  ·  CLICK DERECHO: BORRAR  ·  RUEDA: ZOOM"
-                : tool == ERASER ? "ARRASTRÁ PARA BORRAR LA TINTA  ·  RUEDA: ZOOM"
-                : "CLICK: MARCA  ·  ARRASTRÁ: MOVER EL MAPA  ·  RUEDA: ZOOM";
-            g.fill(bx + 4, by + 4, bx + 10 + width(hint, 1), by + 15, 0xC0070707);
-            label(g, hint, bx + 7, by + 6, 1f, MUTED);
-            dropZone(g, now, bx, by, bw, bh);
-        }
-        String z = "ZOOM " + Math.round(zoom * 100) + "%";
-        label(g, z, bx + bw - 6 - width(z, 1), by + bh - 12, 1f, MUTED);
         if (!status.isEmpty() && now - statusAt < 4000) {
             float a = now - statusAt > 3500 ? 1 - (now - statusAt - 3500) / 500f : 1;
             int sw = font.width(ClientEvents.mono(status)) + 16;
@@ -300,7 +321,6 @@ public class MapScreen extends Screen {
             g.fill(bx + bw / 2 - sw / 2, by + 8, bx + bw / 2 - sw / 2 + 3, by + 24, alpha(YELLOW, a));
             g.drawString(font, ClientEvents.mono(status), bx + bw / 2 - sw / 2 + 9, by + 12, alpha(TEXT, a), false);
         }
-        super.render(g, mx, my, pt);
     }
 
     /**
@@ -495,14 +515,14 @@ public class MapScreen extends Screen {
     // ------------------------------------------------------------------ input
 
     @Override
-    public boolean mouseClicked(double rx, double ry, int button) {
-        double mx = rx / k, my = ry / k;
+    boolean down(double mx, double my, int button) {
         mouseX = mx; mouseY = my;
-        if (super.mouseClicked(mx, my, button)) return true;
-        if (wheelClick(mx, my)) return true;
+        if (super.down(mx, my, button)) return true;
+        if (editing && wheelClick(mx, my)) return true;
         if (!inMap(mx, my) || !WorldMap.usable(minecraft)) return false;
         downX = mx; downY = my; moved = false;
         lastWX = wx(mx); lastWZ = wz(my);
+        if (!editing) { drag = Drag.PAN; return true; }   // at the side the map is only moved and marked
         if (tool == PENCIL || tool == ERASER) {
             drag = Drag.PAINT;
             touched = new HashSet<>();
@@ -526,14 +546,13 @@ public class MapScreen extends Screen {
     }
 
     @Override
-    public boolean mouseDragged(double rx, double ry, int button, double rdx, double rdy) {
-        double mx = rx / k, my = ry / k, dx = rdx / k, dy = rdy / k;
+    boolean dragged(double mx, double my, int button, double dx, double dy) {
         mouseX = mx; mouseY = my;
         if (Math.abs(mx - downX) + Math.abs(my - downY) > 3) moved = true;
         double wx = wx(mx), wz = wz(my);
         MapData.El e = MapData.selected;
         switch (drag) {
-            case PAN -> { camX -= dx / zoom; camZ -= dy / zoom; camXT = camX; camZT = camZ; }
+            case PAN -> { if (moved) { camX -= dx / zoom; camZ -= dy / zoom; camXT = camX; camZT = camZ; follow = false; } }
             case PAINT -> MapData.line(clanLayer, dim(), lastWX, lastWZ, wx, wz, cell, brush, tool == ERASER || button == 1 ? 0 : 0xFF000000 | color(), touched);
             case MOVE, WHEEL -> { if (e != null && moved) { e.x += wx - lastWX; e.z += wz - lastWZ; } }   // resizing with the wheel doesn't stop the drag
             case CORNER -> {
@@ -557,15 +576,14 @@ public class MapScreen extends Screen {
                 if (hasShiftDown()) a = Math.round(a / 15) * 15;
                 e.rot = (a + 360) % 360;
             }
-            default -> { return super.mouseDragged(mx, my, button, dx, dy); }
+            default -> { return super.dragged(mx, my, button, dx, dy); }
         }
         lastWX = wx; lastWZ = wz;
         return true;
     }
 
     @Override
-    public boolean mouseReleased(double rx, double ry, int button) {
-        double mx = rx / k, my = ry / k;
+    boolean up(double mx, double my, int button) {
         Drag d = drag;
         drag = Drag.NONE;
         switch (d) {
@@ -581,14 +599,13 @@ public class MapScreen extends Screen {
                 }
                 return true;
             }
-            default -> { return super.mouseReleased(mx, my, button); }
+            default -> { return super.up(mx, my, button); }
         }
     }
 
     @Override
-    public boolean mouseScrolled(double rx, double ry, double sx, double sy) {
-        double mx = rx / k, my = ry / k;
-        if (super.mouseScrolled(mx, my, sx, sy)) return true;
+    boolean wheeled(double mx, double my, double sx, double sy) {
+        if (super.wheeled(mx, my, sx, sy)) return true;
         MapData.El e = MapData.selected;
         if ((drag == Drag.MOVE || drag == Drag.WHEEL) && e != null) {   // holding the click on an image: the wheel resizes it
             double f = sy > 0 ? 1.1 : 1 / 1.1;
@@ -601,7 +618,7 @@ public class MapScreen extends Screen {
     }
 
     @Override
-    public void mouseMoved(double rx, double ry) { mouseX = rx / k; mouseY = ry / k; super.mouseMoved(mouseX, mouseY); }
+    void pointed(double mx, double my) { mouseX = mx; mouseY = my; super.pointed(mx, my); }
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
@@ -609,13 +626,11 @@ public class MapScreen extends Screen {
         if (e != null && (key == GLFW.GLFW_KEY_DELETE || key == GLFW.GLFW_KEY_BACKSPACE)) { MapData.remove(e); MapData.selected = null; rebuildWidgets(); return true; }
         if (e != null && key == GLFW.GLFW_KEY_R) { e.rot = (e.rot + 90) % 360; MapData.changed(e); return true; }
         if (key == GLFW.GLFW_KEY_ESCAPE && (e != null || importPanel)) { MapData.selected = null; importPanel = false; rebuildWidgets(); return true; }
+        if (key == GLFW.GLFW_KEY_ESCAPE && editing) { side(); return true; }   // from the tools back to the map at the side; ESC again shuts it
         if (ClientEvents.MAP.matches(key, scan)) { onClose(); return true; }
         return super.keyPressed(key, scan, mods);
     }
 
     @Override
-    public void removed() { MapData.save(); }
-
-    @Override public boolean isPauseScreen() { return false; }
-    @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
+    public void removed() { MapData.save(); MapData.selected = null; super.removed(); }   // nothing stays chosen once the map is shut
 }

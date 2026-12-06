@@ -43,6 +43,11 @@ abstract class DeckScreen extends Screen {
     /** The lid's place in front of the eye as it was last drawn, and the lens it was drawn with: the mouse uses them. */
     static final Matrix4f LID = new Matrix4f();
     static float tan = 0.34f, aspect = 1.78f;
+    /** 0 in front of you .. 1 small at the side: the notebook glides from one place to the other. */
+    static float sideF, closedFront;
+    static long placedAt;
+    /** True while a screen draws itself into the notebook's texture: cut-outs are then in the notebook's units. */
+    static boolean inFb;
 
     protected DeckScreen(Component title) { super(title); }
 
@@ -61,12 +66,12 @@ abstract class DeckScreen extends Screen {
     protected void init() {
         width = VW; height = VH;
         long now = Util.getMillis();
-        if (now - closedAt > 200) lidAt = now;   // it was shut: the lid opens again
+        if (now - closedAt > 200) { lidAt = now; sideF = mode() == SIDE ? 1 : 0; }   // it was shut: the lid opens again, already where it goes
         closedAt = Long.MAX_VALUE / 2;
         build();
     }
 
-    @Override public void removed() { closedAt = Util.getMillis(); closedMode = mode(); super.removed(); }
+    @Override public void removed() { closedAt = Util.getMillis(); closedMode = mode(); closedFront = mode() == FLAT ? 0 : (1 - sideF) * open(); super.removed(); }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
     @Override public boolean isPauseScreen() { return false; }
 
@@ -77,7 +82,7 @@ abstract class DeckScreen extends Screen {
     static float fovFactor() {
         Minecraft mc = Minecraft.getInstance();
         long now = Util.getMillis();
-        float o = mc.screen instanceof DeckScreen d ? (d.mode() == FRONT ? Ui.easeOut((now - lidAt) / 700f) : 0) : closedMode == FRONT ? 1 - Ui.easeOut((now - closedAt) / 380f) : 0;
+        float o = mc.screen instanceof DeckScreen d ? (d.mode() == FLAT ? 0 : Ui.easeOut((now - lidAt) / 700f) * (1 - sideF)) : closedFront * (1 - Ui.easeOut((now - closedAt) / 380f));
         return 1 - 0.5f * Math.max(0, Math.min(1, o));
     }
 
@@ -104,10 +109,12 @@ abstract class DeckScreen extends Screen {
         RenderSystem.backupProjectionMatrix();
         RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, VW, VH, 0, 1000, 300000), VertexSorting.ORTHOGRAPHIC_Z);
         g.pose().pushPose();
+        inFb = true;
         drawUi(g, mx, my, pt);
         for (Renderable r : drawn) r.render(g, mx, my, pt);
         g.pose().popPose();
         g.flush();
+        inFb = false;
         RenderSystem.restoreProjectionMatrix();
         mc.getMainRenderTarget().bindWrite(true);
 
@@ -122,17 +129,18 @@ abstract class DeckScreen extends Screen {
     void place(int W, int H, float open) {
         aspect = W / (float) H;
         tan = (float) Math.tan(Math.toRadians(19));
-        float t = (Util.getMillis() % 100000) / 1000f;
+        long now = Util.getMillis();
+        float t = (now % 100000) / 1000f;
         float phi = (float) Math.toRadians(88 - 95 * open);   // shut on its keys -> a little past upright
-        LID.identity();
-        if (mode() == SIDE) {
-            float d = Math.max(9.4f, 2 * LX / (0.44f * 2 * tan * aspect));
-            LID.translate(d * tan * aspect - LX * 0.86f - 0.3f, -d * tan + 0.9f, -d).rotateY((float) Math.toRadians(-17 + Math.sin(t * 0.7) * 0.5)).rotateX(phi);
-        } else {
-            float d = Math.max(7.8f, 2 * LX / (0.66f * 2 * tan * aspect));   // the lid takes two thirds of the window's width, and always fits its height
-            d = Math.max(d, (LTOP + 1.55f) / (2 * tan));
-            LID.translate(0, -d * tan + 0.85f, -d).rotateY((float) Math.toRadians(-7 + Math.sin(t * 0.6) * 0.5)).rotateX(phi);
-        }
+        sideF += ((mode() == SIDE ? 1 : 0) - sideF) * Math.min(1, (now - placedAt) / 110f);
+        placedAt = now;
+        float s = Ui.smooth(sideF);
+        // in front: the lid takes four fifths of the window's width if its height fits, and a strip of keys shows under it
+        float df = Math.max(2 * LX / (0.80f * 2 * tan * aspect), (LTOP + 0.75f) / (2 * tan));
+        // at the side: under half the window, turned towards you
+        float ds = Math.max(9.4f, 2 * LX / (0.44f * 2 * tan * aspect));
+        float d = df + (ds - df) * s, x = (ds * tan * aspect - LX * 0.86f - 0.3f) * s, y = (-df * tan + 0.62f) * (1 - s) + (-ds * tan + 0.9f) * s;
+        LID.identity().translate(x, y, -d).rotateY((float) Math.toRadians(-5 - 12 * s + Math.sin(t * 0.6) * 0.5)).rotateX(phi);
     }
 
     /** Window point -> the notebook screen's own units (it may fall outside the screen: then nothing is under it). */
@@ -250,14 +258,75 @@ abstract class DeckScreen extends Screen {
 
     // ------------------------------------------------------------------ the mouse, carried onto the screen
 
-    @Override public boolean mouseClicked(double x, double y, int b) { float[] m = toUi(x, y); return super.mouseClicked(m[0], m[1], b); }
-    @Override public boolean mouseReleased(double x, double y, int b) { float[] m = toUi(x, y); return super.mouseReleased(m[0], m[1], b); }
-    @Override public boolean mouseDragged(double x, double y, int b, double dx, double dy) {
-        float[] m = toUi(x, y), p = toUi(x - dx, y - dy);
-        return super.mouseDragged(m[0], m[1], b, m[0] - p[0], m[1] - p[1]);
+    /** At the side: a drag that begins off the notebook turns your head, as the mouse does when no screen is up. */
+    boolean look;
+
+    @Override public final boolean mouseClicked(double x, double y, int b) {
+        float[] m = toUi(x, y);
+        look = mode() == SIDE && (m[0] < 0 || m[1] < 0 || m[0] >= VW || m[1] >= VH);
+        return look || down(m[0], m[1], b);
     }
-    @Override public boolean mouseScrolled(double x, double y, double sx, double sy) { float[] m = toUi(x, y); return super.mouseScrolled(m[0], m[1], sx, sy); }
-    @Override public void mouseMoved(double x, double y) { float[] m = toUi(x, y); super.mouseMoved(m[0], m[1]); }
+    @Override public final boolean mouseReleased(double x, double y, int b) {
+        if (look) { look = false; return true; }
+        float[] m = toUi(x, y);
+        return up(m[0], m[1], b);
+    }
+    @Override public final boolean mouseDragged(double x, double y, int b, double dx, double dy) {
+        if (look) {
+            double f = minecraft.options.sensitivity().get() * 0.6 + 0.2, k = f * f * f * 8 * minecraft.getWindow().getGuiScale();
+            if (minecraft.player != null) minecraft.player.turn(dx * k, dy * k);
+            return true;
+        }
+        float[] m = toUi(x, y), p = toUi(x - dx, y - dy);
+        return dragged(m[0], m[1], b, m[0] - p[0], m[1] - p[1]);
+    }
+    @Override public final boolean mouseScrolled(double x, double y, double sx, double sy) { float[] m = toUi(x, y); return wheeled(m[0], m[1], sx, sy); }
+    @Override public final void mouseMoved(double x, double y) { float[] m = toUi(x, y); pointed(m[0], m[1]); }
+
+    /** The same, already in the notebook's units: what its screens override. */
+    boolean down(double mx, double my, int b) { return super.mouseClicked(mx, my, b); }
+    boolean up(double mx, double my, int b) { return super.mouseReleased(mx, my, b); }
+    boolean dragged(double mx, double my, int b, double dx, double dy) { return super.mouseDragged(mx, my, b, dx, dy); }
+    boolean wheeled(double mx, double my, double sx, double sy) { return super.mouseScrolled(mx, my, sx, sy); }
+    void pointed(double mx, double my) { super.mouseMoved(mx, my); }
+
+    // ------------------------------------------------------------------ what every screen of the notebook shares
+
+    /** NETWORK, then (as widgets) the tabs; on the right your saved diamonds, who is in the city, the time; a white rule under it all. */
+    static void header(GuiGraphics g, float a) {
+        Brand.network(g, 16 + 44, 9, 88, a, 0);
+        java.time.LocalTime lt = java.time.LocalTime.now();
+        String clock = String.format("%02d:%02d", lt.getHour(), lt.getMinute());
+        int cx = VW - 16 - Ui.width(clock, 1.3f);
+        Ui.label(g, clock, cx, 13, 1.3f, Ui.alpha(Ui.SOFT, a));
+        String on = String.valueOf(NetClient.i(NetClient.roomPc, "city", 0));
+        int ox = cx - 12 - Ui.width(on, 1.3f);
+        Ui.label(g, on, ox, 13, 1.3f, Ui.alpha(Ui.TEXT, a));
+        g.fill(ox - 9, 15, ox - 3, 21, Ui.alpha(Ui.GREEN, a));
+        String d = String.valueOf(NetClient.i(NetClient.roomPc, "safe", NetClient.i(NetClient.me, "safe", 0)));
+        int dx = ox - 20 - Ui.width(d, 1.3f);
+        Ui.label(g, d, dx, 13, 1.3f, Ui.alpha(Ui.CYAN, a));
+        if (a > 0.5f) ClientEvents.icon(g, net.minecraft.world.item.Items.DIAMOND, dx - 14, 10, 0.75f);
+        g.fill(16, 34, VW - 16, 35, Ui.alpha(Ui.TEXT, a));
+    }
+
+    /** The tabs of TU PC on a screen that is not theirs (a map): choosing one goes back to them. */
+    void tabs(int on) {
+        int x = 112;
+        for (int i = 0; i < RoomScreen.TABS.length; i++) {
+            int idx = i;
+            Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 8, RoomScreen.TABS[i], 1.5f, i == on, b -> {
+                if (idx == RoomScreen.AMIGOS) { minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)); return; }
+                RoomScreen.tab = idx;
+                NetClient.send("roomPc", null);   // its numbers come fresh, and it opens on that tab
+            }));
+            x += t.getWidth() + 2;
+        }
+    }
+
+    /** A cut-out that works on the notebook and on the plain window alike (the HUD's minimap draws the same map). */
+    static void scissor(GuiGraphics g, int x0, int y0, int x1, int y1) { if (inFb) clip(g, x0, y0, x1, y1); else g.enableScissor(x0, y0, x1, y1); }
+    static void unscissor(GuiGraphics g) { if (inFb) unclip(g); else g.disableScissor(); }
 
     /** A cut-out for what follows, in notebook units (the game's own works in window pixels, not on this texture). */
     static void clip(GuiGraphics g, int x0, int y0, int x1, int y1) {

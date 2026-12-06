@@ -62,7 +62,7 @@ public final class ClientEvents {
 
     static void hud(GuiGraphics g, Minecraft mc, float dt) {
         long now = Util.getMillis();
-        float ap = appear(now);
+        float ap = appear(now) * uncovered(now);
         if (ap > 0) {
             g.setColor(1, 1, 1, ap);
             g.pose().pushPose();
@@ -72,7 +72,7 @@ public final class ClientEvents {
             g.setColor(1, 1, 1, 1);
         }
         NHud.spot(g, mc, now);
-        String prompt = (wasRoom ? !roomLocked(now) : appear(now) >= 1) ? prompt(mc) : null;
+        String prompt = (wasRoom ? !roomLocked(now) : appear(now) >= 1) && uncovered(now) >= 1 ? prompt(mc) : null;
         if (prompt != null) {
             Component c = vt("[E] " + prompt);
             int tw = mc.font.width(c), cx = g.guiWidth() / 2 - tw / 2, cy = g.guiHeight() / 2 + 16;
@@ -294,6 +294,14 @@ public final class ClientEvents {
     }
     static boolean inShaft;
 
+    /** A menu of ours is up (the ESC list, the notebook): the HUD and your hand step aside, and come back when it shuts. */
+    static long coverAt;
+    static float uncovered(long now) {
+        var s = Minecraft.getInstance().screen;
+        if (s instanceof DeckScreen || s instanceof MenuScreen) { coverAt = now; return 0; }
+        return smooth((now - coverAt) / 260f);
+    }
+
     /** Your room: nothing on screen. The first seconds the camera is held on the computer; then you walk. */
     static final int ROOM_LOCK = 4200;
     static boolean wasRoom;
@@ -413,7 +421,7 @@ public final class ClientEvents {
             var n = e.getName();
             if (n.getNamespace().equals("network")) return;
             if (n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR) || n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR)) { e.setCanceled(true); return; }
-            float ap = appear(Util.getMillis());
+            float ap = appear(Util.getMillis()) * uncovered(Util.getMillis());
             if (ap <= 0) { e.setCanceled(true); return; }
             if (ap < 1) e.getGuiGraphics().setColor(1, 1, 1, ap);
         }
@@ -424,7 +432,7 @@ public final class ClientEvents {
         /** The hand slides up into view after landing; hidden during the intro. */
         @SubscribeEvent
         static void hand(net.neoforged.neoforge.client.event.RenderHandEvent e) {
-            float ap = appear(Util.getMillis());
+            float ap = appear(Util.getMillis()) * uncovered(Util.getMillis());
             if (ap <= 0 || Suck.active()) { e.setCanceled(true); return; }
             e.getPoseStack().translate(0, -(1 - ap) * 0.6f, 0);
             FirstPerson.hand(e);

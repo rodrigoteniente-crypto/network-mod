@@ -167,7 +167,11 @@ public class RoomScreen extends DeckScreen {
     @Override
     void backdrop(GuiGraphics g, int W, int H) {   // the entry menu: the city from the air stays visible, darker towards the left where the words are
         float in = easeOut((Util.getMillis() - openedAt) / 900f);
-        for (int i = 0; i < 24; i++) g.fill(W * i / 24, 0, W * (i + 1) / 24, H, alpha(0xFF050505, in * (0.86f - 0.5f * i / 23f)));
+        for (int i = 0; i < 32; i++) {   // dark where the words are, the city showing through the middle, a little darker again at the far edge
+            float f = i / 31f, k = f < 0.6f ? 0.90f - 0.58f * f / 0.6f : 0.32f + 0.22f * (f - 0.6f) / 0.4f;
+            g.fill(W * i / 32, 0, W * (i + 1) / 32, H, alpha(0xFF050505, in * k));
+        }
+        g.fillGradient(0, 0, W, H / 5, alpha(0xFF050505, 0.7f * in), 0);   // under the header, so it reads over anything
     }
 
     @Override
@@ -196,23 +200,6 @@ public class RoomScreen extends DeckScreen {
             default -> maps(g, now);
         }
         if (!entry) for (int y = 0; y < VH; y += 3) g.fill(0, y, VW, y + 1, 0x24000000);   // the screen's lines
-    }
-
-    /** NETWORK, then (drawn as widgets) the tabs; on the right your saved diamonds, who is in the city, the time; a white rule under it all. */
-    void header(GuiGraphics g, float a) {
-        Brand.network(g, 16 + 44, 9, 88, a, 0);
-        String clock = String.format("%02d:%02d", LocalTime.now().getHour(), LocalTime.now().getMinute());
-        int cx = VW - 16 - width(clock, 1.3f);
-        label(g, clock, cx, 13, 1.3f, alpha(SOFT, a));
-        String on = String.valueOf(NetClient.i(NetClient.roomPc, "city", 0));
-        int ox = cx - 12 - width(on, 1.3f);
-        label(g, on, ox, 13, 1.3f, alpha(TEXT, a));
-        g.fill(ox - 9, 15, ox - 3, 21, alpha(GREEN, a));
-        String d = String.valueOf(safe());
-        int dx = ox - 20 - width(d, 1.3f);
-        label(g, d, dx, 13, 1.3f, alpha(CYAN, a));
-        if (a > 0.5f) ClientEvents.icon(g, Items.DIAMOND, dx - 14, 10, 0.75f);
-        g.fill(16, 34, VW - 16, 35, alpha(TEXT, a));
     }
 
     void avatar(GuiGraphics g, int cx, int feet, float size, long now) {
@@ -258,7 +245,7 @@ public class RoomScreen extends DeckScreen {
             body(g, "nivel " + NetClient.i(me(), "level", 0) + " · " + area + "×" + area + " · " + NetClient.i(NetClient.roomPc, "stored", 0) + " en cofres", 212 + cw + 8, cy + 66, alpha(SOFT, a2));
         } else {
             label(g, paid() ? "LISTA" : "SIN CASA", 212 + cw + 8, cy + 24, 2.2f, alpha(paid() ? YELLOW : RED, a2));
-            body(g, paid() ? "falta elegir dónde va" : "la parcela sale " + Plots.HOME_PRICE + " diamantes", 212 + cw + 8, cy + 54, alpha(SOFT, a2));
+            body(g, paid() ? "falta elegir dónde va" : "la parcela: " + Plots.HOME_PRICE + " diamantes", 212 + cw + 8, cy + 54, alpha(SOFT, a2));
         }
 
         int online = NetClient.i(NetClient.roomPc, "city", 0), rank = 1, houses = 0;

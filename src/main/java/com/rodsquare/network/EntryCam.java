@@ -7,8 +7,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Marker;
 
 /**
- * While the entry menu is up the view is not your own: it hangs inside the square, among the giant screens, and
- * drifts slowly from side to side. You yourself wait under the square, where the lift picks people up.
+ * While the entry menu is up the view is not your own: it flies slowly around the city, high over the lots, looking
+ * down at the centre and its towers. You yourself wait under the square, where the lift picks people up.
  */
 final class EntryCam {
     static Entity cam;
@@ -34,11 +34,12 @@ final class EntryCam {
         if (mc.screen != null) asked = 0;
     }
 
-    /** In front of the south screen, high, looking across the square at the north one and down at the lift. */
+    /** A slow circle over the first blocks of lots (one turn in five minutes), always looking at the centre. */
     static void aim() {
         float t = (Util.getMillis() - since) / 1000f;
-        double x = CityPlan.CX + 0.5 + Math.sin(t * 0.09) * 13, y = CityPlan.G + 41 + Math.sin(t * 0.06) * 2.5, z = CityPlan.CZ + 21.5;
-        double dx = CityPlan.CX + 0.5 - x, dy = CityPlan.G + 21 - y, dz = CityPlan.CZ - 22 - z;
+        double a = 0.72 + t * (Math.PI * 2 / 300), r = 104 + Math.sin(t * 0.05) * 8;
+        double x = CityPlan.CX + 0.5 + Math.sin(a) * r, y = CityPlan.G + 74 + Math.sin(t * 0.04) * 4, z = CityPlan.CZ + 0.5 + Math.cos(a) * r;
+        double dx = CityPlan.CX + 0.5 - x, dy = CityPlan.G + 24 - y, dz = CityPlan.CZ + 0.5 - z;
         cam.setPos(x, y, z);
         cam.setYRot((float) (180 - Math.toDegrees(Math.atan2(-dx, -dz))));
         cam.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));

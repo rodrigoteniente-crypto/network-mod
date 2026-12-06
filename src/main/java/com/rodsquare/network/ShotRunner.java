@@ -200,8 +200,9 @@ public final class ShotRunner {
             p.getInventory().add(loot);
         }),
         new Shot("44_hud_pozo", 120, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); walk(p); }),
-        new Shot("45_mapa_editor", 80, (s, p) -> client(ShotRunner::mapDemo)),
-        new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); m.importPanel = true; Minecraft.getInstance().setScreen(m); })),
+        new Shot("45_mapa_costado", 80, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new MapScreen()))),
+        new Shot("45b_mapa_editor", 80, (s, p) -> client(ShotRunner::mapDemo)),
+        new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); MapScreen.editing = true; m.importPanel = true; Minecraft.getInstance().setScreen(m); })),
     };
 
     static void tut(int page, java.util.function.Consumer<TutorialScreen> set) {
@@ -256,7 +257,9 @@ public final class ShotRunner {
             MapData.line(false, WorldMap.dim, mc.player.getX() - 30, mc.player.getZ() + 18, mc.player.getX() - 5, mc.player.getZ() - 20, 1, 1.5f, 0xFF00E5FF, t);
             WorldMap.addMark(mc.player.getBlockX() - 12, mc.player.getBlockZ() + 4);
             MapScreen.tool = MapScreen.HAND;
-            mc.setScreen(new MapScreen());
+            MapScreen m = new MapScreen();
+            MapScreen.editing = true;   // the tools, in front
+            mc.setScreen(m);
         } catch (Exception ex) { NetworkMod.LOG.warn("map demo failed: {}", ex.toString()); }
     }
 

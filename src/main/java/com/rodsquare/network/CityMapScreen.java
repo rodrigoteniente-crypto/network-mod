@@ -21,14 +21,13 @@ import static com.rodsquare.network.Ui.*;
  * on the side shows yours against everybody else's. Double click a free lot to buy it, right where the square
  * should go; double click your house to make it bigger.
  */
-public class CityMapScreen extends Screen {
+public class CityMapScreen extends DeckScreen {
     static double camX = CityPlan.CX, camZ = CityPlan.CZ + 20;
     boolean centred;
     static float zoom = 1.7f;
     static boolean forClan;
 
     final long openedAt = Util.getMillis();
-    float k = 1;
     double pressX, pressY;
     boolean pressed, dragging;
     long lastClickAt;
@@ -46,26 +45,25 @@ public class CityMapScreen extends Screen {
     final Map<Long, Boolean> extraMine = new HashMap<>();
     Home mine, ours, biggest;
 
-    CityMapScreen() { super(Component.literal("LA CIUDAD")); }
+    CityMapScreen() { super(Component.literal("LA CIUDAD")); NetClient.send("pcPeek", null); }
 
-    static final int SIDE = 190;
+    /** The column on the right, and the header's height: the plan lives in what is left. */
+    static final int COL = 190, TOP = 36;
 
     @Override
-    protected void init() {
-        int realW = minecraft.getWindow().getGuiScaledWidth(), realH = minecraft.getWindow().getGuiScaledHeight();
-        k = Math.min(3f, Math.min(realW / 600f, realH / 330f));
-        width = Math.round(realW / k); height = Math.round(realH / k);
+    void build() {
         NetClient.send("cityMap", null);
         NetClient.cityDirty = false;
         parse();
-        int x = width - SIDE + 12, w = SIDE - 24;
+        tabs(RoomScreen.MAPA);
+        int x = width - COL + 12, w = COL - 24;
         boolean inCity = minecraft.level.dimension() == Plots.WORLD;
-        if (mine != null && inCity) addRenderableWidget(new NButton(x, height - 92, w, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).accent(YELLOW));
+        if (mine != null && inCity) addRenderableWidget(new NButton(x, height - 66, w, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).accent(YELLOW));
         if (!NetClient.s(NetClient.cityMap, "clanName", "").isEmpty())
-            addRenderableWidget(new NButton(x, height - 70, w, 18, ClientEvents.vt(forClan ? "COMPRO PARA MI CLAN: SÍ" : "COMPRO PARA MI CLAN: NO"), b -> { forClan = !forClan; rebuildWidgets(); }, forClan).accent(0xFF000000 | NetClient.i(NetClient.cityMap, "clanColor", 0xFFD23F)));
+            addRenderableWidget(new NButton(x, height - 46, w, 18, ClientEvents.vt(forClan ? "COMPRO PARA MI CLAN: SÍ" : "COMPRO PARA MI CLAN: NO"), b -> { forClan = !forClan; rebuildWidgets(); }, forClan).accent(0xFF000000 | NetClient.i(NetClient.cityMap, "clanColor", 0xFFD23F)));
         if (inCity && !centred && Math.abs(minecraft.player.getZ() - Plots.OZ) < 700) { centred = true; camX = minecraft.player.getX(); camZ = minecraft.player.getZ(); }   // always opens on you
-        addRenderableWidget(new NButton(x, height - 48, w / 2 - 2, 18, ClientEvents.vt("CÓMO ES"), b -> minecraft.setScreen(new TutorialScreen()), false));
-        addRenderableWidget(new NButton(x + w / 2 + 2, height - 48, w / 2 - 2, 18, ClientEvents.vt("CERRAR [M]"), b -> onClose(), false));
+        addRenderableWidget(new NButton(x, height - 26, w / 2 - 2, 18, ClientEvents.vt("CÓMO ES"), b -> minecraft.setScreen(new TutorialScreen()), false));
+        addRenderableWidget(new NButton(x + w / 2 + 2, height - 26, w / 2 - 2, 18, ClientEvents.vt("EL MUNDO"), b -> minecraft.setScreen(new MapScreen()), false));
         NHud.menuOpened(MenuScreen.MAPA);
         play(SoundEvents.BEACON_POWER_SELECT, 1.6f, 0.35f);
     }
@@ -100,15 +98,16 @@ public class CityMapScreen extends Screen {
 
     // ------------------------------------------------------------------ geometry
 
-    int mapW() { return width - SIDE; }
+    int mapW() { return width - COL; }
+    float midY() { return (height + TOP) / 2f; }
     float sx(double wx) { return (float) (mapW() / 2.0 + (wx - camX) * zoom); }
-    float sy(double wz) { return (float) (height / 2.0 + (wz - camZ) * zoom); }
+    float sy(double wz) { return (float) (midY() + (wz - camZ) * zoom); }
     double wx(double sx) { return camX + (sx - mapW() / 2.0) / zoom; }
-    double wz(double sy) { return camZ + (sy - height / 2.0) / zoom; }
+    double wz(double sy) { return camZ + (sy - midY()) / zoom; }
 
     /** Lot key under a screen point, or MIN_VALUE on a street / out of the city. */
     long lotAt(double mx, double my) {
-        if (mx < 0 || mx >= mapW()) return Long.MIN_VALUE;
+        if (mx < 0 || mx >= mapW() || my < TOP) return Long.MIN_VALUE;
         int x = (int) Math.floor(wx(mx)), z = (int) Math.floor(wz(my));
         Integer i = Plots.lotIndex(x, Plots.OX), j = Plots.lotIndex(z, Plots.OZ);
         if (i == null || j == null) return Long.MIN_VALUE;
@@ -151,22 +150,17 @@ public class CityMapScreen extends Screen {
     // ------------------------------------------------------------------ drawing
 
     @Override
-    public void render(GuiGraphics g, int rmx, int rmy, float pt) {
+    void drawUi(GuiGraphics g, int mx, int my, float pt) {
         parse();
         if (NetClient.cityDirty) { NetClient.cityDirty = false; NetClient.send("cityMap", null); }
-        int mx = Math.round(rmx / k), my = Math.round(rmy / k);
         long now = Util.getMillis();
-        g.pose().pushPose();
-        g.pose().scale(k, k, 1);
-        float in = easeOut((now - openedAt) / 350f);
-        g.fill(0, 0, width, height, alpha(0xFA050505, in));
-        g.enableScissor(0, 0, mapW(), height);   // the pose's scale is applied by the scissor itself
+        g.fill(0, 0, width, height, 0xFF050505);
+        scissor(g, 0, TOP, mapW(), height);   // on the notebook the plan is cut in its own units: nothing is lost at any window size
         map(g, mx, my, now);
-        g.disableScissor();
-        header(g, now);
+        unscissor(g);
+        title(g, now);
         side(g, now);
-        super.render(g, mx, my, pt);
-        g.pose().popPose();
+        header(g, easeOut((now - openedAt) / 300f));
     }
 
     float reveal(long now, double wx, double wz) {
@@ -340,78 +334,107 @@ public class CityMapScreen extends Screen {
         label(g, s, Math.round(cx - width(s, 1f) / 2f), Math.round(cz + 6 * zoom), 1f, alpha(RED, rv));
     }
 
-    /** Title and the goal, typed out. */
-    void header(GuiGraphics g, long now) {
+    /** Over the plan: its name and the goal, typed out; in the corner, what the colours mean. */
+    void title(GuiGraphics g, long now) {
         float a = easeOut((now - openedAt - 100) / 400f);
-        g.fillGradient(0, 0, mapW(), 64, 0xF0050505, 0);
-        label(g, "LA CIUDAD", 14, 10, 2.6f, alpha(TEXT, a));
+        g.fillGradient(0, TOP, mapW(), TOP + 52, 0xF0050505, 0);
+        label(g, "LA CIUDAD", 14, TOP + 6, 2f, alpha(TEXT, a));
         String goal = "EL OBJETIVO: TENER LA CASA MÁS GRANDE DE LA CIUDAD";
         int chars = (int) Math.max(0, Math.min(goal.length(), (now - openedAt - 500) / 22));
-        label(g, goal.substring(0, chars), 14, 36, 1f, YELLOW);
-        if (chars == goal.length() && (now / 400) % 2 == 0) g.fill(14 + width(goal, 1f) + 2, 36, 14 + width(goal, 1f) + 6, 44, YELLOW);
-        body(g, "EL POZO da diamantes · los diamantes agrandan tu casa", 14, 48, alpha(MUTED, a));
+        label(g, goal.substring(0, chars), 14, TOP + 26, 1f, YELLOW);
+        if (chars == goal.length() && (now / 400) % 2 == 0) g.fill(14 + width(goal, 1f) + 2, TOP + 26, 14 + width(goal, 1f) + 6, TOP + 34, YELLOW);
+        String[][] legend = {{"■", "TU CASA", "y"}, {"■", "DE OTRO", "g"}, {"□", "LIBRE", "d"}};
+        int lx = 10, ly = height - 14;
+        g.fill(0, ly - 5, mapW(), height, alpha(0xE0050505, a));
+        for (String[] l : legend) {
+            int c = l[2].equals("y") ? YELLOW : l[2].equals("g") ? 0xFF8A8A86 : 0xFF4A4A4A;
+            label(g, l[0], lx, ly, 1f, alpha(c, a));
+            label(g, l[1], lx + 10, ly, 1f, alpha(SOFT, a));
+            lx += 22 + width(l[1], 1f);
+        }
+        String how = "RUEDA: ZOOM  ·  ARRASTRÁ: MOVER  ·  DOBLE CLICK: COMPRAR";
+        label(g, how, mapW() - 10 - width(how, 1f), ly, 1f, alpha(MUTED, a));
     }
 
-    /** Right column: your house, you against the city, how to use the map. */
+    /** Right column: your house, the city in numbers, who has the biggest houses, you against everybody. */
     void side(GuiGraphics g, long now) {
-        int x = width - SIDE, w = SIDE;
+        int x = width - COL, w = COL;
         float a = easeOut((now - openedAt - 250) / 400f);
-        g.fill(x, 0, width, height, alpha(0xFF0C0C0C, a));
-        g.fill(x, 0, x + 1, height, alpha(LINE, a));
-        int px = x + 12, y = 12, pw = w - 24;
+        g.fill(x, TOP, width, height, alpha(0xFF0C0C0C, a));
+        g.fill(x, TOP, x + 1, height, alpha(LINE, a));
+        int px = x + 12, y = TOP + 8, pw = w - 24;
         JsonObject cm = NetClient.cityMap;
         Home h = forClan ? ours : mine;
         int lvl = h == null ? 0 : h.lvl;
         label(g, forClan ? "CASA DEL CLAN" : "TU CASA", px, y, 1f, alpha(MUTED, a));
         if (h != null) {
-            Houses.draw(g, px, y + 12, 34, lvl, 0, a, now);
-            if (lvl < 8) Houses.draw(g, px + pw - 34, y + 12, 34, lvl + 1, 2, a, now);
-            label(g, "NIVEL " + lvl, px + 40, y + 14, 1.5f, alpha(YELLOW, a));
-            body(g, h.area + "×" + h.area + (h.lots > 1 ? " + " + (h.lots - 1) + " lotes" : ""), px + 40, y + 32, alpha(SOFT, a));
+            Houses.draw(g, px, y + 11, 30, lvl, 0, a, now);
+            label(g, "NIVEL " + lvl, px + 36, y + 12, 1.5f, alpha(YELLOW, a));
             int next = forClan ? NetClient.i(cm, "clanNext", 0) : NetClient.i(cm, "next", 0);
-            body(g, next > 0 ? "próximo: " + next + " DIAMANTES" : "nivel máximo", px + 40, y + 42, alpha(MUTED, a));
+            body(g, h.area + "×" + h.area + (h.lots > 1 ? " + " + (h.lots - 1) + " lotes" : "") + (next > 0 ? " · sigue: " + next : " · máximo"), px + 36, y + 30, alpha(SOFT, a));
         } else {
-            Houses.draw(g, px, y + 12, 34, 0, 1, a, now);
-            label(g, "ELEGÍ DÓNDE", px + 40, y + 14, 1.5f, alpha(YELLOW, a));
-            body(g, "doble click en un", px + 40, y + 32, alpha(SOFT, a));
-            body(g, "lote libre · " + NetClient.i(cm, "price", Plots.HOME_PRICE) + " DIAMANTES", px + 40, y + 42, alpha(SOFT, a));
+            Houses.draw(g, px, y + 11, 30, 0, 1, a, now);
+            label(g, "ELEGÍ DÓNDE", px + 36, y + 12, 1.5f, alpha(YELLOW, a));
+            body(g, "doble click en un lote · " + NetClient.i(cm, "price", Plots.HOME_PRICE), px + 36, y + 30, alpha(SOFT, a));
         }
-        ClientEvents.icon(g, Items.DIAMOND, px, y + 56, 0.75f);
-        body(g, NetClient.i(cm, "have", 0) + " en mano · " + NetClient.i(cm, "safe", 0) + " guardados", px + 14, y + 58, alpha(CYAN, a));
-        y += 76;
+        ClientEvents.icon(g, Items.DIAMOND, px, y + 44, 0.75f);
+        body(g, NetClient.i(cm, "have", 0) + " en mano · " + NetClient.i(cm, "safe", 0) + " guardados", px + 14, y + 46, alpha(CYAN, a));
+        y += 62;
+        // the city in three numbers
+        g.fill(px, y - 4, px + pw, y - 3, alpha(LINE, a));
+        boolean inCity = minecraft.level != null && minecraft.level.dimension() == Plots.WORLD;
+        int here = NetClient.arr(cm, "players").size() + (inCity ? 1 : 0);
+        int online = Math.max(NetClient.i(cm, "online", 0), here);
+        String[][] nums = {{String.valueOf(online), "ONLINE"}, {String.valueOf(here), "EN LA CIUDAD"}, {String.valueOf(homes.size()), "CASAS"}};
+        for (int i = 0; i < 3; i++) {
+            int nx = px + i * (pw / 3);
+            if (i == 0) g.fill(nx, y + 6, nx + 6, y + 12, alpha(online > 0 ? GREEN : MUTED, a));
+            label(g, nums[i][0], nx + (i == 0 ? 10 : 0), y, 2f, alpha(TEXT, a));
+            label(g, nums[i][1], nx, y + 20, 0.75f, alpha(MUTED, a));
+        }
+        y += 34;
+        // who has the biggest houses
+        g.fill(px, y - 4, px + pw, y - 3, alpha(LINE, a));
+        label(g, "LAS CASAS MÁS GRANDES", px, y, 1f, alpha(TEXT, a));
+        List<Home> top = new ArrayList<>(homes);
+        top.sort((p, q) -> Float.compare(Houses.side(q.area, q.lots), Houses.side(p.area, p.lots)));
+        if (top.isEmpty()) body(g, "todavía no hay ninguna", px, y + 13, alpha(MUTED, a));
+        for (int i = 0; i < Math.min(5, top.size()); i++) {
+            Home o = top.get(i);
+            float ra = easeOut((now - openedAt - 400 - i * 70) / 300f) * a;
+            int ry = y + 13 + i * 11, c = o.me || o.ours ? YELLOW : i == 0 ? TEXT : SOFT;
+            if (o.me || o.ours) g.fill(px - 3, ry - 1, px + pw, ry + 9, alpha(0xFF2A2410, ra));
+            label(g, String.valueOf(i + 1), px, ry, 1f, alpha(i == 0 ? YELLOW : MUTED, ra));
+            String n = (o.me ? "VOS" : o.name.toUpperCase());
+            label(g, n.length() > 14 ? n.substring(0, 13) + "…" : n, px + 12, ry, 1f, alpha(c, ra));
+            String sz = o.area + "×" + o.area + (o.lots > 1 ? " +" + (o.lots - 1) : "");
+            label(g, sz, px + pw - width(sz, 1f), ry, 1f, alpha(c, ra));
+        }
+        y += 13 + 5 * 11 + 6;
+        g.fill(px, y - 4, px + pw, y - 3, alpha(LINE, a));
         label(g, "VOS CONTRA LA CIUDAD", px, y, 1f, alpha(TEXT, a));
         List<Integer> sizes = new ArrayList<>();
         for (Home o : homes) sizes.add(o.area * 100 + o.lots);
         sizes.sort((p, q) -> Float.compare(Houses.side(q / 100, q % 100), Houses.side(p / 100, p % 100)));
-        Houses.chart(g, px, y + 12, pw, 70, h == null ? 8 : h.area, h == null ? 1 : h.lots, h != null, sizes, a, easeOut((now - openedAt - 500) / 900f));
-        y += 92;
-        String[][] legend = {{"■", "TU CASA", "y"}, {"■", "DE OTRO JUGADOR", "g"}, {"□", "LOTE LIBRE", "d"}};
-        for (int i = 0; i < legend.length; i++) {
-            int c = legend[i][2].equals("y") ? YELLOW : legend[i][2].equals("g") ? 0xFF8A8A86 : 0xFF4A4A4A;
-            label(g, legend[i][0], px, y + i * 11, 1f, alpha(c, a));
-            body(g, legend[i][1], px + 12, y + i * 11, alpha(SOFT, a));
-        }
-        y += 38;
-        body(g, "rueda: zoom · arrastrá: mover", px, y, alpha(MUTED, a));
+        Houses.chart(g, px, y + 11, pw, Math.max(24, height - 72 - (y + 11)), h == null ? 8 : h.area, h == null ? 1 : h.lots, h != null, sizes, a, easeOut((now - openedAt - 500) / 900f));
     }
 
     // ------------------------------------------------------------------ input
 
     @Override
-    public boolean mouseClicked(double rx, double ry, int button) {
-        double mx = rx / k, my = ry / k;
-        if (super.mouseClicked(mx, my, button)) return true;
-        if (mx >= mapW()) return false;
+    boolean down(double mx, double my, int button) {
+        if (super.down(mx, my, button)) return true;
+        if (mx >= mapW() || my < TOP) return false;
         pressed = true; dragging = false; pressX = mx; pressY = my;
         return true;
     }
 
     @Override
-    public boolean mouseReleased(double rx, double ry, int button) {
-        double mx = rx / k, my = ry / k;
-        boolean wasDrag = dragging;
+    boolean up(double mx, double my, int button) {
+        boolean wasDrag = dragging, wasPressed = pressed;
         pressed = false; dragging = false;
-        if (super.mouseReleased(mx, my, button)) return true;
+        if (super.up(mx, my, button)) return true;
+        if (!wasPressed) return false;
         if (wasDrag || mx >= mapW() || button != 0) return true;
         long key = lotAt(mx, my), now = Util.getMillis();
         if (key == lastClickKey && now - lastClickAt < 380) { act(key, mx, my); lastClickAt = 0; }
@@ -441,27 +464,23 @@ public class CityMapScreen extends Screen {
     void say(String s, int color) { flash = s; flashAt = Util.getMillis(); flashColor = color; }
 
     @Override
-    public boolean mouseDragged(double rx, double ry, int button, double dx, double dy) {
-        double mx = rx / k, my = ry / k;
-        if (super.mouseDragged(mx, my, button, dx / k, dy / k)) return true;
+    boolean dragged(double mx, double my, int button, double dx, double dy) {
+        if (super.dragged(mx, my, button, dx, dy)) return true;
         if (!pressed) return false;
         if (!dragging && Math.hypot(mx - pressX, my - pressY) > 3) dragging = true;
-        if (dragging) { camX -= dx / k / zoom; camZ -= dy / k / zoom; }
+        if (dragging) { camX -= dx / zoom; camZ -= dy / zoom; }
         return true;
     }
 
     @Override
-    public boolean mouseScrolled(double rx, double ry, double sx, double sy) {
-        double mx = rx / k, my = ry / k;
-        if (mx >= mapW()) return super.mouseScrolled(mx, my, sx, sy);
+    boolean wheeled(double mx, double my, double sx, double sy) {
+        if (mx >= mapW() || my < TOP) return super.wheeled(mx, my, sx, sy);
         double wx0 = wx(mx), wz0 = wz(my);
         zoom = Math.max(0.5f, Math.min(5f, zoom * (sy > 0 ? 1.2f : 1 / 1.2f)));
         camX = wx0 - (mx - mapW() / 2.0) / zoom;   // zoom around the mouse
-        camZ = wz0 - (my - height / 2.0) / zoom;
+        camZ = wz0 - (my - midY()) / zoom;
         return true;
     }
-
-    @Override public void mouseMoved(double rx, double ry) { super.mouseMoved(rx / k, ry / k); }
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
@@ -473,11 +492,9 @@ public class CityMapScreen extends Screen {
 
     @Override
     public void tick() {
+        super.tick();
         int h = (mine == null ? 0 : 1) + (ours == null ? 0 : 2) + NetClient.s(NetClient.cityMap, "clanName", "").hashCode();
         if (lastHash != 0 && h != lastHash) rebuildWidgets();
         lastHash = h;
     }
-
-    @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
-    @Override public boolean isPauseScreen() { return false; }
 }
