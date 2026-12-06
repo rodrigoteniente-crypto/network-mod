@@ -44,6 +44,14 @@ public final class ClientEvents {
         return mc.level != null && (mc.level.dimension() == Lobby.WORLD || mc.level.dimension() == Plots.WORLD);
     }
 
+    /** First Person Model's switch, reached by name (the mod may not be there). */
+    static Object fpCore() {
+        try { return Class.forName("dev.tr7zw.firstperson.FirstPersonModelCore").getField("instance").get(null); } catch (Throwable t) { return null; }
+    }
+    static void fpSet(boolean on) {
+        try { Object c = fpCore(); c.getClass().getMethod("setEnabled", boolean.class).invoke(c, on); } catch (Throwable ignored) { }
+    }
+
     static String route(Minecraft mc) {
         var d = mc.level.dimension();
         return d == Lobby.WORLD ? "TU HABITACIÓN" : d == Plots.WORLD ? "LA CIUDAD" : "EL POZO";
@@ -385,6 +393,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void login(ClientPlayerNetworkEvent.LoggingIn e) {
             joinedAt = Util.getMillis();
+            fpSet(Settings.body);
             NetworkMod.toasts.clear();
             toastAt = 0;
             NHud.toastAt = 0;
@@ -633,6 +642,7 @@ public final class ClientEvents {
         static net.minecraft.client.gui.components.Button pcButton;
 
         static net.minecraft.client.gui.components.Button sgButton;
+
 
         /** Spatial GUI's settings, reached by name: the mod may not be there, or be another version. */
         static Object spatial() {

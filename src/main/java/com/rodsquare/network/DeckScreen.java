@@ -220,14 +220,16 @@ abstract class DeckScreen extends Screen {
             boolean red = (r == 1 && c == 2) || (r == 2 && c >= 1 && c <= 3);   // W over A S D
             var op = Minecraft.getInstance().options;
             boolean held = red && raw(r == 1 ? op.keyUp : c == 1 ? op.keyLeft : c == 2 ? op.keyDown : op.keyRight);   // the key you walk with goes down, lit
-            int edge = red ? Ui.alpha(0xFFFF1F3D, held ? 1 : 0.35f + 0.65f * lit) : 0xFF2A2A2A;
+            int kc = Settings.keys;
+            float beat = !RadioClient.on || red ? 0 : Math.min(1, (c < cols / 2 ? RadioClient.bass : RadioClient.treble) * (0.6f + 0.8f * ((r * 31 + c * 17) % 7) / 6f));
+            int edge = red ? Ui.alpha(kc, held ? 1 : 0.35f + 0.65f * lit) : mixRgb(0xFF2A2A2A, kc, beat);
             float dn = held ? 0.003f : 0;
             xz(bb, deck, x, z, x + kw - 0.08f, z + kd, 0.004f - dn, edge, edge);
             xz(bb, deck, x + 0.03f, z + 0.03f, x + kw - 0.11f, z + kd - 0.03f, 0.006f - dn, held ? 0xFF7A0F1E : 0xFF070707, held ? 0xFF5A0B16 : 0xFF0A0A0A);
         }
         xz(bb, deck, -1.0f, 3.1f, 1.0f, BZ - 0.25f, 0.004f, 0xFF2A2A2A, 0xFF2A2A2A);       // the touchpad
         xz(bb, deck, -0.97f, 3.13f, 0.97f, BZ - 0.28f, 0.006f, 0xFF101010, 0xFF0D0D0D);
-        xz(bb, deck, -BX, 0, BX, 2.6f, 0.008f, Ui.alpha(0xFFFF1F3D, 0.20f * lit), 0x00FF1F3D);   // the screen's light on the keys
+        xz(bb, deck, -BX, 0, BX, 2.6f, 0.008f, Ui.alpha(Settings.keys, 0.20f * lit), Settings.keys & 0xFFFFFF);   // the screen's light on the keys
 
         // the lid: its cover while it is still shut over the keys, its inside once it faces you
         Vector3f n = LID.transformDirection(new Vector3f(0, 0, 1)), c = LID.transformPosition(new Vector3f(0, LTOP / 2, 0));
@@ -334,9 +336,9 @@ abstract class DeckScreen extends Screen {
         int x = 112;
         for (int i = 0; i < RoomScreen.TABS.length; i++) {
             int idx = i;
-            Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 8, RoomScreen.TABS[i], 1.5f, i == on, b -> {
-                if (idx == RoomScreen.AMIGOS) { minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)); return; }
-                if (idx == RoomScreen.MAPA) { minecraft.setScreen(ClientEvents.cityMap() ? new CityMapScreen() : new MapScreen()); return; }
+            Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 9, RoomScreen.TABS[i], 1.25f, i == on, b -> {
+                var j = RoomScreen.jump(idx);
+                if (j != null) { minecraft.setScreen(j); return; }
                 RoomScreen.tab = idx;
                 RoomScreen.warm = true;
                 NetClient.send("roomPc", null);   // its numbers come fresh, and it opens on that tab
@@ -355,6 +357,11 @@ abstract class DeckScreen extends Screen {
         RenderSystem.enableScissor(x0 * SS, (VH - y1) * SS, Math.max(0, x1 - x0) * SS, Math.max(0, y1 - y0) * SS);
     }
     static void unclip(GuiGraphics g) { g.flush(); RenderSystem.disableScissor(); }
+
+    static int mixRgb(int a, int b, float t) {
+        int r = (int) ((a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t), g = (int) ((a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t), bl = (int) ((a & 255) + ((b & 255) - (a & 255)) * t);
+        return 0xFF000000 | r << 16 | g << 8 | bl;
+    }
 
     /** A key as the keyboard has it right now (the game's own "is down" is off while any screen is up). */
     static boolean raw(KeyMapping k) {

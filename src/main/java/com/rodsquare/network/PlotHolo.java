@@ -31,6 +31,8 @@ public final class PlotHolo {
     static final float S = 0.022f;   // blocks per panel pixel
     static final int W = 128, ROW = 16;
     static boolean visible;
+    static int ownKey = Integer.MIN_VALUE;
+    static long ownAt;
     static long changeAt, holdStart, growAt;
     static int hover = -1, growI, growJ, growFrom, growTo;
     static boolean holding, fired;
@@ -82,6 +84,7 @@ public final class PlotHolo {
         info.clear(); opts.clear();
         int[] lot = lotHere(mc);
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
+        if (lot == null || lot[0] != 0) ownKey = Integer.MIN_VALUE;
         if (lot == null) { show(false); return; }
         int kind = lot[0], house = lot[1], area = lot[2];
         String casa = house > 0 ? "CASA " + String.format("%02d", house) : null;
@@ -97,12 +100,17 @@ public final class PlotHolo {
             if (next > 0) opts.add(new Opt("AGRANDAR " + nextArea + "×" + nextArea, String.valueOf(next), Ui.YELLOW, true, () -> NetClient.send("houseUp", java.util.Map.of("clan", clan, "i", li, "j", lj))));
             opts.add(new Opt("MAPA Y MÁS", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
             opts.add(new Opt("VENDER LOTE", "+" + Plots.sellValue(lvl), Ui.SOFT, true, () -> NetClient.send("sellLot", java.util.Map.of("clan", clan, "i", li, "j", lj))));
+            // inside your own lot the menu is in the way while you build: it shows for a moment when you step in, and after that only while you crouch
+            long nowMs = Util.getMillis();
+            int here = li * 4096 + lj;
+            if (here != ownKey) { ownKey = here; ownAt = nowMs; }
+            if (!fromStreet && nowMs - ownAt > 6000 && !mc.player.isShiftKeyDown() && risk == 0) { show(false); return; }
         } else if (kind == 1) {   // for sale
             boolean first = pi.myLots() == 0;
             int li = lot[3], lj = lot[4];
             head = "EN VENTA"; title = casa != null ? casa : first ? "LOTE LIBRE" : "LOTE VECINO"; accent = Ui.YELLOW;
             info.add(fromStreet ? "8×8 EN EL MEDIO DEL LOTE" : "8×8 DONDE ESTÁS PARADO");
-            info.add("TENÉS " + have + " DIAMANTES");
+            info.add("TENÉS ◆ " + have);
             opts.add(new Opt(first ? "COMPRAR" + (fromStreet ? "" : " ACÁ") : "SUMAR LOTE", String.valueOf(Plots.LOT_PRICE), Ui.YELLOW, true,
                 fromStreet ? () -> NetClient.send("buyLot", java.util.Map.of("i", li, "j", lj, "x", 8, "z", 8, "clan", false)) : () -> act(NetworkMod.BUY_LOT)));
             opts.add(new Opt("ELEGIR EN EL MAPA", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
@@ -201,7 +209,7 @@ public final class PlotHolo {
             boolean hot = i == hover;
             font.drawInBatch(ClientEvents.vt(o.label()), 15, y, ta | (hot ? 0xF4F4F2 : 0xC9C9C4), false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
             if (!o.price().isEmpty()) {
-                String pr = o.price() + " DIAM.";
+                String pr = "◆ " + o.price();   // (the diamond, not the word)
                 font.drawInBatch(ClientEvents.vt(pr), W - 12 - font.width(ClientEvents.vt(pr)), y, ta | 0x00E5FF, false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
             }
         }

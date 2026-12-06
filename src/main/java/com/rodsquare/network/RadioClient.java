@@ -41,7 +41,7 @@ final class RadioClient {
     static final class Tr { String name; long ms; }
     static final class St { String id; boolean logo; final List<Tr> tr = new ArrayList<>(); long total; }
 
-    record Chunk(short[] pcm, int ch, int rate, float level) { }
+    record Chunk(short[] pcm, int ch, int rate, float level, float bass, float treble) { }
 
     static volatile List<St> stations = List.of();
     static volatile long offset;   // server clock minus ours
@@ -51,6 +51,8 @@ final class RadioClient {
     static volatile boolean on;
     static volatile int vol = 50;
     static volatile float level;   // the live meter, 0..1
+    static volatile float bass, treble;   // the same, for the low and the high end: the notebook's keys follow them
+    static float lowZ, highZ, shownBass, shownTreble;
     static volatile String status = "";
     static volatile int env;       // 0 open air, 1 woods, 2 cave
     static volatile int trackIdx = -1;
@@ -265,7 +267,7 @@ final class RadioClient {
         int e = env, delay = e == 2 ? (int) (0.23 * rate) : e == 1 ? (int) (0.09 * rate) : 0;
         float fb = e == 2 ? 0.5f : 0.25f, mix = e == 2 ? 0.38f : 0.2f;
         short[] out = new short[in.length];
-        double sum = 0;
+        double sum = 0, sumLo = 0, sumHi = 0;
         int frames = in.length / ch;
         for (int f = 0; f < frames; f++) {
             for (int c = 0; c < ch; c++) {
@@ -280,12 +282,13 @@ final class RadioClient {
                     y += dl * mix;
                 }
                 sum += y * y;
+                if (c == 0) { lowZ += (x - lowZ) * 0.02f; highZ += (x - highZ) * 0.45f; sumLo += lowZ * lowZ; sumHi += (x - highZ) * (x - highZ); }
                 out[f * ch + c] = (short) Math.max(-32768, Math.min(32767, y * 32767));
             }
             at = (at + 1) % echo[0].length;
         }
         float rms = (float) Math.sqrt(sum / Math.max(1, in.length));
-        try { while (gen == g && !Q.offer(new Chunk(out, ch, rate, Math.min(1, rms * 2.2f)), 100, TimeUnit.MILLISECONDS)) { } } catch (InterruptedException ignored) { }
+        try { while (gen == g && !Q.offer(new Chunk(out, ch, rate, Math.min(1, rms * 2.2f), (float) Math.min(1, Math.sqrt(sumLo / Math.max(1, frames)) * 5), (float) Math.min(1, Math.sqrt(sumHi / Math.max(1, frames)) * 9)), 100, TimeUnit.MILLISECONDS)) { } } catch (InterruptedException ignored) { }
         return at;
     }
 
@@ -301,7 +304,7 @@ final class RadioClient {
     static float shown;
 
     static void tick(Minecraft mc) {
-        if (!on) { if (src != 0) teardown(); level *= 0.9f; return; }
+        if (!on) { if (src != 0) teardown(); level *= 0.9f; bass *= 0.8f; treble *= 0.8f; return; }
         if (mc.level == null || mc.player == null) { if (src != 0) teardown(); return; }
         try {
             if (src == 0) {
@@ -326,13 +329,15 @@ final class RadioClient {
                 sb.put(c.pcm()).flip();
                 AL10.alBufferData(b, c.ch() == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16, sb, c.rate());
                 AL10.alSourceQueueBuffers(src, b);
-                shown = c.level();
+                shown = c.level(); shownBass = c.bass(); shownTreble = c.treble();
             }
             float v = vol / 100f, master = mc.options.getSoundSourceVolume(SoundSource.RECORDS);   // (the game's master volume already acts on everything that sounds)
             float gain = v * v * (vol <= 80 ? 0.85f : 1f) * master;
             AL10.alSourcef(src, AL10.AL_GAIN, gain);
             if (AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING && AL10.alGetSourcei(src, AL10.AL_BUFFERS_QUEUED) > 0) AL10.alSourcePlay(src);
             level += (shown * Math.max(0.15f, v) - level) * 0.4f;
+            bass += (shownBass * Math.max(0.3f, v) - bass) * 0.5f;
+            treble += (shownTreble * Math.max(0.3f, v) - treble) * 0.5f;
             if (mc.player.tickCount % 20 == 0) env = place(mc);
         } catch (Throwable t) { NetworkMod.LOG.warn("radio audio failed: {}", t.toString()); on = false; teardown(); status = "SIN AUDIO"; }
     }

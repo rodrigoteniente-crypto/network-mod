@@ -123,7 +123,7 @@ public final class NHud {
         // soft top/bottom shade
         g.fillGradient(0, 0, W, Math.round(H * 0.28f), a(INK, 0.35f), 0);
         g.fillGradient(0, Math.round(H * 0.72f), W, H, 0, a(INK, 0.4f));
-        markers(now);
+        if (mc.screen == null) markers(now);   // not over the inventory or any other screen
         // with the notebook up the map is on its INICIO: the HUD's slides out to the left, and back when it shuts
         boolean away = mc.screen instanceof DeckScreen d && d.mode() != DeckScreen.FLAT && !(d instanceof MapScreen);
         long nowMs = Util.getMillis();
@@ -136,7 +136,6 @@ public final class NHud {
             g.pose().popPose();
         }
         g.setColor(1, 1, 1, 1 - Ui.smooth(slide));   // the rest fades with it
-        signal(now);
         card(now);
         float bottom = stats();
         toast(now, bottom + p(12));
@@ -598,7 +597,7 @@ public final class NHud {
         shownHand += (hand - shownHand) * 0.2;
         int risk = risk();
         boolean live = NetworkMod.clientLive;
-        float h = p(12) + 3 * (p(34) + p(8)) + p(8) + p(22) + p(5) + p(4) + (live ? p(8) + p(20) : 0) + p(12);
+        float h = p(12) + p(34) + p(12);   // only what you carry: the rest is on the notebook
         fill(x, y, pw, h, a(INK, 0.78f));
         frame(x, y, pw, h, 1, LINE);
         float cy = y + p(12);
@@ -606,37 +605,10 @@ public final class NHud {
         String n1 = Long.toString(Math.round(shownHand));
         t(n1, x + pad + p(32), cy, 34, CYAN);
         t("EN MANO", x + pad + p(32) + w(n1, 34) + p(10), cy + p(12), 18, SOFT);
-        cy += p(34) + p(8);
-        boolean pozo = mc.level.dimension() != Lobby.WORLD && mc.level.dimension() != Plots.WORLD;
-        int rc = risk > 0 ? (pozo ? RED : Ui.YELLOW) : DIM;
-        frame(x + pad + p(3), cy + p(6), p(20), p(20), Math.max(1, p(2)), rc);
-        if (risk > 0) fill(x + pad + p(9), cy + p(12), p(8), p(8), rc);
-        String n3 = Integer.toString(risk);
-        t(n3, x + pad + p(32), cy, 34, rc);
-        t(risk > 0 ? (pozo ? "SIN GUARDAR" : "SIN GUARDAR · A TU CASA") : "TODO GUARDADO", x + pad + p(32) + w(n3, 34) + p(10), cy + p(12), 18, SOFT);
-        cy += p(34) + p(8);
-        plotIcon(x + pad, cy + p(6), p(22), Ui.YELLOW);
-        String n2 = Integer.toString(NetworkMod.clientPlot.myLots());
-        t(n2, x + pad + p(32), cy, 34, Ui.YELLOW);
-        t((NetworkMod.clientPlot.myLots() == 1 ? "LOTE" : "LOTES") + (NetworkMod.clientPlot.myLots() > 0 ? " · " + NetClient.i(NetClient.me, "size", 0) + " BLOQUES" : " · SIN CASA"), x + pad + p(32) + w(n2, 34) + p(10), cy + p(12), 18, SOFT);
-        cy += p(34) + p(8);
-        fill(x + pad, cy, pw - 2 * pad, 1, LINE);
-        cy += p(8);
-        com.google.gson.JsonObject clan = NetClient.obj(NetClient.social, "clan");
-        String cn = clan == null ? "SIN CLAN" : NetClient.s(clan, "name", "CLAN");
-        int cc = clan == null ? TEXT : 0xFF000000 | NetClient.i(clan, "color", 0xF4F4F2);
-        t(cn, x + pad, cy, 20, cc);
-        String exp = "EXP " + NetClient.i(NetClient.me, "exp", 0);
-        t(exp, x + pw - pad - w(exp, 20), cy, 20, SOFT);
-        cy += p(22) + p(5);
-        fill(x + pad, cy, pw - 2 * pad, Math.max(1, p(4)), LINE);
-        if (clan != null) fill(x + pad, cy, (pw - 2 * pad) * Math.min(1, NetClient.arr(clan, "members").size() / 10f), Math.max(1, p(4)), cc);
-        cy += p(4);
         if (live) {
-            cy += p(8);
-            String b = "■ RODSQUARE EN VIVO";
-            fill(x + pad, cy, w(b, 18) + p(16), p(20), GREEN);
-            t(b, x + pad + p(8), cy + p(2), 18, INK);
+            String b = "■ EN VIVO";
+            fill(x + pw - pad - w(b, 18) - p(16), cy + p(6), w(b, 18) + p(16), p(20), GREEN);
+            t(b, x + pw - pad - w(b, 18) - p(8), cy + p(8), 18, INK);
         }
         return y + h;
     }

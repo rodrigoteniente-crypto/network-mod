@@ -12,7 +12,9 @@ import net.minecraft.network.chat.Component;
 /** Shared NETWORK look (the launcher/apps artboards): grain black, flat panels, VT323 labels, one accent per context. */
 public final class Ui {
     static final int BG = 0xE6070707, PANEL = 0xFF141414, LINE = 0xFF2E2E2E, BONE = 0xFFD8C8A8, TEXT = 0xFFF4F4F2, MUTED = 0xFF9A9A96,
-        CYAN = 0xFF00E5FF, YELLOW = 0xFFFFD23F, GREEN = 0xFF53FC18, RED = 0xFFFF1F3D;
+        CYAN = 0xFF00E5FF, YELLOW = 0xFFFFD23F, GREEN = 0xFF53FC18;
+    /** The interface's accent: red unless you chose another in PERSONALIZACIÓN. */
+    static int RED = Settings.accent;
     static final int INK = 0xFF070707, SIDEBAR = 0xFF101010, ACTIVE = 0xFF181818, SOFT = 0xFFC9C9C4;
     /** Liminal palette (kept for the old paper look where still referenced). */
     static final int PAPER = 0xFFE8DFCC, PAPER2 = 0xFFC9BEA6, DIM = 0xFF8A8170, RULE = 0x552B2721,

@@ -43,10 +43,16 @@ public class RoomScreen extends DeckScreen {
     int hum, mouseX, mouseY;
 
     static int tab;
-    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "MAPA", "RADIO", "AMIGOS"};
-    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, MAPA = 3, RADIO = 4, AMIGOS = 5;
+    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS"};
+    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7;
 
-    RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
+    /** The tabs that are screens of their own: CIUDAD (the lots: buy, grow), MAPA (the place you are in), RANKING, AMIGOS. */
+    static final int[] PAGES = {INICIO, INVENTARIO, TIENDA, RADIO};   // the ones Q and E walk
+    static net.minecraft.client.gui.screens.Screen jump(int t) {
+        return t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : null;
+    }
+
+    RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA || tab == CIUDAD) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
 
     @Override int mode() { return entry ? FLAT : SIDE; }
     @Override public void removed() { if (entry) entryLeftAt = Util.getMillis(); super.removed(); }
@@ -67,13 +73,9 @@ public class RoomScreen extends DeckScreen {
     static long tabAt;
     static int tabFrom;
 
-    /** The old page of terminals stays, behind its own link on INICIO. */
-    boolean terminals;
-
     void go(int t) {
-        if (t == AMIGOS) { minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)); return; }
-        if (t == MAPA && !terminals) { minecraft.setScreen(ClientEvents.cityMap() ? new CityMapScreen() : new MapScreen()); return; }   // MAPA is the map of the world you are in
-        terminals = false;
+        var j = jump(t);
+        if (j != null) { minecraft.setScreen(j); return; }
         if (t != tab) { tabFrom = tab; tabAt = Util.getMillis(); }
         if (t == RADIO) NetClient.send("radioGet", null);
         tab = t;
@@ -95,7 +97,7 @@ public class RoomScreen extends DeckScreen {
         int x = 112;
         for (int i = 0; i < TABS.length; i++) {
             int idx = i;
-            Tab t = add(new Tab(x, 8, TABS[i], 1.5f, i == tab, b -> go(idx)), 0);
+            Tab t = add(new Tab(x, 9, TABS[i], 1.25f, i == tab, b -> go(idx)), 0);
             x += t.getWidth() + 2;
         }
         boolean inRoom = NetClient.b(NetClient.roomPc, "inRoom");
@@ -122,15 +124,8 @@ public class RoomScreen extends DeckScreen {
                     minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
                 }).hover(), 500);
                 if (!entry) {   // the pages that have no tab of their own
-                    String[] more = {"MI CASA", "EL POZO", "RANKING", "AJUSTES", "AYUDA"};
-                    int[] to = {MenuScreen.CASA, MenuScreen.POZO, MenuScreen.RANKING, MenuScreen.AJUSTES, MenuScreen.AYUDA};
-                    int lx = 199;
-                    for (int i = 0; i < more.length; i++) {
-                        int sec = to[i];
-                        Tab t = add(new Tab(lx, 298, more[i], 1f, false, b -> minecraft.setScreen(MenuScreen.open(sec))).hover(), 460 + i * 40);
-                        lx += t.getWidth() + 4;
-                    }
-                    add(new Tab(lx, 298, "TERMINALES", 1f, false, b -> { terminals = true; go(MAPA); }).hover(), 660);
+                    Tab t1 = add(new Tab(199, 298, "MI CASA", 1f, false, b -> minecraft.setScreen(MenuScreen.open(MenuScreen.CASA))).hover(), 460);
+                    add(new Tab(199 + t1.getWidth() + 4, 298, "PERSONALIZACIÓN", 1f, false, b -> minecraft.setScreen(MenuScreen.open(MenuScreen.AJUSTES))).hover(), 500);
                 }
             }
             case TIENDA -> {
@@ -304,7 +299,7 @@ public class RoomScreen extends DeckScreen {
         body(g, "Empieza al 50%. En cuevas hay eco; en el bosque, un eco corto.", 232, 288, alpha(MUTED, a));
     }
 
-    static float spin, spinVel = 0.698f;
+    static float spin, spinVel = 0.35f;
     static long spinAt;
 
     /** Drag over yourself (INICIO, INVENTARIO) to turn the figure by hand. */
@@ -319,7 +314,7 @@ public class RoomScreen extends DeckScreen {
         if (minecraft.player == null) return;
         float dt = spinAt == 0 ? 0 : Math.min(0.1f, (now - spinAt) / 1000f);
         spinAt = now;
-        spinVel += (0.698f - spinVel) * (1 - (float) Math.exp(-1.6f * dt));   // after a push it eases back to its own pace
+        spinVel += (0.35f - spinVel) * (1 - (float) Math.exp(-1.6f * dt));   // after a push it eases back to its own pace
         spin += spinVel * dt;
         float ang = spin;
         net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, cx, feet, size, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(ang), null, minecraft.player);
@@ -350,22 +345,27 @@ public class RoomScreen extends DeckScreen {
         label(g, "GUARDADOS", 212, cy + 8, 0.9f, alpha(MUTED, a1));
         if (a1 > 0.5f) ClientEvents.icon(g, Items.DIAMOND, 211, cy + 24, 1.25f);
         label(g, String.valueOf(count(now, 120, safe())), 236, cy + 24, 2.6f, alpha(CYAN, a1));
-        body(g, NetClient.i(me(), "diamonds", 0) + " traídos del pozo", 212, cy + 58, alpha(SOFT, a1));
-        body(g, NetClient.i(me(), "exp", 0) + " viajes", 212, cy + 68, alpha(MUTED, a1));
+        int hand = minecraft.player == null ? 0 : minecraft.player.getInventory().countItem(Items.DIAMOND);
+        body(g, hand + " en mano", 212, cy + 58, alpha(hand > 0 ? CYAN : SOFT, a1));
 
         int lots = NetClient.i(me(), "lots", owned() ? 1 : 0), area = NetClient.i(me(), "area", 8);
         card(g, 204 + cw + 8, cy, cw, ch, a2);
         label(g, "TU CASA", 212 + cw + 8, cy + 8, 0.9f, alpha(MUTED, a2));
         if (owned()) {
-            label(g, lots + (lots == 1 ? " LOTE" : " LOTES"), 212 + cw + 8, cy + 24, 2.2f, alpha(TEXT, a2));
-            for (int i = 0; i < Math.min(8, lots); i++) g.fill(212 + cw + 8 + i * 13, cy + 48, 212 + cw + 8 + i * 13 + 11, cy + 59, alpha(YELLOW, a2));
-            body(g, NetClient.i(me(), "size", 0) + " bloques", 212 + cw + 8, cy + 66, alpha(SOFT, a2));
-            float turn = (float) Math.cos(now / 900.0);   // your house, turning
-            g.pose().pushPose();
-            g.pose().translate(204 + cw + 8 + cw - 24, cy + 8, 0);
-            g.pose().scale(Math.abs(turn) < 0.08f ? 0.08f : turn, 1, 1);
-            Houses.draw(g, -11, 0, 22, Houses.stage(NetClient.i(me(), "size", 0)), 0, a2, now);
-            g.pose().popPose();
+            int lvl = Math.max(1, Math.min(3, (area - 8) / 4 + 1));
+            label(g, "NIVEL " + lvl, 212 + cw + 8, cy + 24, 2.2f, alpha(TEXT, a2));
+            body(g, area + "×" + area + " · " + lots + (lots == 1 ? " lote" : " lotes"), 212 + cw + 8, cy + 54, alpha(SOFT, a2));
+            body(g, NetClient.i(me(), "size", 0) + " bloques", 212 + cw + 8, cy + 64, alpha(MUTED, a2));
+            // your house, floating: little blocks seen from a corner, one more per level, a roof on top
+            if (a2 > 0.5f) {
+                g.pose().pushPose();
+                g.pose().translate(204 + cw + 8 + cw - 38, cy + 14 + (float) Math.sin(now / 700.0) * 2.5f, 0);
+                g.pose().scale(1.3f, 1.3f, 1);
+                int[][] at = lvl == 1 ? new int[][]{{0, 0}} : lvl == 2 ? new int[][]{{0, 0}, {1, 0}} : new int[][]{{0, 0}, {1, 0}, {0, 1}, {1, 1}};
+                for (int[] b : at) g.renderItem(new ItemStack(Items.STONE_BRICKS), 4 + b[0] * 7 - b[1] * 7, 8 + b[0] * 4 + b[1] * 4);
+                for (int[] b : at) g.renderItem(new ItemStack(Items.DARK_OAK_PLANKS), 4 + b[0] * 7 - b[1] * 7, b[0] * 4 + b[1] * 4);
+                g.pose().popPose();
+            }
         } else {
             label(g, paid() ? "LISTA" : "SIN CASA", 212 + cw + 8, cy + 24, 2.2f, alpha(paid() ? YELLOW : RED, a2));
             body(g, paid() ? "falta elegir dónde va" : "la parcela: " + Plots.HOME_PRICE + " diamantes", 212 + cw + 8, cy + 54, alpha(SOFT, a2));
@@ -391,7 +391,7 @@ public class RoomScreen extends DeckScreen {
         g.renderOutline(mx - 2, my - 2, ms + 4, ms + 4, alpha(LINE, a5));
         g.fill(mx + ms / 2 - 1, my + ms / 2 - 1, mx + ms / 2 + 2, my + ms / 2 + 2, alpha(RED, a5));
         bar(g, 204, 180, a5);
-        String stats = NetClient.i(me(), "secured", 0) + " objetos guardados  ·  " + NetClient.i(NetClient.roomPc, "stored", 0) + " en tus cofres  ·  " + NetClient.i(me(), "lost", 0) + " perdidos  ·  " + NetClient.i(me(), "deaths", 0) + " muertes";
+        String stats = NetClient.i(me(), "deaths", 0) + " muertes  ·  " + NetClient.i(me(), "exp", 0) + " viajes completos";
         body(g, stats, 204, 284, alpha(MUTED, a4));
     }
 
@@ -676,8 +676,8 @@ public class RoomScreen extends DeckScreen {
         if (entry && key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { minecraft.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options)); return true; }   // the options, and back here (the way out is the SALIR link)
         if (!entry && ClientEvents.MENU.matches(key, scan)) { onClose(); return true; }   // N opens and closes the PC; the menu is on ESC
         if (!entry && ClientEvents.MAP.matches(key, scan)) { minecraft.setScreen(new CityMapScreen()); return true; }
-        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_Q) { go((tab + TABS.length - 2) % (TABS.length - 1)); return true; }   // Q and E walk the tabs (AMIGOS is another screen: by click)
-        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_E) { go((tab + 1) % (TABS.length - 1)); return true; }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_Q) { go(PAGES[(java.util.Arrays.binarySearch(PAGES, tab) + PAGES.length - 1) % PAGES.length]); return true; }   // Q and E walk the tabs (AMIGOS is another screen: by click)
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_E) { go(PAGES[(Math.max(0, java.util.Arrays.binarySearch(PAGES, tab)) + 1) % PAGES.length]); return true; }
         return super.keyPressed(key, scan, mods);
     }
 

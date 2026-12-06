@@ -187,22 +187,7 @@ public final class Computers extends SavedData {
         for (ServerPlayer p : s.getPlayerList().getPlayers()) {
             if (p.level().dimension() != Level.OVERWORLD || SUCKING.containsKey(p.getUUID())) continue;
             if (now % 100 == 0) near(p, d, sec);
-            Pc pc = nearestOn(p.getX(), p.getZ(), sec);   // the beep leads to the closest terminal that is on
-            double dist = pc == null ? 999 : Math.sqrt((pc.x() + 0.5 - p.getX()) * (pc.x() + 0.5 - p.getX()) + (pc.z() + 0.5 - p.getZ()) * (pc.z() + 0.5 - p.getZ()));
-            if (now % 20 == 0) {   // signal strength for the HUD meter (0 when out of range, sent once)
-                float sig = dist > 110 ? 0 : (float) (1 - dist / 110);
-                Float last = SIGNAL.get(p.getUUID());
-                if (sig > 0 || last != null && last > 0) Net.send(p, "sig", java.util.Map.of("s", sig));
-                SIGNAL.put(p.getUUID(), sig);
-            }
-            if (pc == null || dist > 110) continue;
-            long next = NEXT_BEEP.getOrDefault(p.getUUID(), 0L);
-            if (now < next) continue;
-            NEXT_BEEP.put(p.getUUID(), now + Math.max(4, (long) (dist / 2.2)));
-            // the beep comes from the computer's direction, a few blocks away, faster and higher as you close in
-            Vec3 dir = new Vec3(pc.x() + 0.5 - p.getX(), 0, pc.z() + 0.5 - p.getZ()).normalize().scale(Math.min(dist, 6));
-            float pitch = (float) (0.7 + (1 - dist / 110) * 1.3);
-            p.connection.send(new ClientboundSoundPacket(SoundEvents.NOTE_BLOCK_BIT, SoundSource.BLOCKS, p.getX() + dir.x, p.getEyeY(), p.getZ() + dir.z, 0.9f, pitch, p.getRandom().nextLong()));
+            // (the signal meter and the beep towards the nearest terminal were taken out: asked)
         }
     }
 

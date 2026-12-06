@@ -32,7 +32,7 @@ public class MenuScreen extends DeckScreen {
     static final int INICIO = 0, POZO = 1, CASA = 2, AMIGOS = 3, RANKING = 4, AJUSTES = 5, AYUDA = 6, ADMIN = 7;
     /** Old names still used around the code: PARCELAS is MI CASA, CLAN opens AMIGOS on the clan tab, MAPA only advances the tutorial. */
     static final int PARCELAS = CASA, CLAN = 103, MAPA = 99;
-    private static final String[] SECTIONS = {"INICIO", "EL POZO", "MI CASA", "AMIGOS", "RANKING", "AJUSTES", "AYUDA", "ADMIN"};
+    private static final String[] SECTIONS = {"INICIO", "EL POZO", "MI CASA", "AMIGOS", "RANKING", "PERSONALIZACIÓN", "AYUDA", "ADMIN"};
     private static final Item[] ICONS = {Items.ENDER_EYE, Items.DIAMOND_PICKAXE, Items.OAK_DOOR, Items.PLAYER_HEAD, Items.GOLD_INGOT, Items.COMPARATOR, Items.BOOK, Items.COMMAND_BLOCK};
     private static final int[] ACCENTS = {RED, BONE, YELLOW, CYAN, YELLOW, SOFT, BONE, RED};
     private static int selected = 0, adminPage = 0, tab = 0, rankTab = 0;
@@ -79,7 +79,7 @@ public class MenuScreen extends DeckScreen {
         NHud.menuOpened(selected);
         if (selected == ADMIN && !op()) selected = INICIO;
         if (selected == RANKING && NetClient.rank.isEmpty()) NetClient.send("rank", null);
-        if (flat()) list(); else tabs(selected == AMIGOS ? RoomScreen.AMIGOS : -1);
+        if (flat()) list(); else tabs(selected == AMIGOS ? RoomScreen.AMIGOS : selected == RANKING ? RoomScreen.RANKING : -1);
         sections();
     }
 
@@ -159,6 +159,13 @@ public class MenuScreen extends DeckScreen {
                     for (String f : new String[]{"network-tutorial2.txt", "network-tutorial-casa2.txt", "network-tutorial-pozo.txt"}) try { Files.deleteIfExists(minecraft.gameDirectory.toPath().resolve(f)); } catch (Exception ignored) { }
                     NHud.step = -1; NHud.load();
                 });
+                if (ClientEvents.fpCore() != null) addRenderableWidget(new Toggle(x, y + 142, w, "VER TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }));
+                int[] sw = {0xFFFF1F3D, 0xFFFFD23F, 0xFFD8C8A8, 0xFFF4F4F2, 0xFF00E5FF, 0xFFB266FF, 0xFFFF8A1F, 0xFF53FC18};
+                for (int i = 0; i < sw.length; i++) {
+                    int col = sw[i];
+                    addRenderableWidget(new NButton(x + 110 + i * 22, y + 166, 18, 16, Component.empty(), b -> { Settings.keys = col; Settings.save(); }, false).primary(col));
+                    addRenderableWidget(new NButton(x + 110 + i * 22, y + 188, 18, 16, Component.empty(), b -> { Settings.accent = col; Ui.RED = col; Settings.save(); rebuildWidgets(); }, false).primary(col));
+                }
             }
             case AYUDA -> {
                 btn("TUTORIAL: DIAMANTES Y TU CASA", x, height - 44, w / 2 - 3, b -> minecraft.setScreen(new TutorialScreen()));
@@ -533,7 +540,7 @@ public class MenuScreen extends DeckScreen {
                 }
             }
             case RANKING -> ranking(g, x, w, a);
-            case AJUSTES -> text(g, "Se guardan en esta PC.", x, height - 24, MUTED, a);
+            case AJUSTES -> { text(g, "COLOR DE LAS TECLAS", x, 66 + 170, SOFT, a); text(g, "COLOR DE LA INTERFAZ", x, 66 + 192, SOFT, a); text(g, "Se guardan en esta PC.", x, height - 24, MUTED, a); }
             case AYUDA -> {
                 String[][] lines = {
                     {"N", "menú (también desde el inventario y con ESC)"}, {"M", "en la ciudad: el mapa de las casas · en el pozo: marcas y dibujos"},

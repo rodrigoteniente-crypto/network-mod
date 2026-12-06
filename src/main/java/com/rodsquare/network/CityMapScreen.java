@@ -56,7 +56,7 @@ public class CityMapScreen extends DeckScreen {
         NetClient.send("cityMap", null);
         NetClient.cityDirty = false;
         parse();
-        tabs(RoomScreen.MAPA);
+        tabs(RoomScreen.CIUDAD);
         int x = width - COL + 12, w = COL - 24;
         boolean inCity = minecraft.level.dimension() == Plots.WORLD;
         if (mine != null && inCity) addRenderableWidget(new NButton(x, height - 66, w, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).accent(YELLOW));
