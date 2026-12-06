@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 24, CENTER = 2;
+    static final int VERSION = 25, CENTER = 2;
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center;
 
@@ -190,23 +190,34 @@ public final class Lobby extends SavedData {
             && p.getY() > CityPlan.G + 0.8 && p.getY() < CityPlan.G + 3.5;
     }
 
-    /** Someone used the lift's computer: it leaves in 5 seconds with everyone inside. */
+    /** Where each rider comes out (terminal key, 1 if it is the start); riders who did not choose go with whoever called the lift. */
+    static final Map<UUID, long[]> DEST = new HashMap<>();
+    static long[] liftDest;
+
+    /** The lift's computer: first you choose where to come out. */
     static void callLift(ServerPlayer p) {
-        long now = p.server.getTickCount();
         if (!inCage(p)) { Fx.err(p, "ASCENSOR", "Entrá al ascensor para usar su PC."); return; }
-        if (liftAt < 0) { liftAt = now + 100; Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.9f, 0.7f); }
+        Computers.offerSpawns(p);
+    }
+
+    /** Destination chosen: the lift leaves in 5 seconds with everyone inside. */
+    static void choose(ServerPlayer p, long key, boolean start) {
+        long now = p.server.getTickCount();
+        DEST.put(p.getUUID(), new long[]{key, start ? 1 : 0});
+        if (liftAt < 0) { liftAt = now + 100; liftDest = DEST.get(p.getUUID()); Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.9f, 0.7f); }
         ServerLevel city = p.server.getLevel(Plots.WORLD);
         if (city != null) for (ServerPlayer t : city.players()) if (inCage(t)) Net.send(t, "liftCall", Map.of("ms", (liftAt - now) * 50));
     }
 
-    /** The lift down to EL POZO: when it leaves, everyone in the cage goes down the shaft together, slow and steady;
-     *  on the way each one chooses where to come out. */
+    /** The lift down to EL POZO: when it leaves, everyone in the cage goes down the shaft together, slow and steady,
+     *  and five seconds later each one is riding up into EL POZO where they chose. */
     static void pozo(ServerPlayer p, long now) {
         UUID id = p.getUUID();
         Integer t = DROP.get(id);
         if (t == null) {
             if (liftAt < 0 || now < liftAt || !inCage(p) || Computers.SUCKING.containsKey(id)) return;
             DROP.put(id, 0);
+            if (liftDest != null) DEST.putIfAbsent(id, liftDest);
             p.setNoGravity(true);
             p.teleportTo(CityPlan.CX + 0.5, CityPlan.G - 2.2, CityPlan.CZ + 0.5);
             Net.send(p, "pozoFall", Map.of());
@@ -220,7 +231,10 @@ public final class Lobby extends SavedData {
         boolean bottom = p.getY() < CityPlan.G - CityPlan.POZO_DEPTH + 2.2;
         p.setDeltaMovement(0, bottom ? 0 : -0.3, 0);
         p.hurtMarked = true;
-        if (t + 2 == 50) Computers.offerSpawns(p);
+        if (t + 2 >= 100) {
+            long[] d = DEST.remove(id);
+            Computers.travel(p, d == null ? 0 : d[0], d == null || d[1] == 1, true);
+        }
     }
 
     static void pvpDoor(ServerPlayer p, long now) {
@@ -287,6 +301,7 @@ public final class Lobby extends SavedData {
             for (int cx = -13; cx <= 12; cx++) for (int cz = (6000 - 16) >> 4; cz <= (6000 + 48) >> 4; cz++) l.setChunkForced(cx, cz, false);
             for (int cx = -1; cx <= 0; cx++) for (int cz = (CityPlan.SHAFT_Z - 8) >> 4; cz <= (CityPlan.SHAFT_Z + 8) >> 4; cz++) l.setChunkForced(cx, cz, false);
             queue(l, CityPlan::buildShaft);
+            queue(l, CityPlan::buildField);
             d.built = VERSION; d.setDirty();
         }
         ServerLevel city = s.getLevel(Plots.WORLD);
@@ -341,9 +356,11 @@ public final class Lobby extends SavedData {
     static void intro(ServerPlayer p) {
         ServerLevel l = p.server.getLevel(WORLD);
         if (l == null || !PENDING.isEmpty()) { send(p); return; }
-        p.teleportTo(l, CityPlan.SHAFT_X + 0.5, CityPlan.SHAFT_TOP, CityPlan.SHAFT_Z + 0.5, 0, 90);
+        p.setNoGravity(true);
+        p.teleportTo(l, CityPlan.FIELD_X + 0.5, CityPlan.FIELD_Y + 1.05, CityPlan.FIELD_Z + 92.5, 0, 12);
         FALLING.put(p.getUUID(), 0);
     }
+    /** The intro: you glide backwards over the dark field for 12.5 seconds, then you are home. */
     static void falling(MinecraftServer s) {
         FALLING.entrySet().removeIf(en -> {
             ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
@@ -351,9 +368,9 @@ public final class Lobby extends SavedData {
             int t = en.getValue() + 1;
             en.setValue(t);
             p.fallDistance = 0;
-            p.setDeltaMovement(0, t < 20 ? -0.05 * t / 20 : -0.42, 0);   // ease into a steady, slow fall
+            p.setDeltaMovement(0, 0, -0.18 * Math.min(1, t / 30.0));
             p.hurtMarked = true;
-            if (p.getY() < CityPlan.SHAFT_BOTTOM + 6 || t > 400) { send(p); return true; }
+            if (t > 250) { send(p); return true; }
             return false;
         });
     }

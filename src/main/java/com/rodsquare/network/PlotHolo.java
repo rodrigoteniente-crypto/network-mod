@@ -173,7 +173,7 @@ public final class PlotHolo {
             boolean hot = i == hover;
             font.drawInBatch(ClientEvents.vt(o.label()), 15, y, ta | (hot ? 0xF4F4F2 : 0xC9C9C4), false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
             if (!o.price().isEmpty()) {
-                String pr = o.price() + " ◆";
+                String pr = o.price() + " DIAMANTES";
                 font.drawInBatch(ClientEvents.vt(pr), W - 12 - font.width(ClientEvents.vt(pr)), y, ta | 0x00E5FF, false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
             }
         }

@@ -30,7 +30,7 @@ public final class Loading {
         "Guardar cuesta 5 diamantes y se hace parado dentro de tu casa.",
         "Cada nivel de casa cuesta el doble que el anterior y pide un viaje guardado más.",
         "Subir de nivel tu casa te deja sumar lotes vecinos e invitar más gente.",
-        "En la ciudad, [M] abre el mapa: doble click en un lote libre y ahí va tu casa (5 diamantes).",
+        "En la ciudad, [M] abre el mapa: doble click en un lote libre y ahí va tu casa (10 diamantes).",
         "La casa más grande de la ciudad lleva una estrella en el mapa.",
         "Lo guardado vuelve con vos aunque mueras."};
     static final String[] VUELTA = {

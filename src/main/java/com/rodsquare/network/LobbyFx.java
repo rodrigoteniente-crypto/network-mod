@@ -97,7 +97,7 @@ public final class LobbyFx {
             if (!near(cam, s)) continue;
             int c = screenColor(i, s, t);
             float a = 0.20f + 0.04f * Mth.sin(t * 2 + i);
-            float y = CityPlan.G + 1.04f, reach = 30;
+            float y = CityPlan.G + 1.04f + i * 0.03f, reach = 30;   // each on its own height: overlapping lights on one plane flickered in stripes
             float[] b0 = at(s, 0, 0), b1 = at(s, s.w(), 0);
             float nx = 0, nz = 0;
             switch (s.face()) { case 'S' -> nz = 1; case 'N' -> nz = -1; case 'E' -> nx = 1; default -> nx = -1; }

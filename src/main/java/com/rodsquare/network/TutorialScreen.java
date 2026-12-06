@@ -26,7 +26,7 @@ public class TutorialScreen extends Screen {
     static final String[] TOPICS_POZO = {"CÓMO VOLVER", "SE PRENDEN Y APAGAN", "SEGUÍ EL PITIDO", "SIN GUARDAR"};
     static final String[][] PAGES = {
         {"Diamantes y tu casa", "En EL POZO juntás diamantes. Con los diamantes agrandás tu casa en la ciudad. La casa más grande gana. Eso es todo.", "Tocá los cuatro pasos en orden."},
-        {"La moneda", "Los diamantes salen en EL POZO (y son escasos). Son la moneda de NETWORK: tu casa cuesta 5 y cada mejora 10, 20, 40… Lo que recién juntaste está SIN GUARDAR.", "Picá la mena de diamante (3 clicks)."},
+        {"La moneda", "Los diamantes salen en EL POZO (y son escasos). Son la moneda de NETWORK: tu casa cuesta 10 y cada mejora 10, 20, 40… Lo que recién juntaste está SIN GUARDAR.", "Picá la mena de diamante (3 clicks)."},
         {"Elegí dónde va tu casa", "En la ciudad apretá [M]: es el mapa de todas las casas. Doble click en un lote libre y tu casa (8×8) va justo donde apuntás. También la mejorás desde ahí.", "Doble click en un lote libre."},
         {"Guardar = volver a tu casa", "Lo que juntás en el pozo está SIN GUARDAR. Volvés por una terminal prendida, aparecés en tu casa y tocás GUARDAR (5 diamantes): pasa a ser GUARDADO, tuyo para siempre.", "Tocá la terminal prendida y después GUARDAR."},
         {"Cada mejora, más grande", "Cada nivel agranda tu casa (de 8×8 a 16×16, después lotes enteros) y cuesta el doble. Las que te faltan están bloqueadas. Mirá la tuya contra las de los demás.", "Tocá MEJORAR."},
@@ -215,7 +215,7 @@ public class TutorialScreen extends Screen {
             label(g, "SIN GUARDAR", slotX - 10, slotY + 26, 1f, RED);
             body(g, "todavía no es tuyo del todo:", slotX - 10, slotY + 38, MUTED);
             body(g, "lo guardás en tu casa.", slotX - 10, slotY + 48, MUTED);
-            String[] uses = {"CASA: 5 ◆", "MEJORA: 10, 20, 40… ◆", "CUADROS: 5 ◆"};
+            String[] uses = {"CASA: 10 DIAMANTES", "MEJORA: 10, 20, 40… DIAMANTES", "CUADROS: 5 DIAMANTES"};
             for (int i = 0; i < uses.length; i++) label(g, uses[i], ox, oy + 74 + i * 12, 1f, CYAN);
         } else label(g, "CLICK: " + hits + "/3", ox, oy + 70, 1f, MUTED);
     }
@@ -274,7 +274,7 @@ public class TutorialScreen extends Screen {
             }
         }
         int[] last = lotRect(11);
-        label(g, bought >= 0 ? "TU CASA VA AHÍ: 8×8 Y CRECE" : "DOBLE CLICK: TU CASA ACÁ · 5 ◆", lotRect(0)[0], last[1] + last[2] + 8, 1f, bought >= 0 ? YELLOW : SOFT);
+        label(g, bought >= 0 ? "TU CASA VA AHÍ: 8×8 Y CRECE" : "DOBLE CLICK: TU CASA ACÁ · 10 DIAMANTES", lotRect(0)[0], last[1] + last[2] + 8, 1f, bought >= 0 ? YELLOW : SOFT);
     }
 
     // ---------------------------------------------------------------- 4. saving = going back home (with the maps)
@@ -356,7 +356,7 @@ public class TutorialScreen extends Screen {
         int cost = 10 << demoLvl;
         boolean max = demoLvl >= 4, hot = !max && mx >= bx && mx < bx + bw && my >= by && my < by + 20;
         g.fill(bx, by, bx + bw, by + 20, max ? LINE : hot ? YELLOW : alpha(YELLOW, 0.85f));
-        label(g, max ? "¡ENORME!" : "MEJORAR · " + cost + " ◆", bx + 8, by + 6, 1f, INK);
+        label(g, max ? "¡ENORME!" : "MEJORAR · " + cost + " DIAMANTES", bx + 8, by + 6, 1f, INK);
         label(g, "NIVEL " + demoLvl + " · " + area + "×" + area, bx, by + 28, 1.2f, YELLOW);
         body(g, "cada nivel cuesta el doble", bx, by + 44, MUTED);
         body(g, "y pide un viaje guardado más", bx, by + 54, MUTED);

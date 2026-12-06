@@ -160,7 +160,7 @@ public final class Rooms extends SavedData {
         Rooms d = get(p.server);
         List<String> f = d.framesOf(p.getUUID());
         if (f.size() >= FRAMES.length) { Fx.err(p, "TIENDA", "Ya llenaste las paredes: cambiá la imagen de un cuadro."); return; }
-        if (!Loot.paySafe(p, FRAME_PRICE)) { Fx.err(p, "TIENDA", "Un cuadro cuesta " + FRAME_PRICE + " diamantes GUARDADOS."); return; }
+        if (!Loot.paySafe(p, FRAME_PRICE)) { Fx.err(p, "TIENDA", "Un cuadro cuesta " + FRAME_PRICE + " diamantes guardados. Tenés " + Loot.safeDiamonds(p) + ": te faltan " + (FRAME_PRICE - Loot.safeDiamonds(p)) + "."); return; }
         f.add("");
         d.setDirty();
         Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.7f, 1.4f);

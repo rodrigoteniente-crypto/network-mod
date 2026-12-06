@@ -62,6 +62,18 @@ public final class CityPlan {
     /** The intro shaft lives in the lobby dimension; built on its own. */
     public static void buildShaft(Sink sink) { CityPlan c = new CityPlan(sink); c.real = true; c.shaft(); }
 
+    /** The intro: an endless dark field of grass (the fog hides where it ends), barely lit. In the lobby dimension. */
+    public static final int FIELD_X = 0, FIELD_Z = 7600, FIELD_Y = 100;
+    public static void buildField(Sink sink) {
+        for (int x = -56; x <= 56; x++) for (int z = -24; z <= 124; z++) {
+            sink.set(FIELD_X + x, FIELD_Y - 1, FIELD_Z + z, "minecraft:dirt");
+            sink.set(FIELD_X + x, FIELD_Y, FIELD_Z + z, "minecraft:grass_block");
+            int h = hash(x, 5, z);
+            if (h % 5 == 0) sink.set(FIELD_X + x, FIELD_Y + 1, FIELD_Z + z, "minecraft:short_grass");
+            if (Math.floorMod(x, 7) == 0 && Math.floorMod(z, 7) == 0) sink.set(FIELD_X + x, FIELD_Y + 4, FIELD_Z + z, "minecraft:light[level=6]");
+        }
+    }
+
     boolean real;
     void build(boolean real) {
         this.real = real;

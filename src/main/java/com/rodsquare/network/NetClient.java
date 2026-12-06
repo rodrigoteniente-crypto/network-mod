@@ -84,6 +84,7 @@ public final class NetClient {
             case "liftCall" -> { liftCallAt = now; liftLeaves = now + i(o, "ms", 5000); }
             case "liftUp" -> liftUpAt = now;
             case "rise" -> { riseAt = now; riseTo = i(o, "to", 64); }
+            case "riseEnd" -> riseAt = 0;
             case "fresh" -> {   // the admin started over as a new player: the tutorials and the room's first look come back
                 for (int k = 0; k <= 1; k++) try { java.nio.file.Files.deleteIfExists(TutorialScreen.file(k)); } catch (Exception ignored) { }
                 try { java.nio.file.Files.deleteIfExists(NHud.file()); } catch (Exception ignored) { }

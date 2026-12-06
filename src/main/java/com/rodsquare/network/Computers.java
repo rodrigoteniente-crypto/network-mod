@@ -316,7 +316,15 @@ public final class Computers extends SavedData {
         Net.send(p, "spawns", list);
     }
 
+    /** Chosen on the spawn list: from the lift it only sets where you will come out; the lift takes you. */
     static void go(ServerPlayer p, long k, boolean start) {
+        if (!start && !get(p.server).foundBy(p.getUUID()).contains(k)) { Fx.err(p, "TERMINAL", "No descubriste esa terminal."); return; }
+        if (Lobby.inCage(p) && !Lobby.DROP.containsKey(p.getUUID())) { Lobby.choose(p, k, start); return; }
+        if (p.hasPermissions(2)) travel(p, k, start, true);
+    }
+
+    /** Into EL POZO at the start or at a terminal (`any`: even one you have not found, when you ride with someone). */
+    static void travel(ServerPlayer p, long k, boolean start, boolean any) {
         if (!(p.level().dimension() == Lobby.WORLD || p.level().dimension() == Plots.WORLD)) return;   // only from NETWORK
         ServerLevel ow = p.server.overworld();
         Fx.travel(p);
@@ -326,7 +334,7 @@ public final class Computers extends SavedData {
             rise(p, ow, sp.getX(), sp.getZ());
             return;
         }
-        if (!get(p.server).foundBy(p.getUUID()).contains(k)) { Fx.err(p, "TERMINAL", "No descubriste esa terminal."); return; }
+        if (!any && !get(p.server).foundBy(p.getUUID()).contains(k)) { Fx.err(p, "TERMINAL", "No descubriste esa terminal."); return; }
         Pc pc = byKey(k);
         build(ow, pc);
         rise(p, ow, pc.x(), pc.z() + 5);
@@ -365,15 +373,18 @@ public final class Computers extends SavedData {
         Fx.sound(p, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, 0.8f, 0.5f);
     }
 
+    static final Map<java.util.UUID, Integer> RISE_T = new java.util.HashMap<>();
     static void rising(MinecraftServer s) {
         RISE.entrySet().removeIf(en -> {
             ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
-            if (p == null) return true;
-            if (p.level() != s.overworld()) { p.setNoGravity(false); return true; }
-            int top = en.getValue();
+            if (p == null) { RISE_T.remove(en.getKey()); return true; }
+            int top = en.getValue(), t = RISE_T.merge(en.getKey(), 1, Integer::sum);
             p.fallDistance = 0;
-            if (p.getY() < top - 0.05 && p.tickCount % 40 != 0 || p.getY() < top - 0.05 && p.getY() > p.yo + 0.01) { p.setDeltaMovement(0, Math.min(0.7, (top - p.getY()) * 0.25 + 0.08), 0); p.hurtMarked = true; return false; }
+            if (p.level() == s.overworld() && p.getY() < top - 0.05 && t < 400) { p.setDeltaMovement(0, Math.min(0.7, (top - p.getY()) * 0.25 + 0.08), 0); p.hurtMarked = true; return false; }
+            RISE_T.remove(en.getKey());
             p.setNoGravity(false);
+            Net.send(p, "riseEnd", Map.of());   // whatever happened, the ride is over: the player moves again
+            if (p.level() != s.overworld()) return true;
             p.teleportTo(p.getX(), top, p.getZ());
             BlockPos c = p.blockPosition();
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)   // the grate closes under your feet

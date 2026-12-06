@@ -177,14 +177,18 @@ public final class ClientEvents {
         long t = now - NetClient.arriveAt;
         if (NetClient.arriveAt == 0 || t > 4800) return;
         int W = g.guiWidth(), H = g.guiHeight();
-        if (t < 1500) g.fill(0, 0, W, H, alpha(0xFF050505, 1 - smooth(t / 1500f)));
+        if (t < 1500) {   // out of the lift: the dark opens, red bands still running down
+            float a0 = 1 - smooth(t / 1500f);
+            g.fill(0, 0, W, H, alpha(0xFF050505, a0));
+            if (!NetClient.arriveKind.equals("home")) for (int i = 0; i < 6; i++) { float y = ((t / 1000f * 1.1f + i / 6f) % 1f) * H; g.fill(0, Math.round(y), W, Math.round(y) + Math.max(1, H / 90), alpha(RED, 0.3f * a0)); }
+        }
         float bars = smooth(t / 600f) * (1 - smooth((t - 4000) / 800f));
         int bar = Math.round(H * 0.1f * bars);
         g.fill(0, 0, W, bar, 0xFF050505);
         g.fill(0, H - bar, W, H, 0xFF050505);
         String kind = NetClient.arriveKind;
         String big = kind.equals("home") ? "TU CASA" : kind.equals("back") ? "DE VUELTA" : "LA CIUDAD";
-        String small = kind.equals("home") ? "guardá lo que trajiste: parado acá, GUARDAR" : kind.equals("back") ? "elegí tu casa en el mapa [M] para guardar lo que traés" : "acá están todos · el pozo está en el centro";
+        String small = kind.equals("home") ? "guardá lo que trajiste: parado acá, GUARDAR" : kind.equals("back") ? "elegí tu casa en el mapa [M] para guardar lo que traés" : "acá están todos · saliste del ascensor";
         float a = smooth((t - 900) / 700f) * (1 - smooth((t - 3600) / 700f));
         if (a <= 0) return;
         if (t > 900 && !arriveSounded) { arriveSounded = true; mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, 0.55f, 0.5f)); }
@@ -199,7 +203,7 @@ public final class ClientEvents {
 
     static boolean rising(long now) {
         var mc = Minecraft.getInstance();
-        return NetClient.riseAt > 0 && now - NetClient.riseAt < 40000 && mc.player != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && mc.player.getY() < NetClient.riseTo - 0.1;
+        return NetClient.riseAt > 0 && now - NetClient.riseAt < 25000 && mc.player != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && mc.player.getY() < NetClient.riseTo - 0.1;
     }
 
     /** The lift's countdown at the top, the room's lift going up, and riding up out of the bottom of EL POZO. */
@@ -212,15 +216,19 @@ public final class ClientEvents {
             centered(g, mc, mono("EL ASCENSOR BAJA · QUEDATE ADENTRO"), Math.round(H * 0.16f + 10 * sc), 1f, BONE);
         }
         long u = now - NetClient.liftUpAt;
-        if (NetClient.liftUpAt > 0 && u < 3200) {   // going up: dark, light bands running down past you
-            g.fill(0, 0, W, H, alpha(0xFF050505, smooth(u / 500f)));
-            for (int i = 0; i < 6; i++) {
-                float y = ((u / 1000f * 0.9f + i / 6f) % 1f) * H;
-                g.fill(0, Math.round(H - y), W, Math.round(H - y) + Math.max(1, H / 90), alpha(RED, 0.25f * smooth(u / 500f)));
+        if (NetClient.liftUpAt > 0 && u < 3200) {   // going up to the city: everything red, you in the middle, light running down past you
+            float in = smooth(u / 400f);
+            g.fill(0, 0, W, H, alpha(0xFF14000A, in));
+            g.fillGradient(0, 0, W, H, alpha(0xFFB00018, 0.55f * in), alpha(0xFF300008, 0.55f * in));
+            for (int i = 0; i < 8; i++) {
+                float y = ((u / 1000f * 1.1f + i / 8f) % 1f) * H;
+                g.fill(0, Math.round(y), W, Math.round(y) + Math.max(2, H / 60), alpha(0xFFFF1F3D, 0.35f * in));
             }
-            float a = smooth((u - 300) / 400f);
-            centered(g, mc, vt("SUBIENDO"), Math.round(H * 0.45f), Math.max(2.5f, W / 150f), alpha(TEXT, a));
-            centered(g, mc, mono("a la ciudad"), Math.round(H * 0.45f) + Math.round(10 * Math.max(2.5f, W / 150f)), 1f, alpha(BONE, a));
+            int ah = Math.round(H * 0.5f), ay = Math.round(H * 0.25f - (float) Math.sin(u / 180.0) * 2);
+            if (mc.player != null && in > 0.5f) net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, W / 2 - ah / 2, ay, W / 2 + ah / 2, ay + ah, Math.round(ah * 0.42f), 0.0625f, W / 2f, ay - 40, mc.player);
+            g.fill(W / 2 - ah / 3, ay + ah, W / 2 + ah / 3, ay + ah + 2, alpha(TEXT, in));
+            centered(g, mc, vt("SUBIENDO A LA CIUDAD"), ay + ah + 12, Math.max(1.6f, W / 320f), alpha(TEXT, in));
+            if (u > 2700) g.fill(0, 0, W, H, alpha(0xFF050505, smooth((u - 2700) / 500f)));
         }
         if (rising(now)) {   // coming up from the bottom of the world
             float t = (now - NetClient.riseAt) / 1000f, a = smooth(t / 0.8f);
@@ -277,7 +285,7 @@ public final class ClientEvents {
     static void intro(GuiGraphics g, Minecraft mc, long now) {
         var d = mc.level.dimension();
         if (d != lastDim) { boolean first = lastDim == null; lastDim = d; NHud.dimension(); if (!first || d != Lobby.WORLD) Loading.auto(mc, now); }
-        boolean shaft = d == Lobby.WORLD && Math.abs(mc.player.getX() - CityPlan.SHAFT_X) < 6 && Math.abs(mc.player.getZ() - CityPlan.SHAFT_Z) < 6 && mc.player.getY() > CityPlan.SHAFT_BOTTOM;
+        boolean shaft = d == Lobby.WORLD && Math.abs(mc.player.getX() - CityPlan.FIELD_X) < 70 && Math.abs(mc.player.getZ() - CityPlan.FIELD_Z - 50) < 90;   // the intro field
         if (shaft && !inShaft) shaftAt = now;
         if (!shaft && inShaft) landedAt = now;
         inShaft = shaft;
@@ -394,7 +402,11 @@ public final class ClientEvents {
         /** The camera looks straight down the shaft and can't be moved while you fall; down the pozo it tips into the dark. */
         @SubscribeEvent
         static void camera(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles e) {
-            if (inShaft) { e.setYaw(0); e.setPitch(90); e.setRoll(0); return; }
+            if (inShaft) {   // gliding backwards over the field, a little crooked; when PRESENTA leaves the view tips up into the dark
+                float up = smooth((Util.getMillis() - shaftAt - 5200) / 1500f);
+                e.setYaw(0); e.setPitch(10 - 98 * up); e.setRoll(7 * (1 - up));
+                return;
+            }
             if (roomLocked(Util.getMillis())) { e.setYaw(180); e.setPitch(3); e.setRoll(0); return; }
             Suck.camera(e);
             TunnelScreen.camera(e);
@@ -437,6 +449,14 @@ public final class ClientEvents {
             }
         }
 
+        /** The intro field has no end: the dark swallows it thirty blocks out. */
+        @SubscribeEvent
+        static void fogRange(net.neoforged.neoforge.client.event.ViewportEvent.RenderFog e) {
+            if (!inShaft) return;
+            e.setNearPlaneDistance(3); e.setFarPlaneDistance(30);
+            e.setCanceled(true);
+        }
+
         /** Lobby night is pitch black behind the city. */
         @SubscribeEvent
         static void fog(net.neoforged.neoforge.client.event.ViewportEvent.ComputeFogColor e) {
@@ -454,6 +474,7 @@ public final class ClientEvents {
             if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.DeathScreen) e.setNewScreen(new TunnelScreen());
             // the voice chat's own setup screen must not cut an arrival or show up in the room: it opens later with its key
             var ns = e.getNewScreen();
+            if (ns instanceof net.minecraft.client.gui.screens.PauseScreen && Minecraft.getInstance().level != null && (inShaft || roomLocked(Util.getMillis()))) { e.setCanceled(true); return; }   // no pause until the computer can be used
             if (ns != null && ns.getClass().getName().startsWith("de.maxhenkel.voicechat") && ns.getClass().getSimpleName().contains("Onboarding") && (wasRoom || busy(Util.getMillis()))) { e.setCanceled(true); return; }
             if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.TitleScreen && !(e.getCurrentScreen() instanceof TitleScreen2)) e.setNewScreen(new TitleScreen2());
         }
@@ -579,7 +600,7 @@ public final class ClientEvents {
             g.drawString(Minecraft.getInstance().font, vt("RODSQUARE.ONLINE"), 12, 42, MUTED, false);
             var me = NetClient.me;
             int y = 64 + 6 * 22 + 8;
-            g.drawString(Minecraft.getInstance().font, vt("CASA NV " + NetClient.i(me, "level", 0) + "  ·  " + NetClient.i(me, "safe", 0) + " ◆ GUARDADOS"), 12, y, YELLOW, false);
+            g.drawString(Minecraft.getInstance().font, vt("CASA NV " + NetClient.i(me, "level", 0) + "  ·  " + NetClient.i(me, "safe", 0) + " DIAMANTES"), 12, y, YELLOW, false);
             g.drawString(Minecraft.getInstance().font, mono("todo es diamantes y tu casa"), 12, y + 12, MUTED, false);
         }
 

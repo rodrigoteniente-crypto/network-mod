@@ -73,7 +73,7 @@ public class SpawnScreen extends Screen {
         }
         if (spots.size() > visible()) body(g, "Rueda: más terminales (" + (scroll + 1) + "–" + end + " de " + spots.size() + ")", 24, height - 52, MUTED);
         radar(g, now, in);
-        label(g, "[ESC] VOLVER A LA PLAZA", 24, height - 22, 1f, alpha(MUTED, in));
+        label(g, "[ESC] CERRAR", 24, height - 22, 1f, alpha(MUTED, in));
         String found = (spots.size() - 1) + (spots.size() - 1 == 1 ? " TERMINAL DESCUBIERTA" : " TERMINALES DESCUBIERTAS");
         label(g, found, width - 24 - width(found, 1), height - 22, 1f, alpha(BONE, in));
     }
@@ -93,8 +93,10 @@ public class SpawnScreen extends Screen {
         g.fill(x0, y0, x0 + size, y0 + size, alpha(0xFF0B0B0B, in));
         // what EL POZO looks like from above (made up where we don't know it yet), slowly drifting
         float drift = (now % 120000) / 120000f * 40;
+        GenericMap.tint = new float[]{1f, 0.16f, 0.2f};   // seen from below: the network under the world is red
         GenericMap.draw(g, x0, y0, size, size, 30 + drift, 40, 180f / size, 0.85f * in);
-        g.fill(x0, y0, x0 + size, y0 + size, alpha(0x66070707, in));
+        GenericMap.tint = new float[]{1, 1, 1};
+        g.fill(x0, y0, x0 + size, y0 + size, alpha(0x88070707, in));
         g.renderOutline(x0, y0, size, size, alpha(LINE, in));
         for (int r = 1; r <= 3; r++) { int rr = size / 2 * r / 3; g.renderOutline(cx - rr, cy - rr, rr * 2, rr * 2, alpha(0x22F4F4F2, in)); }
         double sweep = (now % 4000) / 4000.0 * Math.PI * 2;
@@ -102,6 +104,19 @@ public class SpawnScreen extends Screen {
         double far = 64;
         Spot o = spots.get(0);
         for (Spot s : spots) far = Math.max(far, Math.max(Math.abs(s.x() - o.x()), Math.abs(s.z() - o.z())) * 1.15);
+        for (int i = 1; i < spots.size(); i++) {   // the tunnels: a line grows from the start to each terminal, light runs along it
+            Spot s = spots.get(i);
+            int px = cx + (int) Math.round((s.x() - o.x()) / far * (size / 2 - 6)), py = cy + (int) Math.round((s.z() - o.z()) / far * (size / 2 - 6));
+            float grow = Ui.easeOut((now - openedAt - 300 - i * 180) / 700f), run = ((now + i * 400) % 1600) / 1600f;
+            int n = Math.max(2, (int) Math.hypot(px - cx, py - cy));
+            for (int q = 0; q < n * grow; q++) {
+                float f = q / (float) n; boolean elbow = f < 0.5f;   // right-angle route, like a metro map
+                int lx = elbow ? cx + Math.round((px - cx) * f * 2) : px, ly = elbow ? cy : cy + Math.round((py - cy) * (f - 0.5f) * 2);
+                float glow = Math.max(0, 1 - Math.abs(f - run) * 8);
+                g.fill(lx, ly, lx + 1, ly + 1, alpha(glow > 0 ? TEXT : RED, in * (0.55f + 0.45f * glow)));
+                if (glow > 0.6f) g.fill(lx - 1, ly - 1, lx + 2, ly + 2, alpha(RED, in * 0.6f));
+            }
+        }
         for (int i = 0; i < spots.size(); i++) {
             Spot s = spots.get(i);
             int px = cx + (int) Math.round((s.x() - o.x()) / far * (size / 2 - 6)), py = cy + (int) Math.round((s.z() - o.z()) / far * (size / 2 - 6));

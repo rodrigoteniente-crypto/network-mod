@@ -246,7 +246,7 @@ public final class NHud {
         new Step("EL MAPA", "En el mapa de la ciudad elegís dónde va tu casa.", "M", "Abrí el mapa", -1),
         new Step("EL POZO", "Los diamantes salen de EL POZO. Tirate al pozo del centro.", "CAMINÁ", "Seguí el marcador EL POZO", 1),
         new Step("VOLVER Y GUARDAR", "Volvé por una terminal prendida y guardá lo que trajiste en tu casa.", "M", "Buscá una terminal prendida", -1)};
-    static final Step NO_LOT = new Step("ELEGÍ TU CASA", "Abrí el mapa y hacé doble click en un lote libre: ahí va tu casa. Cuesta 5 diamantes.", "M", "Abrí el mapa", -1);
+    static final Step NO_LOT = new Step("ELEGÍ TU CASA", "Abrí el mapa y hacé doble click en un lote libre: ahí va tu casa. Cuesta " + Plots.HOME_PRICE + " diamantes.", "M", "Abrí el mapa", -1);
     static long plotAt;
 
     static int step = -1;
@@ -383,7 +383,7 @@ public final class NHud {
         k = Math.max(0.3f, g.guiWidth() / 1600f);
         check();
         if (mc.screen != null || ClientEvents.busy(now)) { spotStep = -1; return; }
-        if (step >= STEPS.length) return;
+        if (step > 2) return;   // only the first steps point at something; nobody is pushed to the pozo
         var d = mc.level.dimension();
         Vec3 me = mc.player.position(), world = null;
         float[] s = null;
@@ -416,11 +416,11 @@ public final class NHud {
         float W = g.guiWidth(), H = g.guiHeight(), age = (now - spotAt) / 1000f;
         boolean behind = false;
         if (world != null) { s = project(world); behind = s == null; }
-        if (s != null) { s[0] = Math.max(R * 0.6f, Math.min(W - R * 0.6f, s[0])); s[1] = Math.max(R * 0.6f, Math.min(H - R * 0.6f, s[1])); }
-        float dim = 0.78f * Ui.easeOut(age / 0.5f) * (1 - ClientEvents.smooth((age - 4.5f) / 1.5f));
+        if (s == null || s[0] < 0 || s[0] > W || s[1] < 0 || s[1] > H) return;   // not in view (behind you): nothing on screen
+        float dim = 0;   // the screen is never darkened
         float cx = s != null && hole ? s[0] : W / 2, cy = s != null && hole ? s[1] : H * 0.6f;
         if (s != null && hole) {
-            float r = R + (1 - Ui.easeOut(age / 0.7f)) * W;   // the light closes in from the whole screen
+            float r = R + (1 - Ui.easeOut(age / 0.5f)) * p(60);
             if (dim > 0.01f) {
                 int c = a(0xFF000000, dim);
                 fill(0, 0, W, cy - r, c); fill(0, cy + r, W, H - cy - r, c); fill(0, cy - r, cx - r, 2 * r, c); fill(cx + r, cy - r, W - cx - r, 2 * r, c);

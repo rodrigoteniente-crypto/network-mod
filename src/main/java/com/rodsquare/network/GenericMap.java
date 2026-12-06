@@ -15,6 +15,8 @@ final class GenericMap {
     static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath("network", "genericmap");
     static final int S = 256;
     static boolean made;
+    /** Multiplied into the map: white for the real colours, red for the network under the world. */
+    static float[] tint = {1, 1, 1};
 
     static float hash(int x, int y) { int h = x * 374761393 + y * 668265263; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) & 0xFFFF) / 65535f; }
 
@@ -64,7 +66,7 @@ final class GenericMap {
     static void draw(GuiGraphics g, int x, int y, int w, int h, float u, float v, float zoom, float alpha) {
         if (!made) make();
         RenderSystem.enableBlend();
-        g.setColor(1, 1, 1, alpha);
+        g.setColor(tint[0], tint[1], tint[2], alpha);
         int uw = Math.min(S, Math.max(1, Math.round(w * zoom))), vh = Math.min(S, Math.max(1, Math.round(h * zoom)));
         u = Math.max(0, Math.min(S - uw, u)); v = Math.max(0, Math.min(S - vh, v));   // no texture wrapping: stay inside it
         g.blit(TEX, x, y, w, h, u, v, uw, vh, S, S);

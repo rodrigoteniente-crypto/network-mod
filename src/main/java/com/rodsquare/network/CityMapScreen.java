@@ -23,6 +23,7 @@ import static com.rodsquare.network.Ui.*;
  */
 public class CityMapScreen extends Screen {
     static double camX = CityPlan.CX, camZ = CityPlan.CZ + 20;
+    boolean centred;
     static float zoom = 1.7f;
     static boolean forClan;
 
@@ -62,7 +63,7 @@ public class CityMapScreen extends Screen {
         if (mine != null && inCity) addRenderableWidget(new NButton(x, height - 92, w, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).accent(YELLOW));
         if (!NetClient.s(NetClient.cityMap, "clanName", "").isEmpty())
             addRenderableWidget(new NButton(x, height - 70, w, 18, ClientEvents.vt(forClan ? "COMPRO PARA MI CLAN: SÍ" : "COMPRO PARA MI CLAN: NO"), b -> { forClan = !forClan; rebuildWidgets(); }, forClan).accent(0xFF000000 | NetClient.i(NetClient.cityMap, "clanColor", 0xFFD23F)));
-        if (inCity) addRenderableWidget(new NButton(x, height - 114, w, 18, ClientEvents.vt("MARCAS Y DIBUJOS"), b -> minecraft.setScreen(new MapScreen()), false).icon(Items.FEATHER));
+        if (inCity && !centred) { centred = true; camX = minecraft.player.getX(); camZ = minecraft.player.getZ(); }   // always opens on you
         addRenderableWidget(new NButton(x, height - 48, w / 2 - 2, 18, ClientEvents.vt("CÓMO ES"), b -> minecraft.setScreen(new TutorialScreen()), false));
         addRenderableWidget(new NButton(x + w / 2 + 2, height - 48, w / 2 - 2, 18, ClientEvents.vt("CERRAR [M]"), b -> onClose(), false));
         NHud.menuOpened(MenuScreen.MAPA);
@@ -133,14 +134,18 @@ public class CityMapScreen extends Screen {
         Home h = byLot.get(key);
         if (h != null && (forClan ? h.ours : h.me)) {
             int next = forClan ? NetClient.i(NetClient.cityMap, "clanNext", 0) : NetClient.i(NetClient.cityMap, "next", 0);
-            return next > 0 ? new String[]{"MEJORAR", "DOBLE CLICK: MEJORAR · " + next + " ◆ GUARDADOS"} : new String[]{null, "ESTÁ AL MÁXIMO"};
+            return next > 0 ? new String[]{"MEJORAR", "DOBLE CLICK: MEJORAR · " + next + " DIAMANTES"} : new String[]{null, "ESTÁ AL MÁXIMO"};
         }
         if (h != null || extra.containsKey(key)) return new String[]{null, "ES DE " + (h != null ? h.name : extra.get(key)).toUpperCase()};
-        if (buyer()) return new String[]{"COMPRAR", "DOBLE CLICK: TU CASA ACÁ · " + NetClient.i(NetClient.cityMap, "price", Plots.HOME_PRICE) + " ◆"};
+        if (buyer()) {
+            int price = NetClient.i(NetClient.cityMap, "price", Plots.HOME_PRICE), have = NetClient.i(NetClient.cityMap, "have", 0);
+            if (have < price && !NetClient.b(NetClient.cityMap, "op")) return new String[]{null, "TU CASA CUESTA " + price + " DIAMANTES · TENÉS " + have + ", TE FALTAN " + (price - have)};
+            return new String[]{"COMPRAR", "DOBLE CLICK: TU CASA ACÁ · " + price + " DIAMANTES"};
+        }
         if (!touches(key)) return new String[]{null, "PARA SUMAR LOTES, TIENEN QUE TOCAR TU CASA"};
         int lots = NetClient.i(NetClient.cityMap, "lots", 1), max = NetClient.i(NetClient.cityMap, "maxLots", 1);
         if (!forClan && lots >= max && !NetClient.b(NetClient.cityMap, "op")) return new String[]{null, "MEJORÁ TU CASA A NIVEL " + (4 + lots) + " PARA SUMAR LOTES"};
-        return new String[]{"SUMAR", "DOBLE CLICK: SUMAR ESTE LOTE · " + NetClient.i(NetClient.cityMap, "lotPrice", Plots.LOT_PRICE) + " ◆"};
+        return new String[]{"SUMAR", "DOBLE CLICK: SUMAR ESTE LOTE · " + NetClient.i(NetClient.cityMap, "lotPrice", Plots.LOT_PRICE) + " DIAMANTES"};
     }
 
     // ------------------------------------------------------------------ drawing
@@ -206,6 +211,14 @@ public class CityMapScreen extends Screen {
             g.renderOutline(Math.round(x) - rr, Math.round(y) - rr, rr * 2 + 1, rr * 2 + 1, alpha(TEXT, 1 - p * 0.6f));
             g.fill(Math.round(x) - 2, Math.round(y) - 2, Math.round(x) + 3, Math.round(y) + 3, TEXT);
             label(g, "ESTÁS ACÁ", Math.round(x) + 6, Math.round(y) - 4, 0.75f, TEXT);
+        }
+        for (var el : NetClient.arr(NetClient.cityMap, "players")) {   // everyone else in the city
+            var pl = el.getAsJsonArray();
+            int ox = Math.round(sx(pl.get(1).getAsDouble())), oy = Math.round(sy(pl.get(2).getAsDouble()));
+            if (ox < 0 || ox > mapW() || oy < 0 || oy > height) continue;
+            g.fill(ox - 2, oy - 2, ox + 3, oy + 3, 0xFF000000);
+            g.fill(ox - 1, oy - 1, ox + 2, oy + 2, CYAN);
+            label(g, pl.get(0).getAsString(), ox + 5, oy - 4, 0.75f, CYAN);
         }
         // a slow scan line over the plan
         float scan = ((now - openedAt) % 5200) / 5200f;
@@ -357,12 +370,12 @@ public class CityMapScreen extends Screen {
             label(g, "NIVEL " + lvl, px + 40, y + 14, 1.5f, alpha(YELLOW, a));
             body(g, h.area + "×" + h.area + (h.lots > 1 ? " + " + (h.lots - 1) + " lotes" : ""), px + 40, y + 32, alpha(SOFT, a));
             int next = forClan ? NetClient.i(cm, "clanNext", 0) : NetClient.i(cm, "next", 0);
-            body(g, next > 0 ? "próximo: " + next + " ◆" : "nivel máximo", px + 40, y + 42, alpha(MUTED, a));
+            body(g, next > 0 ? "próximo: " + next + " DIAMANTES" : "nivel máximo", px + 40, y + 42, alpha(MUTED, a));
         } else {
             Houses.draw(g, px, y + 12, 34, 0, 1, a, now);
             label(g, "ELEGÍ DÓNDE", px + 40, y + 14, 1.5f, alpha(YELLOW, a));
             body(g, "doble click en un", px + 40, y + 32, alpha(SOFT, a));
-            body(g, "lote libre · " + NetClient.i(cm, "price", Plots.HOME_PRICE) + " ◆", px + 40, y + 42, alpha(SOFT, a));
+            body(g, "lote libre · " + NetClient.i(cm, "price", Plots.HOME_PRICE) + " DIAMANTES", px + 40, y + 42, alpha(SOFT, a));
         }
         ClientEvents.icon(g, Items.DIAMOND, px, y + 56, 0.75f);
         body(g, NetClient.i(cm, "have", 0) + " en mano · " + NetClient.i(cm, "safe", 0) + " guardados", px + 14, y + 58, alpha(CYAN, a));

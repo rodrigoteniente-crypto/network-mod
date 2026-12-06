@@ -52,13 +52,14 @@ public class RoomScreen extends Screen {
         add(new NButton(ox + 18, 58, 200, 34, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> { NetClient.send("roomGo", null); onClose(); }, false).primary(RED), 0);
         int lvl = NetClient.i(me(), "level", 0), next = NetClient.i(me(), "next", 0);
         if (owned() && next > 0)
-            add(new NButton(ox + 30, 202, 176, 18, ClientEvents.vt("MEJORAR · " + next + " ◆ GUARDADOS"), b -> NetClient.send("houseUp", null), false).primary(YELLOW), 180);
+            add(new NButton(ox + 30, 202, 176, 18, ClientEvents.vt("MEJORAR · " + next + " DIAMANTES"), b -> NetClient.send("houseUp", null), false).primary(YELLOW), 180);
         else if (!owned())
             add(new NButton(ox + 30, 202, 176, 18, ClientEvents.vt("ELEGIR DÓNDE EN EL MAPA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(YELLOW), 180);
         add(new NButton(ox + 18, 232, 200, 18, ClientEvents.vt("VER EL MAPA DE LA CIUDAD  [M]"), b -> minecraft.setScreen(new CityMapScreen()), false).accent(YELLOW), 220);
         int price = NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE), max = NetClient.i(NetClient.roomState, "max", Rooms.FRAMES.length);
-        NButton buy = add(new NButton(ox + 414, 136, 160, 18, ClientEvents.vt("COMPRAR · " + price + " ◆ GUARDADOS"), b -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(CYAN), 300);
+        NButton buy = add(new NButton(ox + 414, 136, 160, 18, ClientEvents.vt("COMPRAR · " + price + " DIAMANTES"), b -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(CYAN), 300);
         buy.active = frames().size() < max;
+        if (!owned()) add(new NButton(ox + 414, 158, 160, 18, ClientEvents.vt("TU PARCELA · " + Plots.HOME_PRICE + " DIAMANTES"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(YELLOW), 340);
         for (int i = 0; i < frames().size() && i < 6; i++) {
             int idx = i;
             add(new NButton(ox + 520, 184 + i * 17, 54, 15, ClientEvents.vt("CAMBIAR"), b -> pick(idx), false).accent(CYAN), 340 + i * 40);
@@ -169,7 +170,7 @@ public class RoomScreen extends Screen {
                 float f = Math.min(1, safe / (float) next) * t(now, 400, 900);
                 g.fill(x + 10, y + 72, x + 190, y + 76, alpha(0xFF2A2A2A, a));
                 g.fill(x + 10, y + 72, x + 10 + Math.round(180 * f), y + 76, alpha(safe >= next ? YELLOW : CYAN, a));
-                body(g, Math.min(safe, next) + " / " + next + " ◆ para el nivel " + (lvl + 1), x + 10, y + 79, alpha(safe >= next ? YELLOW : SOFT, a));
+                body(g, Math.min(safe, next) + " / " + next + " DIAMANTES para el nivel " + (lvl + 1), x + 10, y + 79, alpha(safe >= next ? YELLOW : SOFT, a));
             } else label(g, "NIVEL MÁXIMO", x + 10, y + 74, 1.2f, alpha(YELLOW, a));
         } else {
             Houses.draw(g, x + 10, y + 20, 44, 0, 1, a, now);

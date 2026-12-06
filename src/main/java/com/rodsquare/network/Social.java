@@ -231,7 +231,8 @@ public final class Social extends SavedData {
                 Fx.toast(p, Fx.CYAN, "ADMIN", "+64 DIAMANTES GUARDADOS");
                 Plots.sync(p);
             }
-            case "adminStaff" -> { if (p.hasPermissions(2)) { Plots.AS_PLAYER.remove(p.getUUID()); Fx.toast(p, Fx.RED, "ADMIN", "Volviste a modo admin: construís y comprás sin pagar."); } }
+            case "adminFakes" -> { if (p.hasPermissions(2)) { Plots.FAKES = !Plots.FAKES; Fx.toast(p, Fx.RED, "ADMIN", Plots.FAKES ? "8 jugadores falsos en el mapa de la ciudad." : "Jugadores falsos apagados."); } }
+            case "adminStaff" -> { if (p.hasPermissions(2)) { Plots.AS_PLAYER.remove(p.getUUID()); Plots.get(s).setDirty(); Fx.toast(p, Fx.RED, "ADMIN", "Volviste a modo admin: construís y comprás sin pagar."); } }
             case "adminCfg" -> {
                 if (!p.hasPermissions(2)) return;
                 d.cfg.put(Net.s(o, "k", "?"), Net.s(o, "v", ""));

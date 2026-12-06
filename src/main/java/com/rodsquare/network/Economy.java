@@ -68,7 +68,7 @@ public final class Economy extends SavedData {
         int n = p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.DIAMOND), -1, p.inventoryMenu.getCraftSlots());
         if (n == 0) { Fx.err(p, "DIAMANTES", "No tenés diamantes en mano para depositar."); return; }
         change(p, n, "deposito");
-        Fx.toast(p, Fx.CYAN, "DIAMANTES", "◆ +" + n + " depositados. Saldo: " + balance(p));
+        Fx.toast(p, Fx.CYAN, "DIAMANTES", "+" + n + " depositados. Saldo: " + balance(p));
         Fx.burst(p, net.minecraft.core.particles.ParticleTypes.GLOW, 12);
     }
 
@@ -77,7 +77,7 @@ public final class Economy extends SavedData {
         if (n == 0 || !change(p, -n, "retiro")) { Fx.err(p, "DIAMANTES", "No tenés saldo para retirar."); return; }
         ItemStack s = new ItemStack(Items.DIAMOND, n);
         if (!p.getInventory().add(s)) p.drop(s, false);
-        Fx.toast(p, Fx.CYAN, "DIAMANTES", "◆ -" + n + " retirados. Saldo: " + balance(p));
+        Fx.toast(p, Fx.CYAN, "DIAMANTES", "-" + n + " retirados. Saldo: " + balance(p));
     }
 
     @SubscribeEvent

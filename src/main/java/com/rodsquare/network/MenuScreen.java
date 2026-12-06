@@ -109,7 +109,7 @@ public class MenuScreen extends Screen {
             case CASA -> {
                 boolean has = pi.myLots() > 0;
                 int next = NetClient.i(NetClient.me, "next", 0);
-                if (has && next > 0) primary("MEJORAR · " + next + " ◆ GUARDADOS", x, 204, w / 2 - 3, b -> NetClient.send("houseUp", null));
+                if (has && next > 0) primary("MEJORAR · " + next + " DIAMANTES", x, 204, w / 2 - 3, b -> NetClient.send("houseUp", null));
                 else if (!has) primary("ELEGIR DÓNDE EN EL MAPA", x, 204, w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
                 if (has) btn(lobbyOrPlots ? "IR A MI CASA" : "IR A MI CASA (DESDE NETWORK)", x + w / 2 + 3, 206, w / 4 - 3, b -> send(NetworkMod.GO_PLOT, "")).active = lobbyOrPlots;
                 btn("EL MAPA", x + w / 2 + 3 + (has ? w / 4 : 0), 206, has ? w / 4 - 3 : w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
@@ -244,7 +244,7 @@ public class MenuScreen extends Screen {
         btn("SALIR DEL CLAN", x, height - 28, w / 2, b -> NetClient.send("clanLeave", null));
         var ch = NetClient.obj(NetClient.me, "clanHome");
         if (ch == null) btn("COMPRAR LA PARCELA DEL CLAN", x + w / 2 + 4, height - 28, w / 2 - 4, b -> { CityMapScreen.forClan = true; minecraft.setScreen(new CityMapScreen()); });
-        else if (NetClient.i(ch, "next", 0) > 0) btn("MEJORAR LA DEL CLAN · " + NetClient.i(ch, "next", 0) + " ◆", x + w / 2 + 4, height - 28, w / 2 - 4, b -> NetClient.send("houseUp", java.util.Map.of("clan", true)));
+        else if (NetClient.i(ch, "next", 0) > 0) btn("MEJORAR LA DEL CLAN · " + NetClient.i(ch, "next", 0) + " DIAMANTES", x + w / 2 + 4, height - 28, w / 2 - 4, b -> NetClient.send("houseUp", java.util.Map.of("clan", true)));
     }
 
     // ------------------------------------------------------------------ admin
@@ -269,8 +269,9 @@ public class MenuScreen extends Screen {
         int rx = x + 236, rw = Math.max(110, right() - rx);
         // try the game as a newcomer: start over, get diamonds to spend, come back to admin
         btn("DE CERO", x, height - 34, 72, b -> { NetClient.send("adminFresh", null); onClose(); });
-        btn("+64 ◆", x + 75, height - 34, 72, b -> NetClient.send("adminDiamonds", null));
+        btn("+64 DIAM", x + 75, height - 34, 72, b -> NetClient.send("adminDiamonds", null));
         btn("MODO ADMIN", x + 150, height - 34, 72, b -> NetClient.send("adminStaff", null));
+        btn("FALSOS", x + 225, height - 34, 50, b -> NetClient.send("adminFakes", null));
         if (rx + 110 > right()) return;
         led1 = addRenderableWidget(new EditBox(font, rx, 96, rw, 16, Component.literal("led1")));
         led1.setValue(NetClient.cfg.getOrDefault("led1", "RODSQUARE.ONLINE"));
@@ -446,10 +447,10 @@ public class MenuScreen extends Screen {
                 boolean has = pi.myLots() > 0;
                 if (has) {
                     title(g, "NIVEL " + lvl + " · " + Houses.NAMES[Math.min(lvl, 8)], x, y, 1.6f, YELLOW, a);
-                    text(g, area + "×" + area + " bloques" + (NetClient.i(me, "lots", 1) > 1 ? " + " + (NetClient.i(me, "lots", 1) - 1) + " lotes" : "") + " · " + (next > 0 ? "el próximo: " + (nextArea > area ? nextArea + "×" + nextArea : "+1 lote") + " por " + next + " ◆" : "nivel máximo"), x, y + 18, SOFT, a);
+                    text(g, area + "×" + area + " bloques" + (NetClient.i(me, "lots", 1) > 1 ? " + " + (NetClient.i(me, "lots", 1) - 1) + " lotes" : "") + " · " + (next > 0 ? "el próximo: " + (nextArea > area ? nextArea + "×" + nextArea : "+1 lote") + " por " + next + " DIAMANTES" : "nivel máximo"), x, y + 18, SOFT, a);
                 } else {
                     title(g, "SIN CASA TODAVÍA", x, y, 1.6f, YELLOW, a);
-                    text(g, "Elegí dónde en el mapa: doble click en un lote libre. Cuesta " + Plots.HOME_PRICE + " ◆.", x, y + 18, SOFT, a);
+                    text(g, "Elegí dónde en el mapa: doble click en un lote libre. Cuesta " + Plots.HOME_PRICE + " DIAMANTES.", x, y + 18, SOFT, a);
                 }
                 // every level: what you have in colour, the next one waiting, the rest locked in black
                 Houses.row(g, x, y + 34, w, lvl, has, a, now);

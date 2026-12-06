@@ -55,7 +55,7 @@ public final class Plots extends SavedData {
     /** The first parcel world (0.15–0.24): kept on disk, read once to give diamonds back when the city restarted. */
     static final ResourceKey<Level> OLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "parcelas"));
     static final int LOT = 16, PER = 4, ROAD = 8, CELL = PER * LOT + ROAD, OX = 0, OZ = CityPlan.OZ, GROUND = CityPlan.G;
-    static final int HOME_PRICE = 5, LOT_PRICE = 16;
+    static final int HOME_PRICE = 10, LOT_PRICE = 16;
     static final int BASE_GUESTS = 5, MAX_GUESTS = 20, UPGRADE_STEP = 5, UPGRADE_PRICE = 16;
     /** City blocks drawn on the parcel map and built at start: -R..R around the centre. */
     static final int R = 3;
@@ -130,6 +130,8 @@ public final class Plots extends SavedData {
         for (String k : h.getAllKeys()) d.homes.put(UUID.fromString(k), h.getLong(k));
         for (long b : t.getLongArray("built")) d.builtBlocks.add(b);
         d.streets = t.getInt("streets");
+        AS_PLAYER.clear();
+        for (net.minecraft.nbt.Tag e : t.getList("asPlayer", net.minecraft.nbt.Tag.TAG_STRING)) AS_PLAYER.add(UUID.fromString(e.getAsString()));
         for (String k : l.getAllKeys()) d.limits.put(UUID.fromString(k), l.getInt(k));
         CompoundTag lv = t.getCompound("level"), hs = t.getCompound("houses"), sp = t.getCompound("spot"), co = t.getCompound("clanOwners"), rf = t.getCompound("refund");
         for (String k : lv.getAllKeys()) d.level.put(UUID.fromString(k), lv.getInt(k));
@@ -164,6 +166,9 @@ public final class Plots extends SavedData {
         t.putBoolean("migrated", migrated);
         t.putLongArray("built", builtBlocks.stream().mapToLong(Long::longValue).toArray());
         t.putInt("streets", streets);
+        net.minecraft.nbt.ListTag ap = new net.minecraft.nbt.ListTag();
+        AS_PLAYER.forEach(u -> ap.add(net.minecraft.nbt.StringTag.valueOf(u.toString())));
+        t.put("asPlayer", ap);   // admins playing as players stay that way across restarts
         return t;
     }
 
@@ -244,8 +249,8 @@ public final class Plots extends SavedData {
             tp(p, owner, home);
             Net.send(p, "arrive", Map.of("kind", "home"));
         } else {
-            Fx.travel(p);
-            p.teleportTo(l, CityPlan.SPAWN_X, CityPlan.SPAWN_Y, CityPlan.SPAWN_Z, 180, 0);
+            Fx.travel(p);   // you come up in the lift and step out of it, facing the square
+            p.teleportTo(l, CityPlan.CX + 0.5, CityPlan.G + 1, CityPlan.CZ + CityPlan.POZO_R + 2.5, 0, 0);
             Net.send(p, "arrive", Map.of("kind", back ? "back" : "city"));
         }
         p.fallDistance = 0;
@@ -257,8 +262,9 @@ public final class Plots extends SavedData {
     static void no(ServerPlayer p, String s) { Fx.err(p, "TU CASA", s); }
 
     /** Takes n diamonds from the inventory, all or nothing. */
-    /** Admins who chose to play as a new player: they pay and follow the rules like everyone (until the server restarts). */
+    /** Admins who chose to play as a new player: they pay and follow the rules like everyone, until they press MODO ADMIN. */
     static final Set<UUID> AS_PLAYER = new HashSet<>();
+    static boolean FAKES;
     static boolean staff(ServerPlayer p) { return p.hasPermissions(2) && !AS_PLAYER.contains(p.getUUID()); }
 
     /** ADMIN · EMPEZAR DE CERO: your parcels (and your clan's, if you were its only member) go back to the city empty,
@@ -365,7 +371,7 @@ public final class Plots extends SavedData {
         d.ensureBuilt(l, k);
         if (!home) {   // the first lot: any free one, it becomes the house
             if (owner != null) { no(p, "Ese lote ya tiene dueño. Elegí uno libre en el mapa [M]."); return; }
-            if (!pay(p, HOME_PRICE)) { no(p, "Tu primera parcela cuesta " + HOME_PRICE + " diamantes. Traelos de EL POZO."); return; }
+            if (!pay(p, HOME_PRICE)) { no(p, "Tu parcela cuesta " + HOME_PRICE + " diamantes. Tenés " + p.getInventory().countItem(Items.DIAMOND) + ": te faltan " + (HOME_PRICE - p.getInventory().countItem(Items.DIAMOND)) + ". Salen de EL POZO."); return; }
             d.lots.put(k, buyer); d.homes.put(buyer, k);
             d.spot.put(buyer, Math.max(0, Math.min(15, sx)) * 16 + Math.max(0, Math.min(15, sz)));
             if (forClan) d.clanOwners.put(buyer, Social.get(s).memberOf.get(p.getUUID()));
@@ -638,6 +644,14 @@ public final class Plots extends SavedData {
         out.put("level", d.level(me)); out.put("next", d.level(me) >= MAX_LEVEL ? 0 : levelCost(d.level(me)));
         out.put("lots", d.lotsOf(me)); out.put("maxLots", d.maxLots(me)); out.put("exp", Loot.get(s).of(me)[0]);
         out.put("op", p.hasPermissions(2));
+        List<Object> others = new ArrayList<>();   // everyone in the city, for the map
+        ServerLevel city = s.getLevel(WORLD);
+        if (city != null) for (ServerPlayer t : city.players()) if (t != p) others.add(List.of(t.getGameProfile().getName(), t.getBlockX(), t.getBlockZ()));
+        if (FAKES) for (int i = 0; i < 8; i++) {   // the admin's pretend players, walking in circles around the centre
+            double a = s.getTickCount() * 0.004 * (i % 2 == 0 ? 1 : -1) + i * 0.8, r = 30 + i * 22;
+            others.add(List.of("Bot" + (i + 1), (int) (CityPlan.CX + Math.cos(a) * r), (int) (CityPlan.CZ + Math.sin(a) * r)));
+        }
+        out.put("players", others);
         Social.Clan c = Social.get(s).clanOf(me);
         if (c != null) {
             out.put("clanName", c.name); out.put("clanColor", c.color); out.put("clanHas", d.homes.containsKey(clan));
