@@ -32,7 +32,7 @@ import org.joml.Vector3f;
  * right, for the map while you keep walking) and FLAT (the whole window, no notebook: the menu when you enter).
  */
 abstract class DeckScreen extends Screen {
-    static final int VW = 600, VH = 338, SS = 2;
+    static final int VW = 600, VH = 338, SS = 4;   // 4: the fonts are drawn four times over, so each of their dots lands on one of the texture's
     static final int FRONT = 0, SIDE = 1, FLAT = 2;
     /** The notebook's measures, in its own units: screen 6 × 3.38, a bezel around it, the deck with the keys. */
     static final float SX = 3f, S0 = 0.30f, S1 = S0 + 3.38f, LX = 3.16f, LTOP = S1 + 0.14f, BX = 3.22f, BZ = 4.3f;
@@ -217,7 +217,7 @@ abstract class DeckScreen extends Screen {
             float x = -BX + 0.45f + c * kw, z = 0.42f + r * (kd + 0.08f);
             boolean red = (r == 1 && c == 2) || (r == 2 && c >= 1 && c <= 3);   // W over A S D
             var op = Minecraft.getInstance().options;
-            boolean held = red && (r == 1 ? op.keyUp : c == 1 ? op.keyLeft : c == 2 ? op.keyDown : op.keyRight).isDown();   // the key you walk with goes down, lit
+            boolean held = red && raw(r == 1 ? op.keyUp : c == 1 ? op.keyLeft : c == 2 ? op.keyDown : op.keyRight);   // the key you walk with goes down, lit
             int edge = red ? Ui.alpha(0xFFFF1F3D, held ? 1 : 0.35f + 0.65f * lit) : 0xFF2A2A2A;
             float dn = held ? 0.003f : 0;
             xz(bb, deck, x, z, x + kw - 0.08f, z + kd, 0.004f - dn, edge, edge);
@@ -334,6 +334,7 @@ abstract class DeckScreen extends Screen {
             int idx = i;
             Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 8, RoomScreen.TABS[i], 1.5f, i == on, b -> {
                 if (idx == RoomScreen.AMIGOS) { minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)); return; }
+                if (idx == RoomScreen.MAPA) { minecraft.setScreen(ClientEvents.cityMap() ? new CityMapScreen() : new MapScreen()); return; }
                 RoomScreen.tab = idx;
                 RoomScreen.warm = true;
                 NetClient.send("roomPc", null);   // its numbers come fresh, and it opens on that tab
@@ -353,13 +354,21 @@ abstract class DeckScreen extends Screen {
     }
     static void unclip(GuiGraphics g) { g.flush(); RenderSystem.disableScissor(); }
 
-    /** With the map at the side you keep walking: the movement keys go on working while this screen is up. */
-    @Override
-    public void tick() {
-        if (mode() != SIDE || NetClient.entryOn || getFocused() instanceof EditBox) return;   // (not from the entry menu: there you are waiting for the lift)
-        var o = minecraft.options;
-        long win = minecraft.getWindow().getWindow();
-        for (KeyMapping k : new KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keySprint, o.keyShift})
-            if (k.getKey().getType() == InputConstants.Type.KEYSYM) k.setDown(InputConstants.isKeyDown(win, k.getKey().getValue()));
+    /** A key as the keyboard has it right now (the game's own "is down" is off while any screen is up). */
+    static boolean raw(KeyMapping k) {
+        return k.getKey().getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(Minecraft.getInstance().getWindow().getWindow(), k.getKey().getValue());
+    }
+
+    /** With the notebook at the side you keep walking: the movement is read straight from the keyboard while this screen is up. */
+    static void walk(net.minecraft.client.player.Input in) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof DeckScreen ds) || ds.mode() != SIDE || NetClient.entryOn || ds.getFocused() instanceof EditBox) return;   // (not from the entry menu: there you are waiting for the lift)
+        var o = mc.options;
+        in.up = raw(o.keyUp); in.down = raw(o.keyDown); in.left = raw(o.keyLeft); in.right = raw(o.keyRight);
+        in.jumping = raw(o.keyJump); in.shiftKeyDown = raw(o.keyShift);
+        float slow = in.shiftKeyDown ? 0.3f : 1;
+        in.forwardImpulse = (in.up == in.down ? 0 : in.up ? 1 : -1) * slow;
+        in.leftImpulse = (in.left == in.right ? 0 : in.left ? 1 : -1) * slow;
+        if (mc.player != null && in.up && !in.shiftKeyDown && raw(o.keySprint)) mc.player.setSprinting(true);
     }
 }

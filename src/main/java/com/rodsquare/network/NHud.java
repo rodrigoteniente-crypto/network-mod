@@ -124,7 +124,17 @@ public final class NHud {
         g.fillGradient(0, 0, W, Math.round(H * 0.28f), a(INK, 0.35f), 0);
         g.fillGradient(0, Math.round(H * 0.72f), W, H, 0, a(INK, 0.4f));
         markers(now);
-        minimap();
+        // with the notebook up the map is on its INICIO: the HUD's slides out to the left, and back when it shuts
+        boolean away = mc.screen instanceof DeckScreen d && d.mode() != DeckScreen.FLAT && !(d instanceof MapScreen);
+        long nowMs = Util.getMillis();
+        slide += ((away ? 1 : 0) - slide) * Math.min(1, (nowMs - slideAt) / 140f);
+        slideAt = nowMs;
+        if (slide < 0.995f) {
+            g.pose().pushPose();
+            g.pose().translate(-Ui.smooth(slide) * p(260), 0, 0);
+            minimap();
+            g.pose().popPose();
+        }
         signal(now);
         card(now);
         float bottom = stats();
@@ -183,8 +193,10 @@ public final class NHud {
     }
 
     /** Top-left: map with a north tab, then route, coordinates and the two keys nobody should forget. */
+    static float slide;
+    static long slideAt;
+
     static void minimap() {
-        if (mc.screen instanceof DeckScreen d && d.mode() != DeckScreen.FLAT && !(d instanceof MapScreen)) return;   // the map is on the notebook's INICIO now
         float x = p(24), y = p(24), s = p(176);
         fill(x, y, s, s, PANEL);
         float in = p(2);

@@ -45,7 +45,7 @@ public class RoomScreen extends DeckScreen {
     static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "MAPA", "RADIO", "AMIGOS"};
     static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, MAPA = 3, RADIO = 4, AMIGOS = 5;
 
-    RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; }
+    RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
 
     @Override int mode() { return entry ? FLAT : SIDE; }
     @Override public boolean shouldCloseOnEsc() { return !entry; }
@@ -65,8 +65,13 @@ public class RoomScreen extends DeckScreen {
     static long tabAt;
     static int tabFrom;
 
+    /** The old page of terminals stays, behind its own link on INICIO. */
+    boolean terminals;
+
     void go(int t) {
         if (t == AMIGOS) { minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)); return; }
+        if (t == MAPA && !terminals) { minecraft.setScreen(ClientEvents.cityMap() ? new CityMapScreen() : new MapScreen()); return; }   // MAPA is the map of the world you are in
+        terminals = false;
         if (t != tab) { tabFrom = tab; tabAt = Util.getMillis(); }
         if (t == RADIO) NetClient.send("radioGet", null);
         tab = t;
@@ -115,6 +120,7 @@ public class RoomScreen extends DeckScreen {
                         Tab t = add(new Tab(lx, 298, more[i], 1f, false, b -> minecraft.setScreen(MenuScreen.open(sec))).hover(), 460 + i * 40);
                         lx += t.getWidth() + 4;
                     }
+                    add(new Tab(lx, 298, "TERMINALES", 1f, false, b -> { terminals = true; go(MAPA); }).hover(), 660);
                 }
             }
             case TIENDA -> {

@@ -499,7 +499,7 @@ public final class ClientEvents {
                 var in = e.getInput();
                 in.forwardImpulse = 0; in.leftImpulse = 0; in.jumping = false; in.shiftKeyDown = false;
                 in.up = in.down = in.left = in.right = false;
-            }
+            } else DeckScreen.walk(e.getInput());
         }
 
         /** Going down in the lift the view is held: the mouse does not turn you. */
