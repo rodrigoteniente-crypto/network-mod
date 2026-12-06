@@ -160,6 +160,15 @@ abstract class DeckScreen extends Screen {
         return new float[]{(lx + SX) / (2 * SX) * VW, (S1 - ly) / (S1 - S0) * VH};
     }
 
+    /** The way back of toUi, through the very lens the notebook is drawn with (the screenshot run clicks with it and checks one against the other). */
+    float[] toWindow(float ux, float uy) {
+        Minecraft mc = Minecraft.getInstance();
+        int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
+        if (mode() == FLAT) { float[] r = flatRect(W, H); return new float[]{r[0] + ux / VW * r[2], r[1] + uy / VH * r[3]}; }
+        Vector3f n = new Matrix4f().setPerspective((float) Math.toRadians(38), aspect, 0.1f, 200f).mul(LID).transformProject(new Vector3f(-SX + ux / VW * 2 * SX, S1 - uy / VH * (S1 - S0), 0));
+        return new float[]{(n.x + 1) / 2 * W, (1 - n.y) / 2 * H};
+    }
+
     /** Where the flat picture goes on the window: as big as fits, in the middle. */
     float[] flatRect(int W, int H) {
         float s = Math.min(W / (float) VW, H / (float) VH), w = VW * s, h = VH * s;

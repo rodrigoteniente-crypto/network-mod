@@ -499,7 +499,14 @@ public class MenuScreen extends DeckScreen {
                 int fy = friendsTop();
                 for (var e : friends) { if (fy > 264) break; person(g, e.getAsJsonObject(), FX, fy, a); fy += 24; }
                 if (friends.isEmpty()) text(g, "Todavía no agregaste a nadie.", FX, friendsTop() + 4, MUTED, a);
-                title(g, "CONECTADOS AHORA", FX, height - 40, 0.75f, MUTED, a);
+                boolean others = false;   // somebody online who is not a friend yet: the buttons to add them are at the bottom
+                for (var info : minecraft.getConnection().getOnlinePlayers()) {
+                    String nm = info.getProfile().getName();
+                    boolean known = nm.equals(minecraft.player.getGameProfile().getName());
+                    for (var e : friends) known |= NetClient.s(e.getAsJsonObject(), "name", "").equalsIgnoreCase(nm);
+                    others |= !known;
+                }
+                if (others) title(g, "CONECTADOS AHORA", FX, height - 40, 0.75f, MUTED, a);
                 g.fill(300, 44, 301, height - 10, alpha(LINE, a));
                 JsonObject c = NetClient.obj(NetClient.social, "clan");
                 if (c == null) {

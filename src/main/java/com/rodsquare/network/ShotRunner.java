@@ -156,6 +156,7 @@ public final class ShotRunner {
         new Shot("17_casa_crece", 26, (s, p) -> Plots.levelUp(p, false)),
         new Shot("18_casa_grande", 60, (s, p) -> { }),
         new Shot("18b_pc_inicio", 90, (s, p) -> { client(() -> RoomScreen.tab = 0); Rooms.pc(p); }),
+        new Shot("18b2_click_inventario", 14, (s, p) -> client(() -> clickTest("INVENTARIO", () -> RoomScreen.tab == RoomScreen.INVENTARIO))),   // a real click, through the tilted screen; caught mid-walk
         new Shot("18c_pc_mapas", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.MAPA); Rooms.pc(p); }),
         new Shot("18d_pc_inventario", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p); }),
         new Shot("18e_pc_tienda", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.TIENDA); Rooms.pc(p); }),
@@ -203,6 +204,8 @@ public final class ShotRunner {
         new Shot("44b_inventario_e", 50, (s, p) -> client(() -> { var mc = Minecraft.getInstance(); mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)); })),
         new Shot("44c_creativo", 20, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); p.setGameMode(net.minecraft.world.level.GameType.CREATIVE); }),
         new Shot("45_mapa_costado", 80, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new MapScreen()))),
+        new Shot("45a_click_editar", 60, (s, p) -> client(() -> clickTest("EDITAR", () -> MapScreen.editing))),   // the same click on the small notebook at the side
+        new Shot("45a2_al_costado", 40, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof MapScreen m) m.side(); })),
         new Shot("45b_mapa_editor", 80, (s, p) -> client(ShotRunner::mapDemo)),
         new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); MapScreen.editing = true; m.importPanel = true; Minecraft.getInstance().setScreen(m); })),
     };
@@ -242,6 +245,25 @@ public final class ShotRunner {
     }
 
     static void client(Runnable r) { Minecraft.getInstance().execute(r); }
+
+    /**
+     * Clicks the notebook's word `label` as a mouse would: the window point over it is worked out with the lens the
+     * notebook is drawn with, then goes through the screen's own mouse handling. Says in the log whether it landed.
+     */
+    static void clickTest(String label, java.util.function.BooleanSupplier landed) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof DeckScreen d)) { NetworkMod.LOG.warn("click test {}: FAILED, no notebook open", label); return; }
+        for (var c : d.children()) if (c instanceof Ui.Tab t && t.getMessage().getString().contains(label)) {
+            float ux = t.getX() + t.getWidth() / 2f, uy = t.getY() + t.getHeight() / 2f;
+            float[] w = d.toWindow(ux, uy), back = d.toUi(w[0], w[1]);
+            d.mouseClicked(w[0], w[1], 0);
+            d.mouseReleased(w[0], w[1], 0);
+            NetworkMod.LOG.info("click test {}: {} (ui {},{} -> window {},{} of {}x{} -> ui {},{})", label, landed.getAsBoolean() ? "OK" : "FAILED", ux, uy, w[0], w[1],
+                mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight(), back[0], back[1]);
+            return;
+        }
+        NetworkMod.LOG.warn("click test {}: FAILED, no such word on the screen", label);
+    }
 
     /** Map editor demo: an image from the PC (generated here), some ink, a selected element. */
     static void mapDemo() {

@@ -58,8 +58,13 @@ public class RoomScreen extends DeckScreen {
     /** The server sent fresh numbers while the screen was open. */
     void refresh() { rebuildWidgets(); }
 
+    /** When the tab last changed and which one it was: the page comes in again, and you walk from INICIO to your place on INVENTARIO. */
+    static long tabAt;
+    static int tabFrom;
+
     void go(int t) {
         if (t == AMIGOS) { minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)); return; }
+        if (t != tab) { tabFrom = tab; tabAt = Util.getMillis(); }
         tab = t;
         rebuildWidgets();
     }
@@ -170,9 +175,11 @@ public class RoomScreen extends DeckScreen {
 
     // ------------------------------------------------------------------ drawing
 
-    float t(long now, int delay, int dur) { return easeOut((now - openedAt - boot - delay) / (float) dur); }
+    /** Things come in one after another from when the screen came on, or from the last change of tab. */
+    long base() { return Math.max(openedAt + boot, tabAt); }
+    float t(long now, int delay, int dur) { return easeOut((now - base() - delay) / (float) dur); }
 
-    int count(long now, int delay, int value) { return Math.round(value * easeOut((now - openedAt - boot - delay) / 1100f)); }
+    int count(long now, int delay, int value) { return Math.round(value * easeOut((now - base() - delay) / 1100f)); }
 
     @Override
     void backdrop(GuiGraphics g, int W, int H) {   // the entry menu: the city from the air stays visible, darker towards the left where the words are
@@ -280,14 +287,16 @@ public class RoomScreen extends DeckScreen {
         float a = t(now, 40, 300);
         if (minecraft.player == null) return;
         var inv = minecraft.player.getInventory();
-        int cx = 214, feet = 238;
-        ring(g, cx, feet, 54, 8, alpha(RED, 0.75f * a));
-        if (a > 0.5f) avatar(g, cx, feet, 88, now);
+        boolean walk = tabFrom == INICIO && tabAt > openedAt;   // from INICIO you walk over to the middle of this page, and then the lines find you
+        float mv = walk ? easeOut((now - tabAt) / 420f) : 1;
+        int cx = Math.round(101 + 113 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
+        ring(g, cx, feet, 54, 8, alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
+        if (a > 0.5f || walk) avatar(g, cx, feet, 92 - 4 * mv, now);
         ItemStack hot = ItemStack.EMPTY;
         int hx = 0, hy = 0;
         Object[][] worn = {{"CASCO", inv.getArmor(3), HELM, 58, 92}, {"PECHERA", inv.getArmor(2), CHEST, 104, 136}, {"PANTALONES", inv.getArmor(1), LEGS, 156, 182}, {"BOTAS", inv.getArmor(0), BOOTS, 202, 226}};
         for (int i = 0; i < worn.length; i++) {
-            float ra = t(now, 100 + i * 70, 260);
+            float ra = t(now, 100 + late + i * 70, 260);
             ItemStack st = (ItemStack) worn[i][1];
             int y = (Integer) worn[i][3], by = (Integer) worn[i][4];
             boolean over = piece(g, (String) worn[i][0], st, (String[]) worn[i][2], 16, y, ra);
@@ -297,7 +306,7 @@ public class RoomScreen extends DeckScreen {
         }
         Object[][] hands = {{"EN LA MANO", minecraft.player.getMainHandItem(), 118, 150}, {"OTRA MANO", minecraft.player.getOffhandItem(), 164, 158}};
         for (int i = 0; i < hands.length; i++) {
-            float ra = t(now, 380 + i * 70, 260);
+            float ra = t(now, 380 + late + i * 70, 260);
             ItemStack st = (ItemStack) hands[i][1];
             int y = (Integer) hands[i][2];
             boolean over = piece(g, (String) hands[i][0], st, HAND, 284, y, ra);

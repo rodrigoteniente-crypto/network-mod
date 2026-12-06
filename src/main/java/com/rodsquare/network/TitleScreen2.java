@@ -69,7 +69,8 @@ public class TitleScreen2 extends Screen {
             super.render(g, mx, my, pt);
             g.pose().popPose();
             g.drawString(font, ClientEvents.vt("kick.com/rodsquare"), 8, height - 30, alpha(GREEN, b), false);
-            body(g, "NETWORK 0.24  ·  " + ADDRESS, 8, height - 18, alpha(MUTED, b));
+            String ver = net.neoforged.fml.ModList.get().getModContainerById("network").map(c -> c.getModInfo().getVersion().toString()).orElse("");
+            body(g, "NETWORK " + ver + "  ·  " + ADDRESS, 8, height - 18, alpha(MUTED, b));
         }
     }
 
