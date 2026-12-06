@@ -143,6 +143,7 @@ public class NetworkMod {
         NeoForge.EVENT_BUS.register(Loot.class);
         NeoForge.EVENT_BUS.register(Computers.class);
         NeoForge.EVENT_BUS.register(Social.class);
+        NeoForge.EVENT_BUS.register(Radio.class);
         NeoForge.EVENT_BUS.register(Plots.class);
         NeoForge.EVENT_BUS.register(Economy.class);
         NeoForge.EVENT_BUS.register(Lobby.class);

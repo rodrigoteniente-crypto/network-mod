@@ -103,6 +103,19 @@ public final class ShotRunner {
         new Shot("04b_pc_inventario", 50, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.INVENTARIO; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
         new Shot("04c_pc_tienda", 50, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.TIENDA; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
         new Shot("04d_pc_mapa", 50, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.MAPA; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
+        new Shot("04e_pc_radio_vacia", 40, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.RADIO; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
+        new Shot("04f_pc_radio", 80, (s, p) -> {   // a test station: 400 frames of MP3 silence
+            try {
+                var d = Radio.dir(s).resolve("RADIO NETWORK");
+                java.nio.file.Files.createDirectories(d);
+                byte[] fr = new byte[417 * 400];
+                for (int i = 0; i < 400; i++) { fr[i * 417] = (byte) 0xFF; fr[i * 417 + 1] = (byte) 0xFB; fr[i * 417 + 2] = (byte) 0x90; fr[i * 417 + 3] = 0x64; }
+                java.nio.file.Files.write(d.resolve("Artista - Cancion de prueba.mp3"), fr);
+            } catch (Exception e) { NetworkMod.LOG.warn("test radio: {}", e.toString()); }
+            Radio.scan(s);
+            client(() -> { RoomScreen.tab = RoomScreen.RADIO; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); });
+        }),
+        new Shot("04g_pc_radio_suena", 120, (s, p) -> client(() -> { RadioClient.toggle(); if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
         new Shot("05_pc_cuadro_comprado", 60, (s, p) -> { Rooms.buy(p, "foto"); Rooms.buy(p, "foto"); client(() -> { var mc = Minecraft.getInstance(); if (mc.screen != null) mc.setScreen(null); }); }),
         new Shot("06_cuadros", 120, (s, p) -> {
             client(() -> {

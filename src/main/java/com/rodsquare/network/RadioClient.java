@@ -1,0 +1,372 @@
+package com.rodsquare.network;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.blaze3d.platform.NativeImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import javazoom.jl.decoder.Bitstream;
+import javazoom.jl.decoder.Decoder;
+import javazoom.jl.decoder.Header;
+import javazoom.jl.decoder.SampleBuffer;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.lwjgl.BufferUtils;
+import org.lwjgl.openal.AL10;
+
+/**
+ * The radio on your side: the list of stations, the files that come from the server, a thread that decodes the MP3 at
+ * the second the shared clock says, and an OpenAL source of its own that plays it. Up to 80% it sounds like a radio
+ * behind you (narrow band, quieter, an echo in caves and a short one in woods); above that, full and loud.
+ */
+final class RadioClient {
+    private RadioClient() { }
+
+    static final class Tr { String name; long ms; }
+    static final class St { String id; boolean logo; final List<Tr> tr = new ArrayList<>(); long total; }
+
+    record Chunk(short[] pcm, int ch, int rate, float level) { }
+
+    static volatile List<St> stations = List.of();
+    static volatile long offset;   // server clock minus ours
+    static int stamp;
+    static volatile String current = "";
+    static volatile boolean on;
+    static volatile int vol = 50;
+    static volatile float level;   // the live meter, 0..1
+    static volatile String status = "";
+    static volatile int env;       // 0 open air, 1 woods, 2 cave
+    static volatile int trackIdx = -1;
+    static long cardAt;
+
+    static long clock() { return System.currentTimeMillis() + offset; }
+
+    // ---------------------------------------------------------------- what comes from the server
+
+    static void onList(JsonObject o) {
+        if (o == null) return;
+        offset = NetClient.l(o, "now", System.currentTimeMillis()) - System.currentTimeMillis();
+        List<St> out = new ArrayList<>();
+        for (JsonElement e : NetClient.arr(o, "st")) {
+            JsonObject so = e.getAsJsonObject();
+            St s = new St();
+            s.id = NetClient.s(so, "id", "?");
+            s.logo = NetClient.b(so, "logo");
+            for (JsonElement t : NetClient.arr(so, "tracks")) {
+                Tr tr = new Tr();
+                tr.name = NetClient.s(t.getAsJsonObject(), "n", "?");
+                tr.ms = NetClient.l(t.getAsJsonObject(), "ms", 0);
+                s.tr.add(tr);
+                s.total += tr.ms;
+            }
+            out.add(s);
+        }
+        stations = out;
+        stamp++;
+        if (!prefsLoaded) loadPrefs();
+        if (st() == null && !out.isEmpty()) current = out.get(0).id;
+        for (St s : out) if (s.logo) want("r:" + s.id + "|logo");
+    }
+
+    static St st() { for (St s : stations) if (s.id.equals(current)) return s; return null; }
+
+    static final Map<String, byte[]> FILES = new LinkedHashMap<>(4, 0.75f, true);   // the last few tracks, in memory
+    static final Map<String, ByteArrayOutputStream> PART = new HashMap<>();
+    static final Set<String> ASKED = new HashSet<>();
+
+    static void want(String key) {
+        synchronized (FILES) { if (FILES.containsKey(key) || !ASKED.add(key)) return; }
+        PacketDistributor.sendToServer(new NetworkMod.Blob(key, -1, 0, new byte[0]));
+    }
+
+    static void receive(NetworkMod.Blob b) {
+        var out = PART.computeIfAbsent(b.key(), k -> new ByteArrayOutputStream());
+        out.writeBytes(b.data());
+        if (b.part() + 1 < b.total()) return;
+        PART.remove(b.key());
+        byte[] all = out.toByteArray();
+        if (b.key().endsWith("|logo")) { logo(b.key().substring(2, b.key().length() - 5), all); return; }
+        synchronized (FILES) {
+            FILES.put(b.key(), all);
+            while (FILES.size() > 3) { var it = FILES.keySet().iterator(); String old = it.next(); it.remove(); ASKED.remove(old); }
+        }
+    }
+
+    // ---------------------------------------------------------------- logos: one in colour, one in grey for the HUD card
+
+    static final Map<String, ResourceLocation[]> LOGOS = new HashMap<>();
+
+    static void logo(String id, byte[] data) {
+        try {
+            var img = javax.imageio.ImageIO.read(new ByteArrayInputStream(data));
+            if (img == null) return;
+            int w = Math.min(256, img.getWidth()), h = Math.min(256, img.getHeight());
+            NativeImage c = new NativeImage(w, h, true), g = new NativeImage(w, h, true);
+            for (int x = 0; x < w; x++) for (int y = 0; y < h; y++) {
+                int argb = img.getRGB(x * img.getWidth() / w, y * img.getHeight() / h);
+                int a = argb >>> 24, r = argb >> 16 & 255, gr = argb >> 8 & 255, bl = argb & 255, l = (int) (r * 0.3 + gr * 0.59 + bl * 0.11);
+                c.setPixelRGBA(x, y, a << 24 | bl << 16 | gr << 8 | r);
+                g.setPixelRGBA(x, y, a << 24 | l << 16 | l << 8 | l);
+            }
+            String n = Integer.toHexString(id.hashCode());
+            ResourceLocation rc = ResourceLocation.fromNamespaceAndPath("network", "radio_c_" + n), rg = ResourceLocation.fromNamespaceAndPath("network", "radio_g_" + n);
+            var tm = Minecraft.getInstance().getTextureManager();
+            tm.register(rc, new DynamicTexture(c));
+            tm.register(rg, new DynamicTexture(g));
+            LOGOS.put(id, new ResourceLocation[]{rc, rg});
+        } catch (Exception e) { NetworkMod.LOG.warn("radio logo failed: {}", e.toString()); }
+    }
+
+    // ---------------------------------------------------------------- what you set (kept between sessions; the first time it starts at 50%)
+
+    static boolean prefsLoaded;
+    static Path prefs() { return Minecraft.getInstance().gameDirectory.toPath().resolve("network-radio.txt"); }
+
+    static void loadPrefs() {
+        prefsLoaded = true;
+        try {
+            for (String l : Files.readAllLines(prefs())) {
+                if (l.startsWith("vol=")) vol = Math.max(0, Math.min(100, Integer.parseInt(l.substring(4).trim())));
+                if (l.startsWith("station=")) current = l.substring(8).trim();
+            }
+        } catch (Exception ignored) { }
+    }
+
+    static void savePrefs() { try { Files.writeString(prefs(), "vol=" + vol + "\nstation=" + current + "\n"); } catch (Exception ignored) { } }
+
+    static void setVol(double v) { vol = (int) Math.round(v); savePrefs(); }
+
+    static void toggle() { if (on) stop(); else start(); }
+
+    static void select(String id) { current = id; savePrefs(); if (on) restart(); }
+
+    static void step(int d) {
+        var l = stations;
+        if (l.isEmpty()) return;
+        int i = 0;
+        for (int k = 0; k < l.size(); k++) if (l.get(k).id.equals(current)) i = k;
+        select(l.get(Math.floorMod(i + d, l.size())).id);
+    }
+
+    // ---------------------------------------------------------------- the decoder thread
+
+    static volatile int gen;
+    static final LinkedBlockingQueue<Chunk> Q = new LinkedBlockingQueue<>(6);
+    static volatile String title = "", artist = "";
+    static volatile long trackStart;   // on the shared clock
+
+    static void start() {
+        if (st() == null) return;
+        on = true;
+        restart();
+    }
+
+    static void restart() {
+        int g = ++gen;
+        Q.clear();
+        flushAL = true;
+        cardAt = Util.getMillis();
+        Thread t = new Thread(() -> decode(g), "network-radio");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    static void stop() { on = false; gen++; Q.clear(); status = ""; level = 0; }
+
+    static final class Biquad {
+        float b0, b1, b2, a1, a2, z1, z2;
+        static Biquad make(boolean low, double f, double fs) {
+            Biquad q = new Biquad();
+            double w = 2 * Math.PI * f / fs, c = Math.cos(w), al = Math.sin(w) / (2 * 0.707), a0 = 1 + al;
+            if (low) { q.b0 = (float) ((1 - c) / 2 / a0); q.b1 = (float) ((1 - c) / a0); q.b2 = q.b0; }
+            else { q.b0 = (float) ((1 + c) / 2 / a0); q.b1 = (float) (-(1 + c) / a0); q.b2 = q.b0; }
+            q.a1 = (float) (-2 * c / a0); q.a2 = (float) ((1 - al) / a0);
+            return q;
+        }
+        float p(float x) { float y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y; }
+    }
+
+    static void decode(int g) {
+        Biquad[][] hp = new Biquad[2][1], lp = new Biquad[2][1];
+        float[][] echo = new float[2][1];
+        int echoAt = 0, lastRate = 0, forced = -1;   // forced: the track that follows, so a track that ends goes straight into the next
+        while (gen == g) {
+            St s = st();
+            if (s == null || s.total <= 0) { status = "SIN SEÑAL"; sleep(300); continue; }
+            long t = Math.floorMod(clock(), s.total), acc = 0;
+            int idx = 0;
+            for (int i = 0; i < s.tr.size(); i++) { if (t < acc + s.tr.get(i).ms) { idx = i; break; } acc += s.tr.get(i).ms; }
+            long off = t - acc;
+            if (forced >= 0 && forced < s.tr.size()) { idx = forced; off = 0; }
+            forced = -1;
+            String key = "r:" + s.id + "|" + idx;
+            byte[] data;
+            synchronized (FILES) { data = FILES.get(key); }
+            if (data == null) { status = "DESCARGANDO"; want(key); sleep(150); continue; }
+            status = "EN VIVO";
+            String name = s.tr.get(idx).name;
+            int dash = name.indexOf(" - ");
+            artist = dash > 0 ? name.substring(0, dash) : s.id;
+            title = dash > 0 ? name.substring(dash + 3) : name;
+            trackIdx = idx;
+            trackStart = clock() - off;
+            forced = (idx + 1) % s.tr.size();
+            want("r:" + s.id + "|" + forced);   // the next one comes while this plays
+            cardAt = Util.getMillis();
+            try {
+                Bitstream bs = new Bitstream(new ByteArrayInputStream(data));
+                Decoder dec = new Decoder();
+                float skipped = 0;
+                Header h;
+                while (skipped < off && (h = bs.readFrame()) != null) { skipped += h.ms_per_frame(); bs.closeFrame(); }
+                short[] buf = new short[0];
+                int fill = 0, ch = 2, rate = 44100;
+                while (gen == g && (h = bs.readFrame()) != null) {
+                    SampleBuffer sb = (SampleBuffer) dec.decodeFrame(h, bs);
+                    bs.closeFrame();
+                    ch = sb.getChannelCount(); rate = sb.getSampleFrequency();
+                    if (buf.length != 4608 * ch) { buf = new short[4608 * ch]; fill = 0; }
+                    short[] src = sb.getBuffer();
+                    int n = sb.getBufferLength();
+                    for (int i = 0; i < n; i++) {
+                        buf[fill++] = src[i];
+                        if (fill == buf.length) {
+                            if (rate != lastRate) { for (int c = 0; c < 2; c++) { hp[c][0] = Biquad.make(false, 260, rate); lp[c][0] = Biquad.make(true, 3400, rate); echo[c] = new float[rate]; } lastRate = rate; echoAt = 0; }
+                            echoAt = push(g, buf, ch, rate, hp, lp, echo, echoAt);
+                            fill = 0;
+                        }
+                    }
+                }
+            } catch (Exception e) { NetworkMod.LOG.warn("radio decode failed: {}", e.toString()); forced = -1; sleep(500); }
+        }
+    }
+
+    /** Tunes one slice (radio band up to 80%, an echo by place) and hands it to the player. */
+    static int push(int g, short[] in, int ch, int rate, Biquad[][] hp, Biquad[][] lp, float[][] echo, int at) {
+        float wet = vol <= 80 ? 1 : Math.max(0, 1 - (vol - 80) / 10f);
+        int e = env, delay = e == 2 ? (int) (0.23 * rate) : e == 1 ? (int) (0.09 * rate) : 0;
+        float fb = e == 2 ? 0.5f : 0.25f, mix = e == 2 ? 0.38f : 0.2f;
+        short[] out = new short[in.length];
+        double sum = 0;
+        int frames = in.length / ch;
+        for (int f = 0; f < frames; f++) {
+            for (int c = 0; c < ch; c++) {
+                float x = in[f * ch + c] / 32768f, y = x;
+                int k = Math.min(c, 1);
+                if (wet > 0) { float r = lp[k][0].p(hp[k][0].p(x)) * 1.5f; y = x + (r - x) * wet; }
+                if (delay > 0) {
+                    float[] d = echo[k];
+                    int ri = Math.floorMod(at - delay, d.length);
+                    float dl = d[ri];
+                    d[at % d.length] = y + dl * fb;
+                    y += dl * mix;
+                }
+                sum += y * y;
+                out[f * ch + c] = (short) Math.max(-32768, Math.min(32767, y * 32767));
+            }
+            at = (at + 1) % echo[0].length;
+        }
+        float rms = (float) Math.sqrt(sum / Math.max(1, in.length));
+        try { while (gen == g && !Q.offer(new Chunk(out, ch, rate, Math.min(1, rms * 2.2f)), 100, TimeUnit.MILLISECONDS)) { } } catch (InterruptedException ignored) { }
+        return at;
+    }
+
+    static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { } }
+
+    // ---------------------------------------------------------------- OpenAL, on the game's thread
+
+    static int src;
+    static final int NBUF = 10;
+    static int[] bufs;
+    static final java.util.ArrayDeque<Integer> free = new java.util.ArrayDeque<>();
+    static volatile boolean flushAL;
+    static float shown;
+
+    static void tick(Minecraft mc) {
+        if (!on) { if (src != 0) teardown(); level *= 0.9f; return; }
+        if (mc.level == null || mc.player == null) { if (src != 0) teardown(); return; }
+        try {
+            if (src == 0) {
+                src = AL10.alGenSources();
+                AL10.alSourcei(src, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
+                AL10.alSource3f(src, AL10.AL_POSITION, 0, 0, 0);
+                bufs = new int[NBUF];
+                for (int i = 0; i < NBUF; i++) { bufs[i] = AL10.alGenBuffers(); free.add(bufs[i]); }
+            }
+            if (flushAL) {
+                flushAL = false;
+                AL10.alSourceStop(src);
+                int q = AL10.alGetSourcei(src, AL10.AL_BUFFERS_QUEUED);
+                while (q-- > 0) free.add(AL10.alSourceUnqueueBuffers(src));
+            }
+            int done = AL10.alGetSourcei(src, AL10.AL_BUFFERS_PROCESSED);
+            while (done-- > 0) free.add(AL10.alSourceUnqueueBuffers(src));
+            Chunk c;
+            while (!free.isEmpty() && (c = Q.poll()) != null) {
+                int b = free.poll();
+                var sb = BufferUtils.createShortBuffer(c.pcm().length);
+                sb.put(c.pcm()).flip();
+                AL10.alBufferData(b, c.ch() == 1 ? AL10.AL_FORMAT_MONO16 : AL10.AL_FORMAT_STEREO16, sb, c.rate());
+                AL10.alSourceQueueBuffers(src, b);
+                shown = c.level();
+            }
+            float v = vol / 100f, master = mc.options.getSoundSourceVolume(SoundSource.MASTER) * mc.options.getSoundSourceVolume(SoundSource.RECORDS);
+            float gain = v * v * (vol <= 80 ? 0.85f : 1f) * master;
+            AL10.alSourcef(src, AL10.AL_GAIN, gain);
+            if (AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING && AL10.alGetSourcei(src, AL10.AL_BUFFERS_QUEUED) > 0) AL10.alSourcePlay(src);
+            level += (shown * Math.max(0.15f, v) - level) * 0.4f;
+            if (mc.player.tickCount % 20 == 0) env = place(mc);
+        } catch (Throwable t) { NetworkMod.LOG.warn("radio audio failed: {}", t.toString()); on = false; teardown(); status = "SIN AUDIO"; }
+    }
+
+    static void teardown() {
+        try {
+            AL10.alSourceStop(src);
+            AL10.alSourcei(src, AL10.AL_BUFFER, 0);
+            AL10.alDeleteSources(src);
+            if (bufs != null) for (int b : bufs) AL10.alDeleteBuffers(b);
+        } catch (Throwable ignored) { }
+        src = 0; bufs = null; free.clear();
+    }
+
+    /** Where you are, as sound sees it: 2 cave (no sky, low), 1 woods (leaves overhead), 0 open. */
+    static int place(Minecraft mc) {
+        var pos = mc.player.blockPosition();
+        if (!mc.level.canSeeSky(pos) && pos.getY() < 58) return 2;
+        for (int y = 2; y <= 9; y++) if (mc.level.getBlockState(pos.above(y)).is(net.minecraft.tags.BlockTags.LEAVES)) return 1;
+        return 0;
+    }
+
+    // ---------------------------------------------------------------- the card at the top of the screen: grey, like a car radio's
+
+    static void hud(GuiGraphics g, Minecraft mc, long now) {
+        if (!on || mc.screen instanceof DeckScreen || cardAt == 0 || title.isEmpty()) return;
+        long age = now - cardAt;
+        if (age > 5200) return;
+        float a = Math.min(1, age / 350f) * Math.min(1, (5200 - age) / 900f);
+        int w = 230, h = 42, x = (g.guiWidth() - w) / 2, y = 10 - (int) ((1 - Math.min(1, age / 350f)) * 20);
+        g.fill(x, y, x + w, y + h, Ui.alpha(0xFF0A0A0A, 0.85f * a));
+        g.renderOutline(x, y, w, h, Ui.alpha(0xFFE8E8E8, 0.9f * a));
+        var lg = LOGOS.get(current);
+        int tx = x + 8;
+        if (lg != null) { g.setColor(1, 1, 1, a); g.blit(lg[1], x + 5, y + 5, 0, 0, 32, 32, 32, 32); g.setColor(1, 1, 1, 1); tx = x + 44; }
+        g.drawString(mc.font, ClientEvents.vt(title.toUpperCase()), tx, y + 9, Ui.alpha(0xFFFFFFFF, a), false);
+        g.drawString(mc.font, ClientEvents.vt(artist.toUpperCase()), tx, y + 23, Ui.alpha(0xFF9A9A9A, a), false);
+    }
+}

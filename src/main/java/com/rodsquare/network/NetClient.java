@@ -70,6 +70,7 @@ public final class NetClient {
         switch (kind) {
             case "social" -> { social = o; MapData.track(o); }
             case "me" -> me = o;
+            case "radio" -> RadioClient.onList(o);
             case "pcs" -> pcs = e.getAsJsonArray();
             case "pcsNear" -> { near = e.getAsJsonArray(); nearAt = now; }
             case "grow" -> PlotHolo.grow(i(o, "i", 0), i(o, "j", 0), i(o, "from", 8), i(o, "to", 10));
@@ -112,5 +113,5 @@ public final class NetClient {
         }
     }
 
-    static void blob(NetworkMod.Blob b) { Minecraft.getInstance().execute(() -> Images.receive(b)); }
+    static void blob(NetworkMod.Blob b) { Minecraft.getInstance().execute(() -> { if (b.key().startsWith("r:")) RadioClient.receive(b); else Images.receive(b); }); }
 }

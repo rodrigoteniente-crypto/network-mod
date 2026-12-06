@@ -39,8 +39,8 @@ public class RoomScreen extends DeckScreen {
     int hum, mouseX, mouseY;
 
     static int tab;
-    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "MAPA", "AMIGOS"};
-    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, MAPA = 3, AMIGOS = 4;
+    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "MAPA", "RADIO", "AMIGOS"};
+    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, MAPA = 3, RADIO = 4, AMIGOS = 5;
 
     RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; }
 
@@ -80,7 +80,7 @@ public class RoomScreen extends DeckScreen {
     @Override
     void build() {
         anim.clear(); animAt.clear();
-        if (tab > MAPA) tab = INICIO;
+        if (tab > RADIO) tab = INICIO;
         int x = 112;
         for (int i = 0; i < TABS.length; i++) {
             int idx = i;
@@ -90,7 +90,9 @@ public class RoomScreen extends DeckScreen {
         boolean inRoom = NetClient.b(NetClient.roomPc, "inRoom");
         int next = NetClient.i(me(), "next", 0);
         boolean network = minecraft.level != null && (minecraft.level.dimension() == Plots.WORLD || minecraft.level.dimension() == Lobby.WORLD);
+        if (tab == RADIO) NetClient.send("radioGet", null);
         switch (tab) {
+            case RADIO -> radioBuild();
             case INICIO -> {
                 if (entry || inRoom) {
                     add(new NButton(204, 218, 380, 34, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> enter("city"), false).primary(RED).big(2f), 120);
@@ -214,9 +216,73 @@ public class RoomScreen extends DeckScreen {
             case INICIO -> home(g, now);
             case INVENTARIO -> inventory(g, now);
             case TIENDA -> shop(g, now);
+            case RADIO -> radio(g, now);
             default -> maps(g, now);
         }
         if (!entry) for (int y = 0; y < VH; y += 3) g.fill(0, y, VW, y + 1, 0x24000000);   // the screen's lines
+    }
+
+    // ------------------------------------------------------------------ RADIO
+
+    /** The same radio for everyone: the stations are folders of MP3s on the server; where it is in the song comes from the clock. */
+    void radioBuild() {
+        var list = RadioClient.stations;
+        int y = 52;
+        for (int i = 0; i < Math.min(6, list.size()); i++) {
+            var st = list.get(i);
+            boolean now = st.id.equals(RadioClient.current);
+            add(new NButton(232, y, 352, 20, ClientEvents.vt((now ? "▶ " : "") + st.id.toUpperCase()), b -> { RadioClient.select(st.id); rebuildWidgets(); }, false).accent(now ? RED : BONE), 60 + i * 30);
+            y += 24;
+        }
+        add(new NButton(232, 202, 40, 22, ClientEvents.vt("◀"), b -> { RadioClient.step(-1); rebuildWidgets(); }, false).accent(BONE), 200);
+        add(new NButton(276, 202, 224, 22, ClientEvents.vt(RadioClient.on ? "PAUSA" : "ESCUCHAR"), b -> { RadioClient.toggle(); rebuildWidgets(); }, false).primary(RED), 220);
+        add(new NButton(504, 202, 40, 22, ClientEvents.vt("▶"), b -> { RadioClient.step(1); rebuildWidgets(); }, false).accent(BONE), 240);
+        add(new Slider(232, 234, 352, "VOLUMEN", 0, 100, RadioClient.vol, v -> Math.round(v) + "%", RadioClient::setVol).accent(RadioClient.vol > 80 ? RED : RadioClient.vol > 50 ? YELLOW : GREEN), 260);
+    }
+
+    void radio(GuiGraphics g, long now) {
+        float a = t(now, 40, 300);
+        header(g, a);
+        int px = 16, py = 46, pw = 200, ph = 246;
+        g.fill(px, py, px + pw, py + ph, alpha(0xD00C0C0C, a));
+        g.renderOutline(px, py, pw, ph, alpha(LINE, a));
+        corners(g, px, py, pw, ph, alpha(RED, a));
+        var st = RadioClient.st();
+        var lg = RadioClient.LOGOS.get(RadioClient.current);
+        int ls = 130, lx = px + (pw - ls) / 2, ly = py + 12;
+        g.fill(lx, ly, lx + ls, ly + ls, alpha(0xFF050505, a));
+        if (lg != null) { g.setColor(1, 1, 1, a); g.blit(lg[0], lx, ly, 0, 0, ls, ls, ls, ls); g.setColor(1, 1, 1, 1); }
+        else label(g, "RADIO", lx + 30, ly + 56, 1.6f, alpha(MUTED, a));
+        g.renderOutline(lx, ly, ls, ls, alpha(LINE, a));
+        if (st == null) {
+            body(g, "No hay radios todavía.", px + 12, ly + ls + 14, alpha(SOFT, a));
+            body(g, "Subí carpetas con MP3 a", px + 12, ly + ls + 30, alpha(MUTED, a));
+            body(g, "world/network-radio/<nombre>/", px + 12, ly + ls + 42, alpha(MUTED, a));
+            body(g, "(un logo.png en la carpeta es su imagen)", px + 12, ly + ls + 54, alpha(MUTED, a));
+            return;
+        }
+        label(g, st.id.toUpperCase(), px + 12, ly + ls + 10, 1.3f, alpha(TEXT, a));
+        String title = RadioClient.on ? RadioClient.title : "";
+        body(g, title.isEmpty() ? (RadioClient.on ? RadioClient.status : "apagada") : title.toUpperCase(), px + 12, ly + ls + 30, alpha(SOFT, a));
+        body(g, RadioClient.on && !RadioClient.artist.isEmpty() ? RadioClient.artist.toUpperCase() : "", px + 12, ly + ls + 42, alpha(MUTED, a));
+        if (RadioClient.on && RadioClient.trackIdx >= 0 && RadioClient.trackIdx < st.tr.size()) {   // how far into the song, by the shared clock
+            long len = st.tr.get(RadioClient.trackIdx).ms, at = Math.max(0, Math.min(len, RadioClient.clock() - RadioClient.trackStart));
+            g.fill(px + 12, ly + ls + 60, px + pw - 12, ly + ls + 61, alpha(LINE, a));
+            g.fill(px + 12, ly + ls + 60, px + 12 + (int) ((pw - 24) * at / (double) Math.max(1, len)), ly + ls + 62, alpha(RED, a));
+        }
+        body(g, "EN VIVO · todos oyen lo mismo", px + 12, ly + ls + 72, alpha(MUTED, a));
+        // the meter: green to 50, yellow to 80, red above; it lights as far as the music is playing right now
+        int segs = 40, mx = 232, my = 262, mw = 352;
+        for (int i = 0; i < segs; i++) {
+            float at = (i + 0.5f) / segs;
+            int col = at > 0.8f ? RED : at > 0.5f ? YELLOW : GREEN;
+            boolean lit = at <= RadioClient.level * (RadioClient.vol / 100f > 0 ? 1.4f : 0) && RadioClient.on;
+            int x0 = mx + i * (mw / segs);
+            g.fill(x0, my, x0 + mw / segs - 2, my + 8, alpha(col, (lit ? 0.95f : 0.18f) * a));
+        }
+        boolean loud = RadioClient.vol > 80;
+        body(g, loud ? "FUERTE · se oye entera, sin filtro" : "RADIO · suena como a tus espaldas", 232, 276, alpha(loud ? RED : SOFT, a));
+        body(g, "Empieza al 50%. En cuevas hay eco; en el bosque, un eco corto.", 232, 288, alpha(MUTED, a));
     }
 
     void avatar(GuiGraphics g, int cx, int feet, float size, long now) {
@@ -582,7 +648,7 @@ public class RoomScreen extends DeckScreen {
     public void tick() {
         super.tick();
         if (hum++ % 70 == 0) minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_AMBIENT, 0.55f, 0.22f));   // the machine is on
-        int h = NetClient.roomState.hashCode() * 31 + NetClient.i(me(), "size", 0) * 7 + NetClient.i(me(), "next", 0) * 13 + (owned() ? 3 : 0) + 1 + NetClient.pcs.hashCode();
+        int h = NetClient.roomState.hashCode() * 31 + NetClient.i(me(), "size", 0) * 7 + NetClient.i(me(), "next", 0) * 13 + (owned() ? 3 : 0) + 1 + NetClient.pcs.hashCode() + RadioClient.stamp * 17;
         if (lastState != 0 && h != lastState) rebuildWidgets();
         lastState = h;
     }
