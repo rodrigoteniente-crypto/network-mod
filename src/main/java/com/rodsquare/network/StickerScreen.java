@@ -199,6 +199,7 @@ public class StickerScreen extends DeckScreen {
         ps.mulPose(Axis.XP.rotation(target == NB ? -pitch : pitch));
         ps.mulPose(Axis.YP.rotation(yaw));
         if (target == NB) ps.translate(0, 3.2f / 16, 0);
+        else if (surf(inv(target)) == StickerFx.SHIELD) ps.translate(0.5f, 0.5f, 0.5f);   // (a shield is drawn round the corner of its own space, not its middle)
     }
 
     /** Where the mouse is on the thing: {face, u, v}, or null. On the notebook only the cover takes stickers. */

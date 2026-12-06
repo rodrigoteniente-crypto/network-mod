@@ -356,7 +356,7 @@ public final class Stickers extends SavedData {
                 d.log.add(c);
                 d.setDirty();
                 hand(p, capsule(n));
-                say(p, true, "Comprada: está en tu inventario. Click derecho con ella en la mano para abrirla.");
+                say(p, true, "Comprada: está en tu inventario. Tocala en INVENTARIO y elegí ABRIR.");
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.3f);
                 send(p);
             }
