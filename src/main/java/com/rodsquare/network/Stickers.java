@@ -113,6 +113,9 @@ public final class Stickers extends SavedData {
         return st;
     }
 
+    /** The answer to what you just tried, written on the notebook's page itself (a toast does not show over it). */
+    static void say(ServerPlayer p, boolean ok, String text) { Net.send(p, "stSay", Map.of("ok", ok, "text", text)); if (!ok) Fx.err(p, "STICKERS", text); }
+
     static void hand(ServerPlayer p, ItemStack st) { if (!p.getInventory().add(st)) p.drop(st, false); }
 
     /** What you craft comes out with the stickers you chose for that kind of thing. */
@@ -192,7 +195,7 @@ public final class Stickers extends SavedData {
         for (int i = 0; i < 4; i++) { roll -= Math.max(0, d.odds[i]); if (roll < 0) { rar = i; break; } }
         for (int r = rar; r >= 0 && pool.isEmpty(); r--) for (Def f : d.defs.values()) if (f.on && f.rar == r) pool.add(f);   // nothing of that rarity yet: the one below it
         if (pool.isEmpty()) for (Def f : d.defs.values()) if (f.on) pool.add(f);
-        if (pool.isEmpty()) { Fx.err(p, "CÁPSULA", "Todavía no hay stickers para que salgan."); return; }
+        if (pool.isEmpty()) { say(p, false, "Todavía no hay stickers para que salgan."); return; }
         Def won = pool.get(p.getRandom().nextInt(pool.size()));
         e.getItemStack().shrink(1);
         hand(p, sticker(won, n));
@@ -226,15 +229,16 @@ public final class Stickers extends SavedData {
         switch (kind) {
             case "stGet" -> send(p);
             case "stBuy" -> {
-                if (d.defs.values().stream().noneMatch(Def::on)) { Fx.err(p, "CÁPSULA", "Todavía no hay stickers para que salgan."); return; }
-                if (!Plots.pay(p, d.price)) { Fx.err(p, "CÁPSULA", "La cápsula cuesta " + d.price + " diamantes y no te alcanza."); return; }
+                if (d.defs.values().stream().noneMatch(Def::on)) { say(p, false, "Todavía no hay stickers para que salgan."); return; }
+                if (!Plots.pay(p, d.price)) { say(p, false, "Cuesta " + d.price + " y llevás " + p.getInventory().countItem(Items.DIAMOND) + " diamantes encima (los de tu casa no cuentan)."); return; }
                 int n = d.nextBuy++;
                 CompoundTag c = new CompoundTag();
                 c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", 0); c.putInt("price", d.price); c.putLong("at", System.currentTimeMillis());
                 d.log.add(c);
                 d.setDirty();
                 hand(p, capsule(n));
-                Fx.toast(p, Fx.RED, "CÁPSULA", "ESTÁ EN TU INVENTARIO|Click derecho con ella en la mano para abrirla.");
+                say(p, true, "Comprada: está en tu inventario. Click derecho con ella en la mano para abrirla.");
+                Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.3f);
                 send(p);
             }
             case "stPut" -> {
@@ -249,12 +253,12 @@ public final class Stickers extends SavedData {
                     CompoundTag td = data(st);
                     if (st.isEmpty() || td.contains(STICKER) || td.contains(CAPSULE)) return;
                     String owner = td.getString("network_owner");
-                    if (st.getMaxStackSize() == 1 && !owner.isEmpty() && !owner.equals(p.getGameProfile().getName())) { Fx.err(p, "STICKERS", "Eso lo hizo " + owner + ": solo se personaliza lo tuyo."); return; }
+                    if (st.getMaxStackSize() == 1 && !owner.isEmpty() && !owner.equals(p.getGameProfile().getName())) { say(p, false, "Eso lo hizo " + owner + ": solo se personaliza lo tuyo."); return; }
                     if (st.getMaxStackSize() == 1 && owner.isEmpty()) CustomData.update(DataComponents.CUSTOM_DATA, st, t -> t.putString("network_owner", p.getGameProfile().getName()));
                 }
                 ListTag l = d.listOf(p, to);
                 d.strip(l);
-                if (l.size() >= MAX) { Fx.err(p, "STICKERS", "Entran " + MAX + ". Despegá uno antes."); return; }
+                if (l.size() >= MAX) { say(p, false, "Entran " + MAX + ". Despegá uno antes."); return; }
                 CompoundTag c = new CompoundTag();
                 c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("f", Math.max(0, Math.min(5, Net.i(o, "f", 0))));
                 c.putFloat("x", clamp(o, "x", 0, 1, 0.5f)); c.putFloat("y", clamp(o, "y", 0, 1, 0.5f)); c.putFloat("r", clamp(o, "r", -360, 360, 0));

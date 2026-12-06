@@ -45,7 +45,9 @@ public class StickerScreen extends DeckScreen {
     /** The slot of the sticker you are placing, and of the thing it goes on (NB: your notebook; -1: none yet). */
     static int from = -1, target = -1;
     static float rot, yaw = 0.5f, pitch = 0.35f;
-    static long wonAt;
+    static long wonAt, saidAt;
+    static String said = "";
+    static boolean saidOk;
     int seen = stamp, opTabX;
     double downX, downY;
     boolean moved;
@@ -280,6 +282,12 @@ public class StickerScreen extends DeckScreen {
             case CATALOGO -> catalog(g, a);
             case COMPRAS -> purchases(g, a);
             default -> { }
+        }
+        if (now - saidAt < 7000 && !said.isEmpty()) {   // what the server answered
+            int w = minecraft.font.width(ClientEvents.mono(said)) + 16;
+            g.pose().pushPose(); g.pose().translate(0, 0, 450);
+            g.fill(16, 308, 16 + w, 326, saidOk ? TEXT : RED); body(g, said, 24, 313, INK);
+            g.pose().popPose();
         }
         if (now - wonAt < 6200) reveal(g, now);
     }

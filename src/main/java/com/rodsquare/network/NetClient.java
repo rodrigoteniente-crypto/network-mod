@@ -74,6 +74,7 @@ public final class NetClient {
             case "houseView" -> HouseView.onData(o);
             case "st" -> StickerScreen.onState(o);
             case "stWon" -> { StickerScreen.wonId = i(o, "id", 0); StickerScreen.wonAt = now; StickerScreen.tab = StickerScreen.CAPSULA; mc.setScreen(new StickerScreen()); }
+            case "stSay" -> { StickerScreen.said = s(o, "text", ""); StickerScreen.saidOk = b(o, "ok"); StickerScreen.saidAt = now; }
             case "stOpen" -> { StickerScreen.from = i(o, "slot", -1); StickerScreen.tab = StickerScreen.PEGAR; mc.setScreen(new StickerScreen()); }
             case "stNb" -> StickerFx.NOTEBOOKS.put(java.util.UUID.fromString(s(o, "u", "")), StickerScreen.placed(arr(o, "list")));
             case "op" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Uniform.OPS.add(u); else Uniform.OPS.remove(u); }
