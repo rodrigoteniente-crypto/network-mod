@@ -74,7 +74,7 @@ public class StickerScreen extends DeckScreen {
     /** {key, face, x, y, rot, wear, purchase} */
     static Object[][] world(JsonArray a) {
         Object[][] out = new Object[a.size()][];
-        for (int i = 0; i < a.size(); i++) { JsonObject c = a.get(i).getAsJsonObject(); out[i] = new Object[]{NetClient.s(c, "k", ""), NetClient.i(c, "f", 0), (float) NetClient.d(c, "x", 0.5), (float) NetClient.d(c, "y", 0.5), (float) NetClient.d(c, "r", 0), (float) NetClient.d(c, "w", 0), NetClient.i(c, "p", 0)}; }
+        for (int i = 0; i < a.size(); i++) { JsonObject c = a.get(i).getAsJsonObject(); out[i] = new Object[]{NetClient.s(c, "k", ""), NetClient.i(c, "f", 0), (float) NetClient.d(c, "x", 0.5), (float) NetClient.d(c, "y", 0.5), (float) NetClient.d(c, "r", 0), (float) NetClient.d(c, "w", 0), NetClient.i(c, "p", 0), NetClient.i(c, "i", 0)}; }
         return out;
     }
 
@@ -82,6 +82,19 @@ public class StickerScreen extends DeckScreen {
         for (var e : NetClient.arr(state, "defs")) if (NetClient.i(e.getAsJsonObject(), "id", -1) == id) return e.getAsJsonObject();
         return null;
     }
+
+    /** The colour behind a thing that is for customising: a capsule white, a sticker its rarity, a thing with stickers the best of them. 0: none. */
+    static int tint(ItemStack st) {
+        net.minecraft.world.item.component.CustomData cd = st.isEmpty() ? null : st.get(DataComponents.CUSTOM_DATA);
+        if (cd == null) return 0;
+        CompoundTag t = cd.getUnsafe();
+        if (t.contains(Stickers.CAPSULE)) return 0xFFE8E8E6;
+        int best = -1;
+        if (t.contains(Stickers.STICKER)) best = rarOf(t.getCompound(Stickers.STICKER).getInt("i"));
+        else if (t.contains(Stickers.TAG)) { ListTag l = t.getList(Stickers.TAG, 10); for (int i = 0; i < l.size(); i++) if (!StickerFx.REVOKED.contains(l.getCompound(i).getInt("p"))) best = Math.max(best, rarOf(l.getCompound(i).getInt("i"))); }
+        return best < 0 ? 0 : 0xB0000000 | RAR[best] & 0xFFFFFF;
+    }
+    static int rarOf(int id) { JsonObject f = def(id); return f == null ? 0 : Math.max(0, Math.min(3, NetClient.i(f, "rar", 0))); }
 
     boolean op() { return minecraft.player != null && minecraft.player.hasPermissions(2); }
     ItemStack inv(int slot) { return minecraft.player == null || slot < 0 || slot >= minecraft.player.getInventory().getContainerSize() ? ItemStack.EMPTY : minecraft.player.getInventory().getItem(slot); }
@@ -307,7 +320,7 @@ public class StickerScreen extends DeckScreen {
             g.fill(16, 308, 16 + w, 326, saidOk ? TEXT : RED); body(g, said, 24, 313, INK);
             g.pose().popPose();
         }
-        if (now - wonAt < 6200) reveal(g, now);
+        if (now - wonAt < 8200) reveal(g, now);
     }
 
     void stick(GuiGraphics g, int mx, int my, float a) {
@@ -407,33 +420,71 @@ public class StickerScreen extends DeckScreen {
         body(g, "La cápsula queda en tu inventario: tocala en INVENTARIO y elegí ABRIR. Te da un sticker al azar.", 16, 296, alpha(MUTED, a));
     }
 
-    /** The capsule opening: the stickers run past and slow down on yours. */
+    static int tickAt = -1;
+    static long poppedAt;
+
+    void card(GuiGraphics g, JsonObject f, float cx, float cy, float sc, float deg) {
+        int rar = RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
+        g.pose().pushPose();
+        g.pose().translate(cx, cy, 0);
+        g.pose().mulPose(Axis.ZP.rotationDegrees(deg));
+        g.pose().scale(sc, sc, 1);
+        g.fill(-32, -34, 32, 34, 0xFF141414);
+        thumb(g, NetClient.s(f, "key", ""), -28, -32, 56);
+        g.fill(-32, 30, 32, 34, rar);
+        g.renderOutline(-32, -34, 64, 68, rar);
+        g.pose().popPose();
+    }
+
+    /** The capsule opening: the cards run past swaying, tick by tick, slow down on yours, and it jumps out: a flash, rays turning, bits flying. */
     void reveal(GuiGraphics g, long now) {
         List<JsonObject> pool = new ArrayList<>();
         for (var e : NetClient.arr(state, "defs")) if (NetClient.b(e.getAsJsonObject(), "on")) pool.add(e.getAsJsonObject());
         JsonObject won = def(wonId);
-        if (won == null || pool.isEmpty()) return;
+        if (won == null) return;
+        if (pool.isEmpty()) pool.add(won);
         long t = now - wonAt;
+        int rar = RAR[Math.max(0, Math.min(3, NetClient.i(won, "rar", 0)))];
+        java.util.Random rnd = new java.util.Random(wonAt);
+        float pop = (t - 4300) / 1000f;   // seconds since it stopped
         g.pose().pushPose();
         g.pose().translate(0, 0, 500);
-        g.fill(0, 36, VW, VH, 0xF0070707);
-        java.util.Random rnd = new java.util.Random(wonAt);
+        if (pop > 0 && pop < 0.3f) g.pose().translate((float) Math.sin(now * 0.09) * 5 * (1 - pop / 0.3f), (float) Math.cos(now * 0.11) * 4 * (1 - pop / 0.3f), 0);   // the screen shakes
+        g.fill(-10, 36, VW + 10, VH + 10, 0xF4070707);
         float off = easeOut(t / 4200f) * 40 * 72;
-        for (int i = 0; i < 46; i++) {
-            JsonObject f = i == 40 ? won : pool.get(rnd.nextInt(pool.size()));
-            float x = 300 - 32 + i * 72 - off;
-            if (x < -70 || x > VW) continue;
-            int xi = Math.round(x);
-            g.fill(xi, 130, xi + 64, 198, 0xFF141414);
-            thumb(g, NetClient.s(f, "key", ""), xi + 4, 132, 56);
-            g.fill(xi, 194, xi + 64, 198, RAR[NetClient.i(f, "rar", 0)]);
+        int at = Math.round(off / 72);
+        if (at != tickAt && t < 4300) {   // each card that passes the mark ticks, higher as it slows
+            tickAt = at;
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.8f + at / 40f * 1.1f, 0.25f));
         }
-        g.fill(299, 120, 301, 208, TEXT);
-        if (t > 4300) {
-            int rar = NetClient.i(won, "rar", 0);
-            String n = NetClient.s(won, "name", "");
-            label(g, n, 300 - width(n, 2f) / 2, 222, 2f, TEXT);
-            label(g, RAR_NAME[rar], 300 - width(RAR_NAME[rar], 1.3f) / 2, 246, 1.3f, RAR[rar]);
+        float fade = pop > 0 ? Math.max(0, 1 - pop * 3) : 1;
+        for (int i = 0; i < 46 && fade > 0; i++) {
+            JsonObject f = i == 40 ? won : pool.get(rnd.nextInt(pool.size()));
+            float x = 300 + i * 72 - off;
+            if (x < -70 || x > VW + 70 || i == 40 && pop > 0) continue;
+            float near = Math.max(0, 1 - Math.abs(x - 300) / 72f);   // the one under the mark lifts and grows
+            card(g, f, x, 164 - near * 8 + (float) Math.sin(now / 260.0 + i * 1.7) * 3 + (1 - fade) * 40, (1 + near * 0.18f) * (0.6f + 0.4f * fade), (float) Math.sin(now / 340.0 + i * 2.3) * 5);
+        }
+        if (pop <= 0) { g.fill(299, 116, 301, 212, TEXT); g.fill(294, 112, 306, 116, TEXT); g.fill(294, 212, 306, 216, TEXT); poppedAt = 0; }
+        else {
+            if (poppedAt != wonAt) { poppedAt = wonAt; minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 1.4f, 0.5f)); }
+            for (int i = 0; i < 14; i++) {   // rays turning behind it
+                double ang = i * Math.PI * 2 / 14 + now / 1400.0;
+                float r0 = 50, r1 = 90 + 60 * easeOut(pop * 2) + (float) Math.sin(now / 200.0 + i) * 10;
+                for (int w = -2; w <= 2; w++) line(g, 300 + (int) (Math.cos(ang + w * 0.02) * r0), 150 + (int) (Math.sin(ang + w * 0.02) * r0), 300 + (int) (Math.cos(ang + w * 0.02) * r1), 150 + (int) (Math.sin(ang + w * 0.02) * r1), alpha(rar, 0.55f));
+            }
+            for (int i = 0; i < 34; i++) {   // bits thrown out, falling
+                double ang = rnd.nextDouble() * Math.PI * 2, sp = 90 + rnd.nextDouble() * 220;
+                float px = 300 + (float) (Math.cos(ang) * sp * pop), py = 150 + (float) (Math.sin(ang) * sp * pop) + 160 * pop * pop;
+                int sz = 2 + rnd.nextInt(3);
+                g.fill((int) px, (int) py, (int) px + sz, (int) py + sz, alpha(i % 3 == 0 ? TEXT : rar, Math.max(0, 1 - pop / 1.6f)));
+            }
+            card(g, won, 300, 150 + (float) Math.sin(now / 500.0) * 3, 0.6f + 1.3f * back(pop * 2.4f), (float) Math.sin(now / 420.0) * 5 + (1 - Math.min(1, pop * 3)) * 25);
+            String n = NetClient.s(won, "name", ""), rn = RAR_NAME[Math.max(0, Math.min(3, NetClient.i(won, "rar", 0)))];
+            float ns = 2f * back((pop - 0.25f) * 3);
+            if (pop > 0.25f) label(g, n, 300 - Math.round(width(n, ns) / 2f), 256, ns, TEXT);
+            if (pop > 0.5f) { int w = width(rn, 1.3f) + 12; g.fill(300 - w / 2, 282, 300 + w / 2, 298, rar); label(g, rn, 300 - w / 2 + 6, 285, 1.3f, INK); }
+            if (pop < 0.25f) g.fill(-10, 30, VW + 10, VH + 10, alpha(TEXT, 0.8f * (1 - pop / 0.25f)));   // the flash
         }
         g.pose().popPose();
     }
@@ -614,7 +665,9 @@ public class StickerScreen extends DeckScreen {
         static void uploaded(String key) {
             if (!key.equals(pendingKey)) return;
             pendingKey = "";
-            NetClient.send("stAdd", Map.of("key", key, "name", name, "rar", rar));
+            boolean holo = false;
+            for (byte b : mask) if (b == 2) { holo = true; break; }
+            NetClient.send("stAdd", Map.of("key", key, "name", name, "rar", rar, "holo", holo));
         }
     }
 }

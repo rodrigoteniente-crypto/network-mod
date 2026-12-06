@@ -65,8 +65,10 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     static void stickers(PoseStack.Pose pose, MultiBufferSource buf, int light, Object[][] st) {
         if (st != null) for (int i = 0; i < st.length; i++) {
             RenderType rt = StickerFx.type((String) st[i][0]);
+            StickerFx.shine = st[i].length > 4 && StickerFx.holo((Integer) st[i][4]);
             if (rt != null) StickerFx.face(pose, buf.getBuffer(rt), light, CO, CU, CV, CN, LID, 0, (Float) st[i][1], (Float) st[i][2], LID.su(0), LID.sv(0), (Float) st[i][3], (0.03f + i * 0.004f) / 16, 0);
         }
+        StickerFx.shine = false;
     }
 
     /** The keyboard, as on the notebook you open with N: dark red keys in rows, W A S D lit (the pose is the base's). */

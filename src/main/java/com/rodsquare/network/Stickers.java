@@ -31,7 +31,7 @@ public final class Stickers extends SavedData {
     static final String TAG = "network_st", NOTEBOOK = "notebook", CAPSULE = "network_capsule", STICKER = "network_sticker";
     static final int MAX = 5;
 
-    record Def(int id, String name, String key, int rar, boolean on) { }
+    record Def(int id, String name, String key, int rar, boolean on, boolean holo) { }
 
     final Map<Integer, Def> defs = new LinkedHashMap<>();
     final Map<UUID, List<int[]>> owned = new HashMap<>();              // loose ones: {sticker, purchase}
@@ -52,7 +52,7 @@ public final class Stickers extends SavedData {
         Stickers d = new Stickers();
         d.price = Math.max(0, t.getInt("price")); d.nextId = Math.max(1, t.getInt("nextId")); d.nextBuy = Math.max(1, t.getInt("nextBuy"));
         if (t.getIntArray("odds").length == 4) d.odds = t.getIntArray("odds");
-        for (var e : t.getList("defs", 10)) { CompoundTag c = (CompoundTag) e; d.defs.put(c.getInt("id"), new Def(c.getInt("id"), c.getString("name"), c.getString("key"), c.getInt("rar"), c.getBoolean("on"))); }
+        for (var e : t.getList("defs", 10)) { CompoundTag c = (CompoundTag) e; d.defs.put(c.getInt("id"), new Def(c.getInt("id"), c.getString("name"), c.getString("key"), c.getInt("rar"), c.getBoolean("on"), c.getBoolean("holo"))); }
         CompoundTag o = t.getCompound("owned");
         for (String k : o.getAllKeys()) { int[] a = o.getIntArray(k); List<int[]> l = new ArrayList<>(); for (int i = 0; i + 1 < a.length; i += 2) l.add(new int[]{a[i], a[i + 1]}); d.owned.put(UUID.fromString(k), l); }
         CompoundTag ds = t.getCompound("designs");
@@ -70,7 +70,7 @@ public final class Stickers extends SavedData {
     public CompoundTag save(CompoundTag t, HolderLookup.Provider pr) {
         t.putInt("price", price); t.putInt("nextId", nextId); t.putInt("nextBuy", nextBuy); t.putIntArray("odds", odds);
         ListTag dl = new ListTag();
-        for (Def f : defs.values()) { CompoundTag c = new CompoundTag(); c.putInt("id", f.id); c.putString("name", f.name); c.putString("key", f.key); c.putInt("rar", f.rar); c.putBoolean("on", f.on); dl.add(c); }
+        for (Def f : defs.values()) { CompoundTag c = new CompoundTag(); c.putInt("id", f.id); c.putString("name", f.name); c.putString("key", f.key); c.putInt("rar", f.rar); c.putBoolean("on", f.on); c.putBoolean("holo", f.holo); dl.add(c); }
         t.put("defs", dl);
         CompoundTag o = new CompoundTag();
         owned.forEach((u, l) -> { int[] a = new int[l.size() * 2]; for (int i = 0; i < l.size(); i++) { a[i * 2] = l.get(i)[0]; a[i * 2 + 1] = l.get(i)[1]; } o.putIntArray(u.toString(), a); });
@@ -106,7 +106,8 @@ public final class Stickers extends SavedData {
     static ItemStack capsule(int n) {
         ItemStack st = new ItemStack(Items.PAPER);
         CustomData.update(DataComponents.CUSTOM_DATA, st, t -> t.putInt(CAPSULE, n));
-        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("CÁPSULA RODSQUARE").withStyle(x -> x.withItalic(false).withColor(0xFF1F3D)));
+        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("CÁPSULA DE STICKERS").withStyle(x -> x.withItalic(false).withColor(0xFF1F3D)));
+        st.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(net.minecraft.network.chat.Component.literal("Contiene: 1 sticker al azar").withStyle(x -> x.withItalic(false).withColor(0xC9C9C4)))));
         return st;
     }
 
@@ -273,7 +274,7 @@ public final class Stickers extends SavedData {
         Stickers d = get(p.server);
         Map<String, Object> m = new LinkedHashMap<>();
         List<Object> dl = new ArrayList<>();
-        for (Def f : d.defs.values()) dl.add(Map.of("id", f.id, "name", f.name, "key", f.key, "rar", f.rar, "on", f.on));
+        for (Def f : d.defs.values()) dl.add(Map.of("id", f.id, "name", f.name, "key", f.key, "rar", f.rar, "on", f.on, "holo", f.holo));
         m.put("defs", dl);
         m.put("price", d.price); m.put("odds", d.odds); m.put("revoked", d.revoked);
         ListTag nb = d.design(p.getUUID(), NOTEBOOK);
@@ -427,7 +428,7 @@ public final class Stickers extends SavedData {
                 String key = Net.s(o, "key", ""), name = Net.s(o, "name", "").trim();
                 if (!op || !Media.exists(s, key)) return;
                 int id = d.nextId++;
-                d.defs.put(id, new Def(id, name.isEmpty() ? "STICKER " + id : name.substring(0, Math.min(24, name.length())).toUpperCase(), key, Math.max(0, Math.min(3, Net.i(o, "rar", 0))), true));
+                d.defs.put(id, new Def(id, name.isEmpty() ? "STICKER " + id : name.substring(0, Math.min(24, name.length())).toUpperCase(), key, Math.max(0, Math.min(3, Net.i(o, "rar", 0))), true, o.has("holo") && o.get("holo").getAsBoolean()));
                 d.setDirty();
                 Fx.toast(p, Fx.CYAN, "STICKERS", "APROBADO|Ya sale en la cápsula.");
                 all(s);
@@ -435,7 +436,7 @@ public final class Stickers extends SavedData {
             case "stDef" -> {   // whether the capsule gives it, or another rarity
                 Def f = d.defs.get(Net.i(o, "id", 0));
                 if (!op || f == null) return;
-                d.defs.put(f.id, new Def(f.id, f.name, f.key, Math.max(0, Math.min(3, Net.i(o, "rar", f.rar))), o.has("on") ? o.get("on").getAsBoolean() : f.on));
+                d.defs.put(f.id, new Def(f.id, f.name, f.key, Math.max(0, Math.min(3, Net.i(o, "rar", f.rar))), o.has("on") ? o.get("on").getAsBoolean() : f.on, f.holo));
                 d.setDirty();
                 all(s);
             }

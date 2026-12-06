@@ -21,6 +21,6 @@ public class ItemRendererMixin {
 
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V"))
     private void network$stickers(ItemStack st, ItemDisplayContext ctx, boolean left, PoseStack ps, MultiBufferSource buf, int light, int overlay, BakedModel model, CallbackInfo ci) {
-        com.rodsquare.network.StickerFx.item(st, ps, buf, light, model);
+        com.rodsquare.network.StickerFx.item(st, ctx, ps, buf, light, model);
     }
 }

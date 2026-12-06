@@ -51,7 +51,7 @@ public final class StickerFx extends RenderType {
             .setTransparencyState(NO_TRANSPARENCY).setCullState(NO_CULL).setLightmapState(LIGHTMAP).setOverlayState(OVERLAY).createCompositeState(true)));
 
     /** A sticker's side, in the thing's own units (a thing is one across): small on weapons, tools and armour; bigger on blocks and shields. */
-    static final float SMALL = 0.19f, BIG = 0.38f;
+    static final float SMALL = 0.12f, BIG = 0.38f;
     /** Refunded purchases: their stickers are not drawn. */
     static final Set<Integer> REVOKED = new HashSet<>();
     /** The stickers on each person's notebook: {key, x, y, rot, id, face}. */
@@ -59,6 +59,9 @@ public final class StickerFx extends RenderType {
     /** The ones on blocks of the world you are in: place -> {key, face, x, y, rot, wear, purchase}. */
     static final Map<Long, Object[][]> WORLD = new HashMap<>();
     /** The one being placed, shown on the thing the notebook is looking at: {key, face, x, y, rot}. */
+    /** Set before a sticker is drawn: a holographic one shimmers, its colours running over it. */
+    static boolean shine;
+    static boolean holo(int id) { var d = StickerScreen.def(id); return d != null && NetClient.b(d, "holo"); }
     static ItemStack ghostOn;
     static Object[] ghost;
 
@@ -126,15 +129,22 @@ public final class StickerFx extends RenderType {
     static final ResourceLocation CAPSULE = ResourceLocation.fromNamespaceAndPath("network", "capsule_dyn");
     static boolean capsuleReady;
 
-    /** The capsule's picture, painted here: a pill, white and red, leaning. */
+    /** The capsule's picture, painted here. */
     static RenderType capsule() {
         if (!capsuleReady) {
             NativeImage img = new NativeImage(32, 32, true);
-            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
-                float rx = ((x - 15.5f) + (y - 15.5f)) * 0.7071f, ry = (-(x - 15.5f) + (y - 15.5f)) * 0.7071f;   // along and across the pill
-                float d = (float) Math.hypot(Math.max(0, Math.abs(rx) - 7), ry);
-                int c = d > 6.5f ? 0 : d > 5.2f ? 0xFF0E0E0E : Math.abs(rx) < 0.8f ? 0xFF0E0E0E : rx < 0 ? (ry < -2.5f ? 0xFFFFFFFF : 0xFFE4E6E6) : (ry < -2.5f ? 0xFF6A52FF : 0xFF3D1FFF);   // ABGR
-                img.setPixelRGBA(x, y, c);
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {   // a red ball with the NETWORK square on it, lit from the top left
+                float dx = x - 15.5f, dy = y - 15.5f, d = (float) Math.hypot(dx, dy);
+                if (d > 14) { img.setPixelRGBA(x, y, 0); continue; }
+                float l = Math.max(0, Math.min(1, 1 - (float) Math.hypot(dx + 5, dy + 5) / 24));
+                int r = (int) (120 + 135 * l), gr = (int) (10 + 40 * l), b = (int) (26 + 50 * l);
+                float mx = Math.abs(dx - 2), my = Math.abs(dy - 2), m = Math.max(mx, my);
+                if (d > 12.6f) { r = 14; gr = 14; b = 14; }
+                else if (m <= 1.5f) { r = 255; gr = 31; b = 61; }
+                else if (m <= 3.5f) { r = 14; gr = 14; b = 14; }
+                else if (m <= 5.5f) { r = 244; gr = 244; b = 242; }
+                else if (Math.hypot(dx + 7, dy + 8) < 2.2f) { r = 255; gr = 214; b = 220; }
+                img.setPixelRGBA(x, y, 0xFF000000 | b << 16 | gr << 8 | r);   // ABGR
             }
             Minecraft.getInstance().getTextureManager().register(CAPSULE, new DynamicTexture(img));
             capsuleReady = true;
@@ -153,12 +163,14 @@ public final class StickerFx extends RenderType {
         ps.translate(-0.5f, -0.5f, -0.5f);
         VertexConsumer vc = buf.getBuffer(rt);
         float[][] o = {{0, 1, 0.5f + 0.004f}, {1, 1, 0.5f - 0.004f}};
+        shine = cd.contains(Stickers.STICKER) && holo(cd.getUnsafe().getCompound(Stickers.STICKER).getInt("i"));
         for (int f = 0; f < 2; f++) face(ps.last(), vc, light, o[f], U[f], V[f], N[f], CUBE, f, 0.5f, 0.5f, 1, 1, 0, 0, 0);
+        shine = false;
         ps.popPose();
         return true;
     }
 
-    public static void item(ItemStack st, PoseStack ps, MultiBufferSource buf, int light, BakedModel model) {
+    public static void item(ItemStack st, ItemDisplayContext ctx, PoseStack ps, MultiBufferSource buf, int light, BakedModel model) {
         CustomData cd = st.get(DataComponents.CUSTOM_DATA);
         boolean g = st == ghostOn && ghost != null, has = cd != null && cd.contains(Stickers.TAG);
         if (!g && !has) return;
@@ -170,10 +182,13 @@ public final class StickerFx extends RenderType {
             for (; n < l.size(); n++) {
                 CompoundTag c = l.getCompound(n);
                 int f = Math.min(faces - 1, c.getInt("f"));
+                if (ctx == ItemDisplayContext.GUI && s == CUBE) f = f == 0 ? 1 : f == 3 ? 2 : f == 5 ? 4 : f;   // in a slot three faces show: the ones on the hidden faces are shown on those
                 RenderType rt = REVOKED.contains(c.getInt("p")) ? null : type(c.getString("k"));
+                shine = holo(c.getInt("i"));
                 if (rt != null) face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, c.getFloat("x"), c.getFloat("y"), s.su(f), s.sv(f), c.getFloat("r"), 0.002f + n * 0.0007f, 0);
             }
         }
+        shine = false;
         if (g) {
             int f = Math.min(faces - 1, (Integer) ghost[1]);
             RenderType rt = type((String) ghost[0]);
@@ -202,9 +217,12 @@ public final class StickerFx extends RenderType {
             if (Math.max(Math.max(s[0], s[1]), Math.max(s[2], s[3])) <= 0 || Math.min(Math.min(s[0], s[1]), Math.min(s[2], s[3])) >= 1
                 || Math.max(Math.max(t[0], t[1]), Math.max(t[2], t[3])) <= 0 || Math.min(Math.min(t[0], t[1]), Math.min(t[2], t[3])) >= 1) continue;
             if (wear > 0 && (s[0] + s[2]) / 2 + (t[0] + t[2]) / 2 < wear * 2.3f + ((i * 7 + j * 13) % 5) * 0.06f - 0.12f) continue;   // torn off, from the top-left corner down
-            for (int k = 0; k < 4; k++)
+            for (int k = 0; k < 4; k++) {
+                int col = -1;
+                if (shine) { float h = s[k] * 0.9f + t[k] * 0.6f + (Util.getMillis() % 3500) / 3500f; col = 0xFF000000 | java.awt.Color.HSBtoRGB(h - (float) Math.floor(h), 0.45f, 1f) & 0xFFFFFF; }
                 vc.addVertex(pose, o[0] + u[0] * c[k][0] + v[0] * c[k][1] + n[0] * lift, o[1] + u[1] * c[k][0] + v[1] * c[k][1] + n[1] * lift, o[2] + u[2] * c[k][0] + v[2] * c[k][1] + n[2] * lift)
-                    .setColor(-1).setUv(s[k], t[k]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, n[0], n[1], n[2]);
+                    .setColor(col).setUv(s[k], t[k]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, n[0], n[1], n[2]);
+            }
         }
     }
 
@@ -236,6 +254,13 @@ public final class StickerFx extends RenderType {
     /** The stickers on the world's blocks, near you. */
     @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
     public static final class Out {
+        /** In the game's own inventories: what is for customising has its colour behind it. */
+        @SubscribeEvent
+        static void slots(net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Background e) {
+            var sc = e.getContainerScreen();
+            for (var sl : sc.getMenu().slots) { int t = StickerScreen.tint(sl.getItem()); if (t != 0) e.getGuiGraphics().fill(sc.getGuiLeft() + sl.x, sc.getGuiTop() + sl.y, sc.getGuiLeft() + sl.x + 16, sc.getGuiTop() + sl.y + 16, t); }
+        }
+
         @SubscribeEvent
         static void render(RenderLevelStageEvent e) {
             if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || WORLD.isEmpty()) return;
@@ -257,10 +282,12 @@ public final class StickerFx extends RenderType {
                     RenderType rt = REVOKED.contains((Integer) l[i][6]) ? null : type((String) l[i][0]);
                     if (rt == null) continue;
                     used.add(rt);
+                    shine = holo((Integer) l[i][7]);
                     face(ps.last(), buf.getBuffer(rt), LevelRenderer.getLightColor(mc.level, pos.relative(dirs[f])), O[f], U[f], V[f], N[f], CUBE, f, (Float) l[i][2], (Float) l[i][3], BIG, BIG, (Float) l[i][4], 0.004f + i * 0.0012f, (Float) l[i][5]);
                 }
                 ps.popPose();
             }
+            shine = false;
             for (RenderType rt : used) buf.endBatch(rt);
         }
     }
