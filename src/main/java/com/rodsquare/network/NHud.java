@@ -394,7 +394,7 @@ public final class NHud {
             var rs = NetClient.roomState;
             if (d != Lobby.WORLD || !rs.has("x")) return;
             world = new Vec3(NetClient.i(rs, "x", 0) + Rooms.PC_X + 0.5, NetClient.i(rs, "y", 0) + Rooms.PC_Y + 0.5, NetClient.i(rs, "z", 0) + Rooms.PC_Z + 0.5);
-            line = step == 0 ? "[E]  TU PC" : "[E]  PC  →  ENTRAR A LA CIUDAD";
+            line = step == 0 ? "TU PC" : "DESDE LA PC  →  ENTRAR A LA CIUDAD";
             R = (float) Math.max(p(60), Math.min(p(220), g.guiHeight() * 0.9 / Math.max(1.5, world.distanceTo(me))));
         } else if (step == 2) {
             if (d != Plots.WORLD) return;
@@ -433,7 +433,7 @@ public final class NHud {
                 fill(sx < 0 ? bx : bx - L, sy < 0 ? by : by - th, L, th, c);
                 fill(sx < 0 ? bx : bx - th, sy < 0 ? by : by - L, th, L, c);
             }
-            cy = cy + R + p(46) > H - p(40) ? cy - R - p(58) : cy + R + p(18);
+            cy = step <= 1 || cy + R + p(46) > H - p(40) ? cy - R - p(58) : cy + R + p(18);   // in the room the [E] prompt sits below: the line goes on top
         } else if (dim > 0.01f) fill(0, 0, W, H, a(0xFF000000, dim * 0.7f));
         if (behind) line = "DATE VUELTA  ·  " + line;
         float lw = w(line.replace("[", "").replace("]", ""), 26) + p(44), lx = Math.max(p(12), Math.min(W - lw - p(12), cx - lw / 2)), in = Ui.easeOut((age - 0.35f) / 0.4f);
