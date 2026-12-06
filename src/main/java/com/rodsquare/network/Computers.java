@@ -354,6 +354,8 @@ public final class Computers extends SavedData {
             if (!edge && l.getBlockEntity(bp) != null) l.removeBlockEntity(bp);
             l.setBlock(bp, st, 2);
         }
+        for (int y = top; y <= top + 3; y++) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)   // nothing (a tree, a log) over the opening
+            l.setBlock(new BlockPos(cx + dx, y, cz + dz), Blocks.AIR.defaultBlockState(), 2);
         if (fresh) for (int[] c : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) for (int y = top; y <= top + 2; y++)
             l.setBlock(new BlockPos(cx + c[0], y, cz + c[1]), Blocks.IRON_BARS.defaultBlockState(), 2);   // the lift's posts on the surface
         p.setNoGravity(true);
@@ -370,7 +372,7 @@ public final class Computers extends SavedData {
             if (p.level() != s.overworld()) { p.setNoGravity(false); return true; }
             int top = en.getValue();
             p.fallDistance = 0;
-            if (p.getY() < top - 0.05) { p.setDeltaMovement(0, Math.min(0.7, (top - p.getY()) * 0.25 + 0.08), 0); p.hurtMarked = true; return false; }
+            if (p.getY() < top - 0.05 && p.tickCount % 40 != 0 || p.getY() < top - 0.05 && p.getY() > p.yo + 0.01) { p.setDeltaMovement(0, Math.min(0.7, (top - p.getY()) * 0.25 + 0.08), 0); p.hurtMarked = true; return false; }
             p.setNoGravity(false);
             p.teleportTo(p.getX(), top, p.getZ());
             BlockPos c = p.blockPosition();

@@ -120,6 +120,7 @@ public final class ClientEvents {
             double dv = Math.hypot(mc.player.getX() - CityPlan.PVP[0] - 0.5, mc.player.getZ() - CityPlan.PVP[1] - 2);
             if (dp < 10) near = 0; else if (dv < 7) near = 1;
         }
+        if (now < NetClient.liftLeaves) near = -1;   // the lift's countdown has the screen
         if (near != place) { place = near; placeAt = now; }
         if (place < 0) return;
         float a = easeOut((now - placeAt) / 350f);
@@ -207,8 +208,8 @@ public final class ClientEvents {
         if (now < NetClient.liftLeaves && mc.screen == null) {
             int left = (int) Math.ceil((NetClient.liftLeaves - now) / 1000.0);
             float sc = Math.max(3f, W / 110f);
-            centered(g, mc, vt(Integer.toString(left)), Math.round(H * 0.32f), sc, alpha(TEXT, 0.9f));
-            centered(g, mc, mono("EL ASCENSOR BAJA · QUEDATE ADENTRO"), Math.round(H * 0.32f + 10 * sc), 1f, BONE);
+            centered(g, mc, vt(Integer.toString(left)), Math.round(H * 0.16f), sc, alpha(TEXT, 0.9f));
+            centered(g, mc, mono("EL ASCENSOR BAJA · QUEDATE ADENTRO"), Math.round(H * 0.16f + 10 * sc), 1f, BONE);
         }
         long u = now - NetClient.liftUpAt;
         if (NetClient.liftUpAt > 0 && u < 3200) {   // going up: dark, light bands running down past you
