@@ -617,6 +617,12 @@ public final class ClientEvents {
             if (cd == null) return;
             var t = cd.copyTag();
 if (t.contains("network_owner")) e.getToolTip().add(1, vt("HECHO POR " + t.getString("network_owner").toUpperCase()).withColor(0xD8C8A8));
+            int n = StickerScreen.count(e.getItemStack());
+            if (n > 0 && !e.getToolTip().isEmpty()) {   // a thing with stickers: its name in the colour of its best one, and how many
+                int col = StickerScreen.tint(e.getItemStack()) & 0xFFFFFF;
+                e.getToolTip().set(0, e.getToolTip().get(0).copy().withStyle(s -> s.withColor(col)));
+                e.getToolTip().add(1, net.minecraft.network.chat.Component.literal(n + (n == 1 ? " sticker" : " stickers")).withColor(0xC9C9C4));
+            }
         }
 
         /** Inventories and chests in the NETWORK look: dark panel, square slots, a red bar on top. */

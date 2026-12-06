@@ -56,6 +56,8 @@ public final class StickerFx extends RenderType {
     static final Set<Integer> REVOKED = new HashSet<>();
     /** The stickers on each person's notebook: {key, x, y, rot, id, face}. */
     static final Map<UUID, Object[][]> NOTEBOOKS = new HashMap<>();
+    /** And on each person's backpack: patches and charms, the same shape plus their kind at [6]. */
+    static final Map<UUID, Object[][]> BAGS = new HashMap<>();
     /** The ones on blocks of the world you are in: place -> {key, face, x, y, rot, wear, purchase}. */
     static final Map<Long, Object[][]> WORLD = new HashMap<>();
     /** The one being placed, shown on the thing the notebook is looking at: {key, face, x, y, rot}. */
@@ -118,10 +120,10 @@ public final class StickerFx extends RenderType {
         if (img == null) return null;
         ResourceLocation rl = Images.texture(img, 0, 0, 1, 1);
         AbstractTexture t = Minecraft.getInstance().getTextureManager().getTexture(rl);
-        if (SMOOTH.put(t, true) == null) {   // smoothed wherever it is drawn, and nothing repeats past its edge
+        if (SMOOTH.put(t, true) == null) {   // smoothed wherever it is drawn, and past its edge: nothing (a clear border)
             t.setFilter(true, false);
-            com.mojang.blaze3d.platform.GlStateManager._texParameter(3553, 10242, 33071);
-            com.mojang.blaze3d.platform.GlStateManager._texParameter(3553, 10243, 33071);
+            com.mojang.blaze3d.platform.GlStateManager._texParameter(3553, 10242, 33069);
+            com.mojang.blaze3d.platform.GlStateManager._texParameter(3553, 10243, 33069);
         }
         return HD.apply(rl);
     }
@@ -170,6 +172,8 @@ public final class StickerFx extends RenderType {
         return true;
     }
 
+    static int[] six(int l) { return new int[]{l, l, l, l, l, l}; }
+
     public static void item(ItemStack st, ItemDisplayContext ctx, PoseStack ps, MultiBufferSource buf, int light, BakedModel model) {
         CustomData cd = st.get(DataComponents.CUSTOM_DATA);
         boolean g = st == ghostOn && ghost != null, has = cd != null && cd.contains(Stickers.TAG);
@@ -185,15 +189,34 @@ public final class StickerFx extends RenderType {
                 if (ctx == ItemDisplayContext.GUI && s == CUBE) f = f == 0 ? 1 : f == 3 ? 2 : f == 5 ? 4 : f;   // in a slot three faces show: the ones on the hidden faces are shown on those
                 RenderType rt = REVOKED.contains(c.getInt("p")) ? null : type(c.getString("k"));
                 shine = holo(c.getInt("i"));
-                if (rt != null) face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, c.getFloat("x"), c.getFloat("y"), s.su(f), s.sv(f), c.getFloat("r"), 0.002f + n * 0.0007f, 0);
+                if (rt == null) continue;
+                if (s == CUBE) cube(ps.last(), buf.getBuffer(rt), six(light), f, c.getFloat("x"), c.getFloat("y"), BIG, c.getFloat("r"), 0.002f + n * 0.0007f, 0);
+                else face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, c.getFloat("x"), c.getFloat("y"), s.su(f), s.sv(f), c.getFloat("r"), 0.002f + n * 0.0007f, 0);
             }
         }
         shine = false;
         if (g) {
             int f = Math.min(faces - 1, (Integer) ghost[1]);
             RenderType rt = type((String) ghost[0]);
-            if (rt != null) face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, (Float) ghost[2], (Float) ghost[3], s.su(f), s.sv(f), (Float) ghost[4], 0.002f + n * 0.0007f, 0);
+            if (rt != null && s == CUBE) cube(ps.last(), buf.getBuffer(rt), six(light), f, (Float) ghost[2], (Float) ghost[3], BIG, (Float) ghost[4], 0.002f + n * 0.0007f, 0);
+            else if (rt != null) face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, (Float) ghost[2], (Float) ghost[3], s.su(f), s.sv(f), (Float) ghost[4], 0.002f + n * 0.0007f, 0);
         }
+    }
+
+    /** When not -1 and not shining: the colour every vertex gets (a patch's thickness is drawn darker). */
+    static int tint = -1;
+
+    static void vert(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float s, float t, int light, float[] n) {
+        int col = tint;
+        if (shine) { float h = s * 0.9f + t * 0.6f + (Util.getMillis() % 3500) / 3500f; col = 0xFF000000 | java.awt.Color.HSBtoRGB(h - (float) Math.floor(h), 0.45f, 1f) & 0xFFFFFF; }
+        vc.addVertex(pose, x, y, z).setColor(col).setUv(s, t).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, n[0], n[1], n[2]);
+    }
+
+    /** True when the square (corners' sticker coordinates in s, t) has some of the sticker on it, and the peeled part is not there. */
+    static boolean shows(float[] s, float[] t, int i, int j, float wear) {
+        if (Math.max(Math.max(s[0], s[1]), Math.max(s[2], s[3])) <= 0 || Math.min(Math.min(s[0], s[1]), Math.min(s[2], s[3])) >= 1
+            || Math.max(Math.max(t[0], t[1]), Math.max(t[2], t[3])) <= 0 || Math.min(Math.min(t[0], t[1]), Math.min(t[2], t[3])) >= 1) return false;
+        return wear <= 0 || (s[0] + s[2]) / 2 + (t[0] + t[2]) / 2 >= wear * 2.3f + ((i * 7 + j * 13) % 5) * 0.06f - 0.12f;   // torn off from the top-left corner down
     }
 
     /**
@@ -214,16 +237,52 @@ public final class StickerFx extends RenderType {
                 float du = (c[k][0] - cu) / su, dv = (c[k][1] - cv) / sv;
                 s[k] = du * cos + dv * sin + 0.5f; t[k] = -du * sin + dv * cos + 0.5f;
             }
-            if (Math.max(Math.max(s[0], s[1]), Math.max(s[2], s[3])) <= 0 || Math.min(Math.min(s[0], s[1]), Math.min(s[2], s[3])) >= 1
-                || Math.max(Math.max(t[0], t[1]), Math.max(t[2], t[3])) <= 0 || Math.min(Math.min(t[0], t[1]), Math.min(t[2], t[3])) >= 1) continue;
-            if (wear > 0 && (s[0] + s[2]) / 2 + (t[0] + t[2]) / 2 < wear * 2.3f + ((i * 7 + j * 13) % 5) * 0.06f - 0.12f) continue;   // torn off, from the top-left corner down
-            for (int k = 0; k < 4; k++) {
-                int col = -1;
-                if (shine) { float h = s[k] * 0.9f + t[k] * 0.6f + (Util.getMillis() % 3500) / 3500f; col = 0xFF000000 | java.awt.Color.HSBtoRGB(h - (float) Math.floor(h), 0.45f, 1f) & 0xFFFFFF; }
-                vc.addVertex(pose, o[0] + u[0] * c[k][0] + v[0] * c[k][1] + n[0] * lift, o[1] + u[1] * c[k][0] + v[1] * c[k][1] + n[1] * lift, o[2] + u[2] * c[k][0] + v[2] * c[k][1] + n[2] * lift)
-                    .setColor(col).setUv(s[k], t[k]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, n[0], n[1], n[2]);
+            if (!shows(s, t, i, j, wear)) continue;
+            for (int k = 0; k < 4; k++)
+                vert(vc, pose, o[0] + u[0] * c[k][0] + v[0] * c[k][1] + n[0] * lift, o[1] + u[1] * c[k][0] + v[1] * c[k][1] + n[1] * lift, o[2] + u[2] * c[k][0] + v[2] * c[k][1] + n[2] * lift, s[k], t[k], light, n);
+        }
+    }
+
+    static float dot(float[] a, float[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+    /**
+     * A sticker on face f of a whole block, folded over its edges: what passes an edge goes on round the corner onto
+     * the face beside it, as paper would. light: one for each face.
+     */
+    static void cube(PoseStack.Pose pose, VertexConsumer vc, int[] light, int f, float cu, float cv, float size, float rot, float lift, float wear) {
+        float cos = (float) Math.cos(Math.toRadians(rot)), sin = (float) Math.sin(Math.toRadians(rot));
+        float reach = (Math.abs(cos) + Math.abs(sin)) / 2 * size;
+        float[] s = new float[4], t = new float[4], p = new float[3];
+        float[][] q = new float[4][3];
+        for (int g = 0; g < 6; g++) {
+            float gu = dot(N[g], U[f]), gv = dot(N[g], V[f]);
+            if (dot(N[g], N[f]) < -0.5f) continue;   // the face opposite: nothing reaches it
+            if (g != f && (gu > 0.5f && cu + reach <= 1 || gu < -0.5f && cu - reach >= 0 || gv > 0.5f && cv + reach <= 1 || gv < -0.5f && cv - reach >= 0)) continue;
+            for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) {
+                float[][] c = {{i / 16f, j / 16f}, {i / 16f, (j + 1) / 16f}, {(i + 1) / 16f, (j + 1) / 16f}, {(i + 1) / 16f, j / 16f}};
+                for (int k = 0; k < 4; k++) {
+                    for (int a = 0; a < 3; a++) { q[k][a] = O[g][a] + U[g][a] * c[k][0] + V[g][a] * c[k][1]; p[a] = q[k][a] - O[f][a]; }
+                    float d = -dot(p, N[f]);   // how far round the edge it is: laid flat beside face f
+                    float uu = dot(p, U[f]) + d * gu, vv = dot(p, V[f]) + d * gv;
+                    float du = (uu - cu) / size, dv = (vv - cv) / size;
+                    s[k] = du * cos + dv * sin + 0.5f; t[k] = -du * sin + dv * cos + 0.5f;
+                }
+                if (!shows(s, t, i, j, wear)) continue;
+                for (int k = 0; k < 4; k++) vert(vc, pose, q[k][0] + N[g][0] * lift, q[k][1] + N[g][1] * lift, q[k][2] + N[g][2] * lift, s[k], t[k], light[g], N[g]);
             }
         }
+    }
+
+    /** A patch: the picture with a little thickness under it, so it stands off what it is sewn on. */
+    static void patch(PoseStack.Pose pose, VertexConsumer vc, int light, Surf surf, int f, float cu, float cv, float rot, float lift) {
+        for (int k = 0; k < 4; k++) {
+            tint = k < 3 ? 0xFF2A2A2A + k * 0x00101010 : -1;
+            boolean was = shine;
+            if (k < 3) shine = false;
+            face(pose, vc, light, surf.o[f], surf.u[f], surf.v[f], surf.n[f], surf, f, cu, cv, surf.su(f), surf.sv(f), rot, lift + k * 0.07f / 16, 0);
+            shine = was;
+        }
+        tint = -1;
     }
 
     /** Where a ray (from, towards; in the thing's own space) first meets a filled square of one of its faces: {face, u, v}, or null. */
@@ -245,6 +304,7 @@ public final class StickerFx extends RenderType {
 
     /** Moved in from the face's edges, so the whole sticker is on it and no corner cuts it (turned as it is). */
     static void fit(Surf s, float[] h, float rot) {
+        if (s == CUBE) return;   // on a block it folds round the edge instead
         int f = (int) h[0];
         float reach = (float) (Math.abs(Math.cos(Math.toRadians(rot))) + Math.abs(Math.sin(Math.toRadians(rot)))) / 2;
         float mu = Math.min(0.5f, s.su(f) * reach), mv = Math.min(0.5f, s.sv(f) * reach);
@@ -283,7 +343,9 @@ public final class StickerFx extends RenderType {
                     if (rt == null) continue;
                     used.add(rt);
                     shine = holo((Integer) l[i][7]);
-                    face(ps.last(), buf.getBuffer(rt), LevelRenderer.getLightColor(mc.level, pos.relative(dirs[f])), O[f], U[f], V[f], N[f], CUBE, f, (Float) l[i][2], (Float) l[i][3], BIG, BIG, (Float) l[i][4], 0.004f + i * 0.0012f, (Float) l[i][5]);
+                    int[] lt = new int[6];
+                    for (int g = 0; g < 6; g++) lt[g] = LevelRenderer.getLightColor(mc.level, pos.relative(dirs[g]));
+                    cube(ps.last(), buf.getBuffer(rt), lt, f, (Float) l[i][2], (Float) l[i][3], BIG, (Float) l[i][4], 0.004f + i * 0.0012f, (Float) l[i][5]);
                 }
                 ps.popPose();
             }

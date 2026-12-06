@@ -37,6 +37,9 @@ public class MenuScreen extends DeckScreen {
     private static final int[] ACCENTS = {RED, BONE, YELLOW, CYAN, YELLOW, SOFT, BONE, RED};
     private static int selected = 0, adminPage = 0, tab = 0, rankTab = 0;
     static int casaTab;
+    /** When a picture was bought here: the PC that answers does not take the screen. */
+    static long stayAt;
+    int seenFrames = -1;
     static long rankAt;
     int seenHouse;
     static int clanColor = 0;
@@ -125,11 +128,17 @@ public class MenuScreen extends DeckScreen {
             case CASA -> {
                 boolean has = pi.myLots() > 0;
                 HouseView.dragging = false;
-                if (has) {   // two pages: the house itself (3D, numbers, chests), and its lots and guests
+                if (has) {   // three pages: the house itself (3D, numbers, chests), its lots and guests, and your pictures
                     addRenderableWidget(new NButton(108, 37, 62, 16, ClientEvents.vt("VISTA 3D"), b -> { casaTab = 0; rebuildWidgets(); }, casaTab == 0).accent(YELLOW));
                     addRenderableWidget(new NButton(173, 37, 116, 16, ClientEvents.vt("LOTES E INVITADOS"), b -> { casaTab = 1; rebuildWidgets(); }, casaTab == 1).accent(YELLOW));
                 }
-                if (has && casaTab == 0) {
+                addRenderableWidget(new NButton(has ? 292 : 108, 37, 62, 16, ClientEvents.vt("CUADROS"), b -> { casaTab = 2; rebuildWidgets(); }, casaTab == 2).accent(YELLOW));
+                if (casaTab == 2) {   // the pictures you bought: change their image, or buy another
+                    JsonArray fr = NetClient.arr(NetClient.roomState, "frames");
+                    for (int i = 0; i < Math.min(6, fr.size()); i++) { int idx = i; btn("CAMBIAR IMAGEN", 16 + (i % 3) * 192, 64 + (i / 3) * 118 + 96, 180, b -> { stayAt = Util.getMillis(); RoomScreen.pick(idx); }); }
+                    int max = NetClient.i(NetClient.roomState, "max", 6), price = NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE);
+                    if (fr.size() < max) primary("COMPRAR UN CUADRO · " + price + " DIAMANTES", 16, 304, 260, b -> { stayAt = Util.getMillis(); NetClient.send("shopBuy", java.util.Map.of("item", "foto")); });
+                } else if (has && casaTab == 0) {
                     HouseView.ask(HouseView.lot, false);
                     if (HouseView.data != null && NetClient.i(HouseView.data, "lots", 1) > 1) {
                         addRenderableWidget(new NButton(356, 37, 18, 16, ClientEvents.vt("◀"), b -> HouseView.ask(HouseView.lot - 1, true), false).accent(YELLOW));
@@ -513,7 +522,22 @@ public class MenuScreen extends DeckScreen {
             case CASA -> {
                 int lvl = NetClient.i(me, "level", 0), next = NetClient.i(me, "next", 0), nextArea = NetClient.i(me, "nextArea", 0), lotsN = NetClient.i(me, "lots", 1), size = NetClient.i(me, "size", 0);
                 boolean has = pi.myLots() > 0;
-                if (has && casaTab == 0) {   // the house itself
+                if (casaTab == 2) {
+                    JsonArray fr = NetClient.arr(NetClient.roomState, "frames");
+                    for (int i = 0; i < Math.min(6, fr.size()); i++) {
+                        int fx = 16 + (i % 3) * 192, fy = 64 + (i / 3) * 118;
+                        String key = fr.get(i).getAsString();
+                        g.fill(fx, fy, fx + 180, fy + 92, alpha(0xFF101010, a));
+                        if (!key.isEmpty()) {   // the picture, whole, in its frame
+                            float asp = Images.aspect(key), pw = Math.min(172, 84 * asp), ph = pw / asp;
+                            g.pose().pushPose(); g.pose().translate(fx + 90 - pw / 2, fy + 46 - ph / 2, 0); Images.draw(g, key, pw, ph, 0, 1, 1, a); g.pose().popPose();
+                        } else text(g, "sin imagen", fx + 62, fy + 42, MUTED, a);
+                        g.renderOutline(fx, fy, 180, 92, alpha(LINE, a));
+                        title(g, "CUADRO " + (i + 1), fx + 4, fy + 4, 1f, TEXT, a);
+                    }
+                    if (fr.isEmpty()) { title(g, "TODAVÍA NO TENÉS CUADROS", 16, 70, 1.4f, YELLOW, a); text(g, "Cuelgan en tu habitación con la imagen o el GIF que quieras.", 16, 92, SOFT, a); }
+                    else text(g, "Soltá una imagen sobre esta pantalla para el último que tocaste.", 290, 309, MUTED, a);
+                } else if (has && casaTab == 0) {   // the house itself
                     int rank = 1, houses = 0;
                     for (var e : NetClient.arr(me, "sizes")) { houses++; if (e.getAsInt() > size) rank++; }
                     HouseView.draw(g, 16, 60, 332, 264, mx, my, a, now);
@@ -704,10 +728,16 @@ public class MenuScreen extends DeckScreen {
     int lastSocial;
 
     @Override
+    public void onFilesDrop(List<java.nio.file.Path> files) {
+        if (selected == CASA && casaTab == 2 && !files.isEmpty()) { stayAt = Util.getMillis(); RoomScreen.use(files.get(0), RoomScreen.target >= 0 ? RoomScreen.target : NetClient.arr(NetClient.roomState, "frames").size() - 1); }
+    }
+
+    @Override
     public void tick() {
         super.tick();
         if (selected == ADMIN && NetClient.screens.hashCode() != seenScreens) { seenScreens = NetClient.screens.hashCode(); rebuildWidgets(); }
-        if (selected == CASA && HouseView.stamp != seenHouse) { seenHouse = HouseView.stamp; rebuildWidgets(); }   // a new picture of the house: its buttons may change
+        if (selected == CASA && HouseView.stamp != seenHouse) { seenHouse = HouseView.stamp; rebuildWidgets(); }
+        if (selected == CASA && casaTab == 2 && NetClient.arr(NetClient.roomState, "frames").size() != seenFrames) { seenFrames = NetClient.arr(NetClient.roomState, "frames").size(); rebuildWidgets(); }   // a new picture of the house: its buttons may change
         int h = NetClient.social.hashCode() * 31 + NetClient.pcs.hashCode();
         if (h != lastSocial && (selected == AMIGOS || selected == POZO) && !(getFocused() instanceof EditBox)) { lastSocial = h; rebuildWidgets(); }
         else lastSocial = h;

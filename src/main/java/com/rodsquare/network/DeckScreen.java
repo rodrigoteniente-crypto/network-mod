@@ -159,7 +159,7 @@ abstract class DeckScreen extends Screen {
         // in front: the lid takes four fifths of the window's width if its height fits, and a strip of keys shows under it
         float df = Math.max(2 * LX / (0.80f * 2 * tan * aspect), (LTOP + 0.75f) / (2 * tan));
         // at the side: about half the window, turned towards you, all of it inside the right edge (its right side comes nearer, so it is measured there)
-        float ds = Math.max(8.6f, 2 * LX / (0.48f * 2 * tan * aspect));
+        float ds = Math.max(7.17f, 2 * LX / (0.576f * 2 * tan * aspect));   // (a fifth bigger than it was)
         float sy = (float) Math.sin(Math.toRadians(17)), cy = (float) Math.cos(Math.toRadians(17));
         float xs = (ds - LX * sy) * tan * aspect - LX * cy - 0.22f;
         float d = df + (ds - df) * s, x = xs * s, y = (-df * tan + 0.62f) * (1 - s) + (-ds * tan + 0.9f) * s;

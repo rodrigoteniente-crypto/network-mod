@@ -45,7 +45,7 @@ public class RoomScreen extends DeckScreen {
     static int tab;
     /** The slot of INVENTARIO you touched (its little menu is up); NB: the notebook; -1: none. */
     static int menuSlot = -1;
-    static final int NB = StickerScreen.NB, BAG = -3, FX = 300, FY = 56, FS = 36;   // your backpack and notebook: drawn as two more things, at FX.., FY
+    static final int NB = StickerScreen.NB, BAG = StickerScreen.BAG, FX = 300, FY = 56, FS = 36;   // your backpack and notebook: drawn as two more things, at FX.., FY
     void stickers(int from, int target) { menuSlot = -1; StickerScreen.from = from; StickerScreen.target = target; StickerScreen.yaw = 0.5f; StickerScreen.pitch = 0.35f; StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }
 
     int[] menuAt() {
@@ -58,11 +58,19 @@ public class RoomScreen extends DeckScreen {
     List<Object[]> menu() {
         List<Object[]> opts = new ArrayList<>();
         int slot = menuSlot;
-        if (slot == BAG) { opts.add(new Object[]{"PERSONALIZAR: PRONTO", (Runnable) () -> { }}); return opts; }
+        if (slot == BAG) {
+            opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> stickers(-1, BAG)});
+            opts.add(new Object[]{"PONER PARCHES", (Runnable) () -> {
+                int from = -1;
+                for (int i = 0; i < 41 && from < 0; i++) { var c = StickerScreen.data(minecraft.player.getInventory().getItem(i)).getCompound(Stickers.STICKER); if (!c.isEmpty() && c.getInt("t") != 0) from = i; }
+                stickers(from, BAG);
+            }});
+            return opts;
+        }
         ItemStack st = slot == NB ? ItemStack.EMPTY : minecraft.player.getInventory().getItem(slot);
         var d = StickerScreen.data(st);
         if (d.contains(Stickers.CAPSULE)) opts.add(new Object[]{"ABRIR", (Runnable) () -> NetClient.send("stOpenCap", Map.of("slot", slot))});
-        else if (d.contains(Stickers.STICKER)) opts.add(new Object[]{"PEGAR ESTE STICKER", (Runnable) () -> stickers(slot, -1)});
+        else if (d.contains(Stickers.STICKER)) opts.add(d.getCompound(Stickers.STICKER).getInt("t") == 0 ? new Object[]{"PEGAR ESTE STICKER", (Runnable) () -> stickers(slot, -1)} : new Object[]{"PONERLO EN LA MOCHILA", (Runnable) () -> stickers(slot, BAG)});
         else {
             opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> stickers(-1, slot)});
             if (slot == NB || Stickers.allowed(st) && StickerFx.surf(st, StickerFx.model(st)) != null) opts.add(new Object[]{"APLICAR STICKER", (Runnable) () -> {
@@ -98,7 +106,7 @@ public class RoomScreen extends DeckScreen {
     static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9;
     /** Ten tabs fit at this size. CASA shows once you have a house; neither of the last two on the entry menu. */
     static final float TAB = 1f;
-    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA && !NetClient.entryOn && NetClient.i(NetClient.me, "house", -1) >= 0; }
+    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA && !NetClient.entryOn; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
 
     /** The tabs that are screens of their own: CIUDAD (the lots: buy, grow), MAPA (the place you are in), RANKING, AMIGOS. */
     static final int[] PAGES = {INICIO, INVENTARIO, TIENDA, RADIO};   // the ones Q and E walk
@@ -170,7 +178,7 @@ public class RoomScreen extends DeckScreen {
                     else if (city && owned()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("IR A MI PARCELA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED).big(1.5f), 120);
                     else if (owned() && next > 0) add(new NButton(204, 218, 380, 30, ClientEvents.vt("AGRANDAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND).big(1.5f), 120);
                     else if (!owned() && paid()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("ELEGIR EL LUGAR DE TU CASA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED).big(1.5f), 120);
-                    else if (!owned()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED).big(1.5f), 120);
+                    else if (!owned()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("COMPRAR TU PARCELA · " + Plots.HOME_PRICE), b -> NetClient.send("shopBuy", Map.of("item", "parcela")), false).primary(RED).icon(Items.DIAMOND).big(1.5f), 120);
                     if (owned()) add(new NButton(204, 254, 380, 22, ClientEvents.vt(network ? "IR A MI CASA" : "IR A MI CASA: SOLO DESDE NETWORK"), b -> enter("home"), false).accent(BONE), 200).active = network;
                 }
                 if (entry) add(new Tab(16, VH - 20, "SALIR DEL SERVIDOR", 1f, false, b -> {
@@ -180,22 +188,17 @@ public class RoomScreen extends DeckScreen {
                 }).hover(), 500);
             }
             case TIENDA -> {
-                String[] ids = {"parcela", "foto"};
-                int[] prices = {Plots.HOME_PRICE, NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE)};
-                boolean[] got = {owned() || paid(), false};
-                for (int i = 0; i < ids.length; i++) {
-                    String id = ids[i];
-                    NButton b = add(new NButton(346 + i * 86, 118, 72, 16, ClientEvents.vt(got[i] ? "YA LA TENÉS" : String.valueOf(prices[i])), w -> NetClient.send("shopBuy", Map.of("item", id)), false).primary(RED), 160 + i * 80);
-                    if (!got[i]) b.icon(Items.DIAMOND);
-                    b.active = !got[i];
-                }
-                add(new NButton(106, 118, 72, 16, ClientEvents.vt("CÁPSULAS"), b -> { StickerScreen.tab = StickerScreen.CAPSULA; minecraft.setScreen(new StickerScreen()); }, false).primary(RED), 200);
-                for (int i = 0; i < frames().size() && i < 6; i++) {   // the pictures bought for the room before: their image can still change
-                    int idx = i;
-                    add(new NButton(16 + i * 80, 290, 76, 16, ClientEvents.vt("CUADRO " + (i + 1)), b -> pick(idx), false).accent(BONE), 340 + i * 40);
+                int price = NetClient.i(StickerScreen.state, "price", 1);
+                for (int k = 0; k < 3; k++) {   // patches, stickers, charms: bought here, opened at once
+                    int kind = KINDS[k];
+                    NButton b = add(new NButton(SX[k] + 6, 118, 68, 16, ClientEvents.vt(String.valueOf(price)), w -> NetClient.send("stBuy", Map.of("kind", kind)), false).primary(RED).icon(Items.DIAMOND), 200 + k * 60);
+                    b.active = sells(kind);
                 }
             }
-            case INVENTARIO -> add(new NButton(284, 214, 100, 18, ClientEvents.vt("STICKERS"), b -> { StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }, false).accent(BONE), 460);
+            case INVENTARIO -> {
+                add(new NButton(284, 214, 100, 18, ClientEvents.vt("STICKERS"), b -> { StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }, false).accent(BONE), 460);
+                if (ClientEvents.fpCore() != null) add(new Toggle(16, 306, 360, "VER TUS PIES Y TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }), 520);
+            }
             case MAPA -> {
                 for (int i = 0; i < Math.min(8, NetClient.pcs.size()); i++) {
                     var pc = NetClient.pcs.get(i).getAsJsonObject();
@@ -661,9 +664,10 @@ public class RoomScreen extends DeckScreen {
         if (st.getCount() > 1) lines.add("llevás " + st.getCount());
         var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
 // (no "SIN GUARDAR" line: asked)
-        boolean cap = StickerScreen.data(st).contains(Stickers.CAPSULE);
-        if (cap) lines.add("Contiene: 1 sticker al azar");
-        String name = cap ? "CÁPSULA DE STICKERS" : st.getHoverName().getString().toUpperCase();
+        int nst = StickerScreen.count(st);
+        if (nst > 0) lines.add(0, nst + (nst == 1 ? " sticker" : " stickers"));
+        String name = st.getHoverName().getString().toUpperCase();
+        int nameCol = nst > 0 ? 0xFF000000 | StickerScreen.tint(st) : INK;
         int w = width(name, 1.3f) + 12;
         for (String l : lines) w = Math.max(w, minecraft.font.width(ClientEvents.mono(l)) + 12);
         x = Math.max(4, Math.min(x, VW - w - 4));
@@ -671,43 +675,55 @@ public class RoomScreen extends DeckScreen {
         g.pose().pushPose();
         g.pose().translate(0, 0, 300);
         g.fill(x, y, x + w, y + h, TEXT);
-        label(g, name, x + 6, y + 5, 1.3f, INK);
+        label(g, name, x + 6, y + 5, 1.3f, nameCol);
         for (int i = 0; i < lines.size(); i++) body(g, lines.get(i), x + 6, y + 19 + i * 10, lines.get(i).startsWith("SIN GUARDAR") ? 0xFFB3122B : 0xFF2A2A2A);
         g.pose().popPose();
     }
 
     // ------------------------------------------------------------------ TIENDA
 
-    /** TIENDA: square windows in groups. ACCESORIOS and ROPA as asked, in that order; CASA keeps the parcel and the picture that were already sold here. */
+    // the shop's windows: where each stands, and which kind of sticker the first three sell
+    static final int[] SX = {16, 102, 188, 274}, KINDS = {1, 0, 2};
+
+    static boolean sells(int kind) {
+        for (var e : NetClient.arr(StickerScreen.state, "defs")) if (NetClient.b(e.getAsJsonObject(), "on") && NetClient.i(e.getAsJsonObject(), "kind", 0) == kind) return true;
+        return false;
+    }
+
+    /** One of what that window sells, for its picture. */
+    static String sample(int kind) {
+        for (var e : NetClient.arr(StickerScreen.state, "defs")) if (NetClient.b(e.getAsJsonObject(), "on") && NetClient.i(e.getAsJsonObject(), "kind", 0) == kind) return NetClient.s(e.getAsJsonObject(), "key", "");
+        return null;
+    }
+
+    /** TIENDA: square windows. ACCESORIOS: patches, stickers, charms (bought and opened at once), notebooks; ROPA: the four places of the body. */
     void shop(GuiGraphics g, long now) {
         float a = t(now, 40, 300);
         String have = "TENÉS " + NetClient.i(NetClient.roomPc, "have", 0);
         label(g, have, VW - 34 - width(have, 1.2f), 43, 1.2f, alpha(SOFT, a));
         if (a > 0.5f) ClientEvents.icon(g, Items.DIAMOND, VW - 30, 39, 1f);
-        // {group x, group y, name, what it is, state: 0 soon, 1 on sale}
         Object[][] tiles = {
-            {16, 58, "PARCHES", "para la ropa", Items.PAPER, 0}, {102, 58, "STICKERS", "armas y bloques", null, 1}, {188, 58, "NOTEBOOKS", "colores y teclados", null, 0},
-            {342, 58, "PARCELA", "tu lugar", Items.GRASS_BLOCK, 1}, {428, 58, "CUADRO", "con tu imagen", Items.PAINTING, 1},
-            {16, 164, "CABEZA", "gorras", Items.LEATHER_HELMET, 0}, {102, 164, "TORSO", "remeras y buzos", Items.LEATHER_CHESTPLATE, 0}, {188, 164, "PIERNAS", "pantalones", Items.LEATHER_LEGGINGS, 0}, {274, 164, "PIES", "zapatillas", Items.LEATHER_BOOTS, 0}};
-        label(g, "ACCESORIOS", 16, 46, 1f, alpha(MUTED, a)); label(g, "CASA", 342, 46, 1f, alpha(MUTED, a)); label(g, "ROPA", 16, 152, 1f, alpha(MUTED, a));
+            {"PARCHES", "para la mochila", null}, {"STICKERS", "armas y bloques", null}, {"COLGANTES", "cuelgan de la mochila", null}, {"NOTEBOOKS", "colores y teclados", null},
+            {"CABEZA", "gorras", Items.LEATHER_HELMET}, {"TORSO", "remeras y buzos", Items.LEATHER_CHESTPLATE}, {"PIERNAS", "pantalones", Items.LEATHER_LEGGINGS}, {"PIES", "zapatillas", Items.LEATHER_BOOTS}};
+        label(g, "ACCESORIOS", 16, 46, 1f, alpha(MUTED, a)); label(g, "ROPA", 16, 152, 1f, alpha(MUTED, a));
         for (int i = 0; i < tiles.length; i++) {
             float ra = t(now, 100 + i * 50, 260);
-            int x = (Integer) tiles[i][0], y = (Integer) tiles[i][1];
-            boolean on = (Integer) tiles[i][5] == 1;
+            int x = SX[i % 4], y = i < 4 ? 58 : 164;
+            boolean on = i < 3 && sells(KINDS[i]);
             card(g, x, y, 80, 80, ra);
             g.fill(x, y, x + 80, y + 2, alpha(on ? RED : LINE, ra));
-            label(g, (String) tiles[i][2], x + 6, y + 7, 1.1f, alpha(on ? TEXT : MUTED, ra));
+            label(g, (String) tiles[i][0], x + 6, y + 7, 1.1f, alpha(on ? TEXT : MUTED, ra));
             if (ra > 0.5f) {
-                if (tiles[i][4] != null) ClientEvents.icon(g, (Item) tiles[i][4], x + 6, y + 20, 1.5f);
-                else if (i == 1) { g.pose().pushPose(); g.pose().translate(x + 6, y + 20, 0); g.pose().scale(1.5f, 1.5f, 1); g.renderItem(CAPSULE_ICON, 0, 0); g.pose().popPose(); }
-                else fake(g, 1, x, y + 14, ra);
+                String key = i < 3 ? sample(KINDS[i]) : null;
+                if (tiles[i][2] != null) ClientEvents.icon(g, (Item) tiles[i][2], x + 6, y + 20, 1.5f);
+                else if (key != null) StickerScreen.thumb(g, key, x + 6, y + 19, 26);
+                else if (i == 3) fake(g, 1, x, y + 14, ra);
             }
-            label(g, (String) tiles[i][3], x + 6, y + 48, 0.8f, alpha(SOFT, ra));
-            if (!on) label(g, "PRONTO", x + 6, y + 64, 1f, alpha(0xFF4A4A48, ra));
+            label(g, (String) tiles[i][1], x + 6, y + 48, 0.8f, alpha(SOFT, ra));
+            if (!on && (i >= 3 || sample(KINDS[i]) == null)) label(g, "PRONTO", x + 6, y + 64, 1f, alpha(0xFF4A4A48, ra));
         }
-        if (!frames().isEmpty()) body(g, "Los cuadros de tu habitación: tocá uno para cambiarle la imagen.", 16, 276, alpha(MUTED, a));
+        body(g, "Lo que comprás acá se abre en el momento: sale uno al azar, por rareza, y va a tu inventario.", 16, 260, alpha(MUTED, a));
     }
-    static final ItemStack CAPSULE_ICON = Stickers.capsule(0);
 
     // ------------------------------------------------------------------ MAPA
 

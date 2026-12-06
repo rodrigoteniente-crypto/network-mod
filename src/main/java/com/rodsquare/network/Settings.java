@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 public final class Settings {
     static boolean gifs = true, friendsHud = true, compass = true, sway = true;
     static boolean sgTuned;
-    static boolean body = true;   // First Person Model: your own body when you look down
+    static boolean body = false;   // First Person Model: your own body when you look down
     static int keys = 0xFFFF1F3D, accent = 0xFFFF1F3D;   // the notebook's lit keys; the interface's accent
     static float anim = 1f;   // first-person animation strength 0..1.5
 
@@ -23,7 +23,7 @@ public final class Settings {
             friendsHud = Boolean.parseBoolean(p.getProperty("friendsHud", "true"));
             compass = Boolean.parseBoolean(p.getProperty("compass", "true"));
             sway = Boolean.parseBoolean(p.getProperty("sway", "true"));
-            body = Boolean.parseBoolean(p.getProperty("body", "true"));
+            body = p.getProperty("body2") != null && Boolean.parseBoolean(p.getProperty("body", "false"));   // off unless chosen again since it went off for everyone
             sgTuned = Boolean.parseBoolean(p.getProperty("sgTuned", "false"));
             keys = 0xFF000000 | Integer.parseInt(p.getProperty("keys", "FF1F3D"), 16);
             accent = 0xFF000000 | Integer.parseInt(p.getProperty("accent", "FF1F3D"), 16);
@@ -38,6 +38,7 @@ public final class Settings {
         p.setProperty("compass", Boolean.toString(compass));
         p.setProperty("sway", Boolean.toString(sway));
         p.setProperty("body", Boolean.toString(body));
+        p.setProperty("body2", "1");
         p.setProperty("sgTuned", Boolean.toString(sgTuned));
         p.setProperty("keys", Integer.toHexString(keys & 0xFFFFFF));
         p.setProperty("accent", Integer.toHexString(accent & 0xFFFFFF));

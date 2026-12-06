@@ -73,12 +73,12 @@ public final class NetClient {
             case "radio" -> RadioClient.onList(o);
             case "houseView" -> HouseView.onData(o);
             case "st" -> StickerScreen.onState(o);
-            case "stWon" -> { StickerScreen.wonId = i(o, "id", 0); StickerScreen.wonAt = now; StickerScreen.tab = StickerScreen.CAPSULA; mc.setScreen(new StickerScreen()); }
+            case "stWon" -> { StickerScreen.tab = StickerScreen.CAPSULA; mc.setScreen(new StickerScreen()); StickerScreen.wonId = i(o, "id", 0); StickerScreen.wonAt = now; }   // (after: the screen it leaves clears an old one)
             case "stW" -> StickerFx.WORLD.compute(new net.minecraft.core.BlockPos(i(o, "x", 0), i(o, "y", 0), i(o, "z", 0)).asLong(), (k, v) -> arr(o, "l").isEmpty() ? null : StickerScreen.world(arr(o, "l")));
             case "stWAll" -> { StickerFx.WORLD.clear(); for (var en : arr(o, "list")) { JsonObject w = en.getAsJsonObject(); StickerFx.WORLD.put(new net.minecraft.core.BlockPos(i(w, "x", 0), i(w, "y", 0), i(w, "z", 0)).asLong(), StickerScreen.world(arr(w, "l"))); } }
             case "stSay" -> { StickerScreen.said = s(o, "text", ""); StickerScreen.saidOk = b(o, "ok"); StickerScreen.saidAt = now; }
             case "stOpen" -> { StickerScreen.from = i(o, "slot", -1); StickerScreen.tab = StickerScreen.PEGAR; mc.setScreen(new StickerScreen()); }
-            case "stNb" -> StickerFx.NOTEBOOKS.put(java.util.UUID.fromString(s(o, "u", "")), StickerScreen.placed(arr(o, "list")));
+            case "stNb" -> { var u = java.util.UUID.fromString(s(o, "u", "")); StickerFx.NOTEBOOKS.put(u, StickerScreen.placed(arr(o, "list"))); StickerFx.BAGS.put(u, StickerScreen.placed(arr(o, "bag"))); }
             case "op" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Uniform.OPS.add(u); else Uniform.OPS.remove(u); }
             case "nb" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Laptop.OPEN.add(u); else Laptop.OPEN.remove(u); }
             case "pcs" -> pcs = e.getAsJsonArray();
@@ -96,7 +96,7 @@ public final class NetClient {
             case "roomState" -> roomState = o;
             case "roomPc" -> {   // your PC's data: it opens, or refreshes if it is already open
                 roomPc = o; entryOn = b(o, "entry");
-                if (mc.screen instanceof RoomScreen rs) rs.refresh(); else mc.setScreen(new RoomScreen());
+                if (mc.screen instanceof RoomScreen rs) rs.refresh(); else if (now - MenuScreen.stayAt > 3000) mc.setScreen(new RoomScreen());   // (not while buying a picture from MI CASA)
             }
             case "pcPeek" -> { if (roomPc == null) roomPc = new JsonObject(); roomPc.addProperty("safe", i(o, "safe", 0)); roomPc.addProperty("city", i(o, "city", 0)); }
             case "framePick" -> RoomScreen.pick(i(o, "i", 0));
