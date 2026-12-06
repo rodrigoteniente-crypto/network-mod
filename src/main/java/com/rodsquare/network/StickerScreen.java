@@ -423,7 +423,7 @@ public class StickerScreen extends DeckScreen {
     static int tickAt = -1;
     static long poppedAt;
 
-    void card(GuiGraphics g, JsonObject f, float cx, float cy, float sc, float deg) {
+    void prize(GuiGraphics g, JsonObject f, float cx, float cy, float sc, float deg) {
         int rar = RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
         g.pose().pushPose();
         g.pose().translate(cx, cy, 0);
@@ -463,7 +463,7 @@ public class StickerScreen extends DeckScreen {
             float x = 300 + i * 72 - off;
             if (x < -70 || x > VW + 70 || i == 40 && pop > 0) continue;
             float near = Math.max(0, 1 - Math.abs(x - 300) / 72f);   // the one under the mark lifts and grows
-            card(g, f, x, 164 - near * 8 + (float) Math.sin(now / 260.0 + i * 1.7) * 3 + (1 - fade) * 40, (1 + near * 0.18f) * (0.6f + 0.4f * fade), (float) Math.sin(now / 340.0 + i * 2.3) * 5);
+            prize(g, f, x, 164 - near * 8 + (float) Math.sin(now / 260.0 + i * 1.7) * 3 + (1 - fade) * 40, (1 + near * 0.18f) * (0.6f + 0.4f * fade), (float) Math.sin(now / 340.0 + i * 2.3) * 5);
         }
         if (pop <= 0) { g.fill(299, 116, 301, 212, TEXT); g.fill(294, 112, 306, 116, TEXT); g.fill(294, 212, 306, 216, TEXT); poppedAt = 0; }
         else {
@@ -479,7 +479,7 @@ public class StickerScreen extends DeckScreen {
                 int sz = 2 + rnd.nextInt(3);
                 g.fill((int) px, (int) py, (int) px + sz, (int) py + sz, alpha(i % 3 == 0 ? TEXT : rar, Math.max(0, 1 - pop / 1.6f)));
             }
-            card(g, won, 300, 150 + (float) Math.sin(now / 500.0) * 3, 0.6f + 1.3f * back(pop * 2.4f), (float) Math.sin(now / 420.0) * 5 + (1 - Math.min(1, pop * 3)) * 25);
+            prize(g, won, 300, 150 + (float) Math.sin(now / 500.0) * 3, 0.6f + 1.3f * back(pop * 2.4f), (float) Math.sin(now / 420.0) * 5 + (1 - Math.min(1, pop * 3)) * 25);
             String n = NetClient.s(won, "name", ""), rn = RAR_NAME[Math.max(0, Math.min(3, NetClient.i(won, "rar", 0)))];
             float ns = 2f * back((pop - 0.25f) * 3);
             if (pop > 0.25f) label(g, n, 300 - Math.round(width(n, ns) / 2f), 256, ns, TEXT);
