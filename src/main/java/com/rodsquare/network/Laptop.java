@@ -42,11 +42,39 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
 
     Laptop(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
+        base = mesh();
+        lid = base.getChild("lid");
+    }
+
+    static ModelPart mesh() {
         MeshDefinition md = new MeshDefinition();
         var b = md.getRoot().addOrReplaceChild("base", CubeListBuilder.create().texOffs(0, 0).addBox(-5f, -0.35f, -3.5f, 10f, 0.7f, 7f), PartPose.ZERO);
-        b.addOrReplaceChild("lid", CubeListBuilder.create().texOffs(0, 8).addBox(-5f, -7f, -0.25f, 10f, 7f, 0.5f), PartPose.offsetAndRotation(0f, -0.35f, -3.5f, 0.26f, 0f, 0f));
-        base = LayerDefinition.create(md, 64, 32).bakeRoot().getChild("base");
-        lid = base.getChild("lid");
+        b.addOrReplaceChild("lid", CubeListBuilder.create().texOffs(0, 8).addBox(-5f, -7f, -0.25f, 10f, 7f, 0.5f), PartPose.offsetAndRotation(0f, -0.35f, -3.5f, LID_TILT, 0f, 0f));
+        return LayerDefinition.create(md, 64, 32).bakeRoot().getChild("base");
+    }
+
+    static final float LID_TILT = 0.26f;
+    // the cover, seen from outside: its top-left corner, its width, its height, the way it faces (the model's units: y grows downwards)
+    static final float[] CO = {-5f / 16, -7f / 16, -0.25f / 16}, CU = {10f / 16, 0, 0}, CV = {0, 7f / 16, 0}, CN = {0, 0, -1};
+    static final float ST = 0.5f;   // a sticker's side, as a part of the cover's height
+    static ModelPart shown;
+
+    /** The stickers on a cover (the pose is the lid's): {key, x, y, rot, ...}. */
+    static void stickers(PoseStack.Pose pose, MultiBufferSource buf, int light, Object[][] st) {
+        if (st != null) for (int i = 0; i < st.length; i++)
+            StickerFx.face(pose, buf, light, (String) st[i][0], CO, CU, CV, CN, StickerFx.FULL, 0, (Float) st[i][1], (Float) st[i][2], ST * 0.7f, ST, (Float) st[i][3], (0.03f + i * 0.004f) / 16);
+    }
+
+    /** The notebook on its own, for looking at it from every side. */
+    static void show(PoseStack ps, MultiBufferSource buf, int light, Object[][] st) {
+        paint();
+        if (shown == null) shown = mesh();
+        shown.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
+        ps.pushPose();
+        shown.translateAndRotate(ps);
+        shown.getChild("lid").translateAndRotate(ps);
+        stickers(ps.last(), buf, light, st);
+        ps.popPose();
     }
 
     /** The game's own layer for what you hold, let through except while the hands are busy with the notebook. */
@@ -59,7 +87,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         }
     }
 
-    static boolean holds(Player p) {
+    public static boolean holds(Player p) {
         Minecraft mc = Minecraft.getInstance();
         if (p == mc.player) return mc.screen instanceof DeckScreen d && d.mode() != DeckScreen.FLAT && (gui || !mc.options.getCameraType().isFirstPerson());   // in first person the notebook is the one in front of you
         return OPEN.contains(p.getUUID());
@@ -106,9 +134,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         float x0 = 4.6f / 16, x1 = -4.6f / 16, y0 = -6.7f / 16, y1 = -0.3f / 16, z = 0.28f / 16, vt = live ? 1 : 0, vb = live ? 0 : 1;
         float[][] q = {{x0, y0, 0, vt}, {x0, y1, 0, vb}, {x1, y1, 1, vb}, {x1, y0, 1, vt}};
         for (float[] v : q) vc.addVertex(pose, v[0], v[1], z).setColor(-1).setUv(v[2], v[3]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 0, 0, 1);
-        Object[][] st = StickerFx.NOTEBOOKS.get(p.getUUID());   // its stickers, on the cover
-        if (st != null) for (int i = 0; i < st.length; i++)
-            StickerFx.quad(pose, buf, light, (String) st[i][0], (-5 + (Float) st[i][1] * 10) / 16, (-7 + (Float) st[i][2] * 7) / 16, 7f / 16, -7f / 16, (Float) st[i][3], (Float) st[i][4], -(0.27f + i * 0.004f) / 16, true);
+        stickers(pose, buf, light, StickerFx.NOTEBOOKS.get(p.getUUID()));
         ps.popPose();
     }
 }

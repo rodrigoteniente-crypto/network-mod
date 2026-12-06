@@ -43,13 +43,16 @@ public class RoomScreen extends DeckScreen {
     int hum, mouseX, mouseY;
 
     static int tab;
-    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS"};
-    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7;
+    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS", "PERSONALIZAR", "CASA"};
+    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9;
+    /** Ten tabs fit at this size. CASA shows once you have a house; neither of the last two on the entry menu. */
+    static final float TAB = 1f;
+    static boolean shown(int t) { return t < PERSONALIZAR || !NetClient.entryOn && (t != CASA || NetClient.i(NetClient.me, "house", -1) >= 0); }
 
     /** The tabs that are screens of their own: CIUDAD (the lots: buy, grow), MAPA (the place you are in), RANKING, AMIGOS. */
     static final int[] PAGES = {INICIO, INVENTARIO, TIENDA, RADIO};   // the ones Q and E walk
     static net.minecraft.client.gui.screens.Screen jump(int t) {
-        return t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : null;
+        return t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : null;
     }
 
     RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA || tab == CIUDAD) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
@@ -97,8 +100,9 @@ public class RoomScreen extends DeckScreen {
         int x = 112;
         for (int i = 0; i < TABS.length; i++) {
             int idx = i;
-            Tab t = add(new Tab(x, 9, TABS[i], 1.25f, i == tab, b -> go(idx)), 0);
-            x += t.getWidth() + 2;
+            if (!shown(i)) continue;
+            Tab t = add(new Tab(x, 11, TABS[i], TAB, i == tab, b -> go(idx)), 0);
+            x += t.getWidth();
         }
         boolean inRoom = NetClient.b(NetClient.roomPc, "inRoom");
         int next = NetClient.i(me(), "next", 0);
@@ -123,11 +127,6 @@ public class RoomScreen extends DeckScreen {
                     minecraft.disconnect();
                     minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
                 }).hover(), 500);
-                if (!entry) {   // the pages that have no tab of their own
-                    Tab t1 = add(new Tab(199, 298, "MI CASA", 1f, false, b -> minecraft.setScreen(MenuScreen.open(MenuScreen.CASA))).hover(), 460);
-                    t1.visible = owned();   // it unlocks when you buy your house
-                    add(new Tab(owned() ? 199 + t1.getWidth() + 4 : 199, 298, "PERSONALIZACIÓN", 1f, false, b -> minecraft.setScreen(MenuScreen.open(MenuScreen.AJUSTES))).hover(), 500);
-                }
             }
             case TIENDA -> {
                 String[] ids = {"parcela", "foto"};
@@ -139,7 +138,7 @@ public class RoomScreen extends DeckScreen {
                     if (!got[i]) b.icon(Items.DIAMOND);
                     b.active = !got[i];
                 }
-                add(new NButton(16, 252, 568, 18, ClientEvents.vt("CÁPSULAS DE STICKERS"), b -> { StickerScreen.tab = StickerScreen.CAPSULA; minecraft.setScreen(new StickerScreen()); }, false).accent(BONE), 400);
+                add(new NButton(16, 252, 568, 18, ClientEvents.vt("CÁPSULAS DE STICKERS: VER QUÉ TRAEN Y COMPRAR"), b -> { StickerScreen.tab = StickerScreen.CAPSULA; minecraft.setScreen(new StickerScreen()); }, false).accent(BONE), 400);
                 for (int i = 0; i < frames().size() && i < 6; i++) {   // the pictures bought for the room before: their image can still change
                     int idx = i;
                     add(new NButton(16 + i * 80, 290, 76, 16, ClientEvents.vt("CUADRO " + (i + 1)), b -> pick(idx), false).accent(BONE), 340 + i * 40);

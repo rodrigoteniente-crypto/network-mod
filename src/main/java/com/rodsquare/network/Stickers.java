@@ -26,8 +26,9 @@ import net.minecraft.world.level.saveddata.SavedData;
  * thing you make (every one you craft comes out with them) or on your notebook, you can hand loose ones to someone,
  * peeling one loses it, and the admin can refund a purchase: the sticker goes, stuck or not, and the diamonds come back.
  */
+@net.neoforged.fml.common.EventBusSubscriber(modid = "network")
 public final class Stickers extends SavedData {
-    static final String TAG = "network_st", NOTEBOOK = "notebook";
+    static final String TAG = "network_st", NOTEBOOK = "notebook", CAPSULE = "network_capsule", STICKER = "network_sticker";
     static final int MAX = 5;
 
     record Def(int id, String name, String key, int rar, boolean on) { }
@@ -89,6 +90,31 @@ public final class Stickers extends SavedData {
         CustomData.update(DataComponents.CUSTOM_DATA, st, t -> { if (l.isEmpty()) t.remove(TAG); else t.put(TAG, l.copy()); });
     }
 
+    static CompoundTag data(ItemStack st) {
+        CustomData cd = st.get(DataComponents.CUSTOM_DATA);
+        return cd == null ? new CompoundTag() : cd.copyTag();
+    }
+
+    /** A capsule you carry: right click opens it. It remembers the purchase it came from. */
+    static ItemStack capsule(int n) {
+        ItemStack st = new ItemStack(Items.PAPER);
+        CustomData.update(DataComponents.CUSTOM_DATA, st, t -> t.putInt(CAPSULE, n));
+        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("CÁPSULA RODSQUARE").withStyle(x -> x.withItalic(false).withColor(0xFF1F3D)));
+        return st;
+    }
+
+    static final int[] RAR = {0x9A9A96, 0x3B82F6, 0x9B4DFF, 0xFF8A1F};
+
+    /** A loose sticker you carry: right click chooses what to stick it on. */
+    static ItemStack sticker(Def f, int n) {
+        ItemStack st = new ItemStack(Items.PAPER);
+        CustomData.update(DataComponents.CUSTOM_DATA, st, t -> { CompoundTag c = new CompoundTag(); c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", n); t.put(STICKER, c); });
+        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("STICKER · " + f.name).withStyle(x -> x.withItalic(false).withColor(RAR[Math.max(0, Math.min(3, f.rar))])));
+        return st;
+    }
+
+    static void hand(ServerPlayer p, ItemStack st) { if (!p.getInventory().add(st)) p.drop(st, false); }
+
     /** What you craft comes out with the stickers you chose for that kind of thing. */
     static void dress(ServerPlayer p, ItemStack st) {
         Stickers d = get(p.server);
@@ -101,7 +127,7 @@ public final class Stickers extends SavedData {
 
     static List<Map<String, Object>> plain(ListTag l) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (var e : l) { CompoundTag c = (CompoundTag) e; out.add(Map.of("i", c.getInt("i"), "k", c.getString("k"), "x", c.getFloat("x"), "y", c.getFloat("y"), "r", c.getFloat("r"), "s", c.getFloat("s"), "p", c.getInt("p"))); }
+        for (var e : l) { CompoundTag c = (CompoundTag) e; out.add(Map.of("i", c.getInt("i"), "k", c.getString("k"), "x", c.getFloat("x"), "y", c.getFloat("y"), "r", c.getFloat("r"), "f", c.getInt("f"), "p", c.getInt("p"))); }
         return out;
     }
 
@@ -111,8 +137,6 @@ public final class Stickers extends SavedData {
         List<Object> dl = new ArrayList<>();
         for (Def f : d.defs.values()) dl.add(Map.of("id", f.id, "name", f.name, "key", f.key, "rar", f.rar, "on", f.on));
         m.put("defs", dl);
-        List<int[]> mine = d.mine(p.getUUID());
-        m.put("mine", mine);
         m.put("price", d.price); m.put("odds", d.odds); m.put("revoked", d.revoked);
         ListTag nb = d.design(p.getUUID(), NOTEBOOK);
         d.strip(nb);
@@ -137,96 +161,118 @@ public final class Stickers extends SavedData {
         Stickers d = get(p.server);
         Integer back = d.owed.remove(p.getUUID());
         if (back != null && back > 0) { give(p, back); d.setDirty(); Fx.toast(p, Fx.CYAN, "STICKERS", "REEMBOLSO|Te devolvieron " + back + " diamantes."); }
+        List<int[]> old = d.owned.remove(p.getUUID());   // the loose ones from before stickers were things you carry
+        if (old != null) { for (int[] a : old) { Def f = d.defs.get(a[0]); if (f != null && !d.revoked.contains(a[1])) hand(p, sticker(f, a[1])); } d.setDirty(); }
         for (ServerPlayer t : p.server.getPlayerList().getPlayers()) { tellNotebook(t, p); if (t != p) tellNotebook(p, t); }
         send(p);
     }
 
     static void give(ServerPlayer p, int n) {
-        for (int left = n; left > 0; left -= 64) { ItemStack s = new ItemStack(Items.DIAMOND, Math.min(64, left)); if (!p.getInventory().add(s)) p.drop(s, false); }
+        for (int left = n; left > 0; left -= 64) hand(p, new ItemStack(Items.DIAMOND, Math.min(64, left)));
     }
 
     static void all(MinecraftServer s) { for (ServerPlayer t : s.getPlayerList().getPlayers()) send(t); }
+
+    /** Right click with a capsule opens it; with a sticker, the notebook asks what to stick it on. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void use(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) {
+        CompoundTag t = data(e.getItemStack());
+        if (!t.contains(CAPSULE) && !t.contains(STICKER)) return;
+        e.setCanceled(true);
+        e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        Stickers d = get(p.server);
+        if (t.contains(STICKER)) { Net.send(p, "stOpen", Map.of("slot", e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? p.getInventory().selected : 40)); return; }
+        int n = t.getInt(CAPSULE);
+        if (d.revoked.contains(n)) { e.getItemStack().shrink(1); return; }
+        List<Def> pool = new ArrayList<>();
+        int total = 0;
+        for (int w : d.odds) total += Math.max(0, w);
+        int roll = total <= 0 ? 0 : p.getRandom().nextInt(total), rar = 0;
+        for (int i = 0; i < 4; i++) { roll -= Math.max(0, d.odds[i]); if (roll < 0) { rar = i; break; } }
+        for (int r = rar; r >= 0 && pool.isEmpty(); r--) for (Def f : d.defs.values()) if (f.on && f.rar == r) pool.add(f);   // nothing of that rarity yet: the one below it
+        if (pool.isEmpty()) for (Def f : d.defs.values()) if (f.on) pool.add(f);
+        if (pool.isEmpty()) { Fx.err(p, "CÁPSULA", "Todavía no hay stickers para que salgan."); return; }
+        Def won = pool.get(p.getRandom().nextInt(pool.size()));
+        e.getItemStack().shrink(1);
+        hand(p, sticker(won, n));
+        for (CompoundTag c : d.log) if (c.getInt("n") == n) c.putInt("id", won.id);
+        d.setDirty();
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.6f);
+        Net.send(p, "stWon", Map.of("id", won.id));
+        send(p);
+    }
+
+    /** Slot `to` of your inventory, or your notebook (to < 0): the list of what is stuck there. */
+    ListTag listOf(ServerPlayer p, int to) {
+        if (to < 0) return design(p.getUUID(), NOTEBOOK);
+        return data(p.getInventory().getItem(to)).getList(TAG, 10);
+    }
+
+    void store(ServerPlayer p, int to, ListTag l) {
+        setDirty();
+        if (to < 0) { for (ServerPlayer t : p.server.getPlayerList().getPlayers()) tellNotebook(p, t); return; }
+        ItemStack st = p.getInventory().getItem(to);
+        write(st, l);
+        if (st.getMaxStackSize() == 1) designs.computeIfAbsent(p.getUUID(), k -> new HashMap<>()).put(BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), l.copy());   // every one you make comes out the same
+    }
 
     static void msg(ServerPlayer p, String kind, JsonObject o) {
         MinecraftServer s = p.server;
         Stickers d = get(s);
         UUID me = p.getUUID();
         boolean op = p.hasPermissions(2);
+        int size = p.getInventory().getContainerSize();
         switch (kind) {
             case "stGet" -> send(p);
             case "stBuy" -> {
-                List<Def> pool = new ArrayList<>();
-                int total = 0;
-                for (int w : d.odds) total += Math.max(0, w);
-                int roll = total <= 0 ? 0 : s.overworld().random.nextInt(total), rar = 0;
-                for (int i = 0; i < 4; i++) { roll -= Math.max(0, d.odds[i]); if (roll < 0) { rar = i; break; } }
-                for (int r = rar; r >= 0 && pool.isEmpty(); r--) for (Def f : d.defs.values()) if (f.on && f.rar == r) pool.add(f);   // nothing of that rarity yet: the one below it
-                if (pool.isEmpty()) for (Def f : d.defs.values()) if (f.on) pool.add(f);
-                if (pool.isEmpty()) { Fx.err(p, "CÁPSULA", "Todavía no hay stickers en la cápsula."); return; }
+                if (d.defs.values().stream().noneMatch(Def::on)) { Fx.err(p, "CÁPSULA", "Todavía no hay stickers para que salgan."); return; }
                 if (!Plots.pay(p, d.price)) { Fx.err(p, "CÁPSULA", "La cápsula cuesta " + d.price + " diamantes y no te alcanza."); return; }
-                Def won = pool.get(s.overworld().random.nextInt(pool.size()));
                 int n = d.nextBuy++;
-                d.mine(me).add(new int[]{won.id, n});
                 CompoundTag c = new CompoundTag();
-                c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", won.id); c.putInt("price", d.price); c.putLong("at", System.currentTimeMillis());
+                c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", 0); c.putInt("price", d.price); c.putLong("at", System.currentTimeMillis());
                 d.log.add(c);
                 d.setDirty();
-                Net.send(p, "stWon", Map.of("id", won.id));
+                hand(p, capsule(n));
+                Fx.toast(p, Fx.RED, "CÁPSULA", "ESTÁ EN TU INVENTARIO|Click derecho con ella en la mano para abrirla.");
                 send(p);
             }
             case "stPut" -> {
-                boolean nb = o.has("nb") && o.get("nb").getAsBoolean();
-                ItemStack st = p.getMainHandItem();
-                if (!nb && (st.isEmpty() || st.getMaxStackSize() != 1)) { Fx.err(p, "STICKERS", "Tené en la mano una herramienta, un arma o una armadura."); return; }
-                CustomData cd = st.get(DataComponents.CUSTOM_DATA);
-                String owner = cd == null ? "" : cd.copyTag().getString("network_owner");
-                if (!nb && !owner.isEmpty() && !owner.equals(p.getGameProfile().getName())) { Fx.err(p, "STICKERS", "Eso lo hizo " + owner + ": solo se personaliza lo tuyo."); return; }
-                ListTag l = d.design(me, nb ? NOTEBOOK : BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
+                int from = Net.i(o, "from", -1), to = Net.i(o, "to", -1);
+                if (from < 0 || from >= size || to >= size || to == from) return;
+                ItemStack sk = p.getInventory().getItem(from);
+                CompoundTag sc = data(sk).getCompound(STICKER);
+                Def f = d.defs.get(sc.getInt("i"));
+                if (sc.isEmpty() || f == null || d.revoked.contains(sc.getInt("p"))) return;
+                if (to >= 0) {
+                    ItemStack st = p.getInventory().getItem(to);
+                    CompoundTag td = data(st);
+                    if (st.isEmpty() || td.contains(STICKER) || td.contains(CAPSULE)) return;
+                    String owner = td.getString("network_owner");
+                    if (st.getMaxStackSize() == 1 && !owner.isEmpty() && !owner.equals(p.getGameProfile().getName())) { Fx.err(p, "STICKERS", "Eso lo hizo " + owner + ": solo se personaliza lo tuyo."); return; }
+                    if (st.getMaxStackSize() == 1 && owner.isEmpty()) CustomData.update(DataComponents.CUSTOM_DATA, st, t -> t.putString("network_owner", p.getGameProfile().getName()));
+                }
+                ListTag l = d.listOf(p, to);
                 d.strip(l);
                 if (l.size() >= MAX) { Fx.err(p, "STICKERS", "Entran " + MAX + ". Despegá uno antes."); return; }
-                int id = Net.i(o, "id", 0);
-                int[] have = null;
-                for (int[] a : d.mine(me)) if (a[0] == id) { have = a; break; }
-                Def f = d.defs.get(id);
-                if (have == null || f == null) return;
-                d.mine(me).remove(have);
                 CompoundTag c = new CompoundTag();
-                c.putInt("i", id); c.putString("k", f.key); c.putInt("p", have[1]);
-                c.putFloat("x", clamp(o, "x", 0, 1, 0.5f)); c.putFloat("y", clamp(o, "y", 0, 1, 0.5f)); c.putFloat("r", clamp(o, "r", -360, 360, 0)); c.putFloat("s", clamp(o, "s", 0.1f, 0.8f, 0.3f));
+                c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("f", Math.max(0, Math.min(5, Net.i(o, "f", 0))));
+                c.putFloat("x", clamp(o, "x", 0, 1, 0.5f)); c.putFloat("y", clamp(o, "y", 0, 1, 0.5f)); c.putFloat("r", clamp(o, "r", -360, 360, 0));
                 l.add(c);
-                d.setDirty();
-                if (nb) for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
-                else { if (owner.isEmpty()) CustomData.update(DataComponents.CUSTOM_DATA, st, t -> t.putString("network_owner", p.getGameProfile().getName())); write(st, l); }
+                sk.shrink(1);
+                d.store(p, to, l);
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_PLACE, 0.7f, 1.5f);
                 send(p);
             }
             case "stPeel" -> {   // it comes off and is lost
-                boolean nb = o.has("nb") && o.get("nb").getAsBoolean();
-                ItemStack st = p.getMainHandItem();
-                if (!nb && st.isEmpty()) return;
-                ListTag l = d.design(me, nb ? NOTEBOOK : BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
-                int i = Net.i(o, "i", -1);
+                int to = Net.i(o, "to", -1), i = Net.i(o, "i", -1);
+                if (to >= size) return;
+                ListTag l = d.listOf(p, to);
                 if (i < 0 || i >= l.size()) return;
                 l.remove(i);
-                d.setDirty();
-                if (nb) for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t); else write(st, l);
+                d.store(p, to, l);
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, 0.7f, 1.3f);
                 send(p);
-            }
-            case "stGive" -> {
-                ServerPlayer t = s.getPlayerList().getPlayerByName(Net.s(o, "to", ""));
-                if (t == null || t == p) { Fx.err(p, "STICKERS", "Ese jugador no está conectado."); return; }
-                int id = Net.i(o, "id", 0);
-                int[] have = null;
-                for (int[] a : d.mine(me)) if (a[0] == id) { have = a; break; }
-                if (have == null) return;
-                d.mine(me).remove(have);
-                d.mine(t.getUUID()).add(have);
-                d.setDirty();
-                Def f = d.defs.get(id);
-                Fx.toast(p, Fx.BONE, "STICKERS", "Le diste " + (f == null ? "un sticker" : f.name) + " a " + t.getGameProfile().getName() + ".");
-                Fx.toast(t, Fx.BONE, "STICKERS", p.getGameProfile().getName() + " te dio " + (f == null ? "un sticker" : f.name) + ".");
-                send(p); send(t);
             }
             case "stAdd" -> {
                 String key = Net.s(o, "key", ""), name = Net.s(o, "name", "").trim();
@@ -237,7 +283,7 @@ public final class Stickers extends SavedData {
                 Fx.toast(p, Fx.CYAN, "STICKERS", "APROBADO|Ya sale en la cápsula.");
                 all(s);
             }
-            case "stDef" -> {   // in or out of the capsule, or another rarity
+            case "stDef" -> {   // whether the capsule gives it, or another rarity
                 Def f = d.defs.get(Net.i(o, "id", 0));
                 if (!op || f == null) return;
                 d.defs.put(f.id, new Def(f.id, f.name, f.key, Math.max(0, Math.min(3, Net.i(o, "rar", f.rar))), o.has("on") ? o.get("on").getAsBoolean() : f.on));
@@ -259,15 +305,15 @@ public final class Stickers extends SavedData {
                     d.revoked.add(n);
                     d.owned.values().forEach(l -> l.removeIf(a -> a[1] == n));
                     d.designs.values().forEach(m -> m.values().forEach(d::strip));
-                    for (ServerPlayer t : s.getPlayerList().getPlayers()) {   // off the things they carry now; the rest stop showing it and lose it when touched
+                    for (ServerPlayer t : s.getPlayerList().getPlayers()) {   // off what they carry now; anything put away stops showing it and cannot be used
                         for (int i = 0; i < t.getInventory().getContainerSize(); i++) {
                             ItemStack st = t.getInventory().getItem(i);
-                            CustomData cd = st.get(DataComponents.CUSTOM_DATA);
-                            if (cd == null || !cd.contains(TAG)) continue;
-                            ListTag l = cd.copyTag().getList(TAG, 10);
+                            CompoundTag td = data(st);
+                            if (td.getInt(CAPSULE) == n && td.contains(CAPSULE) || td.getCompound(STICKER).getInt("p") == n && td.contains(STICKER)) { t.getInventory().setItem(i, ItemStack.EMPTY); continue; }
+                            if (!td.contains(TAG)) continue;
+                            ListTag l = td.getList(TAG, 10);
                             if (d.strip(l)) write(st, l);
                         }
-                        tellNotebook(t, p);
                     }
                     UUID buyer = c.getUUID("u");
                     ServerPlayer b = s.getPlayerList().getPlayer(buyer);

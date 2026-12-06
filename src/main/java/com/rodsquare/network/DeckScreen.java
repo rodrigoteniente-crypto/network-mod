@@ -355,14 +355,15 @@ abstract class DeckScreen extends Screen {
         int x = 112;
         for (int i = 0; i < RoomScreen.TABS.length; i++) {
             int idx = i;
-            Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 9, RoomScreen.TABS[i], 1.25f, i == on, b -> {
+            if (!RoomScreen.shown(i)) continue;
+            Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 11, RoomScreen.TABS[i], RoomScreen.TAB, i == on, b -> {
                 var j = RoomScreen.jump(idx);
                 if (j != null) { minecraft.setScreen(j); return; }
                 RoomScreen.tab = idx;
                 RoomScreen.warm = true;
                 NetClient.send("roomPc", null);   // its numbers come fresh, and it opens on that tab
             }));
-            x += t.getWidth() + 2;
+            x += t.getWidth();
         }
     }
 
