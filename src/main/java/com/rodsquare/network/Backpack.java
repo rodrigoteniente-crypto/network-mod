@@ -77,7 +77,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
     public static final class Hook {
         @SubscribeEvent
         static void layers(EntityRenderersEvent.AddLayers e) {
-            for (var skin : e.getSkins()) if (e.getSkin(skin) instanceof PlayerRenderer pr) pr.addLayer(new Backpack(pr));
+            for (var skin : e.getSkins()) if (e.getSkin(skin) instanceof PlayerRenderer pr) { pr.addLayer(new Backpack(pr)); pr.addLayer(new Laptop(pr)); }
         }
     }
 }

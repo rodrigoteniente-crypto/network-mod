@@ -56,6 +56,7 @@ public final class Net {
                 case "frameSet" -> Rooms.setFrame(p, i(o, "i", -1), s(o, "key", ""));
                 case "rank" -> rank(p);
                 case "houseView" -> Plots.houseView(p, i(o, "n", 0));
+                case "nb" -> Social.notebook(p, i(o, "on", 0) == 1);
                 default -> Social.msg(p, m.kind(), o);
             }
         } catch (Exception e) {

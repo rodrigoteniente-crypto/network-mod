@@ -412,8 +412,16 @@ public final class Social extends SavedData {
 
     static final Map<UUID, net.minecraft.world.level.GameType> FLY = new HashMap<>();
 
+    /** Who has the notebook open: the others see them holding it. Kept while the server runs. */
+    static final Set<UUID> NOTEBOOKS = new HashSet<>();
+    static void notebook(ServerPlayer p, boolean on) {
+        if (on ? !NOTEBOOKS.add(p.getUUID()) : !NOTEBOOKS.remove(p.getUUID())) return;
+        for (ServerPlayer t : p.server.getPlayerList().getPlayers()) if (t != p) Net.send(t, "nb", Map.of("u", p.getUUID().toString(), "on", on));
+    }
+
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) notebook(p, false);
         if (e.getEntity() instanceof ServerPlayer p) { var prev = FLY.remove(p.getUUID()); if (prev != null) p.setGameMode(prev); }
     }
 
@@ -421,6 +429,7 @@ public final class Social extends SavedData {
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         p.server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_ANNOUNCE_ADVANCEMENTS).set(false, p.server);
+        for (UUID u : NOTEBOOKS) if (!u.equals(p.getUUID())) Net.send(p, "nb", Map.of("u", u.toString(), "on", true));
         if (!CityPlan.EXTRAS.equals(get(p.server).cfg.getOrDefault("extras", ""))) CityPlan.setExtras(get(p.server).cfg.getOrDefault("extras", ""));
         sync(p);
         sendMap(p);

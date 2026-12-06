@@ -38,6 +38,24 @@ abstract class DeckScreen extends Screen {
     static final float SX = 3f, S0 = 0.30f, S1 = S0 + 3.38f, LX = 3.16f, LTOP = S1 + 0.14f, BX = 3.22f, BZ = 4.3f;
 
     static TextureTarget fb;
+    /** The screen as it was a frame ago, small: what the laptop in your figure's hands shows (the screen cannot be read while it is being drawn). */
+    static TextureTarget mirror;
+
+    static void mirror(Minecraft mc) {
+        if (mirror == null) {
+            mirror = new TextureTarget(VW, VH, false, Minecraft.ON_OSX);
+            mirror.setClearColor(0, 0, 0, 1);
+            mc.getTextureManager().register(Laptop.LIVE, new net.minecraft.client.renderer.texture.AbstractTexture() {
+                @Override public void load(net.minecraft.server.packs.resources.ResourceManager m) { }
+                @Override public int getId() { return mirror.getColorTextureId(); }
+            });
+        }
+        mirror.clear(Minecraft.ON_OSX);
+        mirror.bindWrite(true);
+        fb.blitToScreen(VW, VH, true);
+        mc.getMainRenderTarget().bindWrite(true);
+        RenderSystem.enableDepthTest(); RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc();   // (the copy leaves both off)
+    }
     static long lidAt, closedAt;
     static int closedMode = -1;
     /** The lid's place in front of the eye as it was last drawn, and the lens it was drawn with: the mouse uses them. */
@@ -119,6 +137,7 @@ abstract class DeckScreen extends Screen {
         inFb = false;
         RenderSystem.restoreProjectionMatrix();
         mc.getMainRenderTarget().bindWrite(true);
+        if (mode() != FLAT) mirror(mc);
 
         if (mode() == FLAT) flat(g, W, H); else notebook(W, H, open);
     }

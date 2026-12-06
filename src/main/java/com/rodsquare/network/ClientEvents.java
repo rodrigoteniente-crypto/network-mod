@@ -393,8 +393,21 @@ public final class ClientEvents {
         @SubscribeEvent
         static void logout(ClientPlayerNetworkEvent.LoggingOut e) { RadioClient.stop(); RadioClient.teardownSoon = true; }
 
+        static boolean nbSent;
+        static int nbTicks;
+
+        /** Whoever has the notebook open holds it: both arms forward (the pose of a loaded crossbow); the Laptop layer puts it on them. */
+        @SubscribeEvent
+        static void holding(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre e) {
+            if (!Laptop.holds(e.getEntity())) return;
+            var m = e.getRenderer().getModel();
+            m.rightArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.CROSSBOW_HOLD;
+            m.leftArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+        }
+
         @SubscribeEvent
         static void login(ClientPlayerNetworkEvent.LoggingIn e) {
+            nbSent = false; nbTicks = 0; Laptop.OPEN.clear();
             joinedAt = Util.getMillis();
             RadioClient.stop();   // the radio does not come along from the last session
             fpSet(Settings.body);
@@ -432,6 +445,11 @@ public final class ClientEvents {
             WorldMap.tick(Minecraft.getInstance());
             BillEdit.tick(Minecraft.getInstance());
             RadioClient.tick(Minecraft.getInstance());
+            // the others see you holding the notebook: the server is told when it opens and shuts (not on every change of page)
+            Minecraft nmc = Minecraft.getInstance();
+            boolean nb = nmc.player != null && nmc.screen instanceof DeckScreen ds && ds.mode() != DeckScreen.FLAT;
+            if (nb == nbSent) nbTicks = 0;
+            else if (++nbTicks > 3) { nbSent = nb; nbTicks = 0; if (nmc.getConnection() != null) NetClient.send("nb", java.util.Map.of("on", nb ? 1 : 0)); }
             MapData.tick();
             Suck.tick(Minecraft.getInstance());
             Minecraft.getInstance().getToasts().clear();   // vanilla advancement/recipe toasts covered our HUD

@@ -318,7 +318,9 @@ public class RoomScreen extends DeckScreen {
         spinVel += (0.35f - spinVel) * (1 - (float) Math.exp(-1.6f * dt));   // after a push it eases back to its own pace
         spin += spinVel * dt;
         float ang = spin;
-        net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, cx, feet, size, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(ang), null, minecraft.player);
+        Laptop.gui = true;   // here your figure holds the notebook too
+        try { net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, cx, feet, size, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(ang), null, minecraft.player); }
+        finally { Laptop.gui = false; }
     }
 
     /** INICIO: you, big and turning; your name; three cards (diamonds, house, city); the way in or the next thing for your house. */
