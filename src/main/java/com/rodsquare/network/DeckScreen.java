@@ -56,7 +56,7 @@ abstract class DeckScreen extends Screen {
     @Override protected <T extends net.minecraft.client.gui.components.events.GuiEventListener & Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addRenderableWidget(T w) { drawn.add(w); return super.addRenderableWidget(w); }
     @Override protected void clearWidgets() { drawn.clear(); super.clearWidgets(); }
 
-    int mode() { return SIDE; }
+    int mode() { return NetClient.entryOn ? FLAT : SIDE; }   // (from the entry menu every page stays whole-window, as that menu is)
     /** Widgets, in notebook units. */
     abstract void build();
     /** The screen's picture, in notebook units; the widgets are drawn after it. */
@@ -97,7 +97,7 @@ abstract class DeckScreen extends Screen {
 
         // behind: the world, blurred and darker when the PC is in front; untouched for the map at the side
         if (mode() == FRONT) { renderBlurredBackground(pt); g.fill(0, 0, W, H, Ui.alpha(0xFF000000, 0.45f * open)); }
-        if (mode() == FLAT && this instanceof MenuScreen && mc.level != null) { g.flush(); Noir.apply(pt); }
+        if (mode() == FLAT && this instanceof MenuScreen ms && ms.flat() && mc.level != null) { g.flush(); Noir.apply(pt); }
         if (mode() == FLAT) backdrop(g, W, H);
         g.flush();
 

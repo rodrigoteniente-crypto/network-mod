@@ -57,7 +57,7 @@ public class MapScreen extends DeckScreen {
 
     MapScreen() { super(Component.literal("MAPA")); editing = false; NetClient.send("pcPeek", null); }
 
-    @Override int mode() { return editing ? FRONT : SIDE; }
+    @Override int mode() { return NetClient.entryOn ? FLAT : editing ? FRONT : SIDE; }
 
     /** A friend sent where they are: open the map on them (or tell, if a screen is open). */
     static void ping(JsonObject o) {

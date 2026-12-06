@@ -56,9 +56,9 @@ public class MenuScreen extends DeckScreen {
 
     /** The ESC list and the admin panel lie flat over the game; every other page is one of the notebook's. */
     boolean flat() { return selected == INICIO || selected == ADMIN; }
-    @Override int mode() { return flat() ? FLAT : SIDE; }
+    @Override int mode() { return flat() || NetClient.entryOn ? FLAT : SIDE; }
     /** Flat, the list hangs from the window's left edge whatever its shape. */
-    @Override float[] flatRect(int W, int H) { float s = Math.min(W / (float) VW, H / (float) VH); return new float[]{0, (H - VH * s) / 2, VW * s, VH * s}; }
+    @Override float[] flatRect(int W, int H) { if (!flat()) return super.flatRect(W, H); float s = Math.min(W / (float) VW, H / (float) VH); return new float[]{0, (H - VH * s) / 2, VW * s, VH * s}; }
 
     int cx() { return flat() ? 158 : 16; }
     int right() { return width - 18; }
