@@ -264,7 +264,6 @@ public final class Lobby extends SavedData {
             l.addFreshEntity(platform);
         } else platform.setPos(x, top - 0.19, z);
     }
-    static net.minecraft.nbt.ListTag floats(float... v) { net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag(); for (float f : v) l.add(net.minecraft.nbt.FloatTag.valueOf(f)); return l; }
 
     /** Someone is coming into the city: they wait deep in the shaft, the cabin picks them up on its way back. */
     static void arriveLift(ServerPlayer p, String kind) {

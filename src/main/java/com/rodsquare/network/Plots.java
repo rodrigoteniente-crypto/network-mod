@@ -443,12 +443,11 @@ public final class Plots extends SavedData {
         }, true);
     }
 
-    /** How many items sit in the chests and other containers on your lots. */
-    static int stored(ServerPlayer p) {
+    /** Every chest, barrel and other container on your lots. */
+    static void containers(ServerPlayer p, java.util.function.Consumer<net.minecraft.world.Container> each) {
         Plots d = get(p.server);
         ServerLevel l = p.server.getLevel(WORLD);
-        if (l == null) return 0;
-        int n = 0;
+        if (l == null) return;
         java.util.Set<BlockPos> seen = new HashSet<>();
         for (var en : d.lots.entrySet()) {
             if (!en.getValue().equals(p.getUUID())) continue;
@@ -457,11 +456,59 @@ public final class Plots extends SavedData {
                 for (var be : l.getChunk(cx, cz).getBlockEntities().entrySet()) {
                     BlockPos bp = be.getKey();
                     if (bp.getX() < x || bp.getX() >= x + LOT || bp.getZ() < z || bp.getZ() >= z + LOT || !seen.add(bp) || !(be.getValue() instanceof net.minecraft.world.Container c)) continue;
-                    for (int i = 0; i < c.getContainerSize(); i++) n += c.getItem(i).getCount();
+                    each.accept(c);
                 }
         }
-        return n;
     }
+
+    /** How many items sit in the containers on your lots. */
+    static int stored(ServerPlayer p) {
+        int[] n = {0};
+        containers(p, c -> { for (int i = 0; i < c.getContainerSize(); i++) n[0] += c.getItem(i).getCount(); });
+        return n[0];
+    }
+
+    /** The same, added up by item for the PC's inventory tab: [[item id, count], ...], the most first. */
+    static List<Object> chest(ServerPlayer p) {
+        Map<String, Integer> sum = new HashMap<>();
+        containers(p, c -> {
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                ItemStack st = c.getItem(i);
+                if (!st.isEmpty()) sum.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), st.getCount(), Integer::sum);
+            }
+        });
+        List<Object> out = new ArrayList<>();
+        sum.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(52).forEach(e -> out.add(List.of(e.getKey(), e.getValue())));
+        return out;
+    }
+
+    /** The home lot as blocks, for the turning model on the PC: a palette of block-state ids, and for each block that
+     *  shows its position and palette index in base 36 (3 + 2 characters). */
+    static Map<String, Object> houseModel(ServerPlayer p) {
+        Plots d = get(p.server);
+        ServerLevel l = p.server.getLevel(WORLD);
+        Long home = d.homes.get(p.getUUID());
+        if (l == null || home == null) return Map.of();
+        int x0 = lotX(ki(home)), z0 = lotZ(kj(home)), n = 0, top = 0;
+        List<Integer> palette = new ArrayList<>();
+        StringBuilder sb = new StringBuilder();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos(), nb = new BlockPos.MutableBlockPos();
+        for (int y = 0; y <= 40 && n < 3200; y++) for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) {
+            at.set(x0 + a, GROUND + y, z0 + c);
+            BlockState st = l.getBlockState(at);
+            if (st.isAir() || st.getRenderShape() == net.minecraft.world.level.block.RenderShape.INVISIBLE) continue;
+            boolean hidden = y > 0;   // buried on all six sides: nobody would see it
+            for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) { nb.setWithOffset(at, dir); if (!l.getBlockState(nb).isSolidRender(l, nb)) { hidden = false; break; } }
+            if (hidden || y == 0 && l.getBlockState(nb.setWithOffset(at, net.minecraft.core.Direction.UP)).isSolidRender(l, nb)) continue;
+            int id = net.minecraft.world.level.block.Block.getId(st), pi = palette.indexOf(id);
+            if (pi < 0) { pi = palette.size(); palette.add(id); }
+            sb.append(pad(Integer.toString(a + c * 16 + y * 256, 36), 3)).append(pad(Integer.toString(pi, 36), 2));
+            n++;
+            top = Math.max(top, y);
+        }
+        return Map.of("palette", palette, "blocks", sb.toString(), "top", top);
+    }
+    static String pad(String s, int n) { return "0".repeat(Math.max(0, n - s.length())) + s; }
 
     static boolean hasHome(ServerPlayer p) {
         Plots d = get(p.server);

@@ -164,8 +164,13 @@ public final class Rooms extends SavedData {
         if (!inRoom(p) && !hasNotebook(p)) { Fx.err(p, "NOTEBOOK", "Comprala en la PC de tu habitación: " + NOTEBOOK_PRICE + " diamantes."); return; }
         Plots.sync(p);
         state(p);
-        Net.send(p, "roomPc", Map.of("notebook", get(p.server).notebook.contains(p.getUUID()), "parcel", get(p.server).parcel.contains(p.getUUID()), "stored", Plots.stored(p), "inRoom", inRoom(p), "safe", Loot.safeDiamonds(p), "have", p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND),
-            "online", p.server.getPlayerCount(), "city", p.server.getLevel(Plots.WORLD) == null ? 0 : p.server.getLevel(Plots.WORLD).players().size()));
+Map<String, Object> m = new LinkedHashMap<>();
+        m.put("notebook", get(p.server).notebook.contains(p.getUUID())); m.put("parcel", get(p.server).parcel.contains(p.getUUID()));
+        m.put("stored", Plots.stored(p)); m.put("inRoom", inRoom(p));
+        m.put("safe", Loot.safeDiamonds(p)); m.put("have", p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND));
+        m.put("online", p.server.getPlayerCount()); m.put("city", p.server.getLevel(Plots.WORLD) == null ? 0 : p.server.getLevel(Plots.WORLD).players().size());
+        m.put("chest", Plots.chest(p)); m.put("house", Plots.houseModel(p));
+        Net.send(p, "roomPc", m);
         Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.5f, 1.8f);
     }
 
