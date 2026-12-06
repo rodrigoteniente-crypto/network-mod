@@ -56,7 +56,7 @@ abstract class DeckScreen extends Screen {
     @Override protected <T extends net.minecraft.client.gui.components.events.GuiEventListener & Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addRenderableWidget(T w) { drawn.add(w); return super.addRenderableWidget(w); }
     @Override protected void clearWidgets() { drawn.clear(); super.clearWidgets(); }
 
-    int mode() { return FRONT; }
+    int mode() { return SIDE; }
     /** Widgets, in notebook units. */
     abstract void build();
     /** The screen's picture, in notebook units; the widgets are drawn after it. */

@@ -44,7 +44,7 @@ public class RoomScreen extends DeckScreen {
 
     RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; }
 
-    @Override int mode() { return entry ? FLAT : FRONT; }
+    @Override int mode() { return entry ? FLAT : SIDE; }
     @Override public boolean shouldCloseOnEsc() { return !entry; }
 
     JsonObject me() { return NetClient.me; }
