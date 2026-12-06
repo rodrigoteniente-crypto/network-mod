@@ -94,9 +94,9 @@ public final class PlotHolo {
             info.add(next > 0 ? "PUEDE CRECER A " + nextArea + "×" + nextArea : "LOTE COMPLETO");
             info.add(risk > 0 ? risk + " SIN GUARDAR" : "TODO GUARDADO");
             if (risk > 0) opts.add(new Opt("GUARDAR LO QUE TRAJE", String.valueOf(Loot.FEE), Ui.RED, true, () -> NetClient.send("secure", null)));
-            if (next > 0) opts.add(new Opt("AGRANDAR A " + nextArea + "×" + nextArea, String.valueOf(next), Ui.YELLOW, true, () -> NetClient.send("houseUp", java.util.Map.of("clan", clan, "i", li, "j", lj))));
+            if (next > 0) opts.add(new Opt("AGRANDAR " + nextArea + "×" + nextArea, String.valueOf(next), Ui.YELLOW, true, () -> NetClient.send("houseUp", java.util.Map.of("clan", clan, "i", li, "j", lj))));
             opts.add(new Opt("MAPA Y MÁS", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
-            opts.add(new Opt("VENDER ESTE LOTE", "+" + Plots.sellValue(lvl), Ui.SOFT, true, () -> NetClient.send("sellLot", java.util.Map.of("clan", clan, "i", li, "j", lj))));
+            opts.add(new Opt("VENDER LOTE", "+" + Plots.sellValue(lvl), Ui.SOFT, true, () -> NetClient.send("sellLot", java.util.Map.of("clan", clan, "i", li, "j", lj))));
         } else if (kind == 1) {   // for sale
             boolean first = pi.myLots() == 0;
             int li = lot[3], lj = lot[4];
@@ -201,7 +201,7 @@ public final class PlotHolo {
             boolean hot = i == hover;
             font.drawInBatch(ClientEvents.vt(o.label()), 15, y, ta | (hot ? 0xF4F4F2 : 0xC9C9C4), false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
             if (!o.price().isEmpty()) {
-                String pr = o.price() + " DIAMANTES";
+                String pr = o.price() + " DIAM.";
                 font.drawInBatch(ClientEvents.vt(pr), W - 12 - font.width(ClientEvents.vt(pr)), y, ta | 0x00E5FF, false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
             }
         }
