@@ -394,6 +394,23 @@ public class RoomScreen extends DeckScreen {
         g.renderOutline(mx - 2, my - 2, ms + 4, ms + 4, alpha(LINE, a5));
         g.fill(mx + ms / 2 - 1, my + ms / 2 - 1, mx + ms / 2 + 2, my + ms / 2 + 2, alpha(RED, a5));
         bar(g, 204, 180, a5);
+        JsonArray stock = NetClient.arr(NetClient.roomPc, "chest");   // what is in your house, sliding past over the bar
+        if (!stock.isEmpty() && a5 > 0.5f) {
+            int sx0 = 392, sx1 = 584, step = 20, span = Math.max(stock.size() * step, sx1 - sx0 + step);
+            float off = now % (span * 60L) / 60f;
+            label(g, "EN TU CASA", sx0, 181, 0.8f, alpha(MUTED, a5));
+            DeckScreen.clip(g, sx0, 190, sx1, 210);
+            for (int i = 0; i < stock.size(); i++) {
+                float ix = sx0 + ((i * step - off) % span + span) % span - step;
+                if (ix > sx1) continue;
+                JsonArray e = stock.get(i).getAsJsonArray();
+                g.pose().pushPose();
+                g.pose().translate(ix, 192, 0);
+                g.renderItem(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString()))), 0, 0);
+                g.pose().popPose();
+            }
+            DeckScreen.unclip(g);
+        }
         String stats = NetClient.i(me(), "deaths", 0) + " muertes  ·  " + NetClient.i(me(), "exp", 0) + " viajes completos";
         body(g, stats, 204, 284, alpha(MUTED, a4));
     }

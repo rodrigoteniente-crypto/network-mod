@@ -175,6 +175,8 @@ public final class ShotRunner {
         new Shot("18c_pc_mapas", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.MAPA); Rooms.pc(p); }),
         new Shot("18d_pc_inventario", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p); }),
         new Shot("18e_pc_tienda", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.TIENDA); Rooms.pc(p); }),
+        new Shot("18e1_uniforme", 40, (s, p) -> { client(() -> { Uniform.test = true; RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),   // as someone who is not an operator: the black top
+        new Shot("18e1b_uniforme_fin", 10, (s, p) -> client(() -> Uniform.test = false)),
         new Shot("18e2_notebook_de_frente", 30, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT))),   // your figure, holding it
         new Shot("18e3_notebook_de_atras", 30, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK))),
         new Shot("18f_cartel_admin", 60, (s, p) -> { client(() -> { RoomScreen.tab = 0; Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(null); }); tp(p, Plots.WORLD, CX + 6.5, G + 1, CZ - 6.5, 180, -8); }),
@@ -288,7 +290,7 @@ public final class ShotRunner {
         if (i + 1 < SHOTS.length) run(s, i + 1);
     }
 
-    static final java.util.Set<String> FB = java.util.Set.of("18b_pc_inicio", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
+    static final java.util.Set<String> FB = java.util.Set.of("18b_pc_inicio", "18e1_uniforme", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
 
     static void client(Runnable r) { Minecraft.getInstance().execute(r); }
 

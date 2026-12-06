@@ -95,12 +95,8 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         boolean live = p == Minecraft.getInstance().player && DeckScreen.mirror != null;
         ps.pushPose();
         m.body.translateAndRotate(ps);
-        if (m.rightArm.xRot < -0.9f) {   // on the forearms, wherever the arms point (they follow the head)
-            ps.translate(0, 2 / 16f, 0);
-            ps.mulPose(Axis.YP.rotation(m.head.yRot));
-            ps.mulPose(Axis.XP.rotation(m.rightArm.xRot + 1.5708f));
-            ps.translate(0, -2.6f / 16, -8.5f / 16);
-        } else ps.translate(0, 6 / 16f, -6.5f / 16);   // the arms did not take the pose: in front of the belly
+        ps.translate(3.2f / 16, 6.2f / 16, -6.5f / 16);   // over the left forearm, level, a little turned towards you
+        ps.mulPose(Axis.YP.rotation(-0.18f));
         base.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
         base.translateAndRotate(ps);
         lid.translateAndRotate(ps);

@@ -429,6 +429,10 @@ public final class Social extends SavedData {
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         p.server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_ANNOUNCE_ADVANCEMENTS).set(false, p.server);
+        for (ServerPlayer t : p.server.getPlayerList().getPlayers()) {   // who the operators are: they keep their own skin, the rest wear the uniform
+            if (t != p && t.hasPermissions(2)) Net.send(p, "op", Map.of("u", t.getUUID().toString(), "on", true));
+            if (t != p) Net.send(t, "op", Map.of("u", p.getUUID().toString(), "on", p.hasPermissions(2)));
+        }
         for (UUID u : NOTEBOOKS) if (!u.equals(p.getUUID())) Net.send(p, "nb", Map.of("u", u.toString(), "on", true));
         if (!CityPlan.EXTRAS.equals(get(p.server).cfg.getOrDefault("extras", ""))) CityPlan.setExtras(get(p.server).cfg.getOrDefault("extras", ""));
         sync(p);

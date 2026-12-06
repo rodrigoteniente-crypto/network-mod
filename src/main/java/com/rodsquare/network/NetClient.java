@@ -72,6 +72,7 @@ public final class NetClient {
             case "me" -> me = o;
             case "radio" -> RadioClient.onList(o);
             case "houseView" -> HouseView.onData(o);
+            case "op" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Uniform.OPS.add(u); else Uniform.OPS.remove(u); }
             case "nb" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Laptop.OPEN.add(u); else Laptop.OPEN.remove(u); }
             case "pcs" -> pcs = e.getAsJsonArray();
             case "pcsNear" -> { near = e.getAsJsonArray(); nearAt = now; }

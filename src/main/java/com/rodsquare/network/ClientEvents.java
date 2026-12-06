@@ -396,13 +396,12 @@ public final class ClientEvents {
         static boolean nbSent;
         static int nbTicks;
 
-        /** Whoever has the notebook open holds it: both arms forward (the pose of a loaded crossbow); the Laptop layer puts it on them. */
+        /** Whoever has the notebook open holds it: on the left arm, raised; the Laptop layer puts it there. */
         @SubscribeEvent
         static void holding(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre e) {
             if (!Laptop.holds(e.getEntity())) return;
             var m = e.getRenderer().getModel();
-            m.rightArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.CROSSBOW_HOLD;
-            m.leftArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.EMPTY;
+            m.leftArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.BLOCK;   // the left arm comes up under it (the pose of a raised shield); the right keeps what it held
         }
 
         @SubscribeEvent
@@ -616,7 +615,7 @@ public final class ClientEvents {
             var cd = e.getItemStack().get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
             if (cd == null) return;
             var t = cd.copyTag();
-// (no "SIN GUARDAR" line on every item: asked)
+if (t.contains("network_owner")) e.getToolTip().add(1, vt("HECHO POR " + t.getString("network_owner").toUpperCase()).withColor(0xD8C8A8));
         }
 
         /** Inventories and chests in the NETWORK look: dark panel, square slots, a red bar on top. */
@@ -675,6 +674,17 @@ public final class ClientEvents {
             } catch (Throwable t) { spatialHolder = null; }
             try { return Class.forName("org.tastytrash.spatialGUI.config.SpatialGUIConfig").getMethod("get").invoke(null); } catch (Throwable t) { return null; }
         }
+        /** Once: the inventory in the air a little further from you than the mod's own distance, so more of the world is seen round it. */
+        static void spatialTune() {
+            if (Settings.sgTuned) return;
+            try {
+                Object cfg = spatial();
+                if (cfg == null) return;
+                cfg.getClass().getField("firstPersonScreenDistance").setDouble(cfg, 1.85);
+                spatialSet(spatialOn());   // (saves)
+            } catch (Throwable ignored) { }
+            Settings.sgTuned = true; Settings.save();
+        }
         static boolean spatialOn() {
             try { Object c = spatial(); return c.getClass().getField("enabled").getBoolean(c); } catch (Throwable t) { return false; }
         }
@@ -696,10 +706,11 @@ public final class ClientEvents {
             pcButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { Minecraft.getInstance().player.closeContainer(); notebook(); }).bounds(inv.getGuiLeft() + 126, inv.height / 2 - 22, 20, 18)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("TU PC  [N]"))).build();
             e.addListener(pcButton);
+            spatialTune();
             if (spatial() != null) {   // Spatial GUI: the inventory in the air (3D) or flat (2D), two buttons by FABRICAR
-                sgButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { if (!spatialOn()) { spatialSet(true); Minecraft.getInstance().player.closeContainer(); } })
+                sgButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { if (!spatialOn()) { spatialSet(true); Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)); } })
                     .bounds(inv.getGuiLeft() + 141, inv.getGuiTop() + 5, 14, 13).tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("INVENTARIO EN 3D"))).build();
-                flatButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { if (spatialOn()) { spatialSet(false); Minecraft.getInstance().player.closeContainer(); } })
+                flatButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { if (spatialOn()) { spatialSet(false); Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player)); } })
                     .bounds(inv.getGuiLeft() + 157, inv.getGuiTop() + 5, 14, 13).tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("INVENTARIO EN 2D"))).build();
                 e.addListener(sgButton); e.addListener(flatButton);
             } else sgButton = flatButton = null;

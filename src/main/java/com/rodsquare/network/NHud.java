@@ -642,6 +642,7 @@ public final class NHud {
     // ------------------------------------------------------------------ crosshair + hotbar
 
     static void crosshair() {
+        if (mc.screen != null) return;   // not over the inventory in the air, nor any other screen
         float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f, s = Math.max(9, p(20)), th = Math.max(1, p(2));
         fill(cx - th / 2, cy - s / 2, th, s, a(TEXT, 0.9f));
         fill(cx - s / 2, cy - th / 2, s, th, a(TEXT, 0.9f));
