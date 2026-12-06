@@ -64,7 +64,28 @@ public final class Lobby extends SavedData {
 
     /** Home is your room. */
     /** Where you start: your parcel if you have one, your room if you do not. */
-    static void send(ServerPlayer p) { p.setNoGravity(false); if (Plots.hasHome(p)) Plots.arrive(p, true); else Rooms.send(p); }
+    static void send(ServerPlayer p) { p.setNoGravity(false); if (Plots.hasHome(p)) Plots.arrive(p, true); else entry(p); }
+
+    /** Players looking at the entry menu: they wait under the square, where the lift will come for them, and see the city from the air. */
+    static final java.util.Set<UUID> ENTRY = new java.util.HashSet<>();
+
+    /** You have just come in (or died without a house): the NETWORK menu over the city, and from it into the city or home. */
+    static void entry(ServerPlayer p) {
+        ServerLevel city = p.server.getLevel(Plots.WORLD);
+        if (city == null) { Rooms.send(p); return; }
+        p.setNoGravity(true);
+        p.teleportTo(city, CityPlan.CX + 0.5, CityPlan.G - 70, CityPlan.CZ + 0.5, 180, 0);
+        p.setDeltaMovement(0, 0, 0);
+        p.hurtMarked = true;
+        ENTRY.add(p.getUUID());
+        Rooms.pc(p);
+    }
+
+    static void entryGo(ServerPlayer p, String to) {
+        if (!ENTRY.remove(p.getUUID())) return;
+        if (to.equals("home") && Plots.hasHome(p)) { p.setNoGravity(false); Plots.arrive(p, true); }
+        else arriveLift(p, "city");   // already where the lift picks people up
+    }
 
     static BlockState b(Block blk) { return blk.defaultBlockState(); }
     static void set(ServerLevel l, int x, int y, int z, BlockState s) { l.setBlock(new BlockPos(x, y, z), s, 2); }
@@ -504,7 +525,7 @@ public final class Lobby extends SavedData {
     static final Map<UUID, Integer> FALLING = new HashMap<>();
     static void intro(ServerPlayer p) {
         ServerLevel l = p.server.getLevel(WORLD);
-        if (l == null || !PENDING.isEmpty()) { send(p); return; }
+        if (l == null || !PENDING.isEmpty()) { entry(p); return; }
         p.setNoGravity(true);
         p.teleportTo(l, CityPlan.FIELD_X + 0.5, CityPlan.FIELD_Y + 1.05, CityPlan.FIELD_Z + 92.5, 0, 12);
         FALLING.put(p.getUUID(), 0);
@@ -519,7 +540,7 @@ public final class Lobby extends SavedData {
             p.fallDistance = 0;
             p.setDeltaMovement(0, 0, -0.18 * Math.min(1, t / 30.0));
             p.hurtMarked = true;
-            if (t > 250) { send(p); return true; }
+            if (t > 250) { p.setNoGravity(false); entry(p); return true; }   // the intro ends on the menu, whether you have a house or not
             return false;
         });
     }

@@ -60,12 +60,6 @@ public class TitleScreen2 extends Screen {
         float lw = logoW() * (1.05f - 0.05f * easeOut((t - 2900) / 1200f));
         float logoY = logoY() + (1 - n) * 8;
         Brand.network(g, width / 2f, logoY, lw, n, Math.max(0, 1 - (t - 2900) / 700f));
-        float lh = lw * Brand.NH / Brand.NW;
-        int[] three = {BONE, RED, YELLOW};
-        for (int i = 0; i < 3; i++) {
-            float p = 0.6f + 0.4f * (float) Math.sin(Util.getMillis() / 700.0 + i * 1.3);
-            g.fill(width / 2 - 25 + i * 18, Math.round(logoY + lh + 7), width / 2 - 25 + i * 18 + 14, Math.round(logoY + lh + 10), alpha(three[i], p * n));
-        }
         // beat three: the buttons
         float b = easeOut((t - 3700) / 600f);
         for (var w : children()) if (w instanceof net.minecraft.client.gui.components.AbstractWidget aw) { aw.setAlpha(b); aw.active = b > 0.6f; }

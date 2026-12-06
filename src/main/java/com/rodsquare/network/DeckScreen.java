@@ -1,0 +1,278 @@
+package com.rodsquare.network;
+
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import net.minecraft.Util;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Renderable;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.network.chat.Component;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
+import org.joml.Vector3f;
+
+/**
+ * Every screen that lives on the notebook. The screen draws itself flat, in the notebook's own 600×338 units, into a
+ * texture; that texture is then shown on a real notebook standing in front of you in perspective (lid, keys, glow),
+ * with the world behind. The mouse is carried back from the window onto the notebook's screen, so the screens
+ * themselves never know they are tilted.
+ *
+ * Three ways of showing it: FRONT (your PC, big, the world zoomed in and blurred behind), SIDE (small and to the
+ * right, for the map while you keep walking) and FLAT (the whole window, no notebook: the menu when you enter).
+ */
+abstract class DeckScreen extends Screen {
+    static final int VW = 600, VH = 338, SS = 2;
+    static final int FRONT = 0, SIDE = 1, FLAT = 2;
+    /** The notebook's measures, in its own units: screen 6 × 3.38, a bezel around it, the deck with the keys. */
+    static final float SX = 3f, S0 = 0.30f, S1 = S0 + 3.38f, LX = 3.16f, LTOP = S1 + 0.14f, BX = 3.22f, BZ = 4.3f;
+
+    static TextureTarget fb;
+    static long lidAt, closedAt;
+    static int closedMode = -1;
+    /** The lid's place in front of the eye as it was last drawn, and the lens it was drawn with: the mouse uses them. */
+    static final Matrix4f LID = new Matrix4f();
+    static float tan = 0.34f, aspect = 1.78f;
+
+    protected DeckScreen(Component title) { super(title); }
+
+    /** The widgets to draw on the notebook's screen (the game would draw them on the window). */
+    final java.util.List<Renderable> drawn = new java.util.ArrayList<>();
+    @Override protected <T extends net.minecraft.client.gui.components.events.GuiEventListener & Renderable & net.minecraft.client.gui.narration.NarratableEntry> T addRenderableWidget(T w) { drawn.add(w); return super.addRenderableWidget(w); }
+    @Override protected void clearWidgets() { drawn.clear(); super.clearWidgets(); }
+
+    int mode() { return FRONT; }
+    /** Widgets, in notebook units. */
+    abstract void build();
+    /** The screen's picture, in notebook units; the widgets are drawn after it. */
+    abstract void drawUi(GuiGraphics g, int mx, int my, float pt);
+
+    @Override
+    protected void init() {
+        width = VW; height = VH;
+        long now = Util.getMillis();
+        if (now - closedAt > 200) lidAt = now;   // it was shut: the lid opens again
+        closedAt = Long.MAX_VALUE / 2;
+        build();
+    }
+
+    @Override public void removed() { closedAt = Util.getMillis(); closedMode = mode(); super.removed(); }
+    @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
+    @Override public boolean isPauseScreen() { return false; }
+
+    /** How open the lid is, 0..1. */
+    float open() { return mode() == FLAT ? 1 : Ui.easeOut((Util.getMillis() - lidAt) / 620f); }
+
+    /** The world behind zooms in while your PC is open in front of you (and comes back when it shuts). */
+    static float fovFactor() {
+        Minecraft mc = Minecraft.getInstance();
+        long now = Util.getMillis();
+        float o = mc.screen instanceof DeckScreen d ? (d.mode() == FRONT ? Ui.easeOut((now - lidAt) / 700f) : 0) : closedMode == FRONT ? 1 - Ui.easeOut((now - closedAt) / 380f) : 0;
+        return 1 - 0.5f * Math.max(0, Math.min(1, o));
+    }
+
+    @Override
+    public final void render(GuiGraphics g, int rmx, int rmy, float pt) {
+        Minecraft mc = minecraft;
+        int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
+        float open = open();
+        place(W, H, open);
+        float[] m = toUi(rmx, rmy);
+        int mx = Math.round(m[0]), my = Math.round(m[1]);
+
+        // behind: the world, blurred and darker when the PC is in front; untouched for the map at the side
+        if (mode() == FRONT) { renderBlurredBackground(pt); g.fill(0, 0, W, H, Ui.alpha(0xFF000000, 0.45f * open)); }
+        if (mode() == FLAT) backdrop(g, W, H);
+        g.flush();
+
+        // the screen's picture, flat, into its own texture
+        if (fb == null) { fb = new TextureTarget(VW * SS, VH * SS, true, Minecraft.ON_OSX); fb.setFilterMode(9729); }
+        boolean clear = mode() == FLAT;
+        fb.setClearColor(0.027f, 0.027f, 0.027f, clear ? 0 : 1);
+        fb.clear(Minecraft.ON_OSX);
+        fb.bindWrite(true);
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, VW, VH, 0, 1000, 300000), VertexSorting.ORTHOGRAPHIC_Z);
+        g.pose().pushPose();
+        drawUi(g, mx, my, pt);
+        for (Renderable r : drawn) r.render(g, mx, my, pt);
+        g.pose().popPose();
+        g.flush();
+        RenderSystem.restoreProjectionMatrix();
+        mc.getMainRenderTarget().bindWrite(true);
+
+        if (mode() == FLAT) flat(g, W, H); else notebook(W, H, open);
+    }
+
+    /** What is behind the FLAT menu. */
+    void backdrop(GuiGraphics g, int W, int H) { }
+
+    // ------------------------------------------------------------------ where the notebook is
+
+    void place(int W, int H, float open) {
+        aspect = W / (float) H;
+        tan = (float) Math.tan(Math.toRadians(19));
+        float t = (Util.getMillis() % 100000) / 1000f;
+        float phi = (float) Math.toRadians(88 - 95 * open);   // shut on its keys -> a little past upright
+        LID.identity();
+        if (mode() == SIDE) {
+            float d = Math.max(9.4f, 2 * LX / (0.44f * 2 * tan * aspect));
+            LID.translate(d * tan * aspect - LX * 0.86f - 0.3f, -d * tan + 0.9f, -d).rotateY((float) Math.toRadians(-17 + Math.sin(t * 0.7) * 0.5)).rotateX(phi);
+        } else {
+            float d = Math.max(7.8f, 2 * LX / (0.66f * 2 * tan * aspect));   // the lid takes two thirds of the window's width, and always fits its height
+            d = Math.max(d, (LTOP + 1.55f) / (2 * tan));
+            LID.translate(0, -d * tan + 0.85f, -d).rotateY((float) Math.toRadians(-7 + Math.sin(t * 0.6) * 0.5)).rotateX(phi);
+        }
+    }
+
+    /** Window point -> the notebook screen's own units (it may fall outside the screen: then nothing is under it). */
+    float[] toUi(double mx, double my) {
+        Minecraft mc = Minecraft.getInstance();
+        int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
+        if (mode() == FLAT) { float[] r = flatRect(W, H); return new float[]{(float) ((mx - r[0]) / r[2] * VW), (float) ((my - r[1]) / r[3] * VH)}; }
+        Vector3f dir = new Vector3f((float) (2 * mx / W - 1) * tan * aspect, (float) (1 - 2 * my / H) * tan, -1);
+        Matrix4f inv = new Matrix4f(LID).invert();
+        Vector3f o = inv.transformPosition(new Vector3f()), d = inv.transformDirection(dir);
+        if (Math.abs(d.z) < 1e-5f) return new float[]{-999, -999};
+        float k = -o.z / d.z;
+        if (k <= 0) return new float[]{-999, -999};
+        float lx = o.x + d.x * k, ly = o.y + d.y * k;
+        return new float[]{(lx + SX) / (2 * SX) * VW, (S1 - ly) / (S1 - S0) * VH};
+    }
+
+    static float[] flatRect(int W, int H) {
+        float s = Math.min(W / (float) VW, H / (float) VH), w = VW * s, h = VH * s;
+        return new float[]{(W - w) / 2, (H - h) / 2, w, h};
+    }
+
+    // ------------------------------------------------------------------ putting the picture on the window
+
+    void flat(GuiGraphics g, int W, int H) {
+        float[] r = flatRect(W, H);
+        Matrix4f pm = g.pose().last().pose();
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(1, 771);   // the texture already carries its own transparency
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        RenderSystem.setShaderTexture(0, fb.getColorTextureId());
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+        bb.addVertex(pm, r[0], r[1] + r[3], 0).setUv(0, 0); bb.addVertex(pm, r[0] + r[2], r[1] + r[3], 0).setUv(1, 0);
+        bb.addVertex(pm, r[0] + r[2], r[1], 0).setUv(1, 1); bb.addVertex(pm, r[0], r[1], 0).setUv(0, 1);
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+        RenderSystem.defaultBlendFunc();
+    }
+
+    void notebook(int W, int H, float open) {
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(new Matrix4f().setPerspective((float) Math.toRadians(38), aspect, 0.1f, 200f), VertexSorting.DISTANCE_TO_ORIGIN);
+        Matrix4fStack mv = RenderSystem.getModelViewStack();
+        mv.pushMatrix(); mv.identity(); RenderSystem.applyModelViewMatrix();
+        RenderSystem.disableDepthTest(); RenderSystem.disableCull(); RenderSystem.enableBlend(); RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+
+        // the deck: same hinge as the lid, lying towards you
+        Vector3f hinge = LID.transformPosition(new Vector3f());
+        float yaw = (float) Math.atan2(LID.m02(), LID.m00());   // the lid's turn, without its tilt
+        Matrix4f deck = new Matrix4f().translate(hinge).rotateY(-yaw).rotateX((float) Math.toRadians(7));
+        float lit = Math.max(0, (open - 0.5f) * 2);   // the screen's light comes on in the second half of the opening
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+        xz(bb, deck, -BX, 0, BX, BZ, 0, 0xFF1C1C1C, 0xFF0C0C0C);
+        xz(bb, deck, -BX, 0, BX, 0.05f, 0, 0xFF3A3A3A, 0xFF2A2A2A);                       // the hinge's edge
+        xz(bb, deck, -BX, BZ - 0.06f, BX, BZ, 0, 0xFF2E2E2E, 0xFF3A3A3A);                 // the front edge
+        int cols = 14, rows = 5;
+        float kw = (2 * BX - 0.9f) / cols, kd = 0.44f;
+        for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
+            float x = -BX + 0.45f + c * kw, z = 0.42f + r * (kd + 0.08f);
+            boolean red = (r == 1 && c >= 1 && c <= 3) || (r == 2 && c == 2);   // W A S D
+            int edge = red ? Ui.alpha(0xFFFF1F3D, 0.35f + 0.65f * lit) : 0xFF2A2A2A;
+            xz(bb, deck, x, z, x + kw - 0.08f, z + kd, 0.004f, edge, edge);
+            xz(bb, deck, x + 0.03f, z + 0.03f, x + kw - 0.11f, z + kd - 0.03f, 0.006f, 0xFF070707, 0xFF0A0A0A);
+        }
+        xz(bb, deck, -1.0f, 3.1f, 1.0f, BZ - 0.25f, 0.004f, 0xFF2A2A2A, 0xFF2A2A2A);       // the touchpad
+        xz(bb, deck, -0.97f, 3.13f, 0.97f, BZ - 0.28f, 0.006f, 0xFF101010, 0xFF0D0D0D);
+        xz(bb, deck, -BX, 0, BX, 2.6f, 0.008f, Ui.alpha(0xFFFF1F3D, 0.20f * lit), 0x00FF1F3D);   // the screen's light on the keys
+
+        // the lid: its cover while it is still shut over the keys, its inside once it faces you
+        Vector3f n = LID.transformDirection(new Vector3f(0, 0, 1)), c = LID.transformPosition(new Vector3f(0, LTOP / 2, 0));
+        boolean inside = -(n.x * c.x + n.y * c.y + n.z * c.z) > 0;
+        if (!inside) {
+            xy(bb, LID, -LX, 0, LX, LTOP, 0xFF1A1A1A, 0xFF101010);
+            xy(bb, LID, -0.22f, LTOP / 2 - 0.22f, 0.22f, LTOP / 2 + 0.22f, 0xFFFF1F3D, 0xFFFF1F3D);
+        } else {
+            xy(bb, LID, -LX, 0, LX, LTOP, 0xFF141414, 0xFF1C1C1C);
+            xy(bb, LID, -SX - 0.03f, S0 - 0.03f, SX + 0.03f, S1 + 0.03f, 0xFF000000, 0xFF000000);
+        }
+        BufferUploader.drawWithShader(bb.buildOrThrow());
+
+        if (inside) {
+            RenderSystem.setShader(GameRenderer::getPositionTexShader);
+            RenderSystem.setShaderTexture(0, fb.getColorTextureId());
+            RenderSystem.setShaderColor(lit, lit, lit, 1);
+            BufferBuilder tb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            tb.addVertex(LID, -SX, S0, 0).setUv(0, 0); tb.addVertex(LID, SX, S0, 0).setUv(1, 0);
+            tb.addVertex(LID, SX, S1, 0).setUv(1, 1); tb.addVertex(LID, -SX, S1, 0).setUv(0, 1);
+            BufferUploader.drawWithShader(tb.buildOrThrow());
+            RenderSystem.setShaderColor(1, 1, 1, 1);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            BufferBuilder gb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            // glass: a soft light across the top left corner
+            gb.addVertex(LID, -SX, S1, 0).setColor(Ui.alpha(0xFFFFFFFF, 0.07f * lit)); gb.addVertex(LID, -SX + 3.4f, S1, 0).setColor(0x00FFFFFF);
+            gb.addVertex(LID, -SX + 1.2f, S0, 0).setColor(0x00FFFFFF); gb.addVertex(LID, -SX, S0, 0).setColor(Ui.alpha(0xFFFFFFFF, 0.03f * lit));
+            BufferUploader.drawWithShader(gb.buildOrThrow());
+        }
+
+        RenderSystem.enableCull(); RenderSystem.enableDepthTest();
+        mv.popMatrix(); RenderSystem.applyModelViewMatrix();
+        RenderSystem.restoreProjectionMatrix();
+    }
+
+    /** A quad standing in the lid's plane: colour a at the top, b at the bottom. */
+    static void xy(BufferBuilder bb, Matrix4f m, float x0, float y0, float x1, float y1, int top, int bottom) {
+        bb.addVertex(m, x0, y0, 0).setColor(bottom); bb.addVertex(m, x1, y0, 0).setColor(bottom);
+        bb.addVertex(m, x1, y1, 0).setColor(top); bb.addVertex(m, x0, y1, 0).setColor(top);
+    }
+
+    /** A quad lying on the deck: colour a at the hinge side, b towards you. */
+    static void xz(BufferBuilder bb, Matrix4f m, float x0, float z0, float x1, float z1, float y, int far, int near) {
+        bb.addVertex(m, x0, y, z0).setColor(far); bb.addVertex(m, x1, y, z0).setColor(far);
+        bb.addVertex(m, x1, y, z1).setColor(near); bb.addVertex(m, x0, y, z1).setColor(near);
+    }
+
+    // ------------------------------------------------------------------ the mouse, carried onto the screen
+
+    @Override public boolean mouseClicked(double x, double y, int b) { float[] m = toUi(x, y); return super.mouseClicked(m[0], m[1], b); }
+    @Override public boolean mouseReleased(double x, double y, int b) { float[] m = toUi(x, y); return super.mouseReleased(m[0], m[1], b); }
+    @Override public boolean mouseDragged(double x, double y, int b, double dx, double dy) {
+        float[] m = toUi(x, y), p = toUi(x - dx, y - dy);
+        return super.mouseDragged(m[0], m[1], b, m[0] - p[0], m[1] - p[1]);
+    }
+    @Override public boolean mouseScrolled(double x, double y, double sx, double sy) { float[] m = toUi(x, y); return super.mouseScrolled(m[0], m[1], sx, sy); }
+    @Override public void mouseMoved(double x, double y) { float[] m = toUi(x, y); super.mouseMoved(m[0], m[1]); }
+
+    /** A cut-out for what follows, in notebook units (the game's own works in window pixels, not on this texture). */
+    static void clip(GuiGraphics g, int x0, int y0, int x1, int y1) {
+        g.flush();
+        RenderSystem.enableScissor(x0 * SS, (VH - y1) * SS, Math.max(0, x1 - x0) * SS, Math.max(0, y1 - y0) * SS);
+    }
+    static void unclip(GuiGraphics g) { g.flush(); RenderSystem.disableScissor(); }
+
+    /** With the map at the side you keep walking: the movement keys go on working while this screen is up. */
+    @Override
+    public void tick() {
+        if (mode() != SIDE || getFocused() instanceof EditBox) return;
+        var o = minecraft.options;
+        long win = minecraft.getWindow().getWindow();
+        for (KeyMapping k : new KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keySprint, o.keyShift})
+            if (k.getKey().getType() == InputConstants.Type.KEYSYM) k.setDown(InputConstants.isKeyDown(win, k.getKey().getValue()));
+    }
+}

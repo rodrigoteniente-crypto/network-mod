@@ -10,31 +10,32 @@ final class Brand {
     static final ResourceLocation NETWORK = ResourceLocation.fromNamespaceAndPath("network", "textures/network.png");
     static final int NW = 599, NH = 114;
 
-    /** RODSQUARE.ONLINE in white and PRESENTA: in a white box, like the logo's top line. Centred on cx. */
+    /** RODSQUARE, then .ONLINE in a white box (the brand's mark), then PRESENTA: in white. Centred on cx. */
     static void presenta(GuiGraphics g, float cx, float y, float scale, float alpha, float spread) {
         if (alpha <= 0.01f) return;
         var font = Minecraft.getInstance().font;
-        String a = "RODSQUARE.ONLINE", b = "PRESENTA:";
+        String a = "RODSQUARE", b = ".ONLINE", c = "PRESENTA:";
         float wa = font.width(ClientEvents.vt(a)) + spread * a.length(), wb = font.width(ClientEvents.vt(b)) + 6, gap = 5;
-        float total = (wa + gap + wb) * scale;
+        float total = (wa + 2 + wb + gap + font.width(ClientEvents.vt(c))) * scale;
         g.pose().pushPose();
         g.pose().translate(cx - total / 2, y, 0);
         g.pose().scale(scale, scale, 1);
         float x = 0;
-        for (char c : a.toCharArray()) {   // letter by letter so the line can open up
-            String s = String.valueOf(c);
+        for (char ch : a.toCharArray()) {   // letter by letter so the line can open up
+            String s = String.valueOf(ch);
             g.drawString(font, ClientEvents.vt(s), Math.round(x), 0, Ui.alpha(0xFFF4F4F2, alpha), false);
             x += font.width(ClientEvents.vt(s)) + spread;
         }
-        x += gap;
+        x += 2;
         g.fill(Math.round(x), -2, Math.round(x + wb), 10, Ui.alpha(0xFFF4F4F2, alpha));
         g.drawString(font, ClientEvents.vt(b), Math.round(x) + 3, 0, Ui.alpha(0xFF070707, alpha), false);
+        g.drawString(font, ClientEvents.vt(c), Math.round(x + wb + gap), 0, Ui.alpha(0xFFF4F4F2, alpha), false);
         g.pose().popPose();
     }
 
     static float presentaWidth(float scale) {
         var font = Minecraft.getInstance().font;
-        return (font.width(ClientEvents.vt("RODSQUARE.ONLINE")) + 5 + font.width(ClientEvents.vt("PRESENTA:")) + 6) * scale;
+        return (font.width(ClientEvents.vt("RODSQUARE")) + 2 + font.width(ClientEvents.vt(".ONLINE")) + 6 + 5 + font.width(ClientEvents.vt("PRESENTA:"))) * scale;
     }
 
     /** The NETWORK wordmark, w pixels wide, centred on cx; a few horizontal slices slip sideways while it lands. */

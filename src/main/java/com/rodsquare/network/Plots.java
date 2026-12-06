@@ -425,7 +425,7 @@ public final class Plots extends SavedData {
         if (l == null) return;
         int x = lotX(ki(k)), z = lotZ(kj(k));
         for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) {
-            set(l, x + a, GROUND, z + c, (owned ? Blocks.GRASS_BLOCK : Blocks.GREEN_CONCRETE).defaultBlockState());   // empty lots are dark green; yours gets its lawn
+            set(l, x + a, GROUND, z + c, Blocks.GRASS_BLOCK.defaultBlockState());   // every lot is grass, for sale or yours
         }
         BlockPos at = new BlockPos(x + LOT / 2, GROUND + 1, z + 1);
         if (!owned) sign(l, at, 0, net.minecraft.world.item.DyeColor.YELLOW, "EN VENTA", "", "MAPA [M]", "doble click");
@@ -613,7 +613,7 @@ public final class Plots extends SavedData {
     /** The city is there from the start: streets and every lot for sale around the centre. */
     static void prefill(ServerLevel l) {
         Plots d = get(l.getServer());
-        if (d.streets < 3) { d.builtBlocks.clear(); d.streets = 3; d.setDirty(); }   // the streets changed: lay them again
+        if (d.streets < 4) { d.builtBlocks.clear(); d.streets = 4; d.setDirty(); }   // the streets changed: lay them again
         for (int bi = -R; bi <= R; bi++) for (int bj = -R; bj <= R; bj++) {
             if (centralBlock(bi, bj)) continue;
             int fbi = bi, fbj = bj;

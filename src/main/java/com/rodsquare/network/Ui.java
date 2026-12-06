@@ -171,4 +171,84 @@ public final class Ui {
         @Override public void onClick(double mx, double my) { on = !on; onChange.accept(on); click(); }
         @Override protected void updateWidgetNarration(NarrationElementOutput n) { defaultButtonNarrationText(n); }
     }
+
+    // ------------------------------------------------------------------ the notebook's look
+
+    /** A header tab: the chosen one is a white block with black letters, the others plain words. */
+    static class Tab extends Button {
+        final boolean on;
+        final float scale;
+        boolean hover;
+        int color = MUTED;
+        /** Turns into the white block under the mouse too (the big list of the ESC menu). */
+        Tab hover() { hover = true; return this; }
+        Tab color(int c) { color = c; return this; }
+        Tab(int x, int y, String label, float scale, boolean on, OnPress press) {
+            super(x, y, Math.round(Minecraft.getInstance().font.width(ClientEvents.vt(label)) * scale) + 10, Math.round(9 * scale) + 5, ClientEvents.vt(label), press, DEFAULT_NARRATION);
+            this.on = on; this.scale = scale;
+        }
+        @Override protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
+            float A = this.alpha;
+            if (A <= 0.01f) return;
+            boolean hot = isHoveredOrFocused() && active, block = on || hover && hot;
+            if (block) g.fill(getX(), getY(), getX() + width, getY() + height, alpha(TEXT, A));
+            g.pose().pushPose();
+            g.pose().translate(getX() + 5, getY() + 3, 0);
+            g.pose().scale(scale, scale, 1);
+            g.drawString(Minecraft.getInstance().font, getMessage(), 0, 0, alpha(block ? INK : !active ? 0xFF4A4A48 : hot ? TEXT : color, A), false);
+            g.pose().popPose();
+        }
+        @Override public void onClick(double mx, double my) { click(); super.onClick(mx, my); }
+    }
+
+    /** Little drawings made of squares ('#'), for places where an item's icon would say the wrong thing. */
+    static final String[] PC = {"............", ".##########.", ".#........#.", ".#........#.", ".#........#.", ".#........#.", ".##########.", "............", "############", "#.########.#", "############"},
+        HELM = {"...######...", "..########..", ".##########.", ".##########.", ".###....###.", ".##......##.", ".##......##.", ".##......##."},
+        CHEST = {".##......##.", "####....####", "############", "############", ".##########.", ".##########.", ".##########.", ".##########.", ".##########.", ".##########."},
+        LEGS = {"..########..", "..########..", "..########..", "..###..###..", "..###..###..", "..###..###..", "..###..###..", "..###..###..", "..###..###..", "..###..###.."},
+        BOOTS = {"..###..###..", "..###..###..", "..###..###..", "..###..###..", "..###..###..", ".####..####.", "#####..#####", "#####..#####"},
+        CAP = {"...######...", "..########..", ".##########.", ".##########.", "############"},
+        SHIRT = {"..###..###..", ".##########.", "############", "##.######.##", "#..######..#", "...######...", "...######...", "...######...", "...######...", "...######..."},
+        HAND = {".....##.....", "..##.##.##..", "..##.##.##..", "..##.##.##.#", "..########.#", "#.##########", "############", ".##########.", ".##########.", "..########.."};
+
+    static void bitmap(GuiGraphics g, String[] rows, int x, int y, int px, int color) {
+        for (int r = 0; r < rows.length; r++) for (int c = 0; c < rows[r].length(); c++) {
+            if (rows[r].charAt(c) != '#') continue;
+            int e = c;
+            while (e + 1 < rows[r].length() && rows[r].charAt(e + 1) == '#') e++;
+            g.fill(x + c * px, y + r * px, x + (e + 1) * px, y + (r + 1) * px, color);
+            c = e;
+        }
+    }
+
+    /** Two brackets on a box: top left and bottom right. */
+    static void corners(GuiGraphics g, int x, int y, int w, int h, int color) {
+        g.fill(x, y, x + 9, y + 1, color); g.fill(x, y, x + 1, y + 9, color);
+        g.fill(x + w - 9, y + h - 1, x + w, y + h, color); g.fill(x + w - 1, y + h - 9, x + w, y + h, color);
+    }
+
+    /** A flat ring, as seen from a little above. */
+    static void ring(GuiGraphics g, int cx, int cy, int rx, int ry, int color) {
+        for (int i = 0; i < 96; i++) {
+            double a = i * Math.PI / 48;
+            int px = cx + (int) Math.round(Math.cos(a) * rx), py = cy + (int) Math.round(Math.sin(a) * ry);
+            g.fill(px, py, px + 2, py + 1, color);
+        }
+    }
+
+    /** A straight 1-unit line between two points. */
+    static void line(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+        int n = Math.max(1, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
+        for (int i = 0; i <= n; i++) {
+            int x = x0 + Math.round((x1 - x0) * i / (float) n), y = y0 + Math.round((y1 - y0) * i / (float) n);
+            g.fill(x, y, x + 1, y + 1, color);
+        }
+    }
+
+    /** A card: dark panel, thin outline, the two brackets. */
+    static void card(GuiGraphics g, int x, int y, int w, int h, float a) {
+        g.fill(x, y, x + w, y + h, alpha(0xFF101010, a));
+        g.renderOutline(x, y, w, h, alpha(LINE, a));
+        corners(g, x, y, w, h, alpha(TEXT, a));
+    }
 }

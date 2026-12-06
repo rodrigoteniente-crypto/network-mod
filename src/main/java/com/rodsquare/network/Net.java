@@ -46,6 +46,7 @@ public final class Net {
                 case "cityMap" -> Plots.cityMap(p);
                 case "goHome" -> { Long k = Plots.get(p.server).homes.get(p.getUUID()); if (k != null && !Loot.inPozo(p.level())) Plots.tp(p, p.getUUID(), k); }
                 case "roomGo" -> Rooms.toCity(p);
+                case "entryGo" -> Lobby.entryGo(p, s(o, "to", "city"));
                 case "roomPc" -> Rooms.pc(p);
                 case "quitToRoom" -> Lobby.quitToRoom(p);
                 case "shopBuy" -> Rooms.buy(p, s(o, "item", ""));

@@ -23,6 +23,8 @@ public final class NetClient {
     static long cityMapAt, arriveAt, pozoAt, liftCallAt, liftLeaves, liftUpAt, riseAt;
     static int riseTo, pozoMode, liftState;
     static long liftUntil;
+    /** You are on the entry menu: the city from the air behind it, nothing of the game's HUD. */
+    static boolean entryOn;
     /** The admin's image bank (media keys). */
     static final java.util.List<String> bank = new java.util.ArrayList<>();
     /** The last chat lines, for the screens that show the chat: {name, text}. */
@@ -81,7 +83,10 @@ public final class NetClient {
             case "back" -> Loading.start("REGRESANDO A NETWORK", Ui.BONE, 2400, null);
             case "load" -> Loading.start(s(o, "title", "CARGANDO"), 0xFF000000 | i(o, "color", 0xD8C8A8), i(o, "ms", 2200), null);
             case "roomState" -> roomState = o;
-            case "roomPc" -> { roomPc = o; mc.setScreen(new RoomScreen()); }
+            case "roomPc" -> {   // your PC's data: it opens, or refreshes if it is already open
+                roomPc = o; entryOn = b(o, "entry");
+                if (mc.screen instanceof RoomScreen rs) rs.refresh(); else mc.setScreen(new RoomScreen());
+            }
             case "framePick" -> RoomScreen.pick(i(o, "i", 0));
             case "cityMap" -> { cityMap = o; cityMapAt = now; }
             case "cityDirty" -> cityDirty = true;

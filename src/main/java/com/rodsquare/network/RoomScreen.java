@@ -10,95 +10,119 @@ import java.util.Map;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import static com.rodsquare.network.Ui.*;
 
 /**
- * The computer in your room. It boots, then everything you need comes in with a little motion: the big button to
- * the city, your house (level, size, what the next one costs), your numbers counting up, and the shop, where for
- * now you buy pictures for your walls with any image or GIF from your PC.
+ * TU PC: the notebook's screen. A header (NETWORK, the tabs, your diamonds, who is online, the clock) and one tab at a
+ * time: INICIO (you turning, your numbers, the way in), INVENTARIO (what you wear, pointed at with lines; what you
+ * carry; your chests), TIENDA, MAPA. AMIGOS is its own screen. When you have just entered the server the same
+ * screen is shown flat over the city seen from the air, and its big button takes you in.
  */
-public class RoomScreen extends Screen {
+public class RoomScreen extends DeckScreen {
     /** Images being uploaded for a picture: media key -> picture index. */
     static final Map<String, Integer> PENDING = new HashMap<>();
     static int target = -1;   // the picture a dropped file goes to
+    static boolean viaNotebook;   // (older callers set it; the notebook is always what you see now)
 
     final long openedAt = Util.getMillis();
-    float k = 1;
     final List<AbstractWidget> anim = new ArrayList<>();
     final List<Long> animAt = new ArrayList<>();
+    final boolean entry = NetClient.entryOn;
+    final int boot = entry ? 1500 : 320;
+    int hum, mouseX, mouseY;
 
-    RoomScreen() { super(Component.literal("TU PC")); notebook = viaNotebook; viaNotebook = false; }
-    /** Opened with N away from the room: the notebook's lid opens first. */
-    static boolean viaNotebook;
-    final boolean notebook;
-    int hum;
-    boolean paid() { return NetClient.b(NetClient.roomPc, "parcel"); }
-    boolean hasNotebook() { return NetClient.b(NetClient.roomPc, "notebook"); }
+    static int tab;
+    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "MAPA", "AMIGOS"};
+    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, MAPA = 3, AMIGOS = 4;
 
-    static final int W = 600, H = 330, BOOT = 2400;
+    RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; }
+
+    @Override int mode() { return entry ? FLAT : FRONT; }
+    @Override public boolean shouldCloseOnEsc() { return !entry; }
 
     JsonObject me() { return NetClient.me; }
     boolean owned() { return NetClient.i(me(), "house", -1) >= 0; }
+    boolean paid() { return NetClient.b(NetClient.roomPc, "parcel"); }
     JsonArray frames() { return NetClient.arr(NetClient.roomState, "frames"); }
+    int safe() { return NetClient.i(NetClient.roomPc, "safe", NetClient.i(me(), "safe", 0)); }
 
-    <T extends AbstractWidget> T add(T w, int delay) { addRenderableWidget(w); anim.add(w); animAt.add((long) BOOT + delay); return w; }
+    <T extends AbstractWidget> T add(T w, int delay) { addRenderableWidget(w); anim.add(w); animAt.add((long) boot + delay); return w; }
 
-    static int tab;
-    static final String[] TABS = {"INICIO", "TIENDA", "MAPAS", "INVENTARIO"};
+    /** The server sent fresh numbers while the screen was open. */
+    void refresh() { rebuildWidgets(); }
+
+    void go(int t) {
+        if (t == AMIGOS) { minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)); return; }
+        tab = t;
+        rebuildWidgets();
+    }
+
+    /** Into the city (by the lift) or straight home, from the entry menu, from your room, or from anywhere in NETWORK. */
+    void enter(String to) {
+        if (entry) { NetClient.entryOn = false; NetClient.send("entryGo", Map.of("to", to)); }
+        else if (to.equals("home")) PacketDistributor.sendToServer(new NetworkMod.Action(NetworkMod.GO_PLOT, ""));
+        else NetClient.send("roomGo", null);
+        minecraft.setScreen(null);
+    }
 
     @Override
-    protected void init() {
+    void build() {
         anim.clear(); animAt.clear();
-        int realW = minecraft.getWindow().getGuiScaledWidth(), realH = minecraft.getWindow().getGuiScaledHeight();
-        k = Math.min(3f, Math.min(realW / (float) W, realH / (float) H));
-        width = Math.round(realW / k); height = Math.round(realH / k);
-        int ox = (width - W) / 2;
+        if (tab > MAPA) tab = INICIO;
+        int x = 112;
         for (int i = 0; i < TABS.length; i++) {
             int idx = i;
-            add(new NButton(ox + 168 + i * 86, 14, 82, 18, ClientEvents.vt(TABS[i]), b -> { tab = idx; rebuildWidgets(); }, i == tab).accent(RED), 0);
+            Tab t = add(new Tab(x, 8, TABS[i], 1.5f, i == tab, b -> go(idx)), 0);
+            x += t.getWidth() + 2;
         }
-        int next = NetClient.i(me(), "next", 0);
         boolean inRoom = NetClient.b(NetClient.roomPc, "inRoom");
+        int next = NetClient.i(me(), "next", 0);
+        boolean network = minecraft.level != null && (minecraft.level.dimension() == Plots.WORLD || minecraft.level.dimension() == Lobby.WORLD);
         switch (tab) {
-            case 0 -> {
-                NButton go = add(new NButton(ox + 196, 60, 200, 34, ClientEvents.vt(inRoom ? "ENTRAR A LA CIUDAD" : "SOLO DESDE TU HABITACIÓN"), b -> { NetClient.send("roomGo", null); onClose(); }, false).primary(RED), 0);
-                go.active = inRoom;   // the notebook is not a way out: you leave from your room
-                if (owned() && next > 0) add(new NButton(ox + 196, 224, 200, 18, ClientEvents.vt("MEJORAR · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND), 180);
-                else if (!owned() && paid()) add(new NButton(ox + 196, 224, 200, 18, ClientEvents.vt("ELEGIR EL LUGAR DE TU CASA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED), 180);
-                else if (!owned()) add(new NButton(ox + 196, 224, 200, 18, ClientEvents.vt("COMPRARLA EN LA TIENDA"), b -> { tab = 1; rebuildWidgets(); }, false).accent(RED), 180);
+            case INICIO -> {
+                if (entry || inRoom) {
+                    add(new NButton(204, 200, 380, 40, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> enter("city"), false).primary(RED), 120);
+                    if (owned()) add(new NButton(204, 246, 380, 22, ClientEvents.vt("IR A MI CASA"), b -> enter("home"), false).accent(BONE), 200);
+                } else {
+                    if (owned() && next > 0) add(new NButton(204, 200, 380, 30, ClientEvents.vt("MEJORAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND), 120);
+                    else if (!owned() && paid()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("ELEGIR EL LUGAR DE TU CASA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED), 120);
+                    else if (!owned()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED), 120);
+                    if (owned()) add(new NButton(204, 236, 380, 22, ClientEvents.vt(network ? "IR A MI CASA" : "IR A MI CASA: SOLO DESDE NETWORK"), b -> enter("home"), false).accent(BONE), 200).active = network;
+                }
             }
-            case 1 -> {
-                String[] ids = {"notebook", "parcela", "foto"};
-                int[] prices = {Rooms.NOTEBOOK_PRICE, Plots.HOME_PRICE, NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE)};
-                boolean[] got = {hasNotebook(), owned() || paid(), false};
-                for (int i = 0; i < 3; i++) {
+            case TIENDA -> {
+                String[] ids = {"parcela", "foto"};
+                int[] prices = {Plots.HOME_PRICE, NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE)};
+                boolean[] got = {owned() || paid(), false};
+                for (int i = 0; i < ids.length; i++) {
                     String id = ids[i];
-                    NButton b = add(new NButton(ox + 440, 88 + i * 62, 90, 22, ClientEvents.vt(got[i] ? "YA LO TENÉS" : String.valueOf(prices[i])), x -> NetClient.send("shopBuy", Map.of("item", id)), false).primary(RED), 200 + i * 80);
+                    NButton b = add(new NButton(474, 76 + i * 62, 96, 22, ClientEvents.vt(got[i] ? "YA LA TENÉS" : String.valueOf(prices[i])), w -> NetClient.send("shopBuy", Map.of("item", id)), false).primary(RED), 160 + i * 80);
                     if (!got[i]) b.icon(Items.DIAMOND);
                     b.active = !got[i];
                 }
                 for (int i = 0; i < frames().size() && i < 6; i++) {   // the pictures bought for the room before: their image can still change
                     int idx = i;
-                    add(new NButton(ox + 60 + i * 80, 272, 76, 16, ClientEvents.vt("CUADRO " + (i + 1)), b -> pick(idx), false).accent(BONE), 340 + i * 40);
+                    add(new NButton(16 + i * 80, 290, 76, 16, ClientEvents.vt("CUADRO " + (i + 1)), b -> pick(idx), false).accent(BONE), 340 + i * 40);
                 }
             }
-            case 2 -> {
+            case MAPA -> {
                 for (int i = 0; i < Math.min(8, NetClient.pcs.size()); i++) {
                     var pc = NetClient.pcs.get(i).getAsJsonObject();
                     long key = pc.get("key").getAsLong();
-                    add(new NButton(ox + 150, 74 + i * 20, 46, 16, ClientEvents.vt(NetClient.b(pc, "fav") ? "FAVORITA" : "ELEGIR"), b -> NetClient.send("pcFav", Map.of("key", key)), NetClient.b(pc, "fav")).accent(RED), 160 + i * 40);
+                    add(new NButton(146, 74 + i * 20, 46, 16, ClientEvents.vt(NetClient.b(pc, "fav") ? "FAVORITA" : "ELEGIR"), b -> NetClient.send("pcFav", Map.of("key", key)), NetClient.b(pc, "fav")).accent(RED), 160 + i * 40);
                 }
-                add(new NButton(ox + 20, 276, 176, 18, ClientEvents.vt("MAPA DE LA CIUDAD"), b -> minecraft.setScreen(new CityMapScreen()), false).accent(RED), 300);
+                add(new NButton(16, 262, 176, 20, ClientEvents.vt("MAPA DE LA CIUDAD"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED), 240);
+                add(new NButton(16, 286, 176, 20, ClientEvents.vt("MAPA DEL MUNDO"), b -> minecraft.setScreen(new MapScreen()), false).accent(BONE), 300);
             }
             default -> { }
         }
-        add(new NButton(ox + 406, 306, 84, 18, ClientEvents.vt("TUTORIAL"), b -> minecraft.setScreen(new TutorialScreen()), false).accent(BONE), 420);
-        add(new NButton(ox + 494, 306, 88, 18, ClientEvents.vt("AMIGOS Y CLAN"), b -> minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)), false).accent(BONE), 440);
         NHud.pcOpened = true;
     }
 
@@ -136,98 +160,283 @@ public class RoomScreen extends Screen {
 
     // ------------------------------------------------------------------ drawing
 
-    float t(long now, int delay, int dur) { return easeOut((now - openedAt - BOOT - delay) / (float) dur); }
+    float t(long now, int delay, int dur) { return easeOut((now - openedAt - boot - delay) / (float) dur); }
 
-    int count(long now, int delay, int value) { return Math.round(value * easeOut((now - openedAt - BOOT - delay) / 1300f)); }
+    int count(long now, int delay, int value) { return Math.round(value * easeOut((now - openedAt - boot - delay) / 1100f)); }
 
     @Override
-    public void render(GuiGraphics g, int rmx, int rmy, float pt) {
-        int mx = Math.round(rmx / k), my = Math.round(rmy / k);
+    void backdrop(GuiGraphics g, int W, int H) {   // the entry menu: the city from the air stays visible, darker towards the left where the words are
+        float in = easeOut((Util.getMillis() - openedAt) / 900f);
+        for (int i = 0; i < 24; i++) g.fill(W * i / 24, 0, W * (i + 1) / 24, H, alpha(0xFF050505, in * (0.86f - 0.5f * i / 23f)));
+    }
+
+    @Override
+    void drawUi(GuiGraphics g, int mx, int my, float pt) {
+        mouseX = mx; mouseY = my;
         long now = Util.getMillis();
         for (int i = 0; i < anim.size(); i++) anim.get(i).setAlpha(easeOut((now - openedAt - animAt.get(i)) / 260f));
-        g.pose().pushPose();
-        g.pose().scale(k, k, 1);
-        float lid = notebook ? easeOut((now - openedAt) / 650f) : 1;
-        if (lid < 1) {   // the notebook opens: the screen swings up from its hinge at the bottom
-            g.fill(0, 0, width, height, 0xFF050505);
-            g.pose().translate(width * 0.5f * (1 - (0.6f + 0.4f * lid)), height * (1 - lid), 0);
-            g.pose().scale(0.6f + 0.4f * lid, lid, 1);
+        if (!entry) {   // the notebook's own screen: black, a faint grid
+            g.fill(0, 0, VW, VH, 0xFF070707);
+            for (int x = 20; x < VW; x += 20) g.fill(x, 0, x + 1, VH, 0x08FFFFFF);
+            for (int y = 18; y < VH; y += 20) g.fill(0, y, VW, y + 1, 0x08FFFFFF);
         }
-        draw(g, now);
-        super.render(g, mx, my, pt);
-        if (lid < 1) g.fill(0, height - 3, width, height, alpha(BONE, 0.8f));
+        long since = now - openedAt;
+        if (since < boot + 250) {   // it comes on: a line typed before anything else
+            String line = "> hola, " + (minecraft.player == null ? "" : minecraft.player.getGameProfile().getName());
+            int chars = (int) Math.max(0, Math.min(line.length(), since / 22));
+            label(g, line.substring(0, chars) + (since / 250 % 2 == 0 ? "_" : ""), 16, 48, 1.4f, alpha(SOFT, 1 - Math.max(0, (since - boot) / 250f)));
+            if (since < boot) return;
+        }
+        float a = t(now, 0, 300);
+        header(g, a);
+        switch (tab) {
+            case INICIO -> home(g, now);
+            case INVENTARIO -> inventory(g, now);
+            case TIENDA -> shop(g, now);
+            default -> maps(g, now);
+        }
+        if (!entry) for (int y = 0; y < VH; y += 3) g.fill(0, y, VW, y + 1, 0x24000000);   // the screen's lines
+    }
+
+    /** NETWORK, then (drawn as widgets) the tabs; on the right your saved diamonds, who is in the city, the time; a white rule under it all. */
+    void header(GuiGraphics g, float a) {
+        Brand.network(g, 16 + 44, 9, 88, a, 0);
+        String clock = String.format("%02d:%02d", LocalTime.now().getHour(), LocalTime.now().getMinute());
+        int cx = VW - 16 - width(clock, 1.3f);
+        label(g, clock, cx, 13, 1.3f, alpha(SOFT, a));
+        String on = String.valueOf(NetClient.i(NetClient.roomPc, "city", 0));
+        int ox = cx - 12 - width(on, 1.3f);
+        label(g, on, ox, 13, 1.3f, alpha(TEXT, a));
+        g.fill(ox - 9, 15, ox - 3, 21, alpha(GREEN, a));
+        String d = String.valueOf(safe());
+        int dx = ox - 20 - width(d, 1.3f);
+        label(g, d, dx, 13, 1.3f, alpha(CYAN, a));
+        if (a > 0.5f) ClientEvents.icon(g, Items.DIAMOND, dx - 14, 10, 0.75f);
+        g.fill(16, 34, VW - 16, 35, alpha(TEXT, a));
+    }
+
+    void avatar(GuiGraphics g, int cx, int feet, float size, long now) {
+        if (minecraft.player == null) return;
+        float ang = (now % 9000) / 9000f * 6.2832f;
+        net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, cx, feet, size, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(ang), null, minecraft.player);
+    }
+
+    /** INICIO: you, big and turning; your name; three cards (diamonds, house, city); the way in or the next thing for your house. */
+    void home(GuiGraphics g, long now) {
+        float a = t(now, 40, 300);
+        int px = 16, py = 46, pw = 170, ph = 246;
+        g.fill(px, py, px + pw, py + ph, alpha(0xD00C0C0C, a));
+        g.renderOutline(px, py, pw, ph, alpha(LINE, a));
+        corners(g, px, py, pw, ph, alpha(RED, a));
+        ring(g, px + pw / 2, py + ph - 22, 58, 9, alpha(RED, 0.75f * a));
+        ring(g, px + pw / 2, py + ph - 22, 40, 6, alpha(RED, 0.35f * a));
+        if (a > 0.5f) avatar(g, px + pw / 2, py + ph - 22, 92, now);
+
+        label(g, "RODSQUARE", 204, 48, 0.9f, alpha(MUTED, a));
+        int w0 = width("RODSQUARE", 0.9f), w1 = width(".ONLINE", 0.9f);
+        g.fill(204 + w0 + 3, 46, 204 + w0 + 3 + w1 + 5, 57, alpha(TEXT, a));
+        label(g, ".ONLINE", 204 + w0 + 6, 48, 0.9f, alpha(INK, a));
+        String name = minecraft.player == null ? "" : minecraft.player.getGameProfile().getName().toUpperCase();
+        float ns = Math.min(4.2f, 380f / Math.max(1, width(name, 1f)));
+        label(g, name, 204, 62, ns, alpha(TEXT, a));
+
+        int cy = 110, cw = 121, ch = 80;
+        float a1 = t(now, 120, 280), a2 = t(now, 200, 280), a3 = t(now, 280, 280);
+        card(g, 204, cy, cw, ch, a1);
+        label(g, "GUARDADOS", 212, cy + 8, 0.9f, alpha(MUTED, a1));
+        if (a1 > 0.5f) ClientEvents.icon(g, Items.DIAMOND, 211, cy + 24, 1.25f);
+        label(g, String.valueOf(count(now, 120, safe())), 236, cy + 24, 2.6f, alpha(CYAN, a1));
+        body(g, NetClient.i(me(), "diamonds", 0) + " traídos del pozo", 212, cy + 58, alpha(SOFT, a1));
+        body(g, NetClient.i(me(), "exp", 0) + " viajes", 212, cy + 68, alpha(MUTED, a1));
+
+        int lots = NetClient.i(me(), "lots", owned() ? 1 : 0), area = NetClient.i(me(), "area", 8);
+        card(g, 204 + cw + 8, cy, cw, ch, a2);
+        label(g, "TU CASA", 212 + cw + 8, cy + 8, 0.9f, alpha(MUTED, a2));
+        if (owned()) {
+            label(g, lots + (lots == 1 ? " LOTE" : " LOTES"), 212 + cw + 8, cy + 24, 2.2f, alpha(TEXT, a2));
+            for (int i = 0; i < Math.min(8, lots); i++) g.fill(212 + cw + 8 + i * 13, cy + 48, 212 + cw + 8 + i * 13 + 11, cy + 59, alpha(YELLOW, a2));
+            body(g, "nivel " + NetClient.i(me(), "level", 0) + " · " + area + "×" + area + " · " + NetClient.i(NetClient.roomPc, "stored", 0) + " en cofres", 212 + cw + 8, cy + 66, alpha(SOFT, a2));
+        } else {
+            label(g, paid() ? "LISTA" : "SIN CASA", 212 + cw + 8, cy + 24, 2.2f, alpha(paid() ? YELLOW : RED, a2));
+            body(g, paid() ? "falta elegir dónde va" : "la parcela sale " + Plots.HOME_PRICE + " diamantes", 212 + cw + 8, cy + 54, alpha(SOFT, a2));
+        }
+
+        int online = NetClient.i(NetClient.roomPc, "city", 0), rank = 1, houses = 0;
+        for (var e : NetClient.arr(me(), "sizes")) { houses++; if (e.getAsInt() > area * area * Math.max(1, lots)) rank++; }
+        card(g, 204 + 2 * (cw + 8), cy, cw, ch, a3);
+        label(g, "LA CIUDAD", 212 + 2 * (cw + 8), cy + 8, 0.9f, alpha(MUTED, a3));
+        g.fill(212 + 2 * (cw + 8), cy + 31, 212 + 2 * (cw + 8) + 9, cy + 40, alpha(online > 0 ? GREEN : MUTED, a3));
+        label(g, String.valueOf(online), 226 + 2 * (cw + 8), cy + 24, 2.6f, alpha(TEXT, a3));
+        body(g, online == 1 ? "persona ahora" : "personas ahora", 212 + 2 * (cw + 8), cy + 58, alpha(SOFT, a3));
+        body(g, houses + (houses == 1 ? " casa" : " casas") + " en total", 212 + 2 * (cw + 8), cy + 68, alpha(MUTED, a3));
+
+        float a4 = t(now, 420, 300);
+        String stats = NetClient.i(me(), "secured", 0) + " objetos guardados  ·  " + NetClient.i(me(), "lost", 0) + " perdidos  ·  " + NetClient.i(me(), "deaths", 0) + " muertes";
+        body(g, stats, 204, 282, alpha(MUTED, a4));
+    }
+
+    // ------------------------------------------------------------------ INVENTARIO
+
+    /** What you have on, each piece in its box with a line to where it goes on you; your clothes (from the shop, soon); what you carry; your chests. */
+    void inventory(GuiGraphics g, long now) {
+        float a = t(now, 40, 300);
+        if (minecraft.player == null) return;
+        var inv = minecraft.player.getInventory();
+        int cx = 214, feet = 238;
+        ring(g, cx, feet, 54, 8, alpha(RED, 0.75f * a));
+        if (a > 0.5f) avatar(g, cx, feet, 88, now);
+        ItemStack hot = ItemStack.EMPTY;
+        int hx = 0, hy = 0;
+        Object[][] worn = {{"CASCO", inv.getArmor(3), HELM, 58, 92}, {"PECHERA", inv.getArmor(2), CHEST, 104, 136}, {"PANTALONES", inv.getArmor(1), LEGS, 156, 182}, {"BOTAS", inv.getArmor(0), BOOTS, 202, 226}};
+        for (int i = 0; i < worn.length; i++) {
+            float ra = t(now, 100 + i * 70, 260);
+            ItemStack st = (ItemStack) worn[i][1];
+            int y = (Integer) worn[i][3], by = (Integer) worn[i][4];
+            boolean over = piece(g, (String) worn[i][0], st, (String[]) worn[i][2], 16, y, ra);
+            int lc = alpha(over ? RED : st.isEmpty() ? LINE : TEXT, ra);
+            line(g, 124, y + 11, 150, y + 11, lc); line(g, 150, y + 11, cx - 22, by, lc);
+            if (over && !st.isEmpty()) { hot = st; hx = 44; hy = y + 26; }
+        }
+        Object[][] hands = {{"EN LA MANO", minecraft.player.getMainHandItem(), 118, 150}, {"OTRA MANO", minecraft.player.getOffhandItem(), 164, 158}};
+        for (int i = 0; i < hands.length; i++) {
+            float ra = t(now, 380 + i * 70, 260);
+            ItemStack st = (ItemStack) hands[i][1];
+            int y = (Integer) hands[i][2];
+            boolean over = piece(g, (String) hands[i][0], st, HAND, 284, y, ra);
+            int lc = alpha(over ? RED : st.isEmpty() ? LINE : TEXT, ra);
+            line(g, 280, y + 11, 264, y + 11, lc); line(g, 264, y + 11, cx + 24, (Integer) hands[i][3], lc);
+            if (over && !st.isEmpty()) { hot = st; hx = 284; hy = y + 26; }
+        }
+        // clothes: their own places, empty until the shop sells them
+        float ca = t(now, 520, 300);
+        label(g, "ROPA", 16, 266, 1f, alpha(MUTED, ca));
+        String[] names = {"GORRA", "REMERA", "PANTALÓN", "ZAPATILLAS"};
+        String[][] marks = {CAP, SHIRT, LEGS, BOOTS};
+        for (int i = 0; i < 4; i++) {
+            int x = 58 + i * 82;
+            g.renderOutline(x, 258, 22, 22, alpha(LINE, ca));
+            bitmap(g, marks[i], x + 5, 258 + (22 - marks[i].length) / 2, 1, alpha(0xFF4A4A48, ca));
+            label(g, names[i], x + 27, 260, 0.8f, alpha(MUTED, ca));
+            label(g, "—", x + 27, 270, 1f, alpha(0xFF4A4A48, ca));
+        }
+        body(g, "La ropa de la tienda va a ir acá: se ve puesta y no protege.", 16, 290, alpha(MUTED, ca));
+
+        // what you carry, and your chests at home
+        float pa = t(now, 160, 300);
+        card(g, 388, 46, 196, 262, pa);
+        label(g, "LO QUE LLEVÁS", 396, 53, 1f, alpha(TEXT, pa));
+        for (int i = 0; i < 36; i++) {
+            ItemStack st = inv.getItem(i < 27 ? i + 9 : i - 27);
+            int x = 394 + (i % 9) * 21, y = 66 + (i / 9) * 21 + (i >= 27 ? 4 : 0);
+            if (slot(g, st, null, x, y, pa) && !st.isEmpty()) { hot = st; hx = Math.min(x, 440); hy = y + 24; }
+        }
+        JsonArray ch = NetClient.arr(NetClient.roomPc, "chest");
+        label(g, "EN TUS COFRES  ·  " + NetClient.i(NetClient.roomPc, "stored", 0), 396, 164, 1f, alpha(TEXT, pa));
+        if (!owned()) body(g, "Todavía no tenés casa.", 396, 180, alpha(MUTED, pa));
+        else if (ch.isEmpty()) body(g, "Tus cofres están vacíos.", 396, 180, alpha(MUTED, pa));
+        for (int i = 0; i < Math.min(45, ch.size()); i++) {
+            JsonArray e = ch.get(i).getAsJsonArray();
+            Item it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString()));
+            int n = e.get(1).getAsInt();
+            ItemStack st = new ItemStack(it);
+            int x = 394 + (i % 9) * 21, y = 178 + (i / 9) * 21;
+            if (slot(g, st, n >= 1000 ? n / 1000 + "k" : String.valueOf(n), x, y, pa)) { hot = st; hx = Math.min(x, 440); hy = y + 24; }
+        }
+        if (!hot.isEmpty()) tip(g, hot, hx, Math.min(hy, VH - 60));
+    }
+
+    /** One worn piece: its box (the item, or a faint drawing of what goes there), what it is called, and whether the mouse is on it. */
+    boolean piece(GuiGraphics g, String what, ItemStack st, String[] mark, int x, int y, float a) {
+        boolean over = mouseX >= x && mouseX < x + 100 && mouseY >= y && mouseY < y + 22;
+        g.fill(x, y, x + 22, y + 22, alpha(over && !st.isEmpty() ? RED : 0xFF0C0C0C, a));
+        g.renderOutline(x, y, 22, 22, alpha(st.isEmpty() ? LINE : over ? RED : TEXT, a));
+        if (st.isEmpty()) bitmap(g, mark, x + 5, y + (22 - mark.length) / 2, 1, alpha(0xFF4A4A48, a));
+        else if (a > 0.5f) { g.renderItem(st, x + 3, y + 3); g.renderItemDecorations(minecraft.font, st, x + 3, y + 3); }
+        label(g, what, x + 27, y + 2, 0.8f, alpha(MUTED, a));
+        String name = st.isEmpty() ? "—" : st.getHoverName().getString().toUpperCase();
+        if (width(name, 1f) > 72) { while (name.length() > 3 && width(name + "…", 1f) > 72) name = name.substring(0, name.length() - 1); name += "…"; }
+        label(g, name, x + 27, y + 12, 1f, alpha(st.isEmpty() ? 0xFF4A4A48 : TEXT, a));
+        return over;
+    }
+
+    /** A slot of the grids; true when the mouse is on it. */
+    boolean slot(GuiGraphics g, ItemStack st, String count, int x, int y, float a) {
+        boolean over = mouseX >= x && mouseX < x + 20 && mouseY >= y && mouseY < y + 20;
+        g.fill(x, y, x + 20, y + 20, alpha(0xFF0C0C0C, a));
+        g.renderOutline(x, y, 20, 20, alpha(over && !st.isEmpty() ? TEXT : LINE, a));
+        if (st.isEmpty() || a < 0.5f) return over;
+        g.renderItem(st, x + 2, y + 2);
+        if (count == null) g.renderItemDecorations(minecraft.font, st, x + 2, y + 2); else g.renderItemDecorations(minecraft.font, st, x + 2, y + 2, count);
+        return over;
+    }
+
+    /** What a thing is, in a white card: its name, what it protects, how much use it has left, whether it is saved. */
+    void tip(GuiGraphics g, ItemStack st, int x, int y) {
+        List<String> lines = new ArrayList<>();
+        if (st.getItem() instanceof ArmorItem ar) lines.add("armadura +" + ar.getDefense());
+        if (st.isDamageableItem()) lines.add("le quedan " + (st.getMaxDamage() - st.getDamageValue()) + " de " + st.getMaxDamage() + " usos");
+        if (st.isEnchanted()) lines.add("encantado");
+        if (st.getCount() > 1) lines.add("llevás " + st.getCount());
+        var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        if (cd != null && cd.copyTag().contains(Loot.RISK)) lines.add("SIN GUARDAR: se pierde si morís en el pozo");
+        else if (cd != null && cd.copyTag().contains(Loot.SAFE)) lines.add("GUARDADO: es tuyo");
+        String name = st.getHoverName().getString().toUpperCase();
+        int w = width(name, 1.3f) + 12;
+        for (String l : lines) w = Math.max(w, minecraft.font.width(ClientEvents.mono(l)) + 12);
+        x = Math.max(4, Math.min(x, VW - w - 4));
+        int h = 18 + lines.size() * 10 + 4;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 300);
+        g.fill(x, y, x + w, y + h, TEXT);
+        label(g, name, x + 6, y + 5, 1.3f, INK);
+        for (int i = 0; i < lines.size(); i++) body(g, lines.get(i), x + 6, y + 19 + i * 10, lines.get(i).startsWith("SIN GUARDAR") ? 0xFFB3122B : 0xFF2A2A2A);
         g.pose().popPose();
     }
 
-    void draw(GuiGraphics g, long now) {
-        float in = easeOut((now - openedAt) / 300f);
-        g.fill(0, 0, width, height, alpha(0xF6050505, in));
-        Loading.grain(g, width, height, 0.45f * in);
-        for (int y = 0; y < height; y += 3) g.fill(0, y, width, y + 1, alpha(0xFF000000, 0.22f * in));   // the screen's lines
-        int ox = (width - W) / 2;
-        long boot = now - openedAt;
-        if (boot < BOOT + 300) {   // boot text
-            String[] lines = {"> NETWORK OS 0.25", "> conectando con la ciudad…", "> hola, " + minecraft.player.getGameProfile().getName()};
-            float fade = 1 - Math.max(0, (boot - BOOT) / 300f);
-            for (int i = 0; i < lines.length; i++) {
-                int chars = (int) Math.max(0, Math.min(lines[i].length(), (boot - i * 320) / 22));
-                if (chars > 0) label(g, lines[i].substring(0, chars), ox + 18, 60 + i * 14, 1.2f, alpha(i == 2 ? YELLOW : SOFT, fade));
-            }
-            if (boot < BOOT) return;
+    // ------------------------------------------------------------------ TIENDA
+
+    /** TIENDA: the parcel and the picture, one row each; clothes are coming. The price is a number and a diamond. */
+    void shop(GuiGraphics g, long now) {
+        float a = t(now, 40, 300);
+        label(g, "TIENDA", 16, 46, 1.6f, alpha(TEXT, a));
+        String have = "TENÉS " + NetClient.i(NetClient.roomPc, "have", 0);
+        label(g, have, VW - 34 - width(have, 1.2f), 49, 1.2f, alpha(SOFT, a));
+        if (a > 0.5f) ClientEvents.icon(g, Items.DIAMOND, VW - 30, 45, 1f);
+        String[][] rows = {{"PARCELA", "Desbloquea TU CASA: tu lugar para construir."}, {"CUADRO", "Para colgar en tu casa, con la imagen que quieras."}, {"ROPA", "Remeras, pantalones, zapatillas y gorras. Pronto."}};
+        Item[] icons = {Items.GRASS_BLOCK, Items.PAINTING, Items.LEATHER_CHESTPLATE};
+        boolean[] got = {owned() || paid(), false, true};
+        for (int i = 0; i < rows.length; i++) {
+            float ra = t(now, 120 + i * 90, 280);
+            int ry = 66 + i * 62;
+            card(g, 16, ry, 568, 54, ra);
+            g.fill(16, ry, 18, ry + 54, alpha(i == 2 ? LINE : RED, ra));
+            if (ra > 0.5f) ClientEvents.icon(g, icons[i], 30, ry + 13, 1.75f);
+            label(g, rows[i][0], 72, ry + 10, 1.6f, alpha(got[i] ? MUTED : TEXT, ra));
+            body(g, rows[i][1], 72, ry + 33, alpha(SOFT, ra));
+            if (i == 2) label(g, "PRONTO", 474 + (96 - width("PRONTO", 1.2f)) / 2, ry + 20, 1.2f, alpha(MUTED, ra));
         }
-        float a = t(now, 0, 300);
-        // header: the name, the tabs (buttons), the clock
-        label(g, notebook ? "NOTEBOOK" : "TU PC", ox + 18, 13, 2.2f, alpha(TEXT, a));
-        String clock = String.format("%02d:%02d", LocalTime.now().getHour(), LocalTime.now().getMinute());
-        label(g, clock, ox + W - 18 - width(clock, 1.4f), 16, 1.4f, alpha(SOFT, a));
-        g.fill(ox + 18, 42, ox + W - 18, 43, alpha(LINE, a));
-        // the house's mark, bottom left
-        label(g, "RODSQUARE", ox + 18, 310, 1f, alpha(TEXT, a));
-        int lw0 = width("RODSQUARE", 1f), lw1 = width(".ONLINE", 1f);
-        g.fill(ox + 18 + lw0 + 3, 308, ox + 18 + lw0 + 3 + lw1 + 6, 320, alpha(TEXT, a));
-        label(g, ".ONLINE", ox + 18 + lw0 + 6, 310, 1f, alpha(0xFF070707, a));
-        int inCity = NetClient.i(NetClient.roomPc, "city", 0);
-        body(g, inCity + (inCity == 1 ? " persona en la ciudad" : " personas en la ciudad"), ox + 150, 311, alpha(inCity > 0 ? GREEN : MUTED, a));
-        switch (tab) {
-            case 0 -> home(g, ox, now);
-            case 1 -> shop(g, ox, now);
-            case 2 -> maps(g, ox, now);
-            default -> inventory(g, ox, now);
-        }
+        if (!frames().isEmpty()) body(g, "Los cuadros de tu habitación: tocá uno para cambiarle la imagen.", 16, 276, alpha(MUTED, a));
     }
 
-    /** INICIO: you, big and turning; the way into the city; your house; your numbers. */
-    void home(GuiGraphics g, int ox, long now) {
-        float a = t(now, 60, 300);
-        if (minecraft.player != null && a > 0.5f) {
-            float ang = (now % 7000) / 7000f * 6.2832f;
-            net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, ox + 100, 246, 76, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(ang), null, minecraft.player);
-        }
-        String name = minecraft.player == null ? "" : minecraft.player.getGameProfile().getName().toUpperCase();
-        label(g, name, ox + 100 - width(name, 1.6f) / 2, 256, 1.6f, alpha(TEXT, a));
-        String sub = "casa nivel " + NetClient.i(me(), "level", 0) + " · " + NetClient.i(me(), "exp", 0) + " viajes";
-        body(g, sub, ox + 100 - minecraft.font.width(ClientEvents.mono(sub)) / 2, 274, alpha(SOFT, a));
-        house(g, ox + 196, 104, now);
-        numbers(g, ox + 420, 54, now);
-    }
+    // ------------------------------------------------------------------ MAPA
 
-    /** MAPAS: the terminals you found (pick your favourite: it comes first in the lift), the network under the world, and your house turning. */
-    void maps(GuiGraphics g, int ox, long now) {
-        float a = t(now, 60, 300);
-        label(g, "TUS PUNTOS", ox + 20, 54, 1.2f, alpha(TEXT, a));
+    /** MAPA: the terminals you found (pick your favourite: it comes first in the lift), the network under the world, your house turning, and the two maps. */
+    void maps(GuiGraphics g, long now) {
+        float a = t(now, 40, 300);
+        label(g, "TUS TERMINALES", 16, 50, 1.2f, alpha(TEXT, a));
         JsonArray pcs = NetClient.pcs;
-        if (pcs.isEmpty()) { body(g, "Todavía no descubriste terminales.", ox + 20, 78, alpha(MUTED, a)); body(g, "Bajá a EL POZO y encontrá una.", ox + 20, 90, alpha(MUTED, a)); }
+        if (pcs.isEmpty()) { body(g, "Todavía no descubriste ninguna.", 16, 78, alpha(MUTED, a)); body(g, "Bajá a EL POZO y encontrá una.", 16, 90, alpha(MUTED, a)); }
         for (int i = 0; i < Math.min(8, pcs.size()); i++) {
             JsonObject pc = pcs.get(i).getAsJsonObject();
             int ry = 74 + i * 20;
-            g.fill(ox + 20, ry, ox + 146, ry + 16, alpha(PANEL, a));
-            g.fill(ox + 20, ry, ox + 22, ry + 16, alpha(NetClient.b(pc, "fav") ? RED : LINE, a));
-            label(g, "#" + NetClient.i(pc, "num", 0), ox + 28, ry + 4, 1f, alpha(TEXT, a));
-            body(g, NetClient.i(pc, "x", 0) + ", " + NetClient.i(pc, "z", 0), ox + 72, ry + 4, alpha(MUTED, a));
+            g.fill(16, ry, 142, ry + 16, alpha(PANEL, a));
+            g.fill(16, ry, 18, ry + 16, alpha(NetClient.b(pc, "fav") ? RED : LINE, a));
+            label(g, "#" + NetClient.i(pc, "num", 0), 24, ry + 4, 1f, alpha(TEXT, a));
+            body(g, NetClient.i(pc, "x", 0) + ", " + NetClient.i(pc, "z", 0), 68, ry + 4, alpha(MUTED, a));
         }
         // the network under the world: every point joined to the start
-        int rx = ox + 212, ry = 60, rs = 176, cx = rx + rs / 2, cy = ry + rs / 2;
-        label(g, "LA RED BAJO EL MUNDO", rx, 48, 1f, alpha(SOFT, a));
+        int rx = 208, ry = 62, rs = 176, cx = rx + rs / 2, cy = ry + rs / 2;
+        label(g, "LA RED BAJO EL MUNDO", rx, 50, 1f, alpha(SOFT, a));
         g.fill(rx, ry, rx + rs, ry + rs, alpha(0xFF0B0B0B, a));
         GenericMap.tint = new float[]{1f, 0.16f, 0.2f};
         GenericMap.draw(g, rx, ry, rs, rs, 30, 40, 180f / rs, 0.85f * a);
@@ -239,7 +448,7 @@ public class RoomScreen extends Screen {
         for (int i = 0; i < pcs.size(); i++) {
             JsonObject pc = pcs.get(i).getAsJsonObject();
             int px = cx + (int) Math.round(NetClient.i(pc, "x", 0) / far * (rs / 2 - 8)), py = cy + (int) Math.round(NetClient.i(pc, "z", 0) / far * (rs / 2 - 8));
-            float grow = easeOut((now - openedAt - BOOT - 300 - i * 150) / 700f), run = ((now + i * 400) % 1600) / 1600f;
+            float grow = easeOut((now - openedAt - boot - 300 - i * 150) / 700f), run = ((now + i * 400) % 1600) / 1600f;
             int n = Math.max(2, Math.abs(px - cx) + Math.abs(py - cy));
             for (int q = 0; q < n * grow; q++) {
                 float f = q / (float) n, turn = Math.abs(px - cx) / (float) n;
@@ -255,18 +464,18 @@ public class RoomScreen extends Screen {
         g.fill(cx - 3, cy - 3, cx + 4, cy + 4, alpha(TEXT, a));
         label(g, "INICIO", cx + 6, cy - 4, 0.75f, alpha(TEXT, a));
         // your house, turning
-        int hx = ox + 404, hy = 60;
-        label(g, "TU CASA", hx, 48, 1f, alpha(SOFT, a));
-        g.fill(hx, hy, hx + 176, hy + 150, alpha(0xFF0B0B0B, a));
-        g.renderOutline(hx, hy, 176, 150, alpha(LINE, a));
+        int hx = 400, hy = 62;
+        label(g, "TU CASA", hx, 50, 1f, alpha(SOFT, a));
+        g.fill(hx, hy, hx + 184, hy + 150, alpha(0xFF0B0B0B, a));
+        g.renderOutline(hx, hy, 184, 150, alpha(LINE, a));
         if (owned()) {
-            if (a > 0.6f) iso(g, hx + 88, hy + 96, 150, now);
+            if (a > 0.6f) iso(g, hx + 92, hy + 96, 150, now);
             int lvl = NetClient.i(me(), "level", 0), area = NetClient.i(me(), "area", 8), lots = NetClient.i(me(), "lots", 1);
             label(g, "NIVEL " + lvl + "  ·  " + area + "×" + area, hx, hy + 158, 1.2f, alpha(TEXT, a));
             body(g, lots + (lots == 1 ? " lote" : " lotes") + " · " + NetClient.i(NetClient.roomPc, "stored", 0) + " objetos en tus cofres", hx, hy + 176, alpha(SOFT, a));
         } else {
-            label(g, "BLOQUEADO", hx + 88 - width("BLOQUEADO", 1.6f) / 2, hy + 60, 1.6f, alpha(RED, a));
-            body(g, "Comprá PARCELA en la tienda.", hx + 14, hy + 84, alpha(MUTED, a));
+            label(g, "SIN CASA", hx + 92 - width("SIN CASA", 1.6f) / 2, hy + 60, 1.6f, alpha(RED, a));
+            body(g, "La parcela está en la TIENDA.", hx + 14, hy + 84, alpha(MUTED, a));
         }
     }
 
@@ -313,147 +522,12 @@ public class RoomScreen extends Screen {
         pose.popPose();
     }
 
-    /** INVENTARIO: what you carry and what is in your chests at home. To look at, not to use. */
-    void inventory(GuiGraphics g, int ox, long now) {
-        float a = t(now, 60, 300);
-        label(g, "LO QUE LLEVÁS", ox + 20, 54, 1.2f, alpha(TEXT, a));
-        if (minecraft.player != null) {
-            var inv = minecraft.player.getInventory();
-            for (int i = 0; i < 36; i++) slot(g, inv.getItem(i < 27 ? i + 9 : i - 27), null, ox + 20 + (i % 9) * 22, 74 + (i / 9) * 22 + (i >= 27 ? 6 : 0), a);
-            for (int i = 0; i < 4; i++) slot(g, inv.getArmor(3 - i), null, ox + 20 + 9 * 22 + 10, 74 + i * 22, a);
-            slot(g, inv.offhand.get(0), null, ox + 20 + 9 * 22 + 10, 74 + 4 * 22 + 6, a);
-        }
-        body(g, "abajo, lo que tenés a mano", ox + 20, 176, alpha(MUTED, a));
-        JsonArray ch = NetClient.arr(NetClient.roomPc, "chest");
-        label(g, "EN TUS COFRES  ·  " + NetClient.i(NetClient.roomPc, "stored", 0), ox + 280, 54, 1.2f, alpha(TEXT, a));
-        if (!owned()) body(g, "Todavía no tenés casa.", ox + 280, 78, alpha(MUTED, a));
-        else if (ch.isEmpty()) body(g, "Tus cofres están vacíos.", ox + 280, 78, alpha(MUTED, a));
-        for (int i = 0; i < Math.min(52, ch.size()); i++) {
-            JsonArray e = ch.get(i).getAsJsonArray();
-            net.minecraft.world.item.Item it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString()));
-            int n = e.get(1).getAsInt();
-            slot(g, new net.minecraft.world.item.ItemStack(it), n >= 1000 ? n / 1000 + "k" : String.valueOf(n), ox + 280 + (i % 13) * 23, 74 + (i / 13) * 23, a);
-        }
-        body(g, "Solo para mirar: las cosas se usan en tu casa.", ox + 280, 176, alpha(MUTED, a));
-    }
-
-    void slot(GuiGraphics g, net.minecraft.world.item.ItemStack st, String count, int x, int y, float a) {
-        g.fill(x, y, x + 20, y + 20, alpha(PANEL, a));
-        g.renderOutline(x, y, 20, 20, alpha(LINE, a));
-        if (st.isEmpty() || a < 0.5f) return;
-        g.renderItem(st, x + 2, y + 2);
-        if (count == null) g.renderItemDecorations(minecraft.font, st, x + 2, y + 2); else g.renderItemDecorations(minecraft.font, st, x + 2, y + 2, count);
-    }
-
-    /** Your house: picture, level, size, and how close you are to the next level. */
-    void house(GuiGraphics g, int x, int y, long now) {
-        float a = t(now, 120, 300);
-        int slide = Math.round((1 - a) * -10);
-        x += slide;
-        g.fill(x, y, x + 200, y + 112, alpha(PANEL, a));
-        g.renderOutline(x, y, 200, 112, alpha(LINE, a));
-        g.fill(x, y, x + 2, y + 112, alpha(YELLOW, a));
-        int lvl = NetClient.i(me(), "level", 0), area = NetClient.i(me(), "area", 8), next = NetClient.i(me(), "next", 0), safe = NetClient.i(NetClient.roomPc, "safe", NetClient.i(me(), "safe", 0));
-        label(g, "TU CASA", x + 10, y + 7, 1f, alpha(MUTED, a));
-        if (owned()) {
-            Houses.draw(g, x + 10, y + 20, 44, lvl, 0, a, now);
-            label(g, "NIVEL " + lvl, x + 64, y + 22, 1.8f, alpha(YELLOW, a));
-            label(g, Houses.NAMES[Math.min(lvl, Houses.NAMES.length - 1)], x + 64, y + 42, 1f, alpha(SOFT, a));
-            body(g, area + "×" + area + " bloques · " + NetClient.i(me(), "lots", 1) + (NetClient.i(me(), "lots", 1) == 1 ? " lote" : " lotes"), x + 64, y + 54, alpha(MUTED, a));
-            if (next > 0) {
-                float f = Math.min(1, safe / (float) next) * t(now, 400, 900);
-                g.fill(x + 10, y + 72, x + 190, y + 76, alpha(0xFF2A2A2A, a));
-                g.fill(x + 10, y + 72, x + 10 + Math.round(180 * f), y + 76, alpha(safe >= next ? YELLOW : CYAN, a));
-                body(g, Math.min(safe, next) + " / " + next + " DIAMANTES para el nivel " + (lvl + 1), x + 10, y + 79, alpha(safe >= next ? YELLOW : SOFT, a));
-            } else label(g, "NIVEL MÁXIMO", x + 10, y + 74, 1.2f, alpha(YELLOW, a));
-            body(g, NetClient.i(NetClient.roomPc, "stored", 0) + " objetos guardados en tus cofres", x + 10, y + 96, alpha(CYAN, a));
-        } else {
-            Houses.draw(g, x + 10, y + 20, 44, 0, 1, a, now);
-            if (paid()) {
-                label(g, "LISTA", x + 64, y + 22, 1.8f, alpha(YELLOW, a));
-                body(g, "Ya compraste tu parcela.", x + 64, y + 44, alpha(SOFT, a));
-                body(g, "Falta elegir dónde va.", x + 64, y + 55, alpha(MUTED, a));
-            } else {
-                label(g, "BLOQUEADO", x + 64, y + 22, 1.8f, alpha(RED, a));
-                body(g, "Comprá PARCELA en la tienda:", x + 64, y + 44, alpha(SOFT, a));
-                body(g, Plots.HOME_PRICE + " diamantes.", x + 64, y + 55, alpha(MUTED, a));
-                body(g, "Los diamantes salen de EL POZO.", x + 10, y + 79, alpha(MUTED, a));
-            }
-        }
-    }
-
-    /** Your numbers, counting up one after another. */
-    void numbers(GuiGraphics g, int x, int y, long now) {
-        float a = t(now, 160, 300);
-        label(g, "TUS NÚMEROS", x, y, 1.2f, alpha(TEXT, a));
-        Object[][] rows = {
-            {Items.DIAMOND, NetClient.i(NetClient.roomPc, "safe", NetClient.i(me(), "safe", 0)), "diamantes para gastar", CYAN},
-            {Items.CHEST, NetClient.i(me(), "exp", 0), "viajes completos", BONE},
-            {Items.DIAMOND_ORE, NetClient.i(me(), "diamonds", 0), "diamantes traídos", CYAN},
-            {Items.BARREL, NetClient.i(me(), "secured", 0), "objetos guardados", BONE},
-            {Items.REDSTONE, NetClient.i(me(), "lost", 0), "objetos perdidos", RED},
-            {Items.SKELETON_SKULL, NetClient.i(me(), "deaths", 0), "muertes", RED}};
-        for (int i = 0; i < rows.length; i++) {
-            float ra = t(now, 220 + i * 110, 280);
-            int ry = y + 16 + i * 30, slide = Math.round((1 - ra) * 8);
-            g.fill(x, ry, x + 160, ry + 27, alpha(PANEL, ra));
-            g.fill(x, ry, x + 2, ry + 27, alpha((Integer) rows[i][3], ra));
-            ClientEvents.icon(g, (Item) rows[i][0], x + 7 + slide, ry + 5, 1f);
-            label(g, String.valueOf(count(now, 220 + i * 110, (Integer) rows[i][1])), x + 28 + slide, ry + 3, 1.5f, alpha((Integer) rows[i][3], ra));
-            body(g, (String) rows[i][2], x + 28 + slide, ry + 17, alpha(MUTED, ra));
-        }
-    }
-
-    /** TIENDA: the notebook, the parcel and the picture, one row each, all in the same colour; the price is a number and a diamond. */
-    void shop(GuiGraphics g, int ox, long now) {
-        float a = t(now, 60, 300);
-        label(g, "TIENDA", ox + 60, 54, 1.4f, alpha(TEXT, a));
-        String have = String.valueOf(NetClient.i(NetClient.roomPc, "have", 0));
-        label(g, "TENÉS " + have, ox + 520 - width("TENÉS " + have, 1.2f), 56, 1.2f, alpha(SOFT, a));
-        ClientEvents.icon(g, Items.DIAMOND, ox + 524, 52, 1f);
-        String[][] rows = {{"NOTEBOOK", "Mejora permanente: tu PC en todos lados con [N]."}, {"PARCELA", "Desbloquea TU CASA: tu lugar para construir."}, {"CUADRO", "Para colgar en tu casa, con la imagen que quieras."}};
-        Item[] icons = {Items.WRITABLE_BOOK, Items.GRASS_BLOCK, Items.PAINTING};
-        boolean[] got = {hasNotebook(), owned() || paid(), false};
-        for (int i = 0; i < 3; i++) {
-            float ra = t(now, 120 + i * 90, 280);
-            int ry = 76 + i * 62;
-            g.fill(ox + 60, ry, ox + 540, ry + 54, alpha(PANEL, ra));
-            g.fill(ox + 60, ry, ox + 62, ry + 54, alpha(RED, ra));
-            if (ra > 0.5f) ClientEvents.icon(g, icons[i], ox + 74, ry + 13, 1.75f);
-            label(g, rows[i][0], ox + 116, ry + 10, 1.6f, alpha(got[i] ? MUTED : TEXT, ra));
-            body(g, rows[i][1], ox + 116, ry + 33, alpha(SOFT, ra));
-        }
-        if (!frames().isEmpty()) body(g, "Los cuadros de tu habitación: tocá uno para cambiarle la imagen.", ox + 60, 260, alpha(MUTED, a));
-    }
-
-    /** Everything comes down to this: the pozo gives diamonds, diamonds make your house bigger. */
-    void loop(GuiGraphics g, int x, int y, long now) {
-        float a = t(now, 380, 300);
-        String[] steps = {"EL POZO", "DIAMANTES", "TU CASA", "MÁS GRANDE"};
-        int[] cols = {BONE, CYAN, YELLOW, YELLOW};
-        int w = 86, gap = 10;
-        for (int i = 0; i < 4; i++) {
-            int bx = x + i * (w + gap);
-            g.fill(bx, y, bx + w, y + 22, alpha(PANEL, a));
-            g.renderOutline(bx, y, w, 22, alpha(cols[i], a * 0.7f));
-            label(g, steps[i], bx + (w - width(steps[i], 1f)) / 2, y + 7, 1f, alpha(cols[i], a));
-            if (i < 3) label(g, ">", bx + w + 2, y + 7, 1f, alpha(MUTED, a));
-        }
-        float f = (now % 3200) / 3200f;
-        int dx = x + Math.round(f * (4 * w + 3 * gap - 12));
-        ClientEvents.icon(g, Items.DIAMOND, dx, y - 13, 0.75f);
-        body(g, "todo se resume en esto: diamantes para agrandar tu casa", x, y + 28, alpha(MUTED, a));
-    }
-
-    @Override public boolean mouseClicked(double rx, double ry, int b) { return super.mouseClicked(rx / k, ry / k, b); }
-    @Override public boolean mouseReleased(double rx, double ry, int b) { return super.mouseReleased(rx / k, ry / k, b); }
-    @Override public boolean mouseDragged(double rx, double ry, int b, double dx, double dy) { return super.mouseDragged(rx / k, ry / k, b, dx / k, dy / k); }
-    @Override public void mouseMoved(double rx, double ry) { super.mouseMoved(rx / k, ry / k); }
-
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (ClientEvents.MENU.matches(key, scan)) { onClose(); return true; }   // N opens and closes the PC; the menu is on ESC
-        if (ClientEvents.MAP.matches(key, scan)) { minecraft.setScreen(new CityMapScreen()); return true; }
+        if (!entry && ClientEvents.MENU.matches(key, scan)) { onClose(); return true; }   // N opens and closes the PC; the menu is on ESC
+        if (!entry && ClientEvents.MAP.matches(key, scan)) { minecraft.setScreen(new CityMapScreen()); return true; }
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_Q) { go((tab + TABS.length - 2) % (TABS.length - 1)); return true; }   // Q and E walk the tabs (AMIGOS is another screen: by click)
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_E) { go((tab + 1) % (TABS.length - 1)); return true; }
         return super.keyPressed(key, scan, mods);
     }
 
@@ -462,12 +536,10 @@ public class RoomScreen extends Screen {
 
     @Override
     public void tick() {
+        super.tick();
         if (hum++ % 70 == 0) minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_AMBIENT, 0.55f, 0.22f));   // the machine is on
         int h = NetClient.roomState.hashCode() * 31 + NetClient.i(me(), "level", 0) * 7 + (owned() ? 3 : 0) + 1 + NetClient.pcs.hashCode();
         if (lastState != 0 && h != lastState) rebuildWidgets();
         lastState = h;
     }
-
-    @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
-    @Override public boolean isPauseScreen() { return false; }
 }

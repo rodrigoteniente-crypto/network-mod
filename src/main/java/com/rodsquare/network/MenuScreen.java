@@ -43,6 +43,8 @@ public class MenuScreen extends Screen {
     EditBox nameBox, led1, led2;
 
     public MenuScreen() { super(Component.literal("NETWORK")); }
+    /** CONFIGURACIÓN was pressed: the next pause menu is Minecraft's own, not this one. */
+    static boolean vanilla;
 
     static MenuScreen open(int section) {
         if (section == CLAN) { selected = AMIGOS; tab = 1; }
@@ -74,20 +76,19 @@ public class MenuScreen extends Screen {
         width = Math.round(realW / k); height = Math.round(realH / k);
         if (selected == ADMIN && !op()) selected = INICIO;
         if (selected == RANKING && NetClient.rank.isEmpty()) NetClient.send("rank", null);
-        // ESC opens this: settings, back to your room, the tutorial; friends when you came for them; admin for admins
-        int row = 0;
-        addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("CONFIGURACIÓN"), b -> minecraft.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options)), false).icon(Items.COMPARATOR).accent(BONE));
-        NButton roomBtn = addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("IR A MI HABITACIÓN"), b -> ClientEvents.Game.quitToRoom(), false).icon(Items.RED_BED).accent(RED));
-        roomBtn.active = minecraft.level != null && minecraft.level.dimension() != Lobby.WORLD;
-        addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("TUTORIAL"), b -> minecraft.setScreen(new TutorialScreen()), false).icon(Items.BOOK).accent(BONE));
-        if (selected == AMIGOS) addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("AMIGOS"), b -> { }, true).icon(ICONS[AMIGOS]).accent(ACCENTS[AMIGOS]));
-        if (op()) addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("ADMIN"), b -> { selected = selected == ADMIN ? INICIO : ADMIN; sectionAt = Util.getMillis(); rebuildWidgets(); }, selected == ADMIN).icon(ICONS[ADMIN]).accent(ACCENTS[ADMIN]));
-        addRenderableWidget(new NButton(12, height - 76, 128, 18, ClientEvents.vt("SALIR DEL SERVER"), b -> {
-            boolean local = minecraft.isLocalServer();
-            if (minecraft.level != null) minecraft.level.disconnect();
-            if (local) minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Guardando…"))); else minecraft.disconnect();
-            minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
-        }, false).accent(MUTED));
+        // ESC opens this: only a list of big words over the game. With a section open (friends, admin) the list shrinks to make room.
+        boolean big = selected == INICIO;
+        float ls = big ? 2.2f : 1.3f;
+        int step = big ? 30 : 19, lx = big ? 20 : 12, row = 0;
+        addRenderableWidget(new Tab(lx, 70 + row++ * step, "TU PC", ls, false, b -> ClientEvents.Game.notebook()).hover().color(SOFT));
+        addRenderableWidget(new Tab(lx, 70 + row++ * step, "CONFIGURACIÓN", ls, false, b -> { vanilla = true; minecraft.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); }).hover().color(SOFT));
+        Tab giveUp = addRenderableWidget(new Tab(lx, 70 + row++ * step, "RENDIRSE", ls, false, b -> ClientEvents.Game.quitToRoom()).hover().color(SOFT));
+        giveUp.active = minecraft.level != null && minecraft.level.dimension() != Lobby.WORLD;
+        addRenderableWidget(new Tab(lx, 70 + row++ * step, "TUTORIAL", ls, false, b -> minecraft.setScreen(new TutorialScreen())).hover().color(SOFT));
+        if (selected == AMIGOS) addRenderableWidget(new Tab(lx, 70 + row++ * step, "AMIGOS", ls, true, b -> { }));
+        if (op()) addRenderableWidget(new Tab(lx, 70 + row++ * step, "ADMIN", ls, selected == ADMIN, b -> { selected = selected == ADMIN ? INICIO : ADMIN; sectionAt = Util.getMillis(); rebuildWidgets(); }).hover().color(SOFT));
+        addRenderableWidget(new Tab(lx + 10, height - 30, "kick.com/rodsquare", 1.3f, false, b -> minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmLinkScreen(
+            ok -> { if (ok) Util.getPlatform().openUri("https://kick.com/rodsquare"); minecraft.setScreen(this); }, "https://kick.com/rodsquare", true))).color(GREEN));
         int x = cx(), w = Math.min(300, right() - x);
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
         boolean lobbyOrPlots = minecraft.level.dimension() == Lobby.WORLD || minecraft.level.dimension() == Plots.WORLD;
@@ -394,13 +395,12 @@ public class MenuScreen extends Screen {
     void draw(GuiGraphics g, int mx, int my, float pt) {
         long now = Util.getMillis();
         float in = easeOut((now - openedAt) / 320f), sec = easeOut((now - sectionAt) / 260f);
-        g.fill(0, 0, width, height, alpha(0xF2070707, in));
-        Loading.grain(g, width, height, 0.5f * in);
-        g.fill(0, 0, 150, height, alpha(SIDEBAR, in));
-        g.fill(150, 0, 151, height, alpha(LINE, in));
-        Brand.network(g, 76, 22, 124, in, 0);
-        g.drawString(font, ClientEvents.vt("RODSQUARE.ONLINE"), 14, 50, alpha(MUTED, in), false);
-        avatarSmall(g, in);
+        boolean big = selected == INICIO;
+        if (big) for (int i = 0; i < 26; i++) g.fill(i * 12, 0, (i + 1) * 12, height, alpha(0xFF050505, in * 0.93f * (1 - i / 26f) * (1 - i / 60f)));   // only the list: dark where the words are, the game beyond
+        else { g.fill(0, 0, width, height, alpha(0xF2070707, in)); Loading.grain(g, width, height, 0.5f * in); g.fill(150, 0, 151, height, alpha(LINE, in)); }
+        if (big) Brand.network(g, 20 + 75, 22, 150, in, 0); else Brand.network(g, 76, 22, 124, in, 0);
+        g.fill(big ? 25 : 17, height - 23, big ? 31 : 23, height - 17, alpha(GREEN, in));   // live, next to the link
+        if (big) { super.render(g, mx, my, pt); return; }
         String route = ClientEvents.route(minecraft);
         g.drawString(font, ClientEvents.vt(route), right() - font.width(ClientEvents.vt(route)), 14, alpha(SOFT, in), false);
         int x = cx(), slide = Math.round((1 - sec) * 10);
@@ -431,7 +431,7 @@ public class MenuScreen extends Screen {
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
         JsonObject me = NetClient.me;
         switch (selected) {
-            case INICIO -> home(g, x, y, w, a, now);
+            case INICIO -> { }
             case POZO -> {
                 text(g, "Bajás, juntás y volvés por una terminal prendida.", x, y, SOFT, a);
                 text(g, "Lo que traés está SIN GUARDAR hasta que lo guardes en tu casa.", x, y + 11, MUTED, a);

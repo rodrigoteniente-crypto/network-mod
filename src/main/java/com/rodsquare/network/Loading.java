@@ -115,8 +115,6 @@ public final class Loading {
         g.blit(ClientEvents.LOGO, 16, 14, lw, lh, 0, 0, 600, 170, 600, 170);
         g.setColor(1, 1, 1, 1);
         RenderSystem.disableBlend();
-        int[] three = {Ui.BONE, Ui.RED, Ui.YELLOW};
-        for (int i = 0; i < 3; i++) g.fill(16 + i * 14, H - 20, 16 + i * 14 + 10, H - 16, Ui.alpha(three[i], a));
         float pulse = 0.5f + 0.5f * (float) Math.sin(now / 240.0);
         pozo(g, cx, cy - 34, 34, Ui.alpha(0xFFF4F4F2, a * 0.85f), Ui.alpha(accent, a), pulse);
         // a scan line crossing the mark
@@ -173,7 +171,10 @@ public final class Loading {
         // vanilla's own buttons (CANCELAR) stay usable and visible on top
         g.pose().pushPose();
         g.pose().translate(0, 0, 500);
-        for (var w : s.children()) if (w instanceof net.minecraft.client.gui.components.Renderable r) r.render(g, mx, my, pt);
+        for (var w : s.children()) {
+            if (w instanceof net.minecraft.client.gui.components.AbstractWidget aw) aw.setPosition(g.guiWidth() / 2 - aw.getWidth() / 2, g.guiHeight() / 2 - 18 + 64);   // under the rule, not over it
+            if (w instanceof net.minecraft.client.gui.components.Renderable r) r.render(g, mx, my, pt);
+        }
         g.pose().popPose();
     }
 }

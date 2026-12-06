@@ -397,9 +397,7 @@ public final class NHud {
             line = step == 0 ? "TU PC" : "LA PC  →  SUBIR A LA CIUDAD";
             R = (float) Math.max(p(60), Math.min(p(220), g.guiHeight() * 0.9 / Math.max(1.5, world.distanceTo(me))));
         } else if (step == 2) {
-            if (d != Plots.WORLD) return;
-            s = new float[]{chipMx, chipMy}; R = p(50);
-            line = "[M]  ELEGÍ DÓNDE VA TU CASA";
+            return;   // nothing points at the map any more: the tutorial opens by itself the first time you reach the city
         } else if (step == 3) {
             if (d != Plots.WORLD) return;
             world = new Vec3(CityPlan.CX + 0.5, CityPlan.G + 3, CityPlan.CZ + 0.5);

@@ -143,7 +143,7 @@ public final class ClientEvents {
     }
 
     static void pozoFall(GuiGraphics g, Minecraft mc, long now) {
-        boolean f = inPozo(mc);
+        boolean f = inPozo(mc) && !NetClient.entryOn;   // on the entry menu you wait down there, but what you see is the city from the air
         if (f && !falling) { windSounded = false; if (now - NetClient.pozoAt > 3000) NetClient.pozoAt = now; }
         if (!f && falling) pozoEndAt = now;
         falling = f;
@@ -285,7 +285,7 @@ public final class ClientEvents {
 
     /** 0 → 1: how much of the HUD and hand is shown after landing (smooth). */
     static float appear(long now) {
-        if (inShaft || falling || wasRoom || rising(Util.getMillis()) || NetClient.liftUpAt > 0 && Util.getMillis() - NetClient.liftUpAt < 3200) return 0;   // your room has no HUD at all: it shows up when you step out
+        if (inShaft || falling || wasRoom || NetClient.entryOn || rising(Util.getMillis()) || NetClient.liftUpAt > 0 && Util.getMillis() - NetClient.liftUpAt < 3200) return 0;   // your room has no HUD at all: it shows up when you step out
         float f = 1;
         if (landedAt > 0) f = Math.min(f, smooth((now - landedAt - 1600) / 1100f));
         if (NetClient.arriveAt > 0) f = Math.min(f, smooth((now - NetClient.arriveAt - 4300) / 900f));
@@ -302,7 +302,7 @@ public final class ClientEvents {
     static boolean roomLocked(long now) { return wasRoom && now - roomAt < ROOM_LOCK; }
     /** A cinematic is playing: the tutorial waits. */
     static boolean busy(long now) {
-        return inShaft || falling || Suck.active() || roomLocked(now) || landedAt > 0 && now - landedAt < 2600 || NetClient.arriveAt > 0 && now - NetClient.arriveAt < 5200 || !wasRoom && appear(now) < 1;
+        return inShaft || falling || NetClient.entryOn || Suck.active() || roomLocked(now) || landedAt > 0 && now - landedAt < 2600 || NetClient.arriveAt > 0 && now - NetClient.arriveAt < 5200 || !wasRoom && appear(now) < 1;
     }
 
     /** Joining: you fall down the shaft; the screen opens from black and the logo fades in from 0 to 100%. */
@@ -332,11 +332,6 @@ public final class ClientEvents {
         float n = smooth((t - 6400) / 1600f);
         float lw = W * 0.56f * (1.06f - 0.06f * easeOut((t - 6400) / 1800f));
         Brand.network(g, W / 2f, H / 2f - lw * Brand.NH / Brand.NW / 2, lw, n, Math.max(0, 1 - (t - 6400) / 900f));
-        if (n > 0.05f) {   // the three colours settle under the word
-            int[] three = {BONE, RED, YELLOW};
-            float by = H / 2f + lw * Brand.NH / Brand.NW / 2 + 8;
-            for (int i = 0; i < 3; i++) g.fill(W / 2 - 25 + i * 18, Math.round(by), W / 2 - 25 + i * 18 + 14, Math.round(by) + 3, alpha(three[i], n));
-        }
     }
 
     static boolean revealSounded;
@@ -390,10 +385,21 @@ public final class ClientEvents {
             } else if (mc.player != null) PlotHolo.input(mc);
         }
 
+        /** The first time you stand in the city the tutorial opens by itself, once the arrival has played. */
+        static void firstCity(Minecraft mc) {
+            long now = Util.getMillis();
+            if (mc.level == null || mc.screen != null || mc.level.dimension() != Plots.WORLD || NetClient.entryOn || TutorialScreen.seen(0)) return;
+            if (NetClient.arriveAt == 0 || now - NetClient.arriveAt < 5600 || busy(now)) return;
+            try { java.nio.file.Files.writeString(TutorialScreen.file(0), "ok"); } catch (Exception ignored) { }
+            mc.setScreen(new TutorialScreen());
+        }
+
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
             while (MENU.consumeClick()) notebook();
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
+            EntryCam.tick(Minecraft.getInstance());
+            firstCity(Minecraft.getInstance());
             WorldMap.tick(Minecraft.getInstance());
             MapData.tick();
             Suck.tick(Minecraft.getInstance());
@@ -457,6 +463,7 @@ public final class ClientEvents {
             Suck.fov(e);
             TunnelScreen.fov(e);
             FirstPerson.fov(e);
+            if (e.usedConfiguredFov()) e.setFOV(e.getFOV() * DeckScreen.fovFactor());   // your PC in front of you: the world behind closes in
             if (e.usedConfiguredFov()) lastFov = e.getFOV();   // what the world is really drawn with, for things we project on the HUD
         }
 
@@ -525,7 +532,9 @@ public final class ClientEvents {
             // the voice chat's own setup screen must not cut an arrival or show up in the room: it opens later with its key
             var ns = e.getNewScreen();
             if (ns instanceof net.minecraft.client.gui.screens.PauseScreen && Minecraft.getInstance().level != null && (inShaft || roomLocked(Util.getMillis()))) { e.setCanceled(true); return; }   // no pause until the computer can be used
-            if (ns instanceof net.minecraft.client.gui.screens.PauseScreen ps && ps.showsPauseMenu() && Minecraft.getInstance().level != null) { e.setNewScreen(MenuScreen.open(MenuScreen.INICIO)); return; }   // ESC is our menu
+            if (ns instanceof net.minecraft.client.gui.screens.PauseScreen ps && ps.showsPauseMenu() && Minecraft.getInstance().level != null) {   // ESC is our menu; CONFIGURACIÓN asks for Minecraft's own
+                if (MenuScreen.vanilla) MenuScreen.vanilla = false; else { e.setNewScreen(MenuScreen.open(MenuScreen.INICIO)); return; }
+            }
             if (ns != null && ns.getClass().getName().startsWith("de.maxhenkel.voicechat") && ns.getClass().getSimpleName().contains("Onboarding") && (wasRoom || busy(Util.getMillis()))) { e.setCanceled(true); return; }
             if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.TitleScreen && !(e.getCurrentScreen() instanceof TitleScreen2)) e.setNewScreen(new TitleScreen2());
         }
@@ -589,12 +598,30 @@ public final class ClientEvents {
             }
         }
 
-        /** Your PC, reachable from the inventory. */
+        /** Your PC, reachable from the inventory: a little notebook next to the recipe book. */
+        static net.minecraft.client.gui.components.Button pcButton;
+
         @SubscribeEvent
         static void inventoryButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
-            if (e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv) {
-                e.addListener(new Ui.NButton(inv.width / 2 - 40, inv.height / 2 - 83 - 20, 80, 16, vt("TU PC  [N]"), b -> notebook(), false).accent(RED));
-            }
+            if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) return;
+            pcButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> notebook()).bounds(inv.getGuiLeft() + 126, inv.height / 2 - 22, 20, 18)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("TU PC  [N]"))).build();
+            e.addListener(pcButton);
+        }
+
+        /** It follows the inventory when the recipe book slides it, and is drawn our way: dark, a white notebook on it. */
+        @SubscribeEvent
+        static void inventoryButtonDraw(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post e) {
+            if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv) || pcButton == null) return;
+            pcButton.setPosition(inv.getGuiLeft() + 126, inv.height / 2 - 22);
+            GuiGraphics g = e.getGuiGraphics();
+            int x = pcButton.getX(), y = pcButton.getY();
+            g.pose().pushPose();
+            g.pose().translate(0, 0, 200);
+            g.fill(x, y, x + 20, y + 18, pcButton.isHovered() ? 0xFFFF1F3D : 0xFF141414);
+            g.renderOutline(x, y, 20, 18, pcButton.isHovered() ? 0xFFF4F4F2 : 0xFF2E2E2E);
+            Ui.bitmap(g, Ui.PC, x + 4, y + 3, 1, 0xFFF4F4F2);
+            g.pose().popPose();
         }
 
         /** Your room is yours: nobody else is drawn in the lobby dimension. */
@@ -604,44 +631,14 @@ public final class ClientEvents {
             if (mc.level != null && mc.level.dimension() == Lobby.WORLD && e.getEntity() != mc.player) e.setCanceled(true);
         }
 
-        /** ESC: Minecraft's pause menu as always (its buttons recoloured by the resource pack) plus ours on the side. */
-        @SubscribeEvent
-        static void pauseInit(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
-            if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.PauseScreen ps) || !ps.showsPauseMenu()) return;
-            var mc = Minecraft.getInstance();
-            int W = ps.width, side = Math.min(150, (W - 204) / 2 - 14);
-            boolean pozo = mc.level != null && Loot.inPozo(mc.level);
-String[][] items = {{"TUTORIAL", "tut"}, {"IR A MI HABITACIÓN", "room"}};
-            if (side >= 96) {
-                for (int i = 0; i < items.length; i++) {
-                    String id = items[i][1];
-                    e.addListener(new Ui.NButton(12, 64 + i * 22, side - 12, 18, vt(items[i][0]), b -> pauseGo(id), false).accent(i == 0 ? RED : i == 2 ? YELLOW : BONE));
-                }
-            } else {
-                for (int i = 0; i < items.length; i++) {
-                    String id = items[i][1];
-                    e.addListener(new Ui.NButton(4 + i * 70, 4, 66, 16, vt(items[i][0]), b -> pauseGo(id), false).accent(i == 0 ? RED : i == 2 ? YELLOW : BONE));
-                }
-            }
-        }
-
-        /** N: the notebook, your PC wherever you are (once you bought it). */
-        static void notebook() {
-            var mc = Minecraft.getInstance();
-            boolean room = mc.level != null && mc.level.dimension() == Lobby.WORLD;
-            if (!NetClient.b(NetClient.me, "notebook") && !room) {
-                NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "NOTEBOOK", "BLOQUEADO|Comprala en la PC de tu habitación: " + Rooms.NOTEBOOK_PRICE + " diamantes."));
-                return;
-            }
-            RoomScreen.viaNotebook = !room;
-            NetClient.send("roomPc", null);
-        }
+        /** N: your PC wherever you are. */
+        static void notebook() { NetClient.send("roomPc", null); }
 
         static void quitToRoom() {
             var mc = Minecraft.getInstance();
             boolean pozo = mc.level != null && Loot.inPozo(mc.level);
             mc.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(ok -> { if (ok) NetClient.send("quitToRoom", null); mc.setScreen(null); },
-                vt("IR A MI HABITACIÓN"), mono(pozo ? "Estás en EL POZO: vas a morir y todo lo que llevás queda tirado ahí." : "Vas a perder todo lo que llevás SIN GUARDAR.")));
+                vt("RENDIRSE"), mono(pozo ? "Estás en EL POZO: vas a morir y todo lo que llevás queda tirado ahí. Volvés a tu habitación." : "Volvés a tu habitación y perdés todo lo que llevás SIN GUARDAR.")));
         }
 
         static void pauseGo(String id) {
@@ -652,23 +649,6 @@ String[][] items = {{"TUTORIAL", "tut"}, {"IR A MI HABITACIÓN", "room"}};
                 case "room" -> quitToRoom();
                 default -> mc.setScreen(new TutorialScreen(pozo ? 1 : 0));
             }
-        }
-
-        @SubscribeEvent
-        static void pauseBg(net.neoforged.neoforge.client.event.ScreenEvent.BackgroundRendered e) {
-            if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.PauseScreen ps) || !ps.showsPauseMenu()) return;
-            GuiGraphics g = e.getGuiGraphics();
-            int W = ps.width, H = ps.height, side = Math.min(150, (W - 204) / 2 - 14);
-            if (side < 96) return;
-            g.fill(0, 0, side, H, 0xF0101010);
-            g.fill(side, 0, side + 1, H, LINE);
-            g.fill(0, 0, side, 2, RED);
-            Brand.network(g, side / 2f, 16, side - 24, 1, 0);
-            g.drawString(Minecraft.getInstance().font, vt("RODSQUARE.ONLINE"), 12, 42, MUTED, false);
-            var me = NetClient.me;
-            int y = 64 + 6 * 22 + 8;
-            g.drawString(Minecraft.getInstance().font, vt("CASA NV " + NetClient.i(me, "level", 0) + "  ·  " + NetClient.i(me, "safe", 0) + " DIAMANTES"), 12, y, YELLOW, false);
-            g.drawString(Minecraft.getInstance().font, mono("todo es diamantes y tu casa"), 12, y + 12, MUTED, false);
         }
 
         @SubscribeEvent

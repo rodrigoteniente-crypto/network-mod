@@ -156,17 +156,17 @@ public final class Rooms extends SavedData {
     }
 
     /** The room's computer: everything the screen shows, then it opens on the client. */
-    static boolean hasNotebook(ServerPlayer p) { return p.hasPermissions(2) || get(p.server).notebook.contains(p.getUUID()); }
+    /** The notebook is everybody's now: your PC opens anywhere, free. */
+    static boolean hasNotebook(ServerPlayer p) { return true; }
     /** A parcel paid in the shop is used up when you place it on the map. */
     static boolean takeParcel(ServerPlayer p) { Rooms d = get(p.server); boolean had = d.parcel.remove(p.getUUID()); if (had) d.setDirty(); return had; }
 
     static void pc(ServerPlayer p) {
-        if (!inRoom(p) && !hasNotebook(p)) { Fx.err(p, "NOTEBOOK", "Comprala en la PC de tu habitación: " + NOTEBOOK_PRICE + " diamantes."); return; }
         Plots.sync(p);
         state(p);
 Map<String, Object> m = new LinkedHashMap<>();
         m.put("notebook", get(p.server).notebook.contains(p.getUUID())); m.put("parcel", get(p.server).parcel.contains(p.getUUID()));
-        m.put("stored", Plots.stored(p)); m.put("inRoom", inRoom(p));
+        m.put("stored", Plots.stored(p)); m.put("inRoom", inRoom(p)); m.put("entry", Lobby.ENTRY.contains(p.getUUID()));
         m.put("safe", Loot.safeDiamonds(p)); m.put("have", p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND));
         m.put("online", p.server.getPlayerCount()); m.put("city", p.server.getLevel(Plots.WORLD) == null ? 0 : p.server.getLevel(Plots.WORLD).players().size());
         m.put("chest", Plots.chest(p)); m.put("house", Plots.houseModel(p));

@@ -81,13 +81,27 @@ public final class ShotRunner {
     static final Shot[] SHOTS = {
         new Shot("01_intro", 70, (s, p) -> { neighbours(s); Lobby.intro(p); }),
         new Shot("02_intro_network", 110, (s, p) -> { }),
-        new Shot("03_habitacion", 300, (s, p) -> { }),
+        new Shot("03_entrada", 160, (s, p) -> { }),
+        new Shot("03a_entrada_inventario", 50, (s, p) -> {
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_HELMET));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_BOOTS));
+            p.getInventory().setItem(p.getInventory().selected, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
+            client(() -> { RoomScreen.tab = RoomScreen.INVENTARIO; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); });
+        }),
+        new Shot("03_habitacion", 140, (s, p) -> {   // giving up is the only way to the room now: go there as RENDIRSE would
+            client(() -> { RoomScreen.tab = 0; NetClient.entryOn = false; Minecraft.getInstance().setScreen(null); });
+            Lobby.ENTRY.remove(p.getUUID()); p.setNoGravity(false); Rooms.send(p);
+        }),
         new Shot("03b_habitacion_despierta", 50, (s, p) -> {
             for (int i = 0; i < 4; i++) { net.minecraft.world.item.ItemStack st = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 64); Loot.mark(st, Loot.SAFE, Loot.RISK); p.getInventory().add(st); }
             client(() -> ClientEvents.roomAt = net.minecraft.Util.getMillis());
         }),
         new Shot("03c_foco_pc", 58, (s, p) -> { }),
         new Shot("04_pc", 90, (s, p) -> { try { java.nio.file.Files.writeString(TutorialScreen.file(), "ok"); } catch (Exception ignored) { } Rooms.pc(p); }),
+        new Shot("04b_pc_inventario", 50, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.INVENTARIO; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
+        new Shot("04c_pc_tienda", 50, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.TIENDA; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
+        new Shot("04d_pc_mapa", 50, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.MAPA; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
         new Shot("05_pc_cuadro_comprado", 60, (s, p) -> { Rooms.buy(p, "foto"); Rooms.buy(p, "foto"); client(() -> { var mc = Minecraft.getInstance(); if (mc.screen != null) mc.setScreen(null); }); }),
         new Shot("06_cuadros", 120, (s, p) -> {
             client(() -> {
@@ -143,9 +157,9 @@ public final class ShotRunner {
         new Shot("17_casa_crece", 26, (s, p) -> Plots.levelUp(p, false)),
         new Shot("18_casa_grande", 60, (s, p) -> { }),
         new Shot("18b_pc_inicio", 90, (s, p) -> { client(() -> RoomScreen.tab = 0); Rooms.pc(p); }),
-        new Shot("18c_pc_mapas", 90, (s, p) -> { client(() -> RoomScreen.tab = 2); Rooms.pc(p); }),
-        new Shot("18d_pc_inventario", 90, (s, p) -> { client(() -> RoomScreen.tab = 3); Rooms.pc(p); }),
-        new Shot("18e_pc_tienda", 90, (s, p) -> { client(() -> RoomScreen.tab = 1); Rooms.pc(p); }),
+        new Shot("18c_pc_mapas", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.MAPA); Rooms.pc(p); }),
+        new Shot("18d_pc_inventario", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p); }),
+        new Shot("18e_pc_tienda", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.TIENDA); Rooms.pc(p); }),
         new Shot("18f_cartel_admin", 60, (s, p) -> { client(() -> { RoomScreen.tab = 0; Minecraft.getInstance().setScreen(null); }); tp(p, Plots.WORLD, CX + 6.5, G + 1, CZ - 6.5, 180, -8); }),
         new Shot("19_ciudad_arriba", 120, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(1) + 8, G + 30, Plots.lotZ(4) + 40, 180, 40)),
         new Shot("19b_calle", 100, (s, p) -> tp(p, Plots.WORLD, 68.5, G + 1, Plots.OZ + 100.5, 180, 2)),
