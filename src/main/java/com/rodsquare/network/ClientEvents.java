@@ -633,12 +633,34 @@ public final class ClientEvents {
         static net.minecraft.client.gui.components.Button pcButton;
 
         @SubscribeEvent
+        static net.minecraft.client.gui.components.Button sgButton;
+
+        /** Spatial GUI's settings, reached by name: the mod may not be there, or be another version. */
+        static Object spatial() {
+            try { return Class.forName("org.tastytrash.spatialGUI.config.SpatialGUIConfig").getMethod("get").invoke(null); } catch (Throwable t) { return null; }
+        }
+        static boolean spatialOn() {
+            try { Object c = spatial(); return c.getClass().getField("enabled").getBoolean(c); } catch (Throwable t) { return false; }
+        }
+        static void spatialSet(boolean on) {
+            try {
+                Object c = spatial();
+                c.getClass().getField("enabled").setBoolean(c, on);
+                try { Object h = c.getClass().getField("HANDLER").get(null); h.getClass().getMethod("save").invoke(h); } catch (Throwable ignored) { }   // kept for next time where the mod can
+            } catch (Throwable ignored) { }
+        }
+
         static void inventoryButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
             if (e.getScreen() instanceof net.minecraft.client.gui.screens.ConnectScreen) for (var l : e.getListenersList()) if (l instanceof net.minecraft.client.gui.components.Button b) b.setMessage(vt("CANCELAR"));
             if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) return;
             pcButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { Minecraft.getInstance().player.closeContainer(); notebook(); }).bounds(inv.getGuiLeft() + 126, inv.height / 2 - 22, 20, 18)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("TU PC  [N]"))).build();
             e.addListener(pcButton);
+            if (spatial() != null) {   // Spatial GUI (the inventory as a plane in the air) on and off from here
+                sgButton = new net.minecraft.client.gui.components.Button.Builder(vt(spatialOn() ? "3D" : "2D"), b -> { spatialSet(!spatialOn()); Minecraft.getInstance().player.closeContainer(); })
+                    .bounds(inv.getGuiLeft() + 148, inv.height / 2 - 22, 22, 18).tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("INVENTARIO EN 3D: SÍ / NO"))).build();
+                e.addListener(sgButton);
+            }
         }
 
         /** It follows the inventory when the recipe book slides it, and is drawn our way: dark, a white notebook on it. */
@@ -646,6 +668,7 @@ public final class ClientEvents {
         static void inventoryButtonDraw(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post e) {
             if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv) || pcButton == null) return;
             pcButton.setPosition(inv.getGuiLeft() + 126, inv.height / 2 - 22);
+            if (sgButton != null) sgButton.setPosition(inv.getGuiLeft() + 148, inv.height / 2 - 22);
             GuiGraphics g = e.getGuiGraphics();
             int x = pcButton.getX(), y = pcButton.getY();
             g.pose().pushPose();

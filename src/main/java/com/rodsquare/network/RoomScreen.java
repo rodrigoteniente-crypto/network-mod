@@ -116,6 +116,11 @@ public class RoomScreen extends DeckScreen {
                     else if (!owned()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED).big(1.5f), 120);
                     if (owned()) add(new NButton(204, 254, 380, 22, ClientEvents.vt(network ? "IR A MI CASA" : "IR A MI CASA: SOLO DESDE NETWORK"), b -> enter("home"), false).accent(BONE), 200).active = network;
                 }
+                if (entry) add(new Tab(16, VH - 20, "SALIR DEL SERVIDOR", 1f, false, b -> {
+                    if (minecraft.level != null) minecraft.level.disconnect();
+                    minecraft.disconnect();
+                    minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+                }).hover(), 500);
                 if (!entry) {   // the pages that have no tab of their own
                     String[] more = {"MI CASA", "EL POZO", "RANKING", "AJUSTES", "AYUDA"};
                     int[] to = {MenuScreen.CASA, MenuScreen.POZO, MenuScreen.RANKING, MenuScreen.AJUSTES, MenuScreen.AYUDA};
@@ -376,7 +381,7 @@ public class RoomScreen extends DeckScreen {
         body(g, houses + (houses == 1 ? " casa" : " casas") + " en total", 212 + 2 * (cw + 8), cy + 68, alpha(MUTED, a3));
 
         float a4 = t(now, 420, 300);
-        if (entry) { String esc = "ESC: OPCIONES Y SALIR"; label(g, esc, VW - 16 - width(esc, 1f), VH - 16, 1f, alpha(MUTED, a4)); }
+        if (entry) { String esc = "ESC: OPCIONES"; label(g, esc, VW - 16 - width(esc, 1f), VH - 16, 1f, alpha(MUTED, a4)); }
         // the map as a square under you, and the bar of items, hearts and hunger under the three cards
         float a5 = t(now, 300, 300);
         int ms = 100, mx = px + (pw - ms) / 2, my = py + ph + 6;
@@ -668,7 +673,7 @@ public class RoomScreen extends DeckScreen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (entry && key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { MenuScreen.vanilla = true; minecraft.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); return true; }   // options and the way out; the menu comes back after it
+        if (entry && key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { minecraft.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options)); return true; }   // the options, and back here (the way out is the SALIR link)
         if (!entry && ClientEvents.MENU.matches(key, scan)) { onClose(); return true; }   // N opens and closes the PC; the menu is on ESC
         if (!entry && ClientEvents.MAP.matches(key, scan)) { minecraft.setScreen(new CityMapScreen()); return true; }
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_Q) { go((tab + TABS.length - 2) % (TABS.length - 1)); return true; }   // Q and E walk the tabs (AMIGOS is another screen: by click)

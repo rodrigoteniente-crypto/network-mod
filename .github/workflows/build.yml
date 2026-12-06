@@ -58,6 +58,8 @@ jobs:
           curl -fsSL -o run/mods/LittleTiles.jar "https://cdn.modrinth.com/data/RCRxC1tD/versions/TXpahHMr/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar"
           curl -fsSL -o run/mods/cloth-config.jar "https://cdn.modrinth.com/data/9s6osm5g/versions/izKINKFg/cloth-config-15.0.140-neoforge.jar"
           curl -fsSL -o run/mods/spatial-gui.jar "https://cdn.modrinth.com/data/zLBn2IE4/versions/AOtJWaA9/spatial-gui-1.7.2%2B1.21.1-neoforge.jar"
+          curl -fsSL -o run/mods/nea.jar "https://cdn.modrinth.com/data/MPCX6s5C/versions/f9RkhlA0/notenoughanimations-neoforge-1.12.7-mc1.21.1.jar"
+          curl -fsSL -o run/mods/firstperson.jar "https://cdn.modrinth.com/data/H5XMjpHi/versions/eaj8cYpD/firstperson-neoforge-2.7.3-mc1.21.1.jar"
           sha1sum run/mods/*.jar
       - name: run client and take screenshots
         env: { NETWORK_SHOTS: '1', LIBGL_ALWAYS_SOFTWARE: '1', MESA_GL_VERSION_OVERRIDE: '4.5' }
@@ -69,7 +71,7 @@ jobs:
         run: |
           mkdir shots && cp run/screenshots/*.png shots/ || true
           tail -200 run/logs/latest.log > shots/latest.log || true
-          grep -n -i "littletiles\|creativecore\|spatial\|yacl\|yet_another" run/logs/latest.log | head -40 > shots/littletiles.log || true
+          grep -n -i "littletiles\|creativecore\|spatial\|firstperson\|notenough" run/logs/latest.log | head -40 > shots/littletiles.log || true
           grep -n "click test" run/logs/latest.log > shots/tests.log || true
           cd shots && git init -q && git checkout -q -b shots && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "shots ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" shots

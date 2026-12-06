@@ -30,6 +30,7 @@ public final class LobbyFx {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
+        cage(e, mc);
         if (mc.level.dimension() == Lobby.WORLD) { room(e); return; }
         target = -1;
         if (mc.level.dimension() != Plots.WORLD) return;
@@ -649,6 +650,48 @@ public final class LobbyFx {
         }
     }
 
+    static void box(float x0, float y0, float z0, float x1, float y1, float z1, int argb) {
+        float[][] f = {{x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1}, {x0, y1, z0, x1, y1, z0, x1, y1, z1, x0, y1, z1}, {x0, y0, z0, x1, y0, z0, x1, y1, z0, x0, y1, z0},
+            {x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1}, {x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0}, {x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0}};
+        for (float[] q : f) for (int k = 0; k < 4; k++) VC.addVertex(M, q[k * 3], q[k * 3 + 1], q[k * 3 + 2]).setColor(argb);
+    }
+
+    /**
+     * The lift, going down or up: an industrial cage around you, solid (it used to be lines of light, and from above or
+     * below they read as a tangle): a plate with a grate on it under your feet, four posts, a roof with a red lamp, two cables.
+     */
+    static void cage(RenderLevelStageEvent e, Minecraft mc) {
+        if (mc.player == null || !(ClientEvents.falling || ClientEvents.rising(Util.getMillis()))) return;
+        Vec3 cam = e.getCamera().getPosition();
+        float pt = mc.getTimer().getGameTimeDeltaPartialTick(true);
+        float px = (float) Mth.lerp(pt, mc.player.xo, mc.player.getX()), pz = (float) Mth.lerp(pt, mc.player.zo, mc.player.getZ());
+        float y0 = (float) Mth.lerp(pt, mc.player.yo, mc.player.getY()) - 0.12f, y1 = y0 + 2.9f, s = 2.3f;
+        PoseStack ps = e.getPoseStack();
+        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        ps.pushPose();
+        ps.translate(-cam.x, -cam.y, -cam.z);
+        M = ps.last().pose();
+        VC = buf.getBuffer(RenderType.debugQuads());
+        box(px - s, y0 - 0.12f, pz - s, px + s, y0, pz + s, 0xFF0B0B0B);                                   // the plate
+        for (float o = -s; o <= s + 0.01f; o += s / 4) {                                                    // the grate on it
+            box(px - s, y0, pz + o - 0.04f, px + s, y0 + 0.04f, pz + o + 0.04f, 0xFF4A453C);
+            box(px + o - 0.04f, y0, pz - s, px + o + 0.04f, y0 + 0.04f, pz + s, 0xFF4A453C);
+        }
+        for (float y : new float[]{y0, y1 - 0.1f}) {                                                        // red rims, floor and roof
+            box(px - s, y, pz - s - 0.06f, px + s, y + 0.1f, pz - s, 0xFFFF1F3D); box(px - s, y, pz + s, px + s, y + 0.1f, pz + s + 0.06f, 0xFFFF1F3D);
+            box(px - s - 0.06f, y, pz - s, px - s, y + 0.1f, pz + s, 0xFFFF1F3D); box(px + s, y, pz - s, px + s + 0.06f, y + 0.1f, pz + s, 0xFFFF1F3D);
+        }
+        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)                             // posts
+            box(px + sx * s - 0.07f, y0, pz + sz * s - 0.07f, px + sx * s + 0.07f, y1, pz + sz * s + 0.07f, 0xFF8A8070);
+        box(px - s, y1, pz - s, px + s, y1 + 0.1f, pz + s, 0xFF0B0B0B);                                     // the roof
+        float lamp = 0.6f + 0.4f * Mth.sin(Util.getMillis() / 260f);
+        box(px - 0.4f, y1 - 0.06f, pz - 0.4f, px + 0.4f, y1, pz + 0.4f, 0xFF000000 | (int) (255 * lamp) << 16 | 0x1F3D);   // its red lamp, breathing
+        box(px - 0.9f, y1 + 0.1f, pz - 0.03f, px - 0.84f, y1 + 40, pz + 0.03f, 0xFF2E2E2E);                 // the cables
+        box(px + 0.84f, y1 + 0.1f, pz - 0.03f, px + 0.9f, y1 + 40, pz + 0.03f, 0xFF2E2E2E);
+        buf.endBatch(RenderType.debugQuads());
+        ps.popPose();
+    }
+
     /** Light play: window glows down the shaft, warm cones under the alley lamps, a red breath from the pozo, halos on the signs. */
     static void glows(Vec3 cam, float t) {
         for (int[] l : CityPlan.LAMPS) {   // a soft cone of light under each hanging lantern
@@ -672,22 +715,6 @@ public final class LobbyFx {
             for (float[] side : new float[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
                 if (side[0] != 0) quad(new float[]{px + side[0] * s, y - 0.5f, pz - s, px + side[0] * s, y - 0.5f, pz + s, px + side[0] * s, y + 0.5f, pz + s, px + side[0] * s, y + 0.5f, pz - s}, 0xFF1F3D, glow);
                 else quad(new float[]{px - s, y - 0.5f, pz + side[1] * s, px + s, y - 0.5f, pz + side[1] * s, px + s, y + 0.5f, pz + side[1] * s, px - s, y + 0.5f, pz + side[1] * s}, 0xFF1F3D, glow);
-            }
-        }
-        if (ClientEvents.falling) {   // the lift's cage goes down with you: a grate under your feet, four posts, a frame overhead
-            float y0 = (float) cam.y - 1.6f, y1 = y0 + 2.7f, s = 2.3f, w = 0.05f;
-            for (float y : new float[]{y0, y1}) for (int sd = -1; sd <= 1; sd += 2) {
-                quad(new float[]{px - s, y, pz + sd * s, px + s, y, pz + sd * s, px + s, y + 0.08f, pz + sd * s, px - s, y + 0.08f, pz + sd * s}, 0xFF1F3D, 0.85f);
-                quad(new float[]{px + sd * s, y, pz - s, px + sd * s, y, pz + s, px + sd * s, y + 0.08f, pz + s, px + sd * s, y + 0.08f, pz - s}, 0xFF1F3D, 0.85f);
-            }
-            for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) {
-                float x = px + sx * s, z = pz + sz * s;
-                quad(new float[]{x - w, y0, z, x + w, y0, z, x + w, y1, z, x - w, y1, z}, 0xD8C8A8, 0.55f);
-                quad(new float[]{x, y0, z - w, x, y0, z + w, x, y1, z + w, x, y1, z - w}, 0xD8C8A8, 0.55f);
-            }
-            for (float o = -s; o <= s + 0.01f; o += s / 4) {
-                quad(new float[]{px - s, y0, pz + o - w, px + s, y0, pz + o - w, px + s, y0, pz + o + w, px - s, y0, pz + o + w}, 0xD8C8A8, 0.3f);
-                quad(new float[]{px + o - w, y0, pz - s, px + o + w, y0, pz - s, px + o + w, y0, pz + s, px + o - w, y0, pz + s}, 0xD8C8A8, 0.3f);
             }
         }
         for (CityPlan.Decal d : CityPlan.DECALS) {   // halo behind every sign, in its color

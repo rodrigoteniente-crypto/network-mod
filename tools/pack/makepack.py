@@ -19,6 +19,9 @@ EXTRA = [
      "mods/cloth-config-15.0.140-neoforge.jar", {"client": "required", "server": "unsupported"}),
     ("https://cdn.modrinth.com/data/zLBn2IE4/versions/AOtJWaA9/spatial-gui-1.7.2%2B1.21.1-neoforge.jar",
      "mods/spatial-gui-1.7.2+1.21.1-neoforge.jar", {"client": "required", "server": "unsupported"}),
+    # First Person Model: you see your own body and legs when you look down (it needs Not Enough Animations, already here)
+    ("https://cdn.modrinth.com/data/H5XMjpHi/versions/eaj8cYpD/firstperson-neoforge-2.7.3-mc1.21.1.jar",
+     "mods/firstperson-neoforge-2.7.3-mc1.21.1.jar", {"client": "required", "server": "unsupported"}),
 ]
 
 def entry(url, path, env):
