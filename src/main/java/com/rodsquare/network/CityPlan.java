@@ -77,13 +77,14 @@ public final class CityPlan {
     boolean real;
     void build(boolean real) {
         this.real = real;
-        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); RINGS.clear(); }
+        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); RINGS.clear(); NAMES.clear(); }
         ground();
         towers();
         giants();
         pozo();
         alley();
         square();
+        extras();
         if (!real) shaft();   // only its glow list: the shaft itself is built in the lobby dimension
     }
 
@@ -217,17 +218,132 @@ public final class CityPlan {
                 else r(dx, y, dz, ring && Math.abs(dx) == POZO_R && Math.abs(dz) == POZO_R ? "light[level=9]" : "air");
             }
         }
-        // the lift: a grate you stand on, four thin posts, a roof with a red light
+        // the lift: a grate you stand on, four posts, the gate line around it (the server opens and shuts it), its computer
+        // on the north side, a roof with a red light, and a box of screens on top
         for (int dx = -POZO_R; dx <= POZO_R; dx++) for (int dz = -POZO_R; dz <= POZO_R; dz++) {
             boolean edge = Math.max(Math.abs(dx), Math.abs(dz)) == POZO_R, corner = Math.abs(dx) == POZO_R && Math.abs(dz) == POZO_R;
             r(dx, G, dz, "iron_trapdoor[half=top]");
             for (int y = G + 1; y <= G + 4; y++) r(dx, y, dz, corner ? "iron_bars" : "air");
             r(dx, G + 5, dz, edge ? "polished_blackstone" : "iron_trapdoor[half=bottom]");
+            for (int y = G + 6; y <= G + 7; y++) r(dx, y, dz, edge ? "black_concrete" : "air");
         }
         r(0, G + 3, 0, "light[level=11]");
-        r(0, G + 1, -POZO_R + 1, "polished_blackstone");   // the lift's computer: use it and the lift goes down in 5 seconds
-        r(0, G + 2, -POZO_R + 1, "network:computer[facing=south,lit=true]");
+        r(0, G + 1, -POZO_R, "polished_blackstone");
+        r(0, G + 2, -POZO_R, "network:computer[facing=south,lit=true]");
     }
+
+    // ------------------------------------------------------------------ everything added after: its screens go last so the old numbers stay
+
+    public static final java.util.Map<Integer, String> NAMES = new java.util.HashMap<>();
+    void named(String name, int x0, int y0, int z0, int w, int h, char face, int kind, int rgb, String text) {
+        if (!real) NAMES.put(SCREENS.size(), name);
+        screen(x0, y0, z0, w, h, face, kind, rgb, text);
+    }
+
+    /** A bus-stop ad panel: two posts, a 4×3 screen, a little roof over whoever looks at it. (dx, dz) is its first block. */
+    void stop(String name, int dx, int dz, char face, int kind, int rgb) {
+        boolean ns = face == 'S' || face == 'N';
+        int fx = face == 'E' ? 1 : face == 'W' ? -1 : 0, fz = face == 'S' ? 1 : face == 'N' ? -1 : 0;
+        for (int k = 0; k < 4; k++) {
+            int x = ns ? dx + k : dx, z = ns ? dz : dz + k;
+            r(x, G + 1, z, k == 0 || k == 3 ? "polished_blackstone_wall" : "air");
+            for (int y = G + 2; y <= G + 4; y++) r(x, y, z, "black_concrete");
+            for (int o = 0; o <= 2; o++) r(x + fx * o, G + 5, z + fz * o, "polished_blackstone_slab");
+        }
+        r((ns ? dx + 1 : dx) + fx, G + 4, (ns ? dz : dz + 1) + fz, "light[level=9]");
+        if (ns) named(name, CX + dx, G + 2, CZ + dz, 4, 3, face, kind, rgb, ""); else named(name, CZ + dz, G + 2, CX + dx, 4, 3, face, kind, rgb, "");
+    }
+
+    /** A street poster: 2 wide, 3 high, on its posts, against the wall of the street. */
+    void poster(String name, int dx, int dz, char face, int rgb) {
+        boolean ns = face == 'S' || face == 'N';
+        for (int k = 0; k < 2; k++) {
+            int x = ns ? dx + k : dx, z = ns ? dz : dz + k;
+            r(x, G + 1, z, "polished_blackstone_wall");
+            for (int y = G + 2; y <= G + 4; y++) r(x, y, z, "black_concrete");
+        }
+        if (ns) named(name, CX + dx, G + 2, CZ + dz, 2, 3, face, MOSAIC, rgb, ""); else named(name, CZ + dz, G + 2, CX + dx, 2, 3, face, MOSAIC, rgb, "");
+    }
+
+    void extras() {
+        // the lift's marquee: four screens on top of the cabin
+        named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 2, 'S', TEXT, 0xFF1F3D, "EL POZO  ·  ASCENSOR");
+        named("ASCENSOR N", CX - 3, G + 6, CZ - 3, 7, 2, 'N', TEXT, 0xF4F4F2, "NETWORK");
+        named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 2, 'E', TEXT, 0xFFD23F, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
+        named("ASCENSOR O", CZ - 3, G + 6, CX - 3, 7, 2, 'W', TEXT, 0xD8C8A8, "RODSQUARE.ONLINE");
+        // four stops around the pozo, each looking at it
+        stop("PARADA N", 4, -14, 'S', MOSAIC, 0xFF1F3D);
+        stop("PARADA S", -8, 14, 'N', MOSAIC, 0xD8C8A8);
+        stop("PARADA O", -14, 4, 'E', MOSAIC, 0xFFD23F);
+        stop("PARADA E", 14, -8, 'W', MOSAIC, 0xF4F4F2);
+        // posters down the three streets, against their walls
+        int[] rgb = {0xFF1F3D, 0xD8C8A8, 0xFFD23F, 0xF4F4F2};
+        int n = 1;
+        for (int k = 0; k < 3; k++) {
+            poster("POSTER " + n++, -6, -34 - k * 12, 'E', rgb[k % 4]);
+            poster("POSTER " + n++, 5, -40 - k * 12, 'W', rgb[(k + 1) % 4]);
+            poster("POSTER " + n++, -35 - k * 12, 5, 'N', rgb[(k + 2) % 4]);
+            poster("POSTER " + n++, -41 - k * 12, -6, 'S', rgb[(k + 3) % 4]);
+            poster("POSTER " + n++, 33 + k * 12, 5, 'N', rgb[k % 4]);
+            poster("POSTER " + n++, 39 + k * 12, -6, 'S', rgb[(k + 1) % 4]);
+        }
+        // the towers over the square: a tall screen on each
+        named("TORRE N1", CX - 24, G + 62, CZ - 27, 16, 30, 'S', WAVE, 0xFF1F3D, "");
+        named("TORRE N2", CX + 8, G + 62, CZ - 27, 16, 36, 'S', MOSAIC, 0xD8C8A8, "");
+        named("TORRE S1", CX - 24, G + 48, CZ + 26, 16, 30, 'N', MOSAIC, 0xFF1F3D, "");
+        named("TORRE S2", CX + 7, G + 48, CZ + 26, 16, 30, 'N', WAVE, 0xFFD23F, "");
+        named("TORRE O1", CZ - 24, G + 46, CX - 27, 16, 14, 'E', MOSAIC, 0xFFD23F, "");
+        named("TORRE O2", CZ + 8, G + 46, CX - 27, 16, 10, 'E', WAVE, 0xD8C8A8, "");
+        named("TORRE E1", CZ - 24, G + 46, CX + 26, 16, 22, 'W', WAVE, 0xFF1F3D, "");
+        named("TORRE E2", CZ + 8, G + 46, CX + 26, 16, 16, 'W', MOSAIC, 0xF4F4F2, "");
+        // the square gets what the alley has: more lamps, bulbs strung from the corners to the lift, crates, posters on the walls
+        for (int[] c : new int[][]{{-18, -6}, {-18, 5}, {17, -6}, {17, 5}, {-6, -18}, {5, -18}, {-6, 17}, {5, 17}}) {
+            for (int y = G + 1; y <= G + 4; y++) r(c[0], y, c[1], "polished_blackstone_wall");
+            r(c[0], G + 5, c[1], "sea_lantern");
+            if (!real) LAMPS.add(new int[]{CX + c[0], G + 5, CZ + c[1]});
+        }
+        for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) {
+            int x = sx < 0 ? -25 : 24, z = sz < 0 ? -25 : 24;
+            r(x, G + 1, z, "barrel"); r(x, G + 2, z, "barrel"); r(x - sx, G + 1, z, "barrel"); r(x, G + 1, z - sz, "composter");
+        }
+        if (!real) {
+            int[][] cs = {{-22, -22}, {21, -22}, {21, 21}, {-22, 21}};
+            for (int k = 0; k < 4; k++) {
+                int[] c = cs[k], d = cs[(k + 1) % 4];
+                STRINGS.add(new float[]{CX + c[0] + 0.5f, G + 7.6f, CZ + c[1] + 0.5f, CX + Math.signum(c[0]) * 3 + 0.5f, G + 8.3f, CZ + Math.signum(c[1]) * 3 + 0.5f});
+                STRINGS.add(new float[]{CX + c[0] + 0.5f, G + 7.6f, CZ + c[1] + 0.5f, CX + d[0] + 0.5f, G + 7.6f, CZ + d[1] + 0.5f});
+            }
+            for (int i = 0; i < 6; i++) {
+                DECALS.add(new Decal(CX + 6 + i * 2.5f, G + 1.6f, CZ - 26f, 2f, 3f, 'S', "poster", (hash(i, 5, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
+                DECALS.add(new Decal(CX - 23 + i * 2.5f, G + 1.6f, CZ + 26f, 2f, 3f, 'N', "poster", (hash(i, 6, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
+                DECALS.add(new Decal(CZ + 8 + i * 2.5f, G + 1.6f, CX - 26f, 2f, 3f, 'E', "poster", (hash(i, 7, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
+                DECALS.add(new Decal(CZ - 23 + i * 2.5f, G + 1.6f, CX + 26f, 2f, 3f, 'W', "poster", (hash(i, 8, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
+            }
+            DECALS.add(new Decal(CX + 8, G + 5.4f, CZ - 26f, 10f, 1.95f, 'S', "logo", -2f, 0xFF1F3D));
+            DECALS.add(new Decal(CX - 22, G + 5.4f, CZ + 26f, 10f, 1.95f, 'N', "logo", 3f, 0xD8C8A8));
+            DECALS.add(new Decal(CZ + 9, G + 5.4f, CX - 26f, 10f, 1.95f, 'E', "logo", 2f, 0xFFD23F));
+            DECALS.add(new Decal(CZ - 22, G + 5.4f, CX + 26f, 10f, 1.95f, 'W', "logo", -3f, 0xF4F4F2));
+        }
+    }
+
+    /** What an admin put on a screen: images that take turns, an effect, the chat as one more turn, and whether it draws from the shared pool. */
+    public record Spec(List<String> keys, int fx, boolean chat, boolean rand) {
+        public static Spec parse(String raw) {
+            List<String> k = new ArrayList<>();
+            int fx = 0;
+            boolean chat = false, rand = false;
+            if (raw != null) for (String part : raw.split(";")) {
+                if (part.startsWith("fx=")) { try { fx = Integer.parseInt(part.substring(3)); } catch (Exception ignored) { } }
+                else if (part.equals("chat=1")) chat = true;
+                else if (part.equals("rand=1")) rand = true;
+                else if (!part.contains("=")) for (String key : part.split(",")) if (!key.isBlank()) k.add(key);
+            }
+            return new Spec(k, Math.max(0, Math.min(FX.length - 1, fx)), chat, rand);
+        }
+        public String str() { return String.join(",", keys) + ";fx=" + fx + (chat ? ";chat=1" : "") + (rand ? ";rand=1" : ""); }
+        public boolean empty() { return keys.isEmpty() && !chat && !rand; }
+    }
+    public static final String[] FX = {"FIJO", "ZOOM", "LATIDO", "BALANCEO", "REBOTE", "GLITCH", "ESCÁNER", "COLORES", "PARPADEO", "PERSIANA", "FLOTAR", "ONDA", "GIRO"};
 
     // ------------------------------------------------------------------ the alley
 

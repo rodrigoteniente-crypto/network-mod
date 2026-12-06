@@ -66,11 +66,13 @@ public final class LobbyFx {
             String key = custom(i);
             CityPlan.Screen s = CityPlan.SCREENS.get(i);
             if (key == null || !near(cam, s)) continue;
+            if (key.equals("#chat")) { chat(ps, buf, mc.font, s); buf.endBatch(); continue; }
             Images.Img img = Images.get(key);
             if (img == null) continue;
             net.minecraft.resources.ResourceLocation rl = Images.texture(img, img.frame(Util.getMillis()), 0, 1, 1);
             VertexConsumer iv = buf.getBuffer(RenderType.entityTranslucentEmissive(rl));
-            image(iv, s, img.w / (float) img.h);
+            CityPlan.Spec sp = spec(i);
+            image(iv, s, img.w / (float) img.h, sp == null ? 0 : sp.fx(), t + i * 1.7f);
             buf.endBatch(RenderType.entityTranslucentEmissive(rl));
         }
         ps.popPose();
@@ -363,20 +365,103 @@ public final class LobbyFx {
 
     static boolean off(String k) { return "off".equals(NetClient.cfg.get(k)); }
 
-    /** Media key an admin put on screen i, or null. */
-    static String custom(int i) { return NetClient.screens.get(Integer.toString(i)); }
+    static final java.util.Map<String, CityPlan.Spec> SPECS = new java.util.HashMap<>();
+    static java.util.List<String> pool = java.util.List.of();
+    static int poolOf;
+    static CityPlan.Spec spec(int i) { String raw = NetClient.screens.get(Integer.toString(i)); return raw == null ? null : SPECS.computeIfAbsent(raw, CityPlan.Spec::parse); }
 
-    /** An uploaded image or GIF frame, fit inside the screen, lit like a display. */
-    static void image(VertexConsumer v, CityPlan.Screen s, float aspect) {
+    /** What screen i shows right now: a media key, "#chat", or null for its own animation. Every 8 seconds the next one,
+     *  on the wall clock so everybody sees the same. Screens set to AZAR draw from the images of all the AZAR screens. */
+    static String custom(int i) {
+        CityPlan.Spec sp = spec(i);
+        if (sp == null) return null;
+        java.util.List<String> from = sp.keys();
+        if (sp.rand()) {
+            if (poolOf != NetClient.screens.hashCode()) {
+                poolOf = NetClient.screens.hashCode();
+                java.util.List<String> all = new java.util.ArrayList<>();
+                for (String raw : NetClient.screens.values()) { CityPlan.Spec o = CityPlan.Spec.parse(raw); if (o.rand()) for (String k : o.keys()) if (!all.contains(k)) all.add(k); }
+                pool = all;
+            }
+            from = pool;
+        }
+        int n = from.size() + (sp.chat() ? 1 : 0);
+        if (n == 0) return null;
+        long slot = System.currentTimeMillis() / 8000L;
+        int pick = sp.rand() ? CityPlan.hash((int) slot, i, 11) % n : (int) Math.floorMod(slot + i, (long) n);
+        return pick < from.size() ? from.get(pick) : "#chat";
+    }
+
+    static float tri(float x) { x = Math.abs(x) % 2f; return x < 1 ? x * 2 - 1 : 3 - x * 2; }
+    static float[] pt(CityPlan.Screen s, float cx, float cy, float lx, float ly, float tilt) { float c = Mth.cos(tilt), n = Mth.sin(tilt); return at(s, cx + lx * c - ly * n, cy + lx * n + ly * c); }
+
+    /** One line of text on a screen, at screen-local (u, vTop). */
+    static void line(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s, float u, float vTop, float scale, Component c, int argb) {
+        float[] p = at(s, u, vTop);
+        ps.pushPose();
+        ps.translate(p[0], p[1], p[2]);
+        switch (s.face()) { case 'N' -> ps.mulPose(Axis.YP.rotationDegrees(180)); case 'E' -> ps.mulPose(Axis.YP.rotationDegrees(90)); case 'W' -> ps.mulPose(Axis.YP.rotationDegrees(270)); default -> { } }
+        ps.scale(scale, -scale, scale);
+        font.drawInBatch(c, 0, 0, argb, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, 0xF000F0);
+        ps.popPose();
+    }
+
+    /** The chat on a screen: a red header and the last lines, the newest at the bottom. */
+    static void chat(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s) {
+        float scale = Math.max(0.05f, Math.min(s.w() / 170f, s.h() / 64f));
+        int rows = Math.max(1, (int) ((s.h() - 0.6f) / (10 * scale)) - 1), cols = Math.max(6, (int) ((s.w() - 0.6f) / (6.2f * scale)));
+        line(ps, buf, font, s, 0.3f, s.h() - 0.3f, scale, ClientEvents.vt("CHAT"), 0xFFFF1F3D);
+        java.util.List<String[]> all = new java.util.ArrayList<>(NetClient.chat);
+        if (all.isEmpty()) { line(ps, buf, font, s, 0.3f, s.h() - 0.3f - 12 * scale, scale, ClientEvents.vt("todavía nadie escribió"), 0xFF8A8A86); return; }
+        int from = Math.max(0, all.size() - rows);
+        for (int i = from; i < all.size(); i++) {
+            String[] m = all.get(i);
+            String name = m[0].isEmpty() ? "" : m[0] + ": ", txt = m[1];
+            if (name.length() + txt.length() > cols) txt = txt.substring(0, Math.max(0, cols - name.length() - 1)) + "…";
+            float vTop = s.h() - 0.3f - (i - from + 1) * 10 * scale - 2 * scale;
+            Component c = ClientEvents.vt(name).copy().withStyle(st -> st.withColor(0xFFD23F)).append(ClientEvents.vt(txt).copy().withStyle(st -> st.withColor(0xF4F4F2)));
+            line(ps, buf, font, s, 0.3f, vTop, scale, c, 0xFFF4F4F2);
+        }
+    }
+
+    /** An uploaded image or GIF frame, fit inside the screen and lit like a display, moving with the effect the admin chose. */
+    static void image(VertexConsumer v, CityPlan.Screen s, float aspect, int fx, float t) {
         float w = s.w() - 0.4f, h = w / aspect;
         if (h > s.h() - 0.4f) { h = s.h() - 0.4f; w = h * aspect; }
-        float u0 = (s.w() - w) / 2, v0 = (s.h() - h) / 2;
-        float[][] c = {at(s, u0, v0), at(s, u0 + w, v0), at(s, u0 + w, v0 + h), at(s, u0, v0 + h)};
-        float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
-        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
-            int k = pass == 0 ? i : 3 - i;
-            v.addVertex(M, c[k][0], c[k][1], c[k][2]).setColor(255, 255, 255, 255).setUv(uv[k][0], uv[k][1])
-                .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 0, 1);
+        float cx = s.w() / 2f, cy = s.h() / 2f, sx = 1, sy = 1, tilt = 0, ua = 0, ub = 1, va = 0, vb = 1, alpha = 1;
+        int strips = 1;
+        switch (fx) {
+            case 1 -> { float z = 0.16f + 0.1f * Mth.sin(t * 0.4f); ua = z * (0.5f + 0.5f * Mth.sin(t * 0.23f)); ub = ua + 1 - z; va = z * (0.5f + 0.5f * Mth.cos(t * 0.19f)); vb = va + 1 - z; }   // slow zoom and pan
+            case 2 -> sx = sy = 1 + 0.05f * Math.max(0, Mth.sin(t * 5));   // heartbeat
+            case 3 -> tilt = 0.06f * Mth.sin(t * 1.2f);   // sway
+            case 4 -> { sx = sy = 0.45f; cx += tri(t * 0.09f) * (s.w() - w * 0.45f - 0.4f) / 2; cy += tri(t * 0.13f + 0.3f) * (s.h() - h * 0.45f - 0.4f) / 2; }   // bounces around the screen
+            case 5, 6, 9, 11 -> strips = 16;
+            case 8 -> alpha = Mth.sin(t * 17) > 0.6f || Mth.sin(t * 2.3f) > 0.93f ? 0.35f : 1;   // a tube about to die
+            case 10 -> cy += 0.35f * Mth.sin(t * 1.4f);   // floats
+            case 12 -> sx = Mth.cos(t * 1.1f);   // turns like a coin
+            default -> { }
+        }
+        for (int k = 0; k < strips; k++) {
+            float f0 = k / (float) strips, f1 = (k + 1) / (float) strips, dx = 0, bright = 1, a = alpha;
+            int rgb = 0xFFFFFF;
+            switch (fx) {
+                case 5 -> { int seed = CityPlan.hash((int) (t * 9), k, 3); if (seed % 7 == 0) { dx = ((seed >> 3) % 9 - 4) * 0.05f * w; rgb = (seed >> 5) % 2 == 0 ? 0xFF4060 : 0x60E0FF; } }   // glitch: slices jump sideways
+                case 6 -> bright = 0.5f + 0.5f * Math.max(0, 1 - Math.abs(f0 - (t * 0.5f) % 1.2f) * 6);   // a scan line climbing
+                case 7 -> rgb = hsv((t * 0.15f) % 1f, 0.55f, 1f);   // colours going round
+                case 9 -> a = 0.5f + 0.5f * Mth.sin(t * 0.9f - k * 0.25f) < 0.35f ? 0.12f : 1;   // blinds
+                case 11 -> dx = 0.05f * w * Mth.sin(t * 2.4f + k * 0.6f);   // a wave down the image
+                default -> { }
+            }
+            float y0 = (f0 - 0.5f) * h * sy, y1 = (f1 - 0.5f) * h * sy, x0 = (-w / 2 + dx) * sx, x1 = (w / 2 + dx) * sx;
+            float[][] c = {pt(s, cx, cy, x0, y0, tilt), pt(s, cx, cy, x1, y0, tilt), pt(s, cx, cy, x1, y1, tilt), pt(s, cx, cy, x0, y1, tilt)};
+            float t0 = vb - (vb - va) * f0, t1 = vb - (vb - va) * f1;
+            float[][] uv = {{ua, t0}, {ub, t0}, {ub, t1}, {ua, t1}};
+            int r = (int) ((rgb >> 16 & 255) * bright), gr = (int) ((rgb >> 8 & 255) * bright), b = (int) ((rgb & 255) * bright);
+            for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {
+                int q = pass == 0 ? i : 3 - i;
+                v.addVertex(M, c[q][0], c[q][1], c[q][2]).setColor(r, gr, b, (int) (255 * a)).setUv(uv[q][0], uv[q][1])
+                    .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 0, 1);
+            }
         }
     }
 

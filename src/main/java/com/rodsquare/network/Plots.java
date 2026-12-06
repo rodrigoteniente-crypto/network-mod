@@ -258,9 +258,8 @@ public final class Plots extends SavedData {
             tp(p, owner, home);
             Net.send(p, "arrive", Map.of("kind", "home"));
         } else {
-            Fx.travel(p);   // you come up in the lift and step out of it, facing the square
-            p.teleportTo(l, CityPlan.CX + 0.5, CityPlan.G + 1, CityPlan.CZ + CityPlan.POZO_R + 2.5, 0, 0);
-            Net.send(p, "arrive", Map.of("kind", back ? "back" : "city"));
+            Fx.travel(p);   // you come up in the lift, with whoever else is arriving
+            Lobby.arriveLift(p, back ? "back" : "city");
         }
         p.fallDistance = 0;
         sync(p);

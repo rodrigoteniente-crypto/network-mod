@@ -21,7 +21,11 @@ public final class NetClient {
 
     static JsonObject social = new JsonObject(), me = new JsonObject(), roomState = new JsonObject(), roomPc = new JsonObject(), cityMap = new JsonObject();
     static long cityMapAt, arriveAt, pozoAt, liftCallAt, liftLeaves, liftUpAt, riseAt;
-    static int riseTo;
+    static int riseTo, pozoMode, liftState;
+    static long liftUntil;
+    /** The last chat lines, for the screens that show the chat: {name, text}. */
+    static final java.util.ArrayDeque<String[]> chat = new java.util.ArrayDeque<>();
+    static void say(String name, String text) { chat.addLast(new String[]{name, text}); while (chat.size() > 30) chat.removeFirst(); }
     static volatile boolean cityDirty;
     static String arriveKind = "city";
     static JsonArray pcs = new JsonArray(), near = new JsonArray(), rank = new JsonArray();
@@ -70,7 +74,7 @@ public final class NetClient {
             case "screens" -> { screens.clear(); o.entrySet().forEach(en -> screens.put(en.getKey(), en.getValue().getAsString())); }
             case "cfg" -> { cfg.clear(); o.entrySet().forEach(en -> cfg.put(en.getKey(), en.getValue().getAsString())); WorldMap.recolor(); }
             case "died" -> { lastLost = i(o, "lost", 0); lastPozo = b(o, "pozo"); diedAt = now; }
-            case "suck" -> { suckAt = now; suckX = d(o, "x", 0); suckY = d(o, "y", 0); suckZ = d(o, "z", 0); if (mc.screen != null) mc.setScreen(null); }
+            case "suck" -> { suckAt = now; suckX = d(o, "x", 0); suckY = d(o, "y", 0); suckZ = d(o, "z", 0); Suck.target(suckX, suckY, suckZ); if (mc.screen != null) mc.setScreen(null); }
             case "secured" -> { securedAt = now; Loading.start("GUARDANDO EN TU CASA", Ui.BONE, 2600, i(o, "n", 0) + " objetos guardados · viaje " + i(o, "exp", 0)); }
             case "back" -> Loading.start("REGRESANDO A NETWORK", Ui.BONE, 2400, null);
             case "load" -> Loading.start(s(o, "title", "CARGANDO"), 0xFF000000 | i(o, "color", 0xD8C8A8), i(o, "ms", 2200), null);
@@ -80,7 +84,10 @@ public final class NetClient {
             case "cityMap" -> { cityMap = o; cityMapAt = now; }
             case "cityDirty" -> cityDirty = true;
             case "arrive" -> { arriveAt = now; arriveKind = s(o, "kind", "city"); }
-            case "pozoFall" -> pozoAt = now;
+            case "pozoFall" -> { pozoAt = now; pozoMode = 0; }
+            case "pozoRise" -> { pozoAt = now; pozoMode = b(o, "wait") ? 2 : 1; }
+            case "lift" -> { liftState = i(o, "state", 0); liftUntil = now + i(o, "ms", 0); }
+            case "kickChat" -> say(s(o, "user", ""), s(o, "text", ""));
             case "liftCall" -> { liftCallAt = now; liftLeaves = now + i(o, "ms", 5000); }
             case "liftUp" -> liftUpAt = now;
             case "rise" -> { riseAt = now; riseTo = i(o, "to", 64); }

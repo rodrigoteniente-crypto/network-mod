@@ -51,6 +51,7 @@ public class MenuScreen extends Screen {
     }
 
     float k = 1;
+    int seenScreens;
 
     int cx() { return 158; }
     int right() { return width - 18; }
@@ -255,8 +256,13 @@ public class MenuScreen extends Screen {
         int y = 84;
         for (int i = adminPage * per; i < Math.min(CityPlan.SCREENS.size(), (adminPage + 1) * per); i++) {
             int idx = i;
-            btn("IMAGEN", x + 120, y, 50, b -> pickFor(idx));
-            Button r = btn("QUITAR", x + 172, y, 50, b -> NetClient.send("adminScreen", java.util.Map.of("idx", idx, "media", "")));
+            CityPlan.Spec sp = CityPlan.Spec.parse(NetClient.screens.get(Integer.toString(i)));
+            btn("+IMG", x + 96, y, 30, b -> pickFor(idx));
+            btn(CityPlan.FX[sp.fx()], x + 128, y, 50, b -> NetClient.send("adminScreenOpt", java.util.Map.of("idx", idx, "k", "fx")));
+            addRenderableWidget(new NButton(x + 180, y, 30, 18, ClientEvents.vt("CHAT"), b -> NetClient.send("adminScreenOpt", java.util.Map.of("idx", idx, "k", "chat")), sp.chat()).accent(CYAN));
+            addRenderableWidget(new NButton(x + 212, y, 30, 18, ClientEvents.vt("AZAR"), b -> NetClient.send("adminScreenOpt", java.util.Map.of("idx", idx, "k", "rand")), sp.rand()).accent(YELLOW));
+            btn("IR", x + 244, y, 18, b -> { NetClient.send("adminGo", java.util.Map.of("idx", idx)); onClose(); });
+            Button r = btn("X", x + 264, y, 14, b -> NetClient.send("adminScreen", java.util.Map.of("idx", idx, "media", "")));
             r.active = NetClient.screens.containsKey(Integer.toString(idx));
             y += 20;
         }
@@ -264,7 +270,7 @@ public class MenuScreen extends Screen {
             btn("◀", x, y + 4, 24, b -> { adminPage--; rebuildWidgets(); }).active = adminPage > 0;
             btn("▶", x + 28, y + 4, 24, b -> { adminPage++; rebuildWidgets(); }).active = adminPage < pages - 1;
         }
-        int rx = x + 236, rw = Math.max(110, right() - rx);
+        int rx = x + 286, rw = Math.max(110, right() - rx);
         // try the game as a newcomer: start over, get diamonds to spend, come back to admin
         btn("DE CERO", x, height - 34, 72, b -> { NetClient.send("adminFresh", null); onClose(); });
         btn("+64 DIAM", x + 75, height - 34, 72, b -> NetClient.send("adminDiamonds", null));
@@ -303,18 +309,20 @@ public class MenuScreen extends Screen {
     static String[] mapCfg;   // sent when the slider is released, not on every drag step
 
     void adminText(GuiGraphics g, int x, float a) {
-        text(g, "Pantallas de la ciudad: imagen o GIF para todos.", x, 66, MUTED, a);
-        int per = Math.max(1, (height - 120) / 20), y = 84;
+        text(g, "+IMG suma imágenes que se turnan · efecto · CHAT · AZAR mezcla las de todos los que lo tengan · IR te lleva.", x, 66, MUTED, a);
+        int per = Math.max(1, (height - 150) / 20), y = 84;
         for (int i = adminPage * per; i < Math.min(CityPlan.SCREENS.size(), (adminPage + 1) * per); i++) {
             CityPlan.Screen s = CityPlan.SCREENS.get(i);
-            String kind = i < CityPlan.GIANT ? "GIGANTE " + new String[]{"NORTE", "SUR", "OESTE", "ESTE"}[i]
+            String kind = CityPlan.NAMES.containsKey(i) ? CityPlan.NAMES.get(i) : i < CityPlan.GIANT ? "GIGANTE " + new String[]{"N", "S", "O", "E"}[i]
                 : switch (s.kind()) { case CityPlan.WAVE -> "ONDAS"; case CityPlan.MOSAIC -> "MOSAICO"; case CityPlan.TEXT -> "LED " + s.text(); case CityPlan.DEST -> s.text(); default -> "LOGO"; };
+            CityPlan.Spec sp = CityPlan.Spec.parse(NetClient.screens.get(Integer.toString(i)));
             boolean custom = NetClient.screens.containsKey(Integer.toString(i));
             title(g, String.format("%02d", i), x, y + 5, 1f, custom ? RED : MUTED, a);
-            text(g, kind.length() > 14 ? kind.substring(0, 13) + "…" : kind, x + 18, y + 5, custom ? TEXT : SOFT, a);
+            String label = (kind.length() > 10 ? kind.substring(0, 9) + "…" : kind) + (sp.keys().isEmpty() ? "" : " ·" + sp.keys().size());
+            text(g, label, x + 18, y + 5, custom ? TEXT : SOFT, a);
             y += 20;
         }
-        int rx = x + 236;
+        int rx = x + 286;
         if (rx + 110 > right()) return;
         title(g, "TEXTOS LED", rx, 84, 1f, SOFT, a);
         title(g, "CIUDAD", rx, 162, 1f, SOFT, a);
@@ -629,6 +637,7 @@ public class MenuScreen extends Screen {
 
     @Override
     public void tick() {
+        if (selected == ADMIN && NetClient.screens.hashCode() != seenScreens) { seenScreens = NetClient.screens.hashCode(); rebuildWidgets(); }
         int h = NetClient.social.hashCode() * 31 + NetClient.pcs.hashCode();
         if (h != lastSocial && (selected == AMIGOS || selected == POZO) && !(getFocused() instanceof EditBox)) { lastSocial = h; rebuildWidgets(); }
         else lastSocial = h;

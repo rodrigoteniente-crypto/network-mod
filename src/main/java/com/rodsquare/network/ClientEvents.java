@@ -125,7 +125,8 @@ public final class ClientEvents {
         if (place < 0) return;
         float a = easeOut((now - placeAt) / 350f);
         int y = g.guiHeight() - 92 - Math.round((1 - a) * 8);
-        String[] t = place == 0 ? new String[]{"EL POZO", "El ascensor baja con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"} : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
+        boolean away = NetClient.liftState >= 2 && now < NetClient.liftUntil;
+        String[] t = place == 0 ? (away ? new String[]{"ASCENSOR EN VIAJE", "Se fue con gente: mirá cómo vuelve", "VUELVE EN " + Math.max(1, (NetClient.liftUntil - now + 999) / 1000) + " S"} : new String[]{"EL POZO", "El ascensor baja con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"}) : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
         int accent = place == 0 ? RED : RED;
         centered(g, mc, vt(t[0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(t[1]), y + 24, 1f, alpha(BONE, a));
@@ -154,6 +155,12 @@ public final class ClientEvents {
         g.fillGradient(0, 0, W, H / 3, alpha(0xFF3A0008, 0.35f * pulse), 0);
         g.fillGradient(0, H - H / 3, W, H, 0, alpha(0xFF3A0008, 0.35f * pulse));
         if (mc.screen != null) return;
+        if (NetClient.pozoMode == 2) {   // arriving: waiting in the dark for the cabin to come for you
+            g.fill(0, 0, W, H, alpha(0xFF020001, 0.86f));
+            centered(g, mc, vt("ESPERANDO EL ASCENSOR"), H / 2 - 12, Math.max(1.8f, W / 260f), alpha(TEXT, 0.7f + 0.3f * (float) Math.sin(now / 300.0)));
+            centered(g, mc, mono("está en viaje · ya baja a buscarte"), H / 2 + 22, 1f, BONE);
+            return;
+        }
         // the depth counter and a ruler that runs with you
         double depth = Math.max(0, CityPlan.G - mc.player.getY());
         float sc = Math.max(2f, W / 190f), a = smooth(t / 0.8f);
@@ -169,7 +176,7 @@ public final class ClientEvents {
         g.pose().scale(sc, sc, 1);
         g.drawString(mc.font, vt("-" + Math.round(depth) + " M"), 0, 0, alpha(TEXT, a), false);
         g.pose().popPose();
-        g.drawString(mc.font, mono("EL POZO  ·  BAJANDO"), x, y - Math.round(4 * sc) - 12, alpha(BONE, a), false);
+        g.drawString(mc.font, mono(NetClient.pozoMode == 1 ? "LA CIUDAD  ·  SUBIENDO" : "EL POZO  ·  BAJANDO"), x, y - Math.round(4 * sc) - 12, alpha(BONE, a), false);
     }
 
     /** Arriving in the city: black, then the street through cinema bars and its name, the HUD comes back after. */
@@ -465,6 +472,25 @@ public final class ClientEvents {
             }
         }
 
+        /** Nothing to point at or break while a cinematic plays (the intro field, the room waking up, the lifts). */
+        @SubscribeEvent
+        static void outline(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block e) {
+            if (inShaft || falling || roomLocked(Util.getMillis()) || Suck.active()) e.setCanceled(true);
+        }
+        @SubscribeEvent
+        static void clicks(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
+            long now = Util.getMillis();
+            if (inShaft || falling || roomLocked(now) || rising(now) || Suck.active()) { e.setCanceled(true); e.setSwingHand(false); }
+        }
+
+        /** What players say goes to the screens that show the chat. */
+        @SubscribeEvent
+        static void chatLine(net.neoforged.neoforge.client.event.ClientChatReceivedEvent e) {
+            String raw = e.getMessage().getString();
+            int cut = raw.startsWith("<") ? raw.indexOf("> ") : -1;
+            if (cut > 1) NetClient.say(raw.substring(1, cut), raw.substring(cut + 2));
+        }
+
         /** The intro field has no end: the dark swallows it thirty blocks out. */
         @SubscribeEvent
         static void fogRange(net.neoforged.neoforge.client.event.ViewportEvent.RenderFog e) {
@@ -576,8 +602,7 @@ public final class ClientEvents {
             var mc = Minecraft.getInstance();
             int W = ps.width, side = Math.min(150, (W - 204) / 2 - 14);
             boolean pozo = mc.level != null && Loot.inPozo(mc.level);
-boolean nb = NetClient.b(NetClient.me, "notebook");
-            String[][] items = nb ? new String[][]{{"NOTEBOOK  [N]", "menu"}, {"TUTORIAL", "tut"}, {"IR A MI HABITACIÓN", "room"}} : new String[][]{{"TUTORIAL", "tut"}, {"IR A MI HABITACIÓN", "room"}};
+String[][] items = {{"TUTORIAL", "tut"}, {"IR A MI HABITACIÓN", "room"}};
             if (side >= 96) {
                 for (int i = 0; i < items.length; i++) {
                     String id = items[i][1];

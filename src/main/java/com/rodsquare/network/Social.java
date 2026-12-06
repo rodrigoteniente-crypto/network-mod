@@ -217,10 +217,49 @@ public final class Social extends SavedData {
                 if (!p.hasPermissions(2)) return;
                 int idx = Net.i(o, "idx", -1);
                 String key = Net.s(o, "media", "");
-                if (key.isEmpty()) d.screens.remove(idx); else if (Media.exists(s, key)) d.screens.put(idx, key); else return;
+                if (key.isEmpty()) d.screens.remove(idx);
+                else if (Media.exists(s, key)) {   // one more image on that screen: they take turns
+                    CityPlan.Spec sp = CityPlan.Spec.parse(d.screens.get(idx));
+                    if (!sp.keys().contains(key) && sp.keys().size() < 8) sp.keys().add(key);
+                    d.screens.put(idx, sp.str());
+                } else return;
                 d.setDirty();
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) sendScreens(t);
                 Fx.toast(p, Fx.RED, "ADMIN", "Cartel " + idx + (key.isEmpty() ? " restaurado." : " actualizado para todos."));
+            }
+            case "adminScreenOpt" -> {
+                if (!p.hasPermissions(2)) return;
+                int idx = Net.i(o, "idx", -1);
+                CityPlan.Spec sp = CityPlan.Spec.parse(d.screens.get(idx));
+                switch (Net.s(o, "k", "")) {
+                    case "fx" -> sp = new CityPlan.Spec(sp.keys(), (sp.fx() + 1) % CityPlan.FX.length, sp.chat(), sp.rand());
+                    case "chat" -> sp = new CityPlan.Spec(sp.keys(), sp.fx(), !sp.chat(), sp.rand());
+                    case "rand" -> sp = new CityPlan.Spec(sp.keys(), sp.fx(), sp.chat(), !sp.rand());
+                    default -> { }
+                }
+                if (sp.empty()) d.screens.remove(idx); else d.screens.put(idx, sp.str());
+                d.setDirty();
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) sendScreens(t);
+            }
+            case "adminGo" -> {   // stand in front of that screen
+                if (!p.hasPermissions(2)) return;
+                if (CityPlan.SCREENS.isEmpty()) CityPlan.layout();
+                int idx = Net.i(o, "idx", -1);
+                net.minecraft.server.level.ServerLevel city = s.getLevel(Plots.WORLD);
+                if (idx < 0 || idx >= CityPlan.SCREENS.size() || city == null) return;
+                CityPlan.Screen sc = CityPlan.SCREENS.get(idx);
+                double dist = Math.max(5, sc.h() * 0.9), mid = sc.x0() + sc.w() / 2.0, x, z;
+                float yaw;
+                switch (sc.face()) {
+                    case 'S' -> { x = mid; z = sc.z0() + 1 + dist; yaw = 180; }
+                    case 'N' -> { x = mid; z = sc.z0() - dist; yaw = 0; }
+                    case 'E' -> { x = sc.z0() + 1 + dist; z = mid; yaw = 90; }
+                    default -> { x = sc.z0() - dist; z = mid; yaw = -90; }
+                }
+                double y = CityPlan.G + 1;
+                float pitch = (float) -Math.toDegrees(Math.atan2(sc.y0() + sc.h() / 2.0 - (y + 1.6), dist));
+                p.setNoGravity(false);
+                p.teleportTo(city, x, y, z, yaw, pitch);
             }
             case "adminFresh" -> { if (p.hasPermissions(2)) Plots.wipe(p); }
             case "adminDiamonds" -> {

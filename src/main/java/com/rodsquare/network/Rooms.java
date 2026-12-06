@@ -124,13 +124,13 @@ public final class Rooms extends SavedData {
 
     static boolean inRoom(ServerPlayer p) { return p.level().dimension() == Lobby.WORLD && Math.abs(p.getZ() - (Z + 6)) < 40 && p.getY() > Y - 30; }
 
-    /** ENTRAR from the computer: the lift goes up for three seconds, then you come up the metro stairs into the city. */
+    /** ENTRAR from the computer: the screen pulls you in (like the terminals of EL POZO), then you ride the lift up into the city. */
     static final Map<UUID, Integer> LIFT = new HashMap<>();
     static void toCity(ServerPlayer p) {
         if (p.level().dimension() != Lobby.WORLD || LIFT.containsKey(p.getUUID())) return;
-        LIFT.put(p.getUUID(), 60);
-        Net.send(p, "liftUp", Map.of("ms", 3000));
-        Fx.sound(p, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, 0.8f, 0.6f);
+        int slot = get(p.server).slots.getOrDefault(p.getUUID(), 0);
+        LIFT.put(p.getUUID(), 38);
+        Net.send(p, "suck", Map.of("x", ox(slot) + PC_X + 0.5, "y", Y + PC_Y + 0.5, "z", Z + PC_Z + 0.5));
     }
     static void tick(MinecraftServer s) {
         LIFT.entrySet().removeIf(en -> {
