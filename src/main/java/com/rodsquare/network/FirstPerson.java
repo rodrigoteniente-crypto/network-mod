@@ -23,6 +23,10 @@ public final class FirstPerson {
     static int lastSlot = -1;
     static net.minecraft.world.item.ItemStack lastStack = net.minecraft.world.item.ItemStack.EMPTY;
 
+    /** The HUD's bar, hearts and hunger hang from the same springs as the hand: they trail the look, bob with the step and dip when you land. */
+    static float hudX() { return Settings.anim <= 0 ? 0 : Mth.clamp(-swayX * 2.2f + Mth.sin(bob) * bobAmp * 1.2f, -12, 12); }
+    static float hudY() { return Settings.anim <= 0 ? 0 : Mth.clamp(swayY * 1.8f - landPos * 16 - air * 5 + Math.abs(Mth.cos(bob)) * bobAmp * 1.5f, -14, 14); }
+
     static float approach(float cur, float target, float rate, float dt) { return cur + (target - cur) * (1 - (float) Math.exp(-rate * dt)); }
 
     /** Advances every spring once per frame (the hand event fires per hand; the camera event once). */

@@ -285,9 +285,24 @@ public class RoomScreen extends DeckScreen {
         body(g, "Empieza al 50%. En cuevas hay eco; en el bosque, un eco corto.", 232, 288, alpha(MUTED, a));
     }
 
+    static float spin, spinVel = 0.698f;
+    static long spinAt;
+
+    /** Drag over yourself (INICIO, INVENTARIO) to turn the figure by hand. */
+    @Override
+    boolean dragged(double mx, double my, int b, double dx, double dy) {
+        boolean over = tab == INICIO ? mx >= 16 && mx < 186 && my >= 46 && my < 184 : tab == INVENTARIO && mx >= 130 && mx < 330 && my >= 46 && my < 250;
+        if (over) { spin += (float) dx * 0.03f; spinVel = Math.max(-14, Math.min(14, (float) dx * 1.8f)); return true; }
+        return super.dragged(mx, my, b, dx, dy);
+    }
+
     void avatar(GuiGraphics g, int cx, int feet, float size, long now) {
         if (minecraft.player == null) return;
-        float ang = (now % 9000) / 9000f * 6.2832f;
+        float dt = spinAt == 0 ? 0 : Math.min(0.1f, (now - spinAt) / 1000f);
+        spinAt = now;
+        spinVel += (0.698f - spinVel) * (1 - (float) Math.exp(-1.6f * dt));   // after a push it eases back to its own pace
+        spin += spinVel * dt;
+        float ang = spin;
         net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, cx, feet, size, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(ang), null, minecraft.player);
     }
 
@@ -326,6 +341,12 @@ public class RoomScreen extends DeckScreen {
             label(g, lots + (lots == 1 ? " LOTE" : " LOTES"), 212 + cw + 8, cy + 24, 2.2f, alpha(TEXT, a2));
             for (int i = 0; i < Math.min(8, lots); i++) g.fill(212 + cw + 8 + i * 13, cy + 48, 212 + cw + 8 + i * 13 + 11, cy + 59, alpha(YELLOW, a2));
             body(g, NetClient.i(me(), "size", 0) + " bloques", 212 + cw + 8, cy + 66, alpha(SOFT, a2));
+            float turn = (float) Math.cos(now / 900.0);   // your house, turning
+            g.pose().pushPose();
+            g.pose().translate(204 + cw + 8 + cw - 24, cy + 8, 0);
+            g.pose().scale(Math.abs(turn) < 0.08f ? 0.08f : turn, 1, 1);
+            Houses.draw(g, -11, 0, 22, Houses.stage(NetClient.i(me(), "size", 0)), 0, a2, now);
+            g.pose().popPose();
         } else {
             label(g, paid() ? "LISTA" : "SIN CASA", 212 + cw + 8, cy + 24, 2.2f, alpha(paid() ? YELLOW : RED, a2));
             body(g, paid() ? "falta elegir dónde va" : "la parcela: " + Plots.HOME_PRICE + " diamantes", 212 + cw + 8, cy + 54, alpha(SOFT, a2));

@@ -130,7 +130,10 @@ public final class NHud {
         float bottom = stats();
         toast(now, bottom + p(12));
         crosshair();
+        g.pose().pushPose();
+        g.pose().translate(FirstPerson.hudX(), FirstPerson.hudY(), 0);
         hotbar();
+        g.pose().popPose();
         avatar();
         friends(now);
         PlotHolo.hud(g, mc, now);

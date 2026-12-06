@@ -428,10 +428,18 @@ public final class ClientEvents {
             float ap = appear(Util.getMillis()) * uncovered(Util.getMillis());
             if (ap <= 0) { e.setCanceled(true); return; }
             if (ap < 1) e.getGuiGraphics().setColor(1, 1, 1, ap);
+            if (SWING.contains(n.getPath())) { e.getGuiGraphics().pose().pushPose(); e.getGuiGraphics().pose().translate(FirstPerson.hudX(), FirstPerson.hudY(), 0); swung = true; }
         }
 
+        /** The vanilla layers that move with you (ours moves its own bar). */
+        static final java.util.Set<String> SWING = java.util.Set.of("player_health", "armor_level", "food_level", "air_level", "vehicle_health", "experience_bar", "experience_level", "selected_item_name");
+        static boolean swung;
+
         @SubscribeEvent
-        static void layerPost(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Post e) { e.getGuiGraphics().setColor(1, 1, 1, 1); }
+        static void layerPost(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Post e) {
+            e.getGuiGraphics().setColor(1, 1, 1, 1);
+            if (swung && !e.getName().getNamespace().equals("network") && SWING.contains(e.getName().getPath())) { e.getGuiGraphics().pose().popPose(); swung = false; }
+        }
 
         /** The hand slides up into view after landing; hidden during the intro. */
         @SubscribeEvent

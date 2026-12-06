@@ -97,6 +97,7 @@ abstract class DeckScreen extends Screen {
 
         // behind: the world, blurred and darker when the PC is in front; untouched for the map at the side
         if (mode() == FRONT) { renderBlurredBackground(pt); g.fill(0, 0, W, H, Ui.alpha(0xFF000000, 0.45f * open)); }
+        if (mode() == FLAT && this instanceof MenuScreen && mc.level != null) { g.flush(); Noir.apply(pt); }
         if (mode() == FLAT) backdrop(g, W, H);
         g.flush();
 
@@ -110,6 +111,7 @@ abstract class DeckScreen extends Screen {
         RenderSystem.setProjectionMatrix(new Matrix4f().setOrtho(0, VW, VH, 0, 1000, 300000), VertexSorting.ORTHOGRAPHIC_Z);
         g.pose().pushPose();
         inFb = true;
+        if (RadioClient.on) g.pose().translate(0, -RadioClient.level * 1.6f, 0);   // everything on the screen nods with the music, a little, more the louder it is
         drawUi(g, mx, my, pt);
         for (Renderable r : drawn) r.render(g, mx, my, pt);
         g.pose().popPose();
@@ -213,10 +215,13 @@ abstract class DeckScreen extends Screen {
         float kw = (2 * BX - 0.9f) / cols, kd = 0.44f;
         for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
             float x = -BX + 0.45f + c * kw, z = 0.42f + r * (kd + 0.08f);
-            boolean red = (r == 1 && c >= 1 && c <= 3) || (r == 2 && c == 2);   // W A S D
-            int edge = red ? Ui.alpha(0xFFFF1F3D, 0.35f + 0.65f * lit) : 0xFF2A2A2A;
-            xz(bb, deck, x, z, x + kw - 0.08f, z + kd, 0.004f, edge, edge);
-            xz(bb, deck, x + 0.03f, z + 0.03f, x + kw - 0.11f, z + kd - 0.03f, 0.006f, 0xFF070707, 0xFF0A0A0A);
+            boolean red = (r == 1 && c == 2) || (r == 2 && c >= 1 && c <= 3);   // W over A S D
+            var op = Minecraft.getInstance().options;
+            boolean held = red && (r == 1 ? op.keyUp : c == 1 ? op.keyLeft : c == 2 ? op.keyDown : op.keyRight).isDown();   // the key you walk with goes down, lit
+            int edge = red ? Ui.alpha(0xFFFF1F3D, held ? 1 : 0.35f + 0.65f * lit) : 0xFF2A2A2A;
+            float dn = held ? 0.003f : 0;
+            xz(bb, deck, x, z, x + kw - 0.08f, z + kd, 0.004f - dn, edge, edge);
+            xz(bb, deck, x + 0.03f, z + 0.03f, x + kw - 0.11f, z + kd - 0.03f, 0.006f - dn, held ? 0xFF7A0F1E : 0xFF070707, held ? 0xFF5A0B16 : 0xFF0A0A0A);
         }
         xz(bb, deck, -1.0f, 3.1f, 1.0f, BZ - 0.25f, 0.004f, 0xFF2A2A2A, 0xFF2A2A2A);       // the touchpad
         xz(bb, deck, -0.97f, 3.13f, 0.97f, BZ - 0.28f, 0.006f, 0xFF101010, 0xFF0D0D0D);

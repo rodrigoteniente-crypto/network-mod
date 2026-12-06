@@ -1,0 +1,1 @@
+{"targets":["swap"],"passes":[{"name":"network_noir","intarget":"minecraft:main","outtarget":"swap","uniforms":[{"name":"Amount","values":[1.0]}]},{"name":"blit","intarget":"swap","outtarget":"minecraft:main"}]}

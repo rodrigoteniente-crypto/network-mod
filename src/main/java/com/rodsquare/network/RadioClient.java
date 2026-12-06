@@ -326,7 +326,7 @@ final class RadioClient {
                 AL10.alSourceQueueBuffers(src, b);
                 shown = c.level();
             }
-            float v = vol / 100f, master = mc.options.getSoundSourceVolume(SoundSource.MASTER) * mc.options.getSoundSourceVolume(SoundSource.RECORDS);
+            float v = vol / 100f, master = mc.options.getSoundSourceVolume(SoundSource.RECORDS);   // (the game's master volume already acts on everything that sounds)
             float gain = v * v * (vol <= 80 ? 0.85f : 1f) * master;
             AL10.alSourcef(src, AL10.AL_GAIN, gain);
             if (AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING && AL10.alGetSourcei(src, AL10.AL_BUFFERS_QUEUED) > 0) AL10.alSourcePlay(src);
