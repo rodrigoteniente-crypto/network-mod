@@ -13,6 +13,11 @@ EXTRA = [
      "mods/CreativeCore_NEOFORGE_v2.13.57_mc1.21.1.jar", {"client": "required", "server": "required"}),
     ("https://cdn.modrinth.com/data/RCRxC1tD/versions/TXpahHMr/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar",
      "mods/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar", {"client": "required", "server": "required"}),
+    # Spatial GUI (inventory as a 3D plane in front of you) and the config library it needs: client only
+    ("https://cdn.modrinth.com/data/1eAoo2KR/versions/7TVdVtxF/yet_another_config_lib_v3-3.8.2%2B1.21.1-neoforge.jar",
+     "mods/yet_another_config_lib_v3-3.8.2+1.21.1-neoforge.jar", {"client": "required", "server": "unsupported"}),
+    ("https://cdn.modrinth.com/data/zLBn2IE4/versions/5SylsRsc/spatial-gui-1.13.2%2B1.21.1-neoforge.jar",
+     "mods/spatial-gui-1.13.2+1.21.1-neoforge.jar", {"client": "required", "server": "unsupported"}),
 ]
 
 def entry(url, path, env):
@@ -23,7 +28,7 @@ def entry(url, path, env):
 z = zipfile.ZipFile(src)
 idx = json.loads(z.read('modrinth.index.json'))
 idx['versionId'] = version
-names = [re.split('[-_]', e[1].split('/')[-1])[0] for e in EXTRA]   # an older version of the same mod goes out
+names = [re.split(r'[-_+](?=v?\d)', e[1].split('/')[-1])[0] for e in EXTRA]   # an older version of the same mod goes out
 idx['files'] = [f for f in idx['files'] if not any(n in f['path'] for n in names)] + [entry(*e) for e in EXTRA]
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as o:
     o.writestr('modrinth.index.json', json.dumps(idx, indent=1))
