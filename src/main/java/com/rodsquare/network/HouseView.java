@@ -155,13 +155,16 @@ final class HouseView {
             ps.translate(-W / 2f, -H / 2f, -D / 2f);
             var buf = g.bufferSource();
             var br = mc.getBlockRenderer();
+            // (with RAYOS X the ground and the chests stay solid: only the house itself turns into a ghost)
+            // lit from above, with a fill from the front-left: the top brightest, then the left wall, then the right one (the game's light for icons left every wall dark)
+            RenderSystem.setShaderLights(new Vector3f(0, -1, 0.2f).normalize(), new Vector3f(-0.35f, 0, 0.94f).normalize());
             for (int i : entities) { at(ps, i); br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null); ps.popPose(); }
-            for (int i : models) if (!xray || boxAt[i]) { at(ps, i); br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null); ps.popPose(); }
+            for (int i : models) if (!xray || boxAt[i] || i < W * D) { at(ps, i); br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null); ps.popPose(); }
             g.flush();
             if (xray) {   // the walls as a ghost: every layer shows through the ones in front (no depth written), the chests stay solid
                 RenderType ghost = RenderType.entityTranslucentEmissive(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS);
-                RenderSystem.setShaderColor(1, 1, 1, 0.2f);
-                for (int i : models) if (!boxAt[i]) {
+                RenderSystem.setShaderColor(1, 1, 1, 0.26f);
+                for (int i : models) if (!boxAt[i] && i >= W * D) {
                     BlockState st = cells[i];
                     var model = br.getBlockModel(st);
                     int c = mc.getBlockColors().getColor(st, null, null, 0);
@@ -174,6 +177,7 @@ final class HouseView {
                 RenderSystem.setShaderColor(1, 1, 1, 1);
             }
             ps.popPose();
+            com.mojang.blaze3d.platform.Lighting.setupFor3DItems();   // the light the rest of the page expects
         }
         RenderSystem.clear(256, Minecraft.ON_OSX);   // and what follows is drawn over it
 

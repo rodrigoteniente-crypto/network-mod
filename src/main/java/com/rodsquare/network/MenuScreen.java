@@ -657,6 +657,8 @@ public class MenuScreen extends DeckScreen {
             rows.sort((p, q) -> Integer.compare(NetClient.i(q, key, 0), NetClient.i(p, key, 0)));
             int max = rows.isEmpty() ? 1 : Math.max(1, NetClient.i(rows.get(0), key, 0)), mine = -1;
             for (int i = 0; i < rows.size(); i++) if (NetClient.b(rows.get(i), "me")) mine = i;
+            int[] pos = new int[rows.size()];   // the place of each: equal numbers share it, and with nothing yet there is no place
+            for (int i = 0; i < rows.size(); i++) pos[i] = i > 0 && NetClient.i(rows.get(i), key, 0) == NetClient.i(rows.get(i - 1), key, 0) ? pos[i - 1] : i + 1;
             int shown = Math.min(9, rows.size());
             for (int i = 0; i < shown; i++) {
                 int idx = i == shown - 1 && mine >= shown ? mine : i;
@@ -664,7 +666,7 @@ public class MenuScreen extends DeckScreen {
                 boolean me = idx == mine;
                 int ry = top + 44 + i * 23, v = NetClient.i(r, key, 0);
                 if (me) g.fill(cx + 2, ry - 3, cx + cw - 2, ry + 17, alpha(ACTIVE, ca));
-                title(g, String.format("%02d", idx + 1), cx + 6, ry, 1f, idx == 0 ? col : MUTED, ca);
+                title(g, v == 0 ? "--" : String.format("%02d", pos[idx]), cx + 6, ry, 1f, v > 0 && pos[idx] == 1 ? col : MUTED, ca);
                 String nm = NetClient.s(r, "name", "?").toUpperCase();
                 title(g, nm.length() > 12 ? nm.substring(0, 11) + "…" : nm, cx + 24, ry, 1f, me ? YELLOW : TEXT, ca);
                 String vs = String.valueOf(v);
@@ -674,7 +676,7 @@ public class MenuScreen extends DeckScreen {
                 g.fill(cx + 6, ry + 12, cx + 6 + Math.round((cw - 12) * grow * v / (float) max), ry + 14, alpha(col, ca * (me ? 1 : 0.65f)));
             }
             if (rows.isEmpty()) text(g, "Cargando…", cx + 6, top + 46, MUTED, ca);
-            else text(g, mine >= 0 ? "vos: puesto " + (mine + 1) + " de " + rows.size() : rows.size() + " en la lista", cx + 6, top + ch - 12, mine >= 0 ? SOFT : MUTED, ca);
+            else text(g, mine < 0 ? rows.size() + " en la lista" : NetClient.i(rows.get(mine), key, 0) == 0 ? "vos: todavía en cero" : "vos: puesto " + pos[mine] + " de " + rows.size(), cx + 6, top + ch - 12, mine >= 0 ? SOFT : MUTED, ca);
         }
     }
 
