@@ -334,9 +334,10 @@ public final class LobbyFx {
                 }
             }
             case CityPlan.TEXT -> {
-                for (int u = 0; u < w; u++) {   // moving color bars top and bottom, faint scanlines between
-                    cell(s, u, h - 1.6f, u + 1, h - 0.4f, hsv(baseHue + u * 0.01f + t * 0.1f, 0.8f, 1f), 0.9f);
-                    cell(s, u, 0.4f, u + 1, 1.6f, hsv(baseHue - u * 0.01f + t * 0.1f, 0.8f, 1f), 0.9f);
+                for (int u = 0; u < w; u++) {   // a light running along bars of the screen's own colour, faint scanlines between
+                    float run = 0.35f + 0.65f * Math.max(0, Mth.sin(u * 0.25f - t * 3f));
+                    cell(s, u, h - 1.6f, u + 1, h - 0.4f, mul(s.rgb(), run), 0.85f);
+                    cell(s, u, 0.4f, u + 1, 1.6f, mul(s.rgb(), 1.35f - run), 0.85f);
                 }
                 for (int v = 2; v < h - 2; v += 2) cell(s, 0.2f, v, w - 0.2f, v + 0.1f, s.rgb(), 0.08f);
             }
