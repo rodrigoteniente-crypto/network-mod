@@ -260,6 +260,10 @@ public class MenuScreen extends DeckScreen {
         else if (NetClient.i(ch, "next", 0) > 0) btn("MEJORAR LA DEL CLAN · " + NetClient.i(ch, "next", 0), x + w / 3 + 4, height - 28, w - w / 3 - 4, b -> NetClient.send("houseUp", java.util.Map.of("clan", true)));
     }
 
+    // ------------------------------------------------------------------ admin
+
+    static final java.util.Map<String, Integer> PENDING_SCREEN = new java.util.HashMap<>();
+
     void admin(int x) {
         int per = Math.max(1, (height - 150) / 20), pages = (CityPlan.SCREENS.size() + per - 1) / per;
         adminPage = Math.max(0, Math.min(adminPage, pages - 1));
