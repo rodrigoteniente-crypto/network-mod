@@ -67,7 +67,7 @@ final class Radio {
                 try (var fs = Files.newDirectoryStream(d)) {
                     for (Path f : fs) {
                         String n = f.getFileName().toString().toLowerCase();
-                        if (n.endsWith(".mp3")) mp3.add(f);
+                        if (n.endsWith(".mp3") || !n.contains(".")) mp3.add(f);   // (a file uploaded without its ending is tried as an MP3 too)
                         else if (logo == null && n.startsWith("logo.") && (n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg")) && Files.size(f) < 400_000) logo = f;
                     }
                 }
@@ -76,7 +76,8 @@ final class Radio {
                 for (Path f : mp3) {
                     long ms = duration(f);
                     String n = f.getFileName().toString();
-                    if (ms > 1000) tr.add(new Track(f, n.substring(0, n.length() - 4), ms));
+                    if (ms > 1000) tr.add(new Track(f, n.toLowerCase().endsWith(".mp3") ? n.substring(0, n.length() - 4) : n, ms));
+                    else NetworkMod.LOG.warn("radio: {} is not an MP3 it can play", f);
                 }
                 if (!tr.isEmpty()) ST.put(d.getFileName().toString(), new Station(d.getFileName().toString(), tr, logo));
             }

@@ -28,12 +28,12 @@ import net.minecraft.world.level.saveddata.SavedData;
  */
 @net.neoforged.fml.common.EventBusSubscriber(modid = "network")
 public final class Stickers extends SavedData {
-    static final String TAG = "network_st", NOTEBOOK = "notebook", BAG = "backpack", CAPSULE = "network_capsule", STICKER = "network_sticker";
+    static final String TAG = "network_st", NOTEBOOK = "notebook", BAG = "backpack", SHIRT = "shirt", CAPSULE = "network_capsule", STICKER = "network_sticker";
     static final int MAX = 5;
 
     /** kind: 0 a sticker, 1 a patch (for the backpack and, later, clothes), 2 a charm (it hangs). */
     record Def(int id, String name, String key, int rar, boolean on, boolean holo, int kind) { }
-    static final String[] KIND = {"STICKER", "PARCHE", "COLGANTE"};
+    static final String[] KIND = {"STICKER", "PARCHE", "COLGANTE", "REMERA"};
 
     final Map<Integer, Def> defs = new LinkedHashMap<>();
     final Map<UUID, List<int[]>> owned = new HashMap<>();              // loose ones: {sticker, purchase}
@@ -120,7 +120,7 @@ public final class Stickers extends SavedData {
     static ItemStack sticker(Def f, int n) {
         ItemStack st = new ItemStack(Items.PAPER);
         CustomData.update(DataComponents.CUSTOM_DATA, st, t -> { CompoundTag c = new CompoundTag(); c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", n); c.putInt("t", f.kind); t.put(STICKER, c); });
-        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(KIND[Math.max(0, Math.min(2, f.kind))] + " · " + f.name).withStyle(x -> x.withItalic(false).withColor(RAR[Math.max(0, Math.min(3, f.rar))])));
+        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(KIND[Math.max(0, Math.min(3, f.kind))] + " · " + f.name).withStyle(x -> x.withItalic(false).withColor(RAR[Math.max(0, Math.min(3, f.rar))])));
         return st;
     }
 
@@ -287,6 +287,9 @@ public final class Stickers extends SavedData {
         ListTag bag = d.design(p.getUUID(), BAG);
         d.strip(bag);
         m.put("bag", plain(bag));
+        ListTag shirt = d.design(p.getUUID(), SHIRT);
+        d.strip(shirt);
+        m.put("shirt", plain(shirt));
         if (p.hasPermissions(2)) {
             List<Object> lg = new ArrayList<>();
             for (int i = d.log.size() - 1; i >= 0 && lg.size() < 80; i--) { CompoundTag c = d.log.get(i); lg.add(Map.of("n", c.getInt("n"), "who", c.getString("who"), "id", c.getInt("id"), "price", c.getInt("price"), "at", c.getLong("at"), "back", c.getBoolean("back"))); }
@@ -299,8 +302,9 @@ public final class Stickers extends SavedData {
     static void tellNotebook(ServerPlayer owner, ServerPlayer to) {
         Stickers d = get(owner.server);
         ListTag nb = d.design(owner.getUUID(), NOTEBOOK), bag = d.design(owner.getUUID(), BAG);
-        d.strip(nb); d.strip(bag);
-        Net.send(to, "stNb", Map.of("u", owner.getUUID().toString(), "list", plain(nb), "bag", plain(bag)));
+        ListTag shirt = d.design(owner.getUUID(), SHIRT);
+        d.strip(nb); d.strip(bag); d.strip(shirt);
+        Net.send(to, "stNb", Map.of("u", owner.getUUID().toString(), "list", plain(nb), "bag", plain(bag), "shirt", plain(shirt)));
     }
 
     static void login(ServerPlayer p) {
@@ -393,8 +397,8 @@ public final class Stickers extends SavedData {
         switch (kind) {
             case "stGet" -> send(p);
             case "stBuy" -> {
-                int sort = Math.max(0, Math.min(2, Net.i(o, "kind", 0)));
-                if (d.defs.values().stream().noneMatch(f -> f.on && f.kind == sort)) { say(p, false, "Todavía no hay " + (sort == 0 ? "stickers" : sort == 1 ? "parches" : "colgantes") + " para que salgan."); return; }
+                int sort = Math.max(0, Math.min(3, Net.i(o, "kind", 0)));
+                if (d.defs.values().stream().noneMatch(f -> f.on && f.kind == sort)) { say(p, false, "Todavía no hay " + (sort == 0 ? "stickers" : sort == 1 ? "parches" : sort == 2 ? "colgantes" : "remeras") + " para que salgan."); return; }
                 if (!Plots.pay(p, d.price)) { say(p, false, "Cuesta " + d.price + " y llevás " + p.getInventory().countItem(Items.DIAMOND) + " diamantes encima (los de tu casa no cuentan)."); return; }
                 int n = d.nextBuy++;
                 CompoundTag c = new CompoundTag();
@@ -420,6 +424,7 @@ public final class Stickers extends SavedData {
                 Def f = d.defs.get(sc.getInt("i"));
                 if (sc.isEmpty() || f == null || d.revoked.contains(sc.getInt("p"))) return;
                 int sort = sc.getInt("t");
+                if (sort == 3) { say(p, false, "La remera se pone desde INVENTARIO: tocala y elegí PONÉRMELA."); return; }
                 if ((to == -2) != (sort != 0)) { say(p, false, to == -2 ? "En la mochila van parches y colgantes." : "Los parches y los colgantes van en la mochila."); return; }
                 if (to >= 0) {
                     ItemStack st = p.getInventory().getItem(to);
@@ -444,6 +449,26 @@ public final class Stickers extends SavedData {
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_PLACE, 0.7f, 1.5f);
                 send(p);
             }
+            case "stWear", "stUnwear" -> {   // a shirt: the one you had on comes back to your inventory
+                ListTag l = d.design(me, SHIRT);
+                d.strip(l);
+                CompoundTag on = null;
+                if (kind.equals("stWear")) {
+                    int from = Net.i(o, "from", -1);
+                    if (from < 0 || from >= size) return;
+                    ItemStack sk = p.getInventory().getItem(from);
+                    CompoundTag sc = data(sk).getCompound(STICKER);
+                    if (sc.isEmpty() || sc.getInt("t") != 3 || d.revoked.contains(sc.getInt("p"))) return;
+                    on = sc.copy();
+                    sk.shrink(1);
+                }
+                for (var e : l) { Def f = d.defs.get(((CompoundTag) e).getInt("i")); if (f != null) hand(p, sticker(f, ((CompoundTag) e).getInt("p"))); }
+                l.clear();
+                if (on != null) l.add(on);
+                d.setDirty();
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
+                send(p);
+            }
             case "stPeel" -> {   // it comes off and is lost
                 int to = Net.i(o, "to", -1), i = Net.i(o, "i", -1);
                 if (to >= size || to < -2) return;
@@ -458,7 +483,7 @@ public final class Stickers extends SavedData {
                 String key = Net.s(o, "key", ""), name = Net.s(o, "name", "").trim();
                 if (!op || !Media.exists(s, key)) return;
                 int id = d.nextId++;
-                d.defs.put(id, new Def(id, name.isEmpty() ? KIND[Math.max(0, Math.min(2, Net.i(o, "kind", 0)))] + " " + id : name.substring(0, Math.min(24, name.length())).toUpperCase(), key, Math.max(0, Math.min(3, Net.i(o, "rar", 0))), true, o.has("holo") && o.get("holo").getAsBoolean(), Math.max(0, Math.min(2, Net.i(o, "kind", 0)))));
+                d.defs.put(id, new Def(id, name.isEmpty() ? KIND[Math.max(0, Math.min(3, Net.i(o, "kind", 0)))] + " " + id : name.substring(0, Math.min(24, name.length())).toUpperCase(), key, Math.max(0, Math.min(3, Net.i(o, "rar", 0))), true, o.has("holo") && o.get("holo").getAsBoolean(), Math.max(0, Math.min(3, Net.i(o, "kind", 0)))));
                 d.setDirty();
                 Fx.toast(p, Fx.CYAN, "STICKERS", "APROBADO|Ya sale en la cápsula.");
                 all(s);

@@ -69,7 +69,8 @@ public class MenuScreen extends DeckScreen {
     int cx() { return flat() ? 158 : 16; }
     int right() { return width - 18; }
     int cw() { return flat() ? Math.min(300, right() - cx()) : 340; }
-    boolean op() { return minecraft.player != null && minecraft.player.hasPermissions(2); }
+    boolean realOp() { return minecraft.player != null && minecraft.player.hasPermissions(2); }
+    boolean op() { return realOp() && !NetClient.asUser; }
     int count() { return op() ? SECTIONS.length : SECTIONS.length - 1; }
 
     Button btn(String label, int x, int y, int w, Button.OnPress press) {
@@ -101,6 +102,7 @@ public class MenuScreen extends DeckScreen {
         giveUp.active = minecraft.level != null && minecraft.level.dimension() != Lobby.WORLD;
         addRenderableWidget(new Tab(lx, 70 + row++ * step, "TUTORIAL", ls, false, b -> minecraft.setScreen(new TutorialScreen())).hover().color(SOFT));
         if (op()) addRenderableWidget(new Tab(lx, 70 + row++ * step, "ADMIN", ls, selected == ADMIN, b -> { selected = selected == ADMIN ? INICIO : ADMIN; sectionAt = Util.getMillis(); rebuildWidgets(); }).hover().color(SOFT));
+        if (realOp()) addRenderableWidget(new Tab(lx, 70 + row++ * step, NetClient.asUser ? "VERME COMO JUGADOR: SÍ" : "VERME COMO JUGADOR: NO", ls, NetClient.asUser, b -> { NetClient.asUser = !NetClient.asUser; rebuildWidgets(); }).hover().color(SOFT));   // only the operator has this
         addRenderableWidget(new Tab(lx + 10, height - 30, "kick.com/rodsquare", 1.3f, false, b -> minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmLinkScreen(
             ok -> { if (ok) Util.getPlatform().openUri("https://kick.com/rodsquare"); minecraft.setScreen(this); }, "https://kick.com/rodsquare", true))).color(GREEN));
     }

@@ -59,8 +59,10 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
 
     // where patches go: the back of its top and of its body (the model's units, y down; both face away from the wearer)
     static final StickerFx.Surf SURF = new StickerFx.Surf(
-        new float[][]{{-3.5f / 16, 1f / 16, 5f / 16}, {-4f / 16, 6f / 16, 5f / 16}}, new float[][]{{7f / 16, 0, 0}, {8f / 16, 0, 0}},
-        new float[][]{{0, 5f / 16, 0}, {0, 5f / 16, 0}}, new float[][]{{0, 0, 1}, {0, 0, 1}}, StickerFx.FULL, 3.6f / 16, false);
+        new float[][]{{-3.5f / 16, 1f / 16, 5f / 16}, {-4f / 16, 6f / 16, 5f / 16}, {4f / 16, 6f / 16, 5f / 16}, {-4f / 16, 6f / 16, 2f / 16}},
+        new float[][]{{7f / 16, 0, 0}, {8f / 16, 0, 0}, {0, 0, -3f / 16}, {0, 0, 3f / 16}},
+        new float[][]{{0, 5f / 16, 0}, {0, 5f / 16, 0}, {0, 5f / 16, 0}, {0, 5f / 16, 0}},
+        new float[][]{{0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}}, StickerFx.FULL, 3.6f / 16, false);   // top, body, and the body's two sides (charms hang there too)
     /** Each wearer's charms swinging: {angle back, its speed, angle sideways, its speed, last forward speed, last side speed, when}. */
     static final java.util.Map<java.util.UUID, float[]> SWING = new java.util.HashMap<>();
 
@@ -71,14 +73,16 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
             Object[] e = l[i];
             RenderType rt = StickerFx.type((String) e[0]);
             if (rt == null) continue;
-            int f = Math.max(0, Math.min(1, (Integer) e[5]));
+            int f = Math.max(0, Math.min(3, (Integer) e[5]));
             StickerFx.shine = StickerFx.holo((Integer) e[4]);
             if ((Integer) e[6] == 1) StickerFx.patch(ps.last(), buf.getBuffer(rt), light, SURF, f, (Float) e[1], (Float) e[2], (Float) e[3], (f == 1 ? 0.22f : 0.03f) / 16);
             else {   // a charm: a short thread from where it was put, the picture hanging from it
                 float[] o = SURF.o()[f], u = SURF.u()[f], v = SURF.v()[f];
                 float x = (Float) e[1], y = (Float) e[2];
                 ps.pushPose();
-                ps.translate(o[0] + u[0] * x + v[0] * y, o[1] + u[1] * x + v[1] * y, o[2] + 0.35f / 16);
+                float[] nn = SURF.n()[f];
+                ps.translate(o[0] + u[0] * x + v[0] * y + nn[0] * 0.35f / 16, o[1] + u[1] * x + v[1] * y, o[2] + u[2] * x + v[2] * y + nn[2] * 0.35f / 16);
+                if (nn[0] != 0) ps.mulPose(com.mojang.math.Axis.YP.rotation(nn[0] > 0 ? 1.5708f : -1.5708f));
                 float k = 0.8f + 0.25f * (float) Math.sin(i * 2.1f);   // each a little differently
                 ps.mulPose(com.mojang.math.Axis.XP.rotation(-back * k));
                 ps.mulPose(com.mojang.math.Axis.ZP.rotation(side * k + (float) Math.sin(age * 0.05f + i) * 0.04f));

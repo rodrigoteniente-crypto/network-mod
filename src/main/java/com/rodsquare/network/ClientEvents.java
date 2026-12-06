@@ -28,6 +28,7 @@ import static com.rodsquare.network.Ui.*;
 public final class ClientEvents {
     static final ResourceLocation VT323 = ResourceLocation.fromNamespaceAndPath("network", "vt323"), MONO = ResourceLocation.fromNamespaceAndPath("network", "mono");
     static final KeyMapping MAP = new KeyMapping("key.network.map", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_M, "key.categories.network");
+    static final KeyMapping INSPECT = new KeyMapping("key.network.inspect", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, "key.categories.network");
     static final KeyMapping MENU = new KeyMapping("key.network.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.network");
     static final long TOAST_MS = 4200, FADE_MS = 650;
 
@@ -372,7 +373,7 @@ public final class ClientEvents {
     @EventBusSubscriber(modid = "network", bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static final class Mod {
         @SubscribeEvent
-        static void keys(RegisterKeyMappingsEvent e) { e.register(MENU); e.register(MAP); }
+        static void keys(RegisterKeyMappingsEvent e) { e.register(MENU); e.register(MAP); e.register(INSPECT); }
 
         @SubscribeEvent
         static void effects(net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent e) {
@@ -439,6 +440,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
             while (MENU.consumeClick()) if (!busy(Util.getMillis())) notebook();   // not during the intro or the ride down
+            while (INSPECT.consumeClick()) FirstPerson.inspectAt = Util.getMillis();   // [R]: look over what you hold
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
             EntryCam.tick(Minecraft.getInstance());
             firstCity(Minecraft.getInstance());
@@ -616,7 +618,7 @@ public final class ClientEvents {
             var cd = e.getItemStack().get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
             if (cd == null) return;
             var t = cd.copyTag();
-if (t.contains("network_owner")) e.getToolTip().add(1, vt("HECHO POR " + t.getString("network_owner").toUpperCase()).withColor(0xD8C8A8));
+if (t.contains("network_owner")) e.getToolTip().add(1, vt("CRAFTEADO POR " + t.getString("network_owner").toUpperCase()).withColor(0xD8C8A8));
             int n = StickerScreen.count(e.getItemStack());
             if (n > 0 && !e.getToolTip().isEmpty()) {   // a thing with stickers: its name in the colour of its best one, and how many
                 int col = StickerScreen.tint(e.getItemStack()) & 0xFFFFFF;

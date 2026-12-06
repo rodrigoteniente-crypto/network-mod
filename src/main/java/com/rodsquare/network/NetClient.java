@@ -25,6 +25,8 @@ public final class NetClient {
     static long liftUntil;
     /** You are on the entry menu: the city from the air behind it, nothing of the game's HUD. */
     static boolean entryOn;
+    /** The operator looking at everything as a player who is not one (the screens and the uniform; the server still knows). */
+    static boolean asUser;
     /** The admin's image bank (media keys). */
     static final java.util.List<String> bank = new java.util.ArrayList<>();
     /** The last chat lines, for the screens that show the chat: {name, text}. */
@@ -78,7 +80,7 @@ public final class NetClient {
             case "stWAll" -> { StickerFx.WORLD.clear(); for (var en : arr(o, "list")) { JsonObject w = en.getAsJsonObject(); StickerFx.WORLD.put(new net.minecraft.core.BlockPos(i(w, "x", 0), i(w, "y", 0), i(w, "z", 0)).asLong(), StickerScreen.world(arr(w, "l"))); } }
             case "stSay" -> { StickerScreen.said = s(o, "text", ""); StickerScreen.saidOk = b(o, "ok"); StickerScreen.saidAt = now; }
             case "stOpen" -> { StickerScreen.from = i(o, "slot", -1); StickerScreen.tab = StickerScreen.PEGAR; mc.setScreen(new StickerScreen()); }
-            case "stNb" -> { var u = java.util.UUID.fromString(s(o, "u", "")); StickerFx.NOTEBOOKS.put(u, StickerScreen.placed(arr(o, "list"))); StickerFx.BAGS.put(u, StickerScreen.placed(arr(o, "bag"))); }
+            case "stNb" -> { var u = java.util.UUID.fromString(s(o, "u", "")); StickerFx.NOTEBOOKS.put(u, StickerScreen.placed(arr(o, "list"))); StickerFx.BAGS.put(u, StickerScreen.placed(arr(o, "bag"))); StickerFx.SHIRTS.put(u, StickerScreen.placed(arr(o, "shirt"))); }
             case "op" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Uniform.OPS.add(u); else Uniform.OPS.remove(u); }
             case "nb" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Laptop.OPEN.add(u); else Laptop.OPEN.remove(u); }
             case "pcs" -> pcs = e.getAsJsonArray();

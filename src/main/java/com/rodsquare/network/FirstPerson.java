@@ -16,7 +16,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
  * and leans into strafes. All springs run on real time, so they feel the same at any frame rate.
  */
 public final class FirstPerson {
-    static long last;
+    static long last, inspectAt = -100000;
     static float swayX, swayY, lastYaw, lastPitch, bob, bobAmp, sprint, crouch, air, landPos, landVel, roll, equip = 1;
     static boolean wasOnGround = true;
     static double lastVy;
@@ -72,6 +72,15 @@ public final class FirstPerson {
 
     static void hand(RenderHandEvent e) {
         Minecraft mc = Minecraft.getInstance();
+        float it = (net.minecraft.Util.getMillis() - inspectAt) / 2600f;
+        if (it >= 0 && it < 1 && e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) {   // looking it over: up to the middle, one side, then the other, and back
+            float k = (float) Math.sin(Math.min(1, it * 4) * Math.PI / 2) * (float) Math.sin(Math.min(1, (1 - it) * 4) * Math.PI / 2);
+            PoseStack ip = e.getPoseStack();
+            ip.translate(-0.22f * k, 0.10f * k, 0.05f * k);
+            ip.mulPose(Axis.YP.rotationDegrees(k * (35 + (float) Math.sin(it * Math.PI * 2) * 75)));
+            ip.mulPose(Axis.XP.rotationDegrees(-18 * k));
+            ip.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(it * Math.PI * 3) * 10 * k));
+        }
         if (!Settings.sway || Settings.anim <= 0 || mc.player == null) return;
         update(mc.player);
         float s = Settings.anim;

@@ -240,7 +240,8 @@ abstract class DeckScreen extends Screen {
             var op = Minecraft.getInstance().options;
             boolean held = red && raw(r == 1 ? op.keyUp : c == 1 ? op.keyLeft : c == 2 ? op.keyDown : op.keyRight);   // the key you walk with goes down, lit
             int kc = Settings.keys;
-            float beat = !RadioClient.on || red ? 0 : Math.min(1, (c < cols / 2 ? RadioClient.bass : RadioClient.treble) * (0.6f + 0.8f * ((r * 31 + c * 17) % 7) / 6f));
+            float lvl = (c < cols / 2 ? RadioClient.bass : RadioClient.treble) * (0.75f + 0.25f * ((c * 17) % 7) / 6f);
+            float beat = !RadioClient.on || red ? 0 : Math.max(0, Math.min(1, lvl * rows * 1.2f - (rows - 1 - r)));   // each column fills from the row nearest you upwards, as the bars of a mixer
             int edge = red ? Ui.alpha(kc, held ? 1 : 0.35f + 0.65f * lit) : mixRgb(0xFF2A2A2A, kc, beat);
             float dn = held ? 0.003f : 0;
             xz(bb, deck, x, z, x + kw - 0.08f, z + kd, 0.004f - dn, edge, edge);
@@ -353,7 +354,7 @@ abstract class DeckScreen extends Screen {
     /** The tabs of TU PC on a screen that is not theirs (a map): choosing one goes back to them. */
     void tabs(int on) {
         int x = 112;
-        for (int i = 0; i < RoomScreen.TABS.length; i++) {
+        for (int i : RoomScreen.ORDER) {
             int idx = i;
             if (!RoomScreen.shown(i)) continue;
             Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 11, RoomScreen.TABS[i], RoomScreen.TAB, i == on, b -> {

@@ -205,6 +205,14 @@ public final class NHud {
         float in = p(2);
         if (WorldMap.usable(mc)) WorldMap.draw(g, Math.round(x + in), Math.round(y + in), Math.round(s - 2 * in), Math.round(s - 2 * in), mc.player.getX(), mc.player.getZ(), 1f, false);
         else roomMap(x + in, y + in, s - 2 * in);
+        if (WorldMap.usable(mc) && mc.level.dimension() == Plots.WORLD && NetClient.me != null && NetClient.me.has("hi")) {   // your house, always: at the edge when it is off the map
+            float half = s / 2 - in - p(7);
+            float dx = (float) (Plots.lotX(NetClient.i(NetClient.me, "hi", 0)) + NetClient.i(NetClient.me, "mx", 0) + 4 - mc.player.getX()), dz = (float) (Plots.lotZ(NetClient.i(NetClient.me, "hj", 0)) + NetClient.i(NetClient.me, "mz", 0) + 4 - mc.player.getZ());
+            float hx = x + s / 2 + Mth.clamp(dx, -half, half), hy = y + s / 2 + Mth.clamp(dz, -half, half);
+            fill(hx - p(6), hy - p(6), p(12), p(12), INK);
+            fill(hx - p(4), hy - p(1), p(8), p(5), Ui.YELLOW);
+            fill(hx - p(2), hy - p(4), p(4), p(3), Ui.YELLOW);
+        }
         frame(x, y, s, s, p(2), TEXT);
         float nw = w("N", 20) + p(12);
         fill(x + s / 2 - nw / 2, y - p(12), nw, p(20), INK);

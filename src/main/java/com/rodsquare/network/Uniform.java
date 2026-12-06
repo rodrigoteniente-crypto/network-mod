@@ -49,12 +49,31 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
 
     static boolean exempt(AbstractClientPlayer p) {
         Minecraft mc = Minecraft.getInstance();
-        return !test && (p == mc.player ? mc.player.hasPermissions(2) : OPS.contains(p.getUUID()));
+        return !test && (p == mc.player ? mc.player.hasPermissions(2) && !NetClient.asUser : OPS.contains(p.getUUID()));
+    }
+
+    // the chest, seen from the front: where a shirt's picture goes (the model's units, y down)
+    static final StickerFx.Surf CHEST = new StickerFx.Surf(new float[][]{{-4f / 16, 0.5f / 16, -2.3f / 16}}, new float[][]{{8f / 16, 0, 0}}, new float[][]{{0, 11f / 16, 0}}, new float[][]{{0, 0, -1}}, StickerFx.FULL, 7f / 16, false);
+
+    /** The shirt you bought: its picture on your chest. */
+    void print(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p) {
+        Object[][] sh = StickerFx.SHIRTS.get(p.getUUID());
+        if (sh == null || sh.length == 0) return;
+        RenderType rt = StickerFx.type((String) sh[0][0]);
+        if (rt == null) return;
+        ps.pushPose();
+        getParentModel().body.translateAndRotate(ps);
+        StickerFx.shine = StickerFx.holo((Integer) sh[0][4]);
+        StickerFx.face(ps.last(), buf.getBuffer(rt), light, CHEST.o()[0], CHEST.u()[0], CHEST.v()[0], CHEST.n()[0], CHEST, 0, 0.5f, 0.42f, CHEST.su(0), CHEST.sv(0), 0, 0.0005f, 0);
+        StickerFx.shine = false;
+        ps.popPose();
     }
 
     @Override
     public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, float limb, float amount, float partial, float age, float yaw, float pitch) {
-        if (p.isInvisible() || p.isSpectator() || exempt(p)) return;
+        if (p.isInvisible() || p.isSpectator()) return;
+        print(ps, buf, light, p);
+        if (exempt(p)) return;
         if (!ready) {
             NativeImage img = new NativeImage(64, 32, true);
             for (int x = 0; x < 64; x++) for (int y = 0; y < 32; y++) img.setPixelRGBA(x, y, y < 16 ? 0xFF121212 : 0xFF2C2A2A);   // the top black, the trousers dark

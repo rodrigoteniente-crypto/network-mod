@@ -200,12 +200,16 @@ public final class ShotRunner {
             Stickers.msg(p, "stAdd", com.google.gson.JsonParser.parseString("{\"key\":\"" + key + "\",\"name\":\"COLGANTE\",\"rar\":1,\"kind\":2}").getAsJsonObject());
             Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":1}").getAsJsonObject());
             Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":2}").getAsJsonObject());
+            Stickers.msg(p, "stAdd", com.google.gson.JsonParser.parseString("{\"key\":\"" + key + "\",\"name\":\"REMERA\",\"rar\":0,\"kind\":3}").getAsJsonObject());
+            Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":3}").getAsJsonObject());
+            Stickers.msg(p, "stWear", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 3) + "}").getAsJsonObject());
         }),
         new Shot("18g4g_mochila", 60, (s, p) -> {
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 1) + ",\"to\":-2,\"f\":1,\"x\":0.3,\"y\":0.55,\"r\":-8}").getAsJsonObject());
-            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 2) + ",\"to\":-2,\"f\":1,\"x\":0.8,\"y\":0.95,\"r\":0}").getAsJsonObject());
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 2) + ",\"to\":-2,\"f\":2,\"x\":0.5,\"y\":0.6,\"r\":0}").getAsJsonObject());
             client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.target = StickerScreen.BAG; StickerScreen.yaw = 0.5f + (float) Math.PI; StickerScreen.pitch = 0.3f; Minecraft.getInstance().setScreen(new StickerScreen()); });
         }),
+        new Shot("18g4h_inspeccionar", 40, (s, p) -> client(() -> { StickerScreen.target = 0; StickerScreen.inspect = true; StickerScreen.from = -1; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4e_inventario_menu", 60, (s, p) -> { client(() -> { RoomScreen.tab = RoomScreen.INVENTARIO; RoomScreen.menuSlot = 0; }); Rooms.pc(p); }),
         new Shot("18g4f_pared", 60, (s, p) -> {   // a wall with two stickers on it, one half peeled
             client(() -> Minecraft.getInstance().setScreen(null));
@@ -223,6 +227,7 @@ public final class ShotRunner {
         }),
         new Shot("18g5_sticker_compras", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.COMPRAS; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6_sticker_catalogo", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CATALOGO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18e1c_tienda", 60, (s, p) -> { client(() -> { RoomScreen.tab = RoomScreen.TIENDA; RoomScreen.menuSlot = -1; Uniform.test = true; }); Rooms.pc(p); }),
         new Shot("18e2_notebook_de_frente", 30, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT))),   // your figure, holding it
         new Shot("18e3_notebook_de_atras", 30, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK))),
         new Shot("18f_cartel_admin", 60, (s, p) -> { client(() -> { RoomScreen.tab = 0; Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(null); }); tp(p, Plots.WORLD, CX + 6.5, G + 1, CZ - 6.5, 180, -8); }),
@@ -336,7 +341,7 @@ public final class ShotRunner {
         if (i + 1 < SHOTS.length) run(s, i + 1);
     }
 
-    static final java.util.Set<String> FB = java.util.Set.of("18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
+    static final java.util.Set<String> FB = java.util.Set.of("18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4h_inspeccionar", "18e1c_tienda", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
 
     /** Buys a capsule and opens it as INVENTARIO does. */
     static void capsule(ServerPlayer p) {
