@@ -300,6 +300,11 @@ public final class ClientEvents {
     static long coverAt;
     static float uncovered(long now) {
         var s = Minecraft.getInstance().screen;
+        if (s instanceof DeckScreen d && d.mode() != DeckScreen.FLAT && !(d instanceof MapScreen)) {   // the notebook: the HUD leaves at its own pace (NHud.slide), it is not cut off
+            float u = 1 - smooth(NHud.slide);
+            coverAt = now - (long) (u * 260);
+            return u < 0.01f ? 0 : u;
+        }
         if (s instanceof DeckScreen || s instanceof MenuScreen) { coverAt = now; return 0; }
         return smooth((now - coverAt) / 260f);
     }
@@ -407,7 +412,7 @@ public final class ClientEvents {
 
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
-            while (MENU.consumeClick()) if (!inShaft && !falling) notebook();   // not during the intro or the ride down
+            while (MENU.consumeClick()) if (!busy(Util.getMillis())) notebook();   // not during the intro or the ride down
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
             EntryCam.tick(Minecraft.getInstance());
             firstCity(Minecraft.getInstance());
@@ -629,6 +634,7 @@ public final class ClientEvents {
 
         @SubscribeEvent
         static void inventoryButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
+            if (e.getScreen() instanceof net.minecraft.client.gui.screens.ConnectScreen) for (var l : e.getListenersList()) if (l instanceof net.minecraft.client.gui.components.Button b) b.setMessage(vt("CANCELAR"));
             if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) return;
             pcButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { Minecraft.getInstance().player.closeContainer(); notebook(); }).bounds(inv.getGuiLeft() + 126, inv.height / 2 - 22, 20, 18)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("TU PC  [N]"))).build();

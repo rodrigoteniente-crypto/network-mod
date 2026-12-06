@@ -33,7 +33,8 @@ public class RoomScreen extends DeckScreen {
 
     /** Coming from another page of the notebook (AMIGOS): it is already on, so no start-up line and no hum again. */
     static boolean warm;
-    final boolean wasWarm = warm;
+    static long entryLeftAt;
+    final boolean wasWarm = warm || NetClient.entryOn && Util.getMillis() - entryLeftAt < 120_000;   // (back from the ESC options at the entry menu: no start-up again)
     final long openedAt = Util.getMillis() - (wasWarm ? 3000 : 0);
     final List<AbstractWidget> anim = new ArrayList<>();
     final List<Long> animAt = new ArrayList<>();
@@ -48,6 +49,7 @@ public class RoomScreen extends DeckScreen {
     RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
 
     @Override int mode() { return entry ? FLAT : SIDE; }
+    @Override public void removed() { if (entry) entryLeftAt = Util.getMillis(); super.removed(); }
     @Override public boolean shouldCloseOnEsc() { return !entry; }
 
     JsonObject me() { return NetClient.me; }
