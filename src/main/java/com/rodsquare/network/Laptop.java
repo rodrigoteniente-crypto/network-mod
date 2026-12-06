@@ -49,6 +49,16 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         lid = base.getChild("lid");
     }
 
+    /** The game's own layer for what you hold, let through except while the hands are busy with the notebook. */
+    static final class Gate extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+        final RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> inner;
+        Gate(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent, RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> inner) { super(parent); this.inner = inner; }
+        @Override
+        public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, float limb, float amount, float partial, float age, float yaw, float pitch) {
+            if (!holds(p)) inner.render(ps, buf, light, p, limb, amount, partial, age, yaw, pitch);
+        }
+    }
+
     static boolean holds(Player p) {
         Minecraft mc = Minecraft.getInstance();
         if (p == mc.player) return mc.screen instanceof DeckScreen d && d.mode() != DeckScreen.FLAT && (gui || !mc.options.getCameraType().isFirstPerson());   // in first person the notebook is the one in front of you

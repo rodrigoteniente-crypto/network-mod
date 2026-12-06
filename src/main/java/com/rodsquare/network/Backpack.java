@@ -77,7 +77,18 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
     public static final class Hook {
         @SubscribeEvent
         static void layers(EntityRenderersEvent.AddLayers e) {
-            for (var skin : e.getSkins()) if (e.getSkin(skin) instanceof PlayerRenderer pr) { pr.addLayer(new Backpack(pr)); pr.addLayer(new Laptop(pr)); }
+            for (var skin : e.getSkins()) if (e.getSkin(skin) instanceof PlayerRenderer pr) {
+                pr.addLayer(new Backpack(pr));
+                pr.addLayer(new Laptop(pr));
+                try {   // what is in your hands is not drawn while they hold the notebook (the game keeps its layers to itself: reached by name)
+                    var f = net.minecraft.client.renderer.entity.LivingEntityRenderer.class.getDeclaredField("layers");
+                    f.setAccessible(true);
+                    @SuppressWarnings("unchecked")
+                    var layers = (java.util.List<RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>>>) f.get(pr);
+                    for (int i = 0; i < layers.size(); i++)
+                        if (layers.get(i) instanceof net.minecraft.client.renderer.entity.layers.ItemInHandLayer<?, ?>) layers.set(i, new Laptop.Gate(pr, layers.get(i)));
+                } catch (Throwable t) { NetworkMod.LOG.warn("hand gate: {}", t.toString()); }
+            }
         }
     }
 }
