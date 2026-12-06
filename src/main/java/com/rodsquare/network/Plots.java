@@ -580,7 +580,8 @@ public final class Plots extends SavedData {
         if (pos.getY() < GROUND - 8) return Access.NONE;   // under the dirt is the city's bedrock layer
         Plots d = get(l.getServer());
         Optional<UUID> h = d.hostAt(pos);
-        if (h.isEmpty()) return Access.NONE;
+        Long lot = lotAt(pos);
+        if (h.isEmpty()) return lot == null || central(lot) ? Access.GUEST : Access.NONE;   // streets and the centre: seats yes, building no
         Long k = lotAt(pos);
         if (k != null && !d.inArea(h.get(), k, pos)) return Access.NONE;   // outside the house's square until it grows
         if (owns(l.getServer(), pl.getUUID(), h.get())) return Access.OWNER;

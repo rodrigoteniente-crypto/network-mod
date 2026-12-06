@@ -64,8 +64,13 @@ public class TutorialScreen extends Screen {
 
     String[] page() { return kind == 1 ? PAGES_POZO[page] : PAGES[page]; }
 
+    float k = 1;
+
     @Override
     protected void init() {
+        int realW = minecraft.getWindow().getGuiScaledWidth(), realH = minecraft.getWindow().getGuiScaledHeight();
+        k = Math.min(1f, Math.min(realW / 600f, realH / 330f));
+        width = Math.round(realW / k); height = Math.round(realH / k);
         int bx = width - 214, by = height - 30;
         addRenderableWidget(new NButton(bx, by, 64, 20, ClientEvents.vt("ATRÁS"), b -> go(page - 1), false)).active = page > 0;
         NButton next = new NButton(bx + 68, by, 140, 20, ClientEvents.vt(page == TOPICS.length - 1 ? "LISTO" : "SIGUIENTE"), b -> {
@@ -101,7 +106,14 @@ public class TutorialScreen extends Screen {
     int sh() { return height - 86 - 40; }
 
     @Override
-    public void render(GuiGraphics g, int mx, int my, float pt) {
+    public void render(GuiGraphics g, int rmx, int rmy, float pt) {
+        g.pose().pushPose();
+        g.pose().scale(k, k, 1);
+        draw(g, Math.round(rmx / k), Math.round(rmy / k), pt);
+        g.pose().popPose();
+    }
+
+    void draw(GuiGraphics g, int mx, int my, float pt) {
         long now = Util.getMillis();
         float in = easeOut((now - pageAt) / 320f);
         g.fill(0, 0, width, height, 0xF4070707);
@@ -161,7 +173,12 @@ public class TutorialScreen extends Screen {
             g.renderOutline(r[0], r[1], r[2], r[3], lit ? cols[i] : next ? alpha(TEXT, 0.5f + 0.5f * (float) Math.sin(now / 200.0)) : LINE);
             g.pose().pushPose(); g.pose().translate(r[0] + r[2] / 2f - 16, r[1] + 8, 0); g.pose().scale(2, 2, 1); g.renderItem(new ItemStack(FLOW_ICONS[i]), 0, 0); g.pose().popPose();
             label(g, FLOW[i], r[0] + (r[2] - width(FLOW[i], 1f)) / 2, r[1] + 44, 1f, lit ? cols[i] : SOFT);
-            body(g, subs[i], r[0] + (r[2] - font.width(ClientEvents.mono(subs[i]))) / 2, r[1] + 56, MUTED);
+            float sc = Math.min(1f, (r[2] - 6) / (float) font.width(ClientEvents.mono(subs[i])));
+            g.pose().pushPose();
+            g.pose().translate(r[0] + r[2] / 2f - font.width(ClientEvents.mono(subs[i])) * sc / 2, r[1] + 57, 0);
+            g.pose().scale(sc, sc, 1);
+            g.drawString(font, ClientEvents.mono(subs[i]), 0, 0, MUTED, false);
+            g.pose().popPose();
             if (i < 3) {   // the arrow fills when you pass it
                 int ax = r[0] + r[2] + 2, ay = r[1] + r[3] / 2;
                 g.fill(ax, ay, ax + 12, ay + 1, i < loopStep - 1 ? cols[i + 1] : LINE);
@@ -308,7 +325,7 @@ public class TutorialScreen extends Screen {
             boolean saved = saveStep >= 2 && now - actAt > i * 140L;
             slot(g, HAUL[i], ix + i * 26, iy, saved, 1);
         }
-        label(g, saveStep >= 2 ? "GUARDADO: SI MORÍS, VUELVE CON VOS" : "SIN GUARDAR: SI MORÍS EN EL POZO, SE PIERDE", ix + HAUL.length * 26 + 6, iy + 5, 1f, saveStep >= 2 ? BONE : RED);
+        label(g, saveStep >= 2 ? "GUARDADO: SI MORÍS, VUELVE CON VOS" : "SIN GUARDAR: SI MORÍS EN EL POZO, SE PIERDE", ix, iy + 28, 1f, saveStep >= 2 ? BONE : RED);
         if (saveStep == 1 && now - actAt > 1100) {   // at home: the button
             int bx = cm[0], by = cm[1] + cm[3] + 10, bw = 110;
             boolean hot = mx >= bx && mx < bx + bw && my >= by && my < by + 20;
@@ -491,8 +508,13 @@ public class TutorialScreen extends Screen {
 
     // ---------------------------------------------------------------- input
 
+    @Override public boolean mouseReleased(double rx, double ry, int b) { return super.mouseReleased(rx / k, ry / k, b); }
+    @Override public boolean mouseDragged(double rx, double ry, int b, double dx, double dy) { return super.mouseDragged(rx / k, ry / k, b, dx / k, dy / k); }
+    @Override public void mouseMoved(double rx, double ry) { super.mouseMoved(rx / k, ry / k); }
+
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(double rx, double ry, int button) {
+        double mx = rx / k, my = ry / k;
         if (super.mouseClicked(mx, my, button)) return true;
         if (kind == 1) return pozoClick(mx, my);
         long now = Util.getMillis();

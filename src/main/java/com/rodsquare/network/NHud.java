@@ -60,13 +60,13 @@ public final class NHud {
 
     /** Text where [X] becomes an inverted key chip. Returns the drawn width. */
     static float rich(String s, float x, float y, float px, int color) {
-        float cx = x;
+        float cx = x, al = (color >>> 24) / 255f;
         for (String part : s.split("(?=\\[)|(?<=\\])")) {
             if (part.startsWith("[") && part.endsWith("]")) {
                 String key = part.substring(1, part.length() - 1);
                 float kw = w(key, px) + p(10);
-                fill(cx, y - p(1), kw, px * k * 1.05f, TEXT);
-                t(key, cx + p(5), y, px, INK);
+                fill(cx, y - p(1), kw, px * k * 1.05f, a(TEXT, al));   // the chip fades with its text
+                t(key, cx + p(5), y, px, a(INK, al));
                 cx += kw;
             } else { t(part, cx, y, px, color); cx += w(part, px); }
         }

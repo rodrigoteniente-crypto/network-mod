@@ -143,7 +143,7 @@ public class RoomScreen extends Screen {
         String who = inCity + (inCity == 1 ? " PERSONA EN LA CIUDAD" : " PERSONAS EN LA CIUDAD");
         label(g, who, ox + W - 18 - width(who, 1f), 34, 1f, alpha(inCity > 0 ? GREEN : MUTED, a));
         g.fill(ox + 18, 46, ox + W - 18, 47, alpha(LINE, a));
-        body(g, "ahí están todos: el pozo, las casas y la gente", ox + 18, 96, alpha(MUTED, t(now, 60, 300)));
+        body(g, "la gente, las casas y el pozo", ox + 18, 96, alpha(MUTED, t(now, 60, 300)));
         house(g, ox + 18, 112, now);
         numbers(g, ox + 232, 58, now);
         shop(g, ox + 406, 58, now);
@@ -185,20 +185,20 @@ public class RoomScreen extends Screen {
         float a = t(now, 160, 300);
         label(g, "TUS NÚMEROS", x, y, 1.2f, alpha(TEXT, a));
         Object[][] rows = {
-            {Items.DIAMOND, NetClient.i(NetClient.roomPc, "safe", NetClient.i(me(), "safe", 0)), "diamantes guardados para gastar", CYAN},
-            {Items.CHEST, NetClient.i(me(), "exp", 0), "viajes completos al pozo", BONE},
-            {Items.DIAMOND_ORE, NetClient.i(me(), "diamonds", 0), "diamantes traídos en total", CYAN},
+            {Items.DIAMOND, NetClient.i(NetClient.roomPc, "safe", NetClient.i(me(), "safe", 0)), "diamantes para gastar", CYAN},
+            {Items.CHEST, NetClient.i(me(), "exp", 0), "viajes completos", BONE},
+            {Items.DIAMOND_ORE, NetClient.i(me(), "diamonds", 0), "diamantes traídos", CYAN},
             {Items.BARREL, NetClient.i(me(), "secured", 0), "objetos guardados", BONE},
             {Items.REDSTONE, NetClient.i(me(), "lost", 0), "objetos perdidos", RED},
             {Items.SKELETON_SKULL, NetClient.i(me(), "deaths", 0), "muertes", RED}};
         for (int i = 0; i < rows.length; i++) {
             float ra = t(now, 220 + i * 110, 280);
-            int ry = y + 16 + i * 34, slide = Math.round((1 - ra) * 8);
-            g.fill(x, ry, x + 160, ry + 30, alpha(PANEL, ra));
-            g.fill(x, ry, x + 2, ry + 30, alpha((Integer) rows[i][3], ra));
-            ClientEvents.icon(g, (Item) rows[i][0], x + 7 + slide, ry + 7, 1f);
-            label(g, String.valueOf(count(now, 220 + i * 110, (Integer) rows[i][1])), x + 28 + slide, ry + 4, 1.6f, alpha((Integer) rows[i][3], ra));
-            body(g, (String) rows[i][2], x + 28 + slide, ry + 19, alpha(MUTED, ra));
+            int ry = y + 16 + i * 30, slide = Math.round((1 - ra) * 8);
+            g.fill(x, ry, x + 160, ry + 27, alpha(PANEL, ra));
+            g.fill(x, ry, x + 2, ry + 27, alpha((Integer) rows[i][3], ra));
+            ClientEvents.icon(g, (Item) rows[i][0], x + 7 + slide, ry + 5, 1f);
+            label(g, String.valueOf(count(now, 220 + i * 110, (Integer) rows[i][1])), x + 28 + slide, ry + 3, 1.5f, alpha((Integer) rows[i][3], ra));
+            body(g, (String) rows[i][2], x + 28 + slide, ry + 17, alpha(MUTED, ra));
         }
     }
 

@@ -106,7 +106,7 @@ public final class ShotRunner {
             });
             tp(p, Plots.WORLD, CX - 14.5, G + 1.5, CZ + 18.5, 160, -14);
         }),
-        new Shot("11_aerea_centro", 160, (s, p) -> tp(p, Plots.WORLD, CX + 70.5, G + 70, CZ + 90.5, 140, 32)),
+        new Shot("11_aerea_centro", 160, (s, p) -> tp(p, Plots.WORLD, CX + 120.5, G + 80, CZ + 140.5, 135, 28)),
         new Shot("12_pozo_cae", 16, (s, p) -> { tp(p, Plots.WORLD, CX + 0.5, G - 2, CZ + 0.5, 180, 40); walk(p); }),
         new Shot("13_pozo_lista", 50, (s, p) -> { }),
         new Shot("14_mapa_ciudad", 120, (s, p) -> {
@@ -120,7 +120,7 @@ public final class ShotRunner {
         new Shot("16_casa_menu_flotante", 120, (s, p) -> {
             client(() -> Minecraft.getInstance().setScreen(null));
             Long k = Plots.get(s).homes.get(p.getUUID());
-            if (k != null) { int[] q = Plots.get(s).square(p.getUUID(), k); tp(p, Plots.WORLD, Plots.lotX(Plots.ki(k)) + q[0] + q[2] / 2.0, G + 1, Plots.lotZ(Plots.kj(k)) + q[1] + q[2] + 5.5, 180, 12); walk(p); }
+            if (k != null) { int[] q = Plots.get(s).square(p.getUUID(), k); tp(p, Plots.WORLD, Plots.lotX(Plots.ki(k)) + q[0] + q[2] / 2.0, G + 1, Plots.lotZ(Plots.kj(k)) + q[1] + q[2] - 1.5, 180, 12); walk(p); }   // inside the square: the floating menu shows, no pin over it
         }),
         new Shot("17_casa_crece", 26, (s, p) -> Plots.levelUp(p, false)),
         new Shot("18_casa_grande", 60, (s, p) -> { }),

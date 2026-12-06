@@ -47,7 +47,7 @@ public class SpawnScreen extends Screen {
         label(g, "EL POZO", 24 + slide, 22, 3f, alpha(BONE, in));
         label(g, "ELEGÍ DÓNDE APARECER", 24 + slide, 52, 1f, alpha(SOFT, in));
         body(g, "Cada terminal que descubrís queda acá.", 24 + slide, 66, alpha(MUTED, in));
-        body(g, "Lo que juntes queda SIN GUARDAR hasta que vuelvas a tu casa.", 24 + slide, 76, alpha(MUTED, in));
+        body(g, "Lo que juntes queda SIN GUARDAR hasta tu casa.", 24 + slide, 76, alpha(MUTED, in));
         hover = -1;
         int end = Math.min(spots.size(), scroll + visible());
         for (int i = scroll; i < end; i++) {

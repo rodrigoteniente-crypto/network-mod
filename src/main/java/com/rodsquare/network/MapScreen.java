@@ -127,13 +127,13 @@ public class MapScreen extends Screen {
             if (tool == PENCIL) addRenderableWidget(new Slider(x, y + 72, w, "BRILLO", 0, 1, val, v -> Math.round(v * 100) + "%", v -> val = (float) v));
         } else if (tool == HAND && sel != null) {
             addRenderableWidget(new Slider(x, y, w, "TONO", -180, 180, sel.hue, v -> Math.round(v) + "°", v -> { sel.hue = (float) v; MapData.changed(sel); }));
-            addRenderableWidget(new Slider(x, y + 24, w, "SATURACIÓN", 0, 2, sel.sat, v -> Math.round(v * 100) + "%", v -> { sel.sat = (float) v; MapData.changed(sel); }));
-            addRenderableWidget(new Slider(x, y + 48, w, "CONTRASTE", 0, 2, sel.con, v -> Math.round(v * 100) + "%", v -> { sel.con = (float) v; MapData.changed(sel); }));
-            y += 74;
+            addRenderableWidget(new Slider(x, y + 21, w, "SATURACIÓN", 0, 2, sel.sat, v -> Math.round(v * 100) + "%", v -> { sel.sat = (float) v; MapData.changed(sel); }));
+            addRenderableWidget(new Slider(x, y + 42, w, "CONTRASTE", 0, 2, sel.con, v -> Math.round(v * 100) + "%", v -> { sel.con = (float) v; MapData.changed(sel); }));
+            y += 64;
             addRenderableWidget(new NButton(x, y, 55, 16, ClientEvents.vt("GIRAR 90°"), b -> { sel.rot = (sel.rot + 90) % 360; MapData.changed(sel); }, false));
             addRenderableWidget(new NButton(x + 57, y, 55, 16, ClientEvents.vt("ORIGINAL"), b -> { sel.hue = 0; sel.sat = 1; sel.con = 1; sel.rot = 0; sel.h = sel.w / Images.aspect(sel.media); MapData.changed(sel); rebuildWidgets(); }, false));
-            addRenderableWidget(new NButton(x, y + 18, 55, 16, ClientEvents.vt("AL FRENTE"), b -> { var l = MapData.layer(sel.layer.equals("clan")); l.remove(sel); l.add(sel); MapData.changed(sel); }, false));
-            addRenderableWidget(new NButton(x + 57, y + 18, 55, 16, ClientEvents.vt("BORRAR"), b -> { MapData.remove(sel); MapData.selected = null; rebuildWidgets(); }, false).accent(RED));
+            addRenderableWidget(new NButton(x, y + 17, 55, 16, ClientEvents.vt("AL FRENTE"), b -> { var l = MapData.layer(sel.layer.equals("clan")); l.remove(sel); l.add(sel); MapData.changed(sel); }, false));
+            addRenderableWidget(new NButton(x + 57, y + 17, 55, 16, ClientEvents.vt("BORRAR"), b -> { MapData.remove(sel); MapData.selected = null; rebuildWidgets(); }, false).accent(RED));
         }
         int fy = height - 26;
         addRenderableWidget(new NButton(x, fy - 36, w, 16, ClientEvents.vt("CENTRAR EN MÍ"), b -> { camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); }, false));
@@ -258,7 +258,7 @@ public class MapScreen extends Screen {
         String opts = importPanel ? "IMÁGENES DE LA CARPETA" : tool == PENCIL ? "PINCEL Y COLOR" : tool == ERASER ? "GOMA" : MapData.selected != null ? "IMAGEN ELEGIDA" : "";
         if (!opts.isEmpty()) label(g, opts, 8, 126, 0.75f, MUTED);
         if (tool == PENCIL) wheel(g, 8, 182, mx, my);
-        if (importPanel) body(g, "o arrastrá archivos al mapa", 8, height - 82, MUTED);
+        if (importPanel) label(g, "O SOLTÁ ARCHIVOS EN EL MAPA", 8, height - 80, 0.75f, MUTED);
         // the map
         int bx = bx(), by = by(), bw = bw(), bh = bh();
         if (!WorldMap.usable(minecraft)) {

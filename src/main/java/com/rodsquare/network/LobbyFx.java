@@ -82,7 +82,7 @@ public final class LobbyFx {
         if (key != null) { Images.Img img = Images.get(key); if (img != null) return Images.average(img, img.frame(Util.getMillis())); }
         return switch (s.kind()) {
             case CityPlan.WAVE -> hsv(hue(s.rgb()) + 0.12f * Mth.sin(t * 0.8f), 0.8f, 1f);
-            case CityPlan.MOSAIC -> hsv((((int) (t / 1.6f)) * 0.137f) % 1f, 0.6f, 1f);
+            case CityPlan.MOSAIC -> s.rgb();
             default -> s.rgb();
         };
     }
@@ -316,19 +316,21 @@ public final class LobbyFx {
         int w = s.w(), h = s.h();
         float baseHue = hue(s.rgb());
         switch (s.kind()) {
-            case CityPlan.WAVE -> {
+            case CityPlan.WAVE -> {   // a slow wave of the screen's own colour, dark troughs
                 for (int u = 0; u < w; u++) for (int v = 0; v < h; v++) {
-                    float k = baseHue + 0.18f * Mth.sin(u * 0.35f + t * 1.6f) + 0.08f * Mth.sin(v * 0.5f - t * 2.1f);
-                    cell(s, u + 0.05f, v + 0.05f, u + 0.95f, v + 0.95f, hsv(k, 0.85f, 1f), 0.85f);
+                    float wv = 0.5f + 0.5f * Mth.sin(u * 0.3f + t * 1.4f) * Mth.sin(v * 0.4f - t * 0.9f + u * 0.05f);
+                    float k = baseHue + 0.04f * Mth.sin(v * 0.3f + t);
+                    cell(s, u + 0.05f, v + 0.05f, u + 0.95f, v + 0.95f, hsv(k, 0.8f, 0.25f + 0.75f * wv), 0.35f + 0.5f * wv);
                 }
             }
-            case CityPlan.MOSAIC -> {
+            case CityPlan.MOSAIC -> {   // tiles in the city's colours (red, bone, white, black), changing every couple of seconds
                 int bucket = (int) (t / 1.6f);
+                int[] pal = {0xFF1F3D, 0x8A1020, 0xD8C8A8, 0x2A0A10, 0xF4F4F2, 0x140608};
                 for (int u = 0; u < w; u++) for (int v = 0; v < h; v++) {
                     int c = CityPlan.hash(u / 3, v / 2, bucket + s.x0());
-                    float shimmer = 0.75f + 0.25f * Mth.sin(t * 4 + u * 0.7f + v);
-                    int rgb = c % 4 == 0 ? s.rgb() : hsv((c % 360) / 360f, 0.75f, 1f);
-                    cell(s, u + 0.05f, v + 0.05f, u + 0.95f, v + 0.95f, rgb, 0.8f * shimmer);
+                    float shimmer = 0.7f + 0.3f * Mth.sin(t * 3 + u * 0.7f + v);
+                    int rgb = c % 5 == 0 ? s.rgb() : pal[c % pal.length];
+                    cell(s, u + 0.05f, v + 0.05f, u + 0.95f, v + 0.95f, rgb, (c % 3 == 0 ? 0.25f : 0.7f) * shimmer);
                 }
             }
             case CityPlan.TEXT -> {

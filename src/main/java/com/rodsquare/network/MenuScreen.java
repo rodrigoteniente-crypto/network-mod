@@ -304,7 +304,8 @@ public class MenuScreen extends Screen {
         int per = Math.max(1, (height - 120) / 20), y = 84;
         for (int i = adminPage * per; i < Math.min(CityPlan.SCREENS.size(), (adminPage + 1) * per); i++) {
             CityPlan.Screen s = CityPlan.SCREENS.get(i);
-            String kind = switch (s.kind()) { case CityPlan.WAVE -> "ONDAS"; case CityPlan.MOSAIC -> "MOSAICO"; case CityPlan.TEXT -> "LED " + s.text(); case CityPlan.DEST -> s.text(); default -> "LOGO"; };
+            String kind = i < CityPlan.GIANT ? "GIGANTE " + new String[]{"NORTE", "SUR", "OESTE", "ESTE"}[i]
+                : switch (s.kind()) { case CityPlan.WAVE -> "ONDAS"; case CityPlan.MOSAIC -> "MOSAICO"; case CityPlan.TEXT -> "LED " + s.text(); case CityPlan.DEST -> s.text(); default -> "LOGO"; };
             boolean custom = NetClient.screens.containsKey(Integer.toString(i));
             title(g, String.format("%02d", i), x, y + 5, 1f, custom ? RED : MUTED, a);
             text(g, kind.length() > 14 ? kind.substring(0, 13) + "…" : kind, x + 18, y + 5, custom ? TEXT : SOFT, a);

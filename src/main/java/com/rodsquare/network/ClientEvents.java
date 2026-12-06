@@ -53,7 +53,7 @@ public final class ClientEvents {
     static String prompt(Minecraft mc) {
         if (!(mc.hitResult instanceof BlockHitResult hit) || mc.level == null || mc.player == null) return null;
         var st = mc.level.getBlockState(hit.getBlockPos());
-        if (st.getBlock() instanceof StairBlock && !mc.player.isPassenger()) return "SENTARSE";
+        if (st.getBlock() instanceof StairBlock && !mc.player.isPassenger() && !st.is(net.minecraft.world.level.block.Blocks.POLISHED_BLACKSTONE_STAIRS)) return "SENTARSE";   // not the metro stairs
         if (st.getBlock() instanceof ComputerBlock) return mc.level.dimension() == Lobby.WORLD ? "USAR LA PC" : "USAR TERMINAL";
         if (st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && mc.level.dimension() == Lobby.WORLD) return "SALIR A LA CIUDAD";
         return null;
@@ -70,7 +70,7 @@ public final class ClientEvents {
             g.pose().popPose();
             g.setColor(1, 1, 1, 1);
         }
-        String prompt = prompt(mc);
+        String prompt = appear(now) >= 1 ? prompt(mc) : null;
         if (prompt != null) {
             Component c = vt("[E] " + prompt);
             int tw = mc.font.width(c), cx = g.guiWidth() / 2 - tw / 2, cy = g.guiHeight() / 2 + 16;
@@ -161,8 +161,8 @@ public final class ClientEvents {
         float sc = Math.max(2.5f, W / 150f);
         centered(g, mc, vt(big), Math.round(H * 0.62f - (1 - a) * 6), sc, alpha(TEXT, a));
         centered(g, mc, mono(small), Math.round(H * 0.62f + 10 * sc), 1f, alpha(BONE, a));
-        int lw = Math.round(60 * a);
-        g.fill(W / 2 - lw, Math.round(H * 0.62f) - 6, W / 2 + lw, Math.round(H * 0.62f) - 5, alpha(RED, a));
+        int lw = Math.round(60 * a), ly = Math.round(H * 0.62f + 10 * sc) + 14;
+        g.fill(W / 2 - lw, ly, W / 2 + lw, ly + 1, alpha(RED, a));
     }
 
     static boolean arriveSounded;
