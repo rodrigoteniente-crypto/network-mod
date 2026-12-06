@@ -73,9 +73,11 @@ public class MenuScreen extends Screen {
         width = Math.round(realW / k); height = Math.round(realH / k);
         if (selected == ADMIN && !op()) selected = INICIO;
         if (selected == RANKING && NetClient.rank.isEmpty()) NetClient.send("rank", null);
+        int row = 0;
         for (int i = 0; i < count(); i++) {
             int idx = i;
-            addRenderableWidget(new NButton(12, 70 + i * 24, 128, 20, ClientEvents.vt(SECTIONS[i]), b -> {
+            if (i != INICIO && i != AMIGOS && i != ADMIN) continue;   // the rest lives in the PC now
+            addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt(SECTIONS[i]), b -> {
                 selected = idx; sectionAt = Util.getMillis(); rebuildWidgets();
                 if (idx == RANKING) { NetClient.send("rank", null); minecraft.getConnection().send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.REQUEST_STATS)); }
             }, i == selected).icon(ICONS[i]).accent(ACCENTS[i]));
@@ -86,13 +88,9 @@ public class MenuScreen extends Screen {
         switch (selected) {
             case INICIO -> {
                 int by = 238;
-                Button pozo = primary(lobbyOrPlots ? "ENTRAR AL POZO" : "ESTÁS EN EL POZO", x, by, w / 2 - 3, b -> send(NetworkMod.GO_WORLD, ""));
-                pozo.active = lobbyOrPlots;
-                if (pi.myLots() > 0) btn("IR A MI CASA", x + w / 2 + 3, by + 2, w / 2 - 3, b -> send(NetworkMod.GO_PLOT, ""));
-                else btn("ELEGIR MI CASA EN EL MAPA", x + w / 2 + 3, by + 2, w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
-                Button room = btn("IR A MI HABITACIÓN", x, by + 28, w / 2 - 3, b -> send(NetworkMod.GO_SPAWN, ""));
-                room.active = lobbyOrPlots && minecraft.level.dimension() != Lobby.WORLD;
-                btn("ABRIR EL MAPA  [M]", x + w / 2 + 3, by + 28, w / 2 - 3, b -> minecraft.setScreen(ClientEvents.cityMap() ? new CityMapScreen() : new MapScreen()));
+                Button room = primary("IR A MI HABITACIÓN", x, by, w / 2 - 3, b -> ClientEvents.Game.quitToRoom());
+                room.active = minecraft.level.dimension() != Lobby.WORLD;
+                btn("TUTORIAL", x + w / 2 + 3, by + 2, w / 2 - 3, b -> minecraft.setScreen(new TutorialScreen()));
             }
             case POZO -> {
                 Button go = primary("ENTRAR AL POZO", x, 196, w / 2 - 3, b -> send(NetworkMod.GO_WORLD, ""));

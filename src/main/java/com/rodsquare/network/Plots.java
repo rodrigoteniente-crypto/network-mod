@@ -305,7 +305,7 @@ public final class Plots extends SavedData {
         d.setDirty();
         if (cid != null) Social.msg(p, "clanLeave", new com.google.gson.JsonObject());
         Rooms r = Rooms.get(s);
-        r.frames.remove(me); r.built.remove(me); r.setDirty();
+        r.frames.remove(me); r.built.remove(me); r.notebook.remove(me); r.parcel.remove(me); r.setDirty();
         p.getInventory().clearContent();
         p.experienceLevel = 0; p.experienceProgress = 0;
         AS_PLAYER.add(me);
@@ -379,7 +379,7 @@ public final class Plots extends SavedData {
         d.ensureBuilt(l, k);
         if (!home) {   // the first lot: any free one, it becomes the house
             if (owner != null) { no(p, "Ese lote ya tiene dueño. Elegí uno libre en el mapa [M]."); return; }
-            if (!pay(p, HOME_PRICE)) { no(p, "Tu parcela cuesta " + HOME_PRICE + " diamantes. Tenés " + p.getInventory().countItem(Items.DIAMOND) + ": te faltan " + (HOME_PRICE - p.getInventory().countItem(Items.DIAMOND)) + ". Salen de EL POZO."); return; }
+            if (!(!forClan && Rooms.takeParcel(p)) && !pay(p, HOME_PRICE)) { no(p, "Tu parcela cuesta " + HOME_PRICE + " diamantes. Tenés " + p.getInventory().countItem(Items.DIAMOND) + ": te faltan " + (HOME_PRICE - p.getInventory().countItem(Items.DIAMOND)) + ". Salen de EL POZO."); return; }
             d.lots.put(k, buyer); d.homes.put(buyer, k);
             d.spot.put(buyer, Math.max(0, Math.min(15, sx)) * 16 + Math.max(0, Math.min(15, sz)));
             if (forClan) d.clanOwners.put(buyer, Social.get(s).memberOf.get(p.getUUID()));
@@ -442,6 +442,26 @@ public final class Plots extends SavedData {
             for (int i = 0; i < lines.length && i < 4; i++) s = s.setMessage(i, net.minecraft.network.chat.Component.literal(lines[i]));
             return s.setColor(color).setHasGlowingText(true);
         }, true);
+    }
+
+    /** How many items sit in the chests and other containers on your lots. */
+    static int stored(ServerPlayer p) {
+        Plots d = get(p.server);
+        ServerLevel l = p.server.getLevel(WORLD);
+        if (l == null) return 0;
+        int n = 0;
+        java.util.Set<BlockPos> seen = new HashSet<>();
+        for (var en : d.lots.entrySet()) {
+            if (!en.getValue().equals(p.getUUID())) continue;
+            int x = lotX(ki(en.getKey())), z = lotZ(kj(en.getKey()));
+            for (int cx = x >> 4; cx <= (x + LOT - 1) >> 4; cx++) for (int cz = z >> 4; cz <= (z + LOT - 1) >> 4; cz++)
+                for (var be : l.getChunk(cx, cz).getBlockEntities().entrySet()) {
+                    BlockPos bp = be.getKey();
+                    if (bp.getX() < x || bp.getX() >= x + LOT || bp.getZ() < z || bp.getZ() >= z + LOT || !seen.add(bp) || !(be.getValue() instanceof net.minecraft.world.Container c)) continue;
+                    for (int i = 0; i < c.getContainerSize(); i++) n += c.getItem(i).getCount();
+                }
+        }
+        return n;
     }
 
     static boolean hasHome(ServerPlayer p) {
@@ -623,6 +643,7 @@ public final class Plots extends SavedData {
         Long on = p.level().dimension() == WORLD ? lotAt(p.blockPosition()) : null;   // on an extra lot of yours, MEJORAR grows that lot
         if (on != null && me.equals(d.lots.get(on)) && !on.equals(d.homes.get(me))) { int ll = d.lotLevel.getOrDefault(on, 1); nextCost = ll >= 4 ? 0 : levelCost(ll); }
         m.put("level", lvl); m.put("next", nextCost); m.put("maxLevel", MAX_LEVEL);
+        m.put("notebook", Rooms.hasNotebook(p)); m.put("parcelPaid", Rooms.get(s).parcel.contains(me));
         m.put("exp", pr[0]); m.put("secured", pr[1]); m.put("lost", pr[2]); m.put("diamonds", pr[3]); m.put("deaths", pr[4]);
         m.put("lots", d.lotsOf(me)); m.put("maxLots", d.maxLots(me)); m.put("guests", d.limit(me));
         m.put("house", homeK == null ? -1 : 0);

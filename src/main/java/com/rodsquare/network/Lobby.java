@@ -375,10 +375,22 @@ public final class Lobby extends SavedData {
         });
     }
 
+    static final java.util.Set<UUID> TO_ROOM = new java.util.HashSet<>();
+    /** ESC · IR A MI HABITACIÓN: in EL POZO you die (what you carry stays there); in NETWORK what is not saved is gone. */
+    static void quitToRoom(ServerPlayer p) {
+        if (p.level().dimension() == WORLD) return;
+        if (Loot.inPozo(p.level())) { TO_ROOM.add(p.getUUID()); p.kill(); return; }
+        var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) if (Loot.has(inv.getItem(i), Loot.RISK)) inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+        p.setNoGravity(false);
+        DROP.remove(p.getUUID());
+        Rooms.send(p);
+    }
+
     /** Dying anywhere brings you back to your room. */
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p && !e.isEndConquered()) send(p);
+        if (e.getEntity() instanceof ServerPlayer p && !e.isEndConquered()) { if (TO_ROOM.remove(p.getUUID())) { p.setNoGravity(false); Rooms.send(p); } else send(p); }
     }
 
     @SubscribeEvent

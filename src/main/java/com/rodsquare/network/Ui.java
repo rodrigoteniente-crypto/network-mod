@@ -52,6 +52,8 @@ public final class Ui {
     }
 
     /** Flat dark button. Active: red square marker and lifted background. Primary: filled accent, black text. */
+    static Object hot;
+
     static class NButton extends Button {
         final boolean on;
         boolean primary;
@@ -69,6 +71,8 @@ public final class Ui {
 
         @Override
         protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
+            if (isHovered() && active && hot != this) { hot = this; Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_HAT.value(), 1.9f, 0.25f)); }   // a dry tick as the mouse reaches a button
+            else if (!isHovered() && hot == this) hot = null;
             boolean hot = isHoveredOrFocused() && isActive();
             var font = Minecraft.getInstance().font;
             int x = getX(), y = getY();

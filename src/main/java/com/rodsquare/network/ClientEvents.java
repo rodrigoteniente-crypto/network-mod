@@ -383,7 +383,7 @@ public final class ClientEvents {
 
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
-            while (MENU.consumeClick()) Minecraft.getInstance().setScreen(new MenuScreen());
+            while (MENU.consumeClick()) notebook();
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
             WorldMap.tick(Minecraft.getInstance());
             MapData.tick();
@@ -576,29 +576,46 @@ public final class ClientEvents {
             var mc = Minecraft.getInstance();
             int W = ps.width, side = Math.min(150, (W - 204) / 2 - 14);
             boolean pozo = mc.level != null && Loot.inPozo(mc.level);
-            String[][] items = {{"MENÚ  [N]", "menu"}, {"MAPA  [M]", "map"}, {"MI CASA", "casa"}, {"RANKING", "rank"}, {"AMIGOS Y CLAN", "friends"}, {pozo ? "CÓMO VOLVER" : "TUTORIAL", "tut"}};
+boolean nb = NetClient.b(NetClient.me, "notebook");
+            String[][] items = nb ? new String[][]{{"NOTEBOOK  [N]", "menu"}, {"TUTORIAL", "tut"}, {"IR A MI HABITACIÓN", "room"}} : new String[][]{{"TUTORIAL", "tut"}, {"IR A MI HABITACIÓN", "room"}};
             if (side >= 96) {
                 for (int i = 0; i < items.length; i++) {
                     String id = items[i][1];
                     e.addListener(new Ui.NButton(12, 64 + i * 22, side - 12, 18, vt(items[i][0]), b -> pauseGo(id), false).accent(i == 0 ? RED : i == 2 ? YELLOW : BONE));
                 }
             } else {
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < items.length; i++) {
                     String id = items[i][1];
                     e.addListener(new Ui.NButton(4 + i * 70, 4, 66, 16, vt(items[i][0]), b -> pauseGo(id), false).accent(i == 0 ? RED : i == 2 ? YELLOW : BONE));
                 }
             }
         }
 
+        /** N: the notebook, your PC wherever you are (once you bought it). */
+        static void notebook() {
+            var mc = Minecraft.getInstance();
+            boolean room = mc.level != null && mc.level.dimension() == Lobby.WORLD;
+            if (!NetClient.b(NetClient.me, "notebook") && !room) {
+                NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "NOTEBOOK", "BLOQUEADO|Comprala en la PC de tu habitación: " + Rooms.NOTEBOOK_PRICE + " diamantes."));
+                return;
+            }
+            RoomScreen.viaNotebook = !room;
+            NetClient.send("roomPc", null);
+        }
+
+        static void quitToRoom() {
+            var mc = Minecraft.getInstance();
+            boolean pozo = mc.level != null && Loot.inPozo(mc.level);
+            mc.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(ok -> { if (ok) NetClient.send("quitToRoom", null); mc.setScreen(null); },
+                vt("IR A MI HABITACIÓN"), mono(pozo ? "Estás en EL POZO: vas a morir y todo lo que llevás queda tirado ahí." : "Vas a perder todo lo que llevás SIN GUARDAR.")));
+        }
+
         static void pauseGo(String id) {
             var mc = Minecraft.getInstance();
             boolean pozo = mc.level != null && Loot.inPozo(mc.level);
             switch (id) {
-                case "menu" -> mc.setScreen(new MenuScreen());
-                case "map" -> mc.setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
-                case "casa" -> mc.setScreen(MenuScreen.open(MenuScreen.CASA));
-                case "rank" -> mc.setScreen(MenuScreen.open(MenuScreen.RANKING));
-                case "friends" -> mc.setScreen(MenuScreen.open(MenuScreen.AMIGOS));
+                case "menu" -> notebook();
+                case "room" -> quitToRoom();
                 default -> mc.setScreen(new TutorialScreen(pozo ? 1 : 0));
             }
         }

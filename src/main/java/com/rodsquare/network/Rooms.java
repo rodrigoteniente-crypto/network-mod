@@ -37,6 +37,9 @@ public final class Rooms extends SavedData {
     final Map<UUID, Integer> slots = new HashMap<>(), built = new HashMap<>();
     final Map<UUID, List<String>> frames = new HashMap<>();   // one entry per picture bought: its media key, "" until chosen
     int next;
+    /** Bought in the shop: the notebook (the PC anywhere, with N) and a parcel paid for but not placed yet. */
+    final java.util.Set<UUID> notebook = new java.util.HashSet<>(), parcel = new java.util.HashSet<>();
+    static final int NOTEBOOK_PRICE = 2;
 
     static int ox(int slot) { return slot * SPACING; }
 
@@ -51,6 +54,8 @@ public final class Rooms extends SavedData {
         for (String k : bt.getAllKeys()) d.built.put(UUID.fromString(k), bt.getInt(k));
         for (String k : fr.getAllKeys()) { List<String> l = new ArrayList<>(); for (Tag e : fr.getList(k, Tag.TAG_STRING)) l.add(e.getAsString()); d.frames.put(UUID.fromString(k), l); }
         d.next = t.getInt("next");
+        for (Tag e : t.getList("notebook", Tag.TAG_STRING)) d.notebook.add(UUID.fromString(e.getAsString()));
+        for (Tag e : t.getList("parcel", Tag.TAG_STRING)) d.parcel.add(UUID.fromString(e.getAsString()));
         return d;
     }
 
@@ -60,6 +65,10 @@ public final class Rooms extends SavedData {
         slots.forEach((k, v) -> sl.putInt(k.toString(), v));
         built.forEach((k, v) -> bt.putInt(k.toString(), v));
         frames.forEach((k, v) -> { ListTag l = new ListTag(); v.forEach(s -> l.add(StringTag.valueOf(s))); fr.put(k.toString(), l); });
+        ListTag nb = new ListTag(), pa = new ListTag();
+        notebook.forEach(u -> nb.add(StringTag.valueOf(u.toString())));
+        parcel.forEach(u -> pa.add(StringTag.valueOf(u.toString())));
+        t.put("notebook", nb); t.put("parcel", pa);
         t.put("slots", sl); t.put("built", bt); t.put("frames", fr); t.putInt("next", next);
         return t;
     }
@@ -147,15 +156,34 @@ public final class Rooms extends SavedData {
     }
 
     /** The room's computer: everything the screen shows, then it opens on the client. */
+    static boolean hasNotebook(ServerPlayer p) { return p.hasPermissions(2) || get(p.server).notebook.contains(p.getUUID()); }
+    /** A parcel paid in the shop is used up when you place it on the map. */
+    static boolean takeParcel(ServerPlayer p) { Rooms d = get(p.server); boolean had = d.parcel.remove(p.getUUID()); if (had) d.setDirty(); return had; }
+
     static void pc(ServerPlayer p) {
+        if (!inRoom(p) && !hasNotebook(p)) { Fx.err(p, "NOTEBOOK", "Comprala en la PC de tu habitación: " + NOTEBOOK_PRICE + " diamantes."); return; }
         Plots.sync(p);
         state(p);
-        Net.send(p, "roomPc", Map.of("safe", Loot.safeDiamonds(p), "have", p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND),
+        Net.send(p, "roomPc", Map.of("notebook", get(p.server).notebook.contains(p.getUUID()), "parcel", get(p.server).parcel.contains(p.getUUID()), "stored", Plots.stored(p), "inRoom", inRoom(p), "safe", Loot.safeDiamonds(p), "have", p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND),
             "online", p.server.getPlayerCount(), "city", p.server.getLevel(Plots.WORLD) == null ? 0 : p.server.getLevel(Plots.WORLD).players().size()));
         Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.5f, 1.8f);
     }
 
     static void buy(ServerPlayer p, String item) {
+        int have = p.getInventory().countItem(net.minecraft.world.item.Items.DIAMOND);
+        if ("notebook".equals(item) || "parcela".equals(item)) {
+            Rooms d = get(p.server);
+            boolean nb = item.equals("notebook");
+            int price = nb ? NOTEBOOK_PRICE : Plots.HOME_PRICE;
+            if (nb ? d.notebook.contains(p.getUUID()) : d.parcel.contains(p.getUUID()) || Plots.hasHome(p)) { Fx.err(p, "TIENDA", "Eso ya lo tenés."); return; }
+            if (!Plots.pay(p, price)) { Fx.err(p, "TIENDA", (nb ? "La notebook" : "La parcela") + " cuesta " + price + " diamantes. Tenés " + have + ": te faltan " + (price - have) + ". Salen de EL POZO."); return; }
+            (nb ? d.notebook : d.parcel).add(p.getUUID());
+            d.setDirty();
+            Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.8f, nb ? 1.5f : 1.1f);
+            Fx.toast(p, nb ? Fx.RED : Fx.YELLOW, nb ? "MEJORA PERMANENTE" : "PARCELA COMPRADA", nb ? "NOTEBOOK|Apretá N en cualquier lado: es tu PC." : "TU CASA SE DESBLOQUEÓ|Elegí dónde va: doble click en un lote libre del mapa.");
+            pc(p);
+            return;
+        }
         if (!"foto".equals(item)) return;
         var painting = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("immersive_paintings", "painting"));
         if (painting != net.minecraft.world.item.Items.AIR) {   // a real painting you hang wherever you build, with your own image
