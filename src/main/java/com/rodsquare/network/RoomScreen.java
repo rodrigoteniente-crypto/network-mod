@@ -234,7 +234,7 @@ public class RoomScreen extends DeckScreen {
         corners(g, px, py, pw, ph, alpha(RED, a));
         ring(g, px + pw / 2, py + ph - 22, 58, 9, alpha(RED, 0.75f * a));
         ring(g, px + pw / 2, py + ph - 22, 40, 6, alpha(RED, 0.35f * a));
-        if (a > 0.5f) avatar(g, px + pw / 2, py + ph - 22, 92, now);
+        if (a > 0.5f) avatar(g, px + pw / 2, py + ph - 22, 56, now);
 
         label(g, "RODSQUARE", 204, 48, 0.9f, alpha(MUTED, a));
         int w0 = width("RODSQUARE", 0.9f), w1 = width(".ONLINE", 0.9f);

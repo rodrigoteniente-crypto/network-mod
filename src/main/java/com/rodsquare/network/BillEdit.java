@@ -75,7 +75,7 @@ final class BillEdit {
 
     static void hud(GuiGraphics g, Minecraft mc) {
         if (!LobbyFx.edit || mc.level == null || mc.level.dimension() != Plots.WORLD || mc.screen != null) return;
-        String m = "EDITANDO CARTELES · VOLÁS · [G] " + (has ? "SEGUNDA ESQUINA" : "NUEVO CARTEL: PRIMERA ESQUINA") + (has ? " · [H] CANCELAR" : "") + " · [L] LISTA";
+        String m = "[G] " + (has ? "ESQUINA 2 · [H] CANCELAR" : "ESQUINA 1 · NUEVO CARTEL") + " · [L] LISTA";
         var c = ClientEvents.vt(m);
         int x = (g.guiWidth() - mc.font.width(c)) / 2;
         g.fill(x - 4, 6, x + mc.font.width(c) + 4, 19, 0xB0000000);
