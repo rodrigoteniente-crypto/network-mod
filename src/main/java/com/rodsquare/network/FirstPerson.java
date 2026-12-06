@@ -24,8 +24,12 @@ public final class FirstPerson {
     static net.minecraft.world.item.ItemStack lastStack = net.minecraft.world.item.ItemStack.EMPTY;
 
     /** The HUD's bar, hearts and hunger hang from the same springs as the hand: they trail the look, bob with the step and dip when you land. */
-    static float hudX() { return Settings.anim <= 0 ? 0 : Mth.clamp(-swayX * 2.2f + Mth.sin(bob) * bobAmp * 1.2f, -12, 12); }
-    static float hudY() { return Settings.anim <= 0 ? 0 : Mth.clamp(swayY * 1.8f - landPos * 16 - air * 5 + Math.abs(Mth.cos(bob)) * bobAmp * 1.5f, -14, 14); }
+    static float hudX() { return hudX(0); }
+    static float hudY() { return hudY(0); }
+    /** k: 0 the bar of items, 1 the hearts, 2 the hunger. Each has its own weight: they do not move as one piece. */
+    static final float[] HX = {2.2f, 3.6f, 1.3f}, HB = {1.2f, 0.6f, 2.0f}, HY = {1.8f, 0.9f, 2.8f}, HL = {16, 26, 9}, HP = {0, 1.3f, 2.6f};
+    static float hudX(int k) { return Settings.anim <= 0 ? 0 : Mth.clamp(-swayX * HX[k] + Mth.sin(bob + HP[k]) * bobAmp * HB[k], -14, 14); }
+    static float hudY(int k) { return Settings.anim <= 0 ? 0 : Mth.clamp(swayY * HY[k] - landPos * HL[k] - air * (3 + 2 * k) + Math.abs(Mth.cos(bob + HP[k])) * bobAmp * HB[k], -16, 16); }
 
     static float approach(float cur, float target, float rate, float dt) { return cur + (target - cur) * (1 - (float) Math.exp(-rate * dt)); }
 

@@ -407,7 +407,7 @@ public final class ClientEvents {
 
         @SubscribeEvent
         static void tick(ClientTickEvent.Post e) {
-            while (MENU.consumeClick()) notebook();
+            while (MENU.consumeClick()) if (!inShaft && !falling) notebook();   // not during the intro or the ride down
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
             EntryCam.tick(Minecraft.getInstance());
             firstCity(Minecraft.getInstance());
@@ -429,7 +429,12 @@ public final class ClientEvents {
             float ap = appear(Util.getMillis()) * uncovered(Util.getMillis());
             if (ap <= 0) { e.setCanceled(true); return; }
             if (ap < 1) e.getGuiGraphics().setColor(1, 1, 1, ap);
-            if (SWING.contains(n.getPath())) { e.getGuiGraphics().pose().pushPose(); e.getGuiGraphics().pose().translate(FirstPerson.hudX(), FirstPerson.hudY(), 0); swung = true; }
+            if (SWING.contains(n.getPath())) {
+                int k = n.getPath().equals("player_health") || n.getPath().equals("armor_level") ? 1 : n.getPath().equals("food_level") || n.getPath().equals("air_level") || n.getPath().equals("vehicle_health") ? 2 : 0;
+                e.getGuiGraphics().pose().pushPose();
+                e.getGuiGraphics().pose().translate(FirstPerson.hudX(k), FirstPerson.hudY(k) - NHud.LIFT + Ui.smooth(NHud.slide) * 90, 0);   // higher up; and down out of sight while the notebook is open
+                swung = true;
+            }
         }
 
         /** The vanilla layers that move with you (ours moves its own bar). */

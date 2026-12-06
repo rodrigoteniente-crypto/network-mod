@@ -135,16 +135,18 @@ public final class NHud {
             minimap();
             g.pose().popPose();
         }
+        g.setColor(1, 1, 1, 1 - Ui.smooth(slide));   // the rest fades with it
         signal(now);
         card(now);
         float bottom = stats();
         toast(now, bottom + p(12));
         crosshair();
         g.pose().pushPose();
-        g.pose().translate(FirstPerson.hudX(), FirstPerson.hudY(), 0);
+        g.pose().translate(FirstPerson.hudX(), FirstPerson.hudY() - LIFT + Ui.smooth(slide) * 90, 0);
         hotbar();
         g.pose().popPose();
-        avatar();
+        if (slide < 0.5f) avatar();
+        g.setColor(1, 1, 1, 1);
         friends(now);
         PlotHolo.hud(g, mc, now);
         if (tutorialAt > 0 && now > tutorialAt && mc.screen == null && ClientEvents.appear(now) >= 1) { tutorialAt = 0; mc.setScreen(new TutorialScreen()); }
@@ -193,6 +195,8 @@ public final class NHud {
     }
 
     /** Top-left: map with a north tab, then route, coordinates and the two keys nobody should forget. */
+    /** How far above the bottom edge the bar, the hearts and the hunger sit. */
+    static final int LIFT = 14;
     static float slide;
     static long slideAt;
 

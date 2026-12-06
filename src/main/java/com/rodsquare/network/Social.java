@@ -402,6 +402,7 @@ public final class Social extends SavedData {
     /** Achievements arrive as our own toasts (vanilla's covered the HUD). */
     @SubscribeEvent
     public static void advancement(net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent e) {
+        if (true) return;   // Minecraft's achievements are off in NETWORK (asked): no toast of ours either
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         e.getAdvancement().value().display().ifPresent(d -> {
             if (!d.shouldShowToast()) return;
@@ -419,6 +420,7 @@ public final class Social extends SavedData {
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        p.server.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_ANNOUNCE_ADVANCEMENTS).set(false, p.server);
         if (!CityPlan.EXTRAS.equals(get(p.server).cfg.getOrDefault("extras", ""))) CityPlan.setExtras(get(p.server).cfg.getOrDefault("extras", ""));
         sync(p);
         sendMap(p);

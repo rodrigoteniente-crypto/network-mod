@@ -144,6 +144,8 @@ abstract class DeckScreen extends Screen {
         float sy = (float) Math.sin(Math.toRadians(17)), cy = (float) Math.cos(Math.toRadians(17));
         float xs = (ds - LX * sy) * tan * aspect - LX * cy - 0.22f;
         float d = df + (ds - df) * s, x = xs * s, y = (-df * tan + 0.62f) * (1 - s) + (-ds * tan + 0.9f) * s;
+        x += FirstPerson.hudX() * 0.012f + (float) Math.sin(t * 0.9) * 0.015f;   // it is in your hand: it trails the look and the step a little
+        y += -FirstPerson.hudY() * 0.012f + (float) Math.sin(t * 1.3) * 0.012f;
         LID.identity().translate(x, y, -d).rotateY((float) Math.toRadians(-5 - 12 * s + Math.sin(t * 0.6) * 0.5)).rotateX(phi);
     }
 

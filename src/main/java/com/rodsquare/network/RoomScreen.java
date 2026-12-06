@@ -106,7 +106,10 @@ public class RoomScreen extends DeckScreen {
                     add(new NButton(204, 218, 380, 34, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> enter("city"), false).primary(RED).big(2f), 120);
                     if (owned()) add(new NButton(204, 256, 380, 22, ClientEvents.vt("IR A MI CASA"), b -> enter("home"), false).accent(BONE), 200);
                 } else {
-                    if (owned() && next > 0) add(new NButton(204, 218, 380, 30, ClientEvents.vt("AGRANDAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND).big(1.5f), 120);
+                    boolean city = minecraft.level != null && minecraft.level.dimension() == Plots.WORLD;
+                    if (!network) add(new NButton(204, 218, 380, 30, ClientEvents.vt("BUSCAR UNA TERMINAL"), b -> minecraft.setScreen(new MapScreen()), false).primary(RED).big(1.5f), 120);
+                    else if (city && owned()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("IR A MI PARCELA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED).big(1.5f), 120);
+                    else if (owned() && next > 0) add(new NButton(204, 218, 380, 30, ClientEvents.vt("AGRANDAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND).big(1.5f), 120);
                     else if (!owned() && paid()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("ELEGIR EL LUGAR DE TU CASA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED).big(1.5f), 120);
                     else if (!owned()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED).big(1.5f), 120);
                     if (owned()) add(new NButton(204, 254, 380, 22, ClientEvents.vt(network ? "IR A MI CASA" : "IR A MI CASA: SOLO DESDE NETWORK"), b -> enter("home"), false).accent(BONE), 200).active = network;
