@@ -20,7 +20,8 @@ public final class NetClient {
     static final Gson G = new Gson();
 
     static JsonObject social = new JsonObject(), me = new JsonObject(), roomState = new JsonObject(), roomPc = new JsonObject(), cityMap = new JsonObject();
-    static long cityMapAt, arriveAt, pozoAt;
+    static long cityMapAt, arriveAt, pozoAt, liftCallAt, liftLeaves, liftUpAt, riseAt;
+    static int riseTo;
     static volatile boolean cityDirty;
     static String arriveKind = "city";
     static JsonArray pcs = new JsonArray(), near = new JsonArray(), rank = new JsonArray();
@@ -80,6 +81,9 @@ public final class NetClient {
             case "cityDirty" -> cityDirty = true;
             case "arrive" -> { arriveAt = now; arriveKind = s(o, "kind", "city"); }
             case "pozoFall" -> pozoAt = now;
+            case "liftCall" -> { liftCallAt = now; liftLeaves = now + i(o, "ms", 5000); }
+            case "liftUp" -> liftUpAt = now;
+            case "rise" -> { riseAt = now; riseTo = i(o, "to", 64); }
             case "fresh" -> {   // the admin started over as a new player: the tutorials and the room's first look come back
                 for (int k = 0; k <= 1; k++) try { java.nio.file.Files.deleteIfExists(TutorialScreen.file(k)); } catch (Exception ignored) { }
                 try { java.nio.file.Files.deleteIfExists(NHud.file()); } catch (Exception ignored) { }

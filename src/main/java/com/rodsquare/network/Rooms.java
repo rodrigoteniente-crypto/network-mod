@@ -27,7 +27,7 @@ import net.minecraft.world.level.saveddata.SavedData;
  */
 public final class Rooms extends SavedData {
     /** Rooms float in the lobby dimension, one every 96 blocks along x, far from everything else there. */
-    static final int Y = 100, Z = 2000, SPACING = 96, VERSION = 2, FRAME_PRICE = 5;
+    static final int Y = 100, Z = 2000, SPACING = 96, VERSION = 3, FRAME_PRICE = 5;
     /** Picture slots (room-local): {wall: 0 west, 1 east, 2 south; start along the wall; bottom y; width; height}. */
     static final int[][] FRAMES = {{0, 3, 2, 3, 2}, {0, 7, 2, 3, 2}, {1, 3, 2, 3, 2}, {1, 7, 2, 3, 2}, {2, 2, 2, 3, 2}, {2, 6, 2, 3, 2}};
     /** Where you stand when you arrive (room-local), looking at the computer. */
@@ -84,8 +84,12 @@ public final class Rooms extends SavedData {
         }
         String[][] things = {
             {"5", "1", "1", "minecraft:polished_blackstone"},
-            {"5", "1", "12", "minecraft:iron_door[half=lower,facing=north,hinge=left]"}, {"5", "2", "12", "minecraft:iron_door[half=upper,facing=north,hinge=left]"},
             {"5", "4", "2", "minecraft:light[level=13]"}, {"5", "3", "10", "minecraft:light[level=5]"}};
+        for (int x = 3; x <= 7; x++) for (int z = 0; z <= 4; z++) {   // the lift cage around the computer: four posts and a frame on top
+            boolean cx = x == 3 || x == 7, cz = z == 0 || z == 4;
+            if (cx && cz) for (int y = 1; y <= 4; y++) l.setBlock(new BlockPos(ox + x, Y + y, Z + z), b("minecraft:iron_bars"), 2);
+            if (cx || cz) l.setBlock(new BlockPos(ox + x, Y + 5, Z + z), b("minecraft:polished_blackstone"), 2);
+        }
         for (String[] t : things) l.setBlock(new BlockPos(ox + Integer.parseInt(t[0]), Y + Integer.parseInt(t[1]), Z + Integer.parseInt(t[2])), b(t[3]), 2);
         l.setBlock(new BlockPos(ox + PC_X, Y + PC_Y, Z + PC_Z), NetworkMod.COMPUTER.get().defaultBlockState()
             .setValue(ComputerBlock.FACING, net.minecraft.core.Direction.SOUTH).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, true), 2);
@@ -111,10 +115,23 @@ public final class Rooms extends SavedData {
 
     static boolean inRoom(ServerPlayer p) { return p.level().dimension() == Lobby.WORLD && Math.abs(p.getZ() - (Z + 6)) < 40 && p.getY() > Y - 30; }
 
-    /** Out the door (or ENTRAR from the computer): up the metro stairs into the city. */
+    /** ENTRAR from the computer: the lift goes up for three seconds, then you come up the metro stairs into the city. */
+    static final Map<UUID, Integer> LIFT = new HashMap<>();
     static void toCity(ServerPlayer p) {
-        if (p.level().dimension() != Lobby.WORLD) return;
-        Plots.arrive(p, false);
+        if (p.level().dimension() != Lobby.WORLD || LIFT.containsKey(p.getUUID())) return;
+        LIFT.put(p.getUUID(), 60);
+        Net.send(p, "liftUp", Map.of("ms", 3000));
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, 0.8f, 0.6f);
+    }
+    static void tick(MinecraftServer s) {
+        LIFT.entrySet().removeIf(en -> {
+            ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
+            if (p == null || p.level().dimension() != Lobby.WORLD) return true;
+            en.setValue(en.getValue() - 1);
+            if (en.getValue() > 0) return false;
+            Plots.arrive(p, false);
+            return true;
+        });
     }
 
     // ------------------------------------------------------------------ the computer and the shop

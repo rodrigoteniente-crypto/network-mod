@@ -98,7 +98,8 @@ public final class ShotRunner {
             int ox = Rooms.ox(rs.slots.getOrDefault(p.getUUID(), 0));
             p.teleportTo(s.getLevel(Lobby.WORLD), ox + 7.5, Rooms.Y + 1, Rooms.Z + 6.5, 90, 4);   // looking at the west wall
         }),
-        new Shot("07_llegada_ciudad", 50, (s, p) -> { walk(p); Rooms.toCity(p); }),
+        new Shot("06b_sube_a_la_ciudad", 30, (s, p) -> Rooms.toCity(p)),
+        new Shot("07_llegada_ciudad", 50, (s, p) -> { walk(p); }),
         new Shot("08_callejon", 140, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 47.5, 180, -6)),
         new Shot("09_plaza", 120, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1.5, CZ + 22.5, 180, -12)),
         new Shot("10_pantalla_gif", 160, (s, p) -> {
@@ -110,9 +111,11 @@ public final class ShotRunner {
         }),
         new Shot("11_aerea_centro", 160, (s, p) -> tp(p, Plots.WORLD, CX + 120.5, G + 80, CZ + 140.5, 135, 28)),
         new Shot("12_ascensor_afuera", 60, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 9.5, 180, -8)),
-        new Shot("12b_ascensor_adentro", 14, (s, p) -> { tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 1.5, 180, 10); walk(p); }),
-        new Shot("12c_ascensor_baja", 36, (s, p) -> { }),
-        new Shot("13_pozo_lista", 50, (s, p) -> { }),
+        new Shot("12b_ascensor_adentro", 30, (s, p) -> { tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 1.5, 180, 10); Lobby.callLift(p); }),
+        new Shot("12c_ascensor_baja", 120, (s, p) -> { }),
+        new Shot("13_pozo_lista", 30, (s, p) -> { }),
+        new Shot("13b_subiendo", 70, (s, p) -> { client(() -> { var mc = Minecraft.getInstance(); if (mc.screen != null) mc.setScreen(null); }); Computers.go(p, 0, true); }),
+        new Shot("13c_superficie", 200, (s, p) -> { }),
         new Shot("14_mapa_ciudad", 120, (s, p) -> {
             client(() -> Minecraft.getInstance().setScreen(null));
             Computers.cancel(p);

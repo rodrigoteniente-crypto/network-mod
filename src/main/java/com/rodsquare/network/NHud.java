@@ -394,7 +394,7 @@ public final class NHud {
             var rs = NetClient.roomState;
             if (d != Lobby.WORLD || !rs.has("x")) return;
             world = new Vec3(NetClient.i(rs, "x", 0) + Rooms.PC_X + 0.5, NetClient.i(rs, "y", 0) + Rooms.PC_Y + 0.5, NetClient.i(rs, "z", 0) + Rooms.PC_Z + 0.5);
-            line = step == 0 ? "TU PC" : "DESDE LA PC  →  ENTRAR A LA CIUDAD";
+            line = step == 0 ? "TU PC" : "LA PC  →  SUBIR A LA CIUDAD";
             R = (float) Math.max(p(60), Math.min(p(220), g.guiHeight() * 0.9 / Math.max(1.5, world.distanceTo(me))));
         } else if (step == 2) {
             if (d != Plots.WORLD) return;
@@ -404,7 +404,7 @@ public final class NHud {
             if (d != Plots.WORLD) return;
             world = new Vec3(CityPlan.CX + 0.5, CityPlan.G + 3, CityPlan.CZ + 0.5);
             double dist = Math.hypot(world.x - me.x, world.z - me.z);
-            line = "EL ASCENSOR BAJA AL POZO  ·  " + Math.round(dist) + " M";
+            line = "ASCENSOR  ·  ENTRÁ Y USÁ LA PC  ·  " + Math.round(dist) + " M";
             R = (float) Math.max(p(40), Math.min(p(240), g.guiHeight() * 4.5 / Math.max(4, dist)));
         } else {
             if (d != net.minecraft.world.level.Level.OVERWORLD) return;
@@ -435,7 +435,6 @@ public final class NHud {
             }
             cy = step <= 1 || cy + R + p(46) > H - p(40) ? cy - R - p(58) : cy + R + p(18);   // in the room the [E] prompt sits below: the line goes on top
         } else if (dim > 0.01f) fill(0, 0, W, H, a(0xFF000000, dim * 0.7f));
-        if (behind) line = "DATE VUELTA  ·  " + line;
         float lw = w(line.replace("[", "").replace("]", ""), 26) + p(44), lx = Math.max(p(12), Math.min(W - lw - p(12), cx - lw / 2)), in = Ui.easeOut((age - 0.35f) / 0.4f);
         if (in <= 0) return;
         fill(lx, cy, lw, p(40), a(INK, 0.9f * in));

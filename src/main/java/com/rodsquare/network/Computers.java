@@ -171,6 +171,7 @@ public final class Computers extends SavedData {
     public static void tick(ServerTickEvent.Post e) {
         MinecraftServer s = e.getServer();
         long now = s.getTickCount();
+        rising(s);
         SUCKING.entrySet().removeIf(en -> {
             ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
             if (p == null) return true;
@@ -322,14 +323,62 @@ public final class Computers extends SavedData {
         Lobby.DROP.remove(p.getUUID()); p.setNoGravity(false);
         if (start) {
             BlockPos sp = ow.getSharedSpawnPos();
-            p.teleportTo(ow, sp.getX() + 0.5, surface(ow, sp.getX(), sp.getZ()), sp.getZ() + 0.5, p.getYRot(), 0);
+            rise(p, ow, sp.getX(), sp.getZ());
             return;
         }
         if (!get(p.server).foundBy(p.getUUID()).contains(k)) { Fx.err(p, "TERMINAL", "No descubriste esa terminal."); return; }
         Pc pc = byKey(k);
         build(ow, pc);
-        int y = surface(ow, pc.x(), pc.z() + 2);
-        p.teleportTo(ow, pc.x() + 0.5, y, pc.z() + 2.5, 180, 0);
+        rise(p, ow, pc.x(), pc.z() + 5);
+    }
+
+    /** Riding up: player -> the height where the shaft opens. */
+    static final Map<java.util.UUID, Integer> RISE = new java.util.HashMap<>();
+    static final java.util.Set<Long> SHAFTS = new java.util.HashSet<>();
+
+    /** You come into EL POZO from the bottom of the world: a lit shaft goes from bedrock up to the surface
+     *  (glass walls where it crosses water or caves) and the lift brings you up through it. */
+    static void rise(ServerPlayer p, ServerLevel l, int cx, int cz) {
+        int top = surface(l, cx, cz), bottom = l.getMinBuildHeight() + 5;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) l.getChunk((cx + dx) >> 4, (cz + dz) >> 4);
+        boolean fresh = SHAFTS.add(((long) cx << 32) | (cz & 0xFFFFFFFFL));
+        for (int y = bottom - 1; y < top; y++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+            if (!fresh && (edge || y < top - 1)) continue;   // built before: only open the grate at the top
+            BlockPos bp = new BlockPos(cx + dx, y, cz + dz);
+            BlockState was = l.getBlockState(bp), st;
+            if (y == bottom - 1) st = Blocks.BLACK_CONCRETE.defaultBlockState();
+            else if (edge) st = !was.getFluidState().isEmpty() || was.isAir() || !was.isSolid() ? Blocks.BLACK_STAINED_GLASS.defaultBlockState()
+                : (y % 10 == 0 ? Blocks.RED_CONCRETE : Blocks.POLISHED_BLACKSTONE).defaultBlockState();
+            else st = Math.abs(dx) == 1 && Math.abs(dz) == 1 && y % 8 == 0 ? Blocks.LIGHT.defaultBlockState() : Blocks.AIR.defaultBlockState();
+            if (!edge && l.getBlockEntity(bp) != null) l.removeBlockEntity(bp);
+            l.setBlock(bp, st, 2);
+        }
+        if (fresh) for (int[] c : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) for (int y = top; y <= top + 2; y++)
+            l.setBlock(new BlockPos(cx + c[0], y, cz + c[1]), Blocks.IRON_BARS.defaultBlockState(), 2);   // the lift's posts on the surface
+        p.setNoGravity(true);
+        p.teleportTo(l, cx + 0.5, bottom, cz + 0.5, p.getYRot(), -50);
+        RISE.put(p.getUUID(), top);
+        Net.send(p, "rise", Map.of("to", top));
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, 0.8f, 0.5f);
+    }
+
+    static void rising(MinecraftServer s) {
+        RISE.entrySet().removeIf(en -> {
+            ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
+            if (p == null) return true;
+            if (p.level() != s.overworld()) { p.setNoGravity(false); return true; }
+            int top = en.getValue();
+            p.fallDistance = 0;
+            if (p.getY() < top - 0.05) { p.setDeltaMovement(0, Math.min(0.7, (top - p.getY()) * 0.25 + 0.08), 0); p.hurtMarked = true; return false; }
+            p.setNoGravity(false);
+            p.teleportTo(p.getX(), top, p.getZ());
+            BlockPos c = p.blockPosition();
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)   // the grate closes under your feet
+                p.serverLevel().setBlock(new BlockPos(c.getX() + dx, top - 1, c.getZ() + dz), Blocks.IRON_TRAPDOOR.defaultBlockState().setValue(net.minecraft.world.level.block.TrapDoorBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP), 3);
+            Fx.sound(p, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, 1f, 0.7f);
+            return true;
+        });
     }
 
     /** Closed the spawn list without choosing: back up on the square, next to the pozo. */

@@ -54,7 +54,7 @@ public final class ClientEvents {
         if (!(mc.hitResult instanceof BlockHitResult hit) || mc.level == null || mc.player == null) return null;
         var st = mc.level.getBlockState(hit.getBlockPos());
         if (st.getBlock() instanceof StairBlock && !mc.player.isPassenger() && !st.is(net.minecraft.world.level.block.Blocks.POLISHED_BLACKSTONE_STAIRS)) return "SENTARSE";   // not the metro stairs
-        if (st.getBlock() instanceof ComputerBlock) return mc.level.dimension() == Lobby.WORLD ? "USAR LA PC" : "USAR TERMINAL";
+        if (st.getBlock() instanceof ComputerBlock) return mc.level.dimension() == Lobby.WORLD ? "USAR LA PC" : mc.level.dimension() == Plots.WORLD ? "BAJAR AL POZO" : "USAR TERMINAL";
         if (st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && mc.level.dimension() == Lobby.WORLD) return "SALIR A LA CIUDAD";
         return null;
     }
@@ -91,6 +91,7 @@ public final class ClientEvents {
             g.fill(0, H - bar, W, H, 0xFF050505);
         }
         pozoFall(g, mc, now);
+        lifts(g, mc, now);
         arrival(g, mc, now);
         placeCard(g, mc, now);
         if (landedAt > 0 && now - landedAt < 2000) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut((now - landedAt) / 2000f)));
@@ -123,7 +124,7 @@ public final class ClientEvents {
         if (place < 0) return;
         float a = easeOut((now - placeAt) / 350f);
         int y = g.guiHeight() - 92 - Math.round((1 - a) * 8);
-        String[] t = place == 0 ? new String[]{"EL POZO", "El ascensor baja a EL POZO: elegís dónde salir", "PARATE ADENTRO"} : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
+        String[] t = place == 0 ? new String[]{"EL POZO", "El ascensor baja con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"} : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
         int accent = place == 0 ? RED : RED;
         centered(g, mc, vt(t[0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(t[1]), y + 24, 1f, alpha(BONE, a));
@@ -195,6 +196,53 @@ public final class ClientEvents {
 
     static boolean arriveSounded;
 
+    static boolean rising(long now) {
+        var mc = Minecraft.getInstance();
+        return NetClient.riseAt > 0 && now - NetClient.riseAt < 40000 && mc.player != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && mc.player.getY() < NetClient.riseTo - 0.1;
+    }
+
+    /** The lift's countdown at the top, the room's lift going up, and riding up out of the bottom of EL POZO. */
+    static void lifts(GuiGraphics g, Minecraft mc, long now) {
+        int W = g.guiWidth(), H = g.guiHeight();
+        if (now < NetClient.liftLeaves && mc.screen == null) {
+            int left = (int) Math.ceil((NetClient.liftLeaves - now) / 1000.0);
+            float sc = Math.max(3f, W / 110f);
+            centered(g, mc, vt(Integer.toString(left)), Math.round(H * 0.32f), sc, alpha(TEXT, 0.9f));
+            centered(g, mc, mono("EL ASCENSOR BAJA · QUEDATE ADENTRO"), Math.round(H * 0.32f + 10 * sc), 1f, BONE);
+        }
+        long u = now - NetClient.liftUpAt;
+        if (NetClient.liftUpAt > 0 && u < 3200) {   // going up: dark, light bands running down past you
+            g.fill(0, 0, W, H, alpha(0xFF050505, smooth(u / 500f)));
+            for (int i = 0; i < 6; i++) {
+                float y = ((u / 1000f * 0.9f + i / 6f) % 1f) * H;
+                g.fill(0, Math.round(H - y), W, Math.round(H - y) + Math.max(1, H / 90), alpha(RED, 0.25f * smooth(u / 500f)));
+            }
+            float a = smooth((u - 300) / 400f);
+            centered(g, mc, vt("SUBIENDO"), Math.round(H * 0.45f), Math.max(2.5f, W / 150f), alpha(TEXT, a));
+            centered(g, mc, mono("a la ciudad"), Math.round(H * 0.45f) + Math.round(10 * Math.max(2.5f, W / 150f)), 1f, alpha(BONE, a));
+        }
+        if (rising(now)) {   // coming up from the bottom of the world
+            float t = (now - NetClient.riseAt) / 1000f, a = smooth(t / 0.8f);
+            g.fillGradient(0, 0, W, H / 3, alpha(0xFF050505, 0.6f), 0);
+            g.fillGradient(0, H - H / 3, W, H, 0, alpha(0xFF050505, 0.6f));
+            double y = mc.player.getY();
+            float sc = Math.max(2f, W / 190f);
+            int x = Math.round(W * 0.66f), cy = H / 2;
+            for (int k = -6; k <= 6; k++) {
+                float off = (float) (k - (y % 5) / 5) * 14 * sc / 3;
+                int ty = Math.round(cy + off), len = Math.floorMod((int) Math.floor(y / 5) - k, 2) == 0 ? 10 : 5;
+                g.fill(x - 8 - len, ty, x - 8, ty + 1, alpha(BONE, a * Math.max(0, 1 - Math.abs(off) / (H * 0.3f))));
+            }
+            g.fill(x - 8, cy - Math.round(H * 0.3f), x - 7, cy + Math.round(H * 0.3f), alpha(RED, a * 0.7f));
+            g.pose().pushPose();
+            g.pose().translate(x, cy - 4 * sc, 0);
+            g.pose().scale(sc, sc, 1);
+            g.drawString(mc.font, vt("Y " + Math.round(y)), 0, 0, alpha(TEXT, a), false);
+            g.pose().popPose();
+            g.drawString(mc.font, mono("EL POZO  ·  SUBIENDO"), x, cy - Math.round(4 * sc) - 12, alpha(BONE, a), false);
+        }
+    }
+
     static long introAt;
     static boolean introFull, doorSound;
     static Object lastDim;
@@ -204,7 +252,7 @@ public final class ClientEvents {
 
     /** 0 → 1: how much of the HUD and hand is shown after landing (smooth). */
     static float appear(long now) {
-        if (inShaft || falling || wasRoom) return 0;   // your room has no HUD at all: it shows up when you step out
+        if (inShaft || falling || wasRoom || rising(Util.getMillis()) || NetClient.liftUpAt > 0 && Util.getMillis() - NetClient.liftUpAt < 3200) return 0;   // your room has no HUD at all: it shows up when you step out
         float f = 1;
         if (landedAt > 0) f = Math.min(f, smooth((now - landedAt - 1600) / 1100f));
         if (NetClient.arriveAt > 0) f = Math.min(f, smooth((now - NetClient.arriveAt - 4300) / 900f));
@@ -381,7 +429,7 @@ public final class ClientEvents {
         static void input(net.neoforged.neoforge.client.event.MovementInputUpdateEvent e) {
             long now = Util.getMillis();
             if (roomLocked(now)) { e.getEntity().setYRot(180); e.getEntity().setXRot(3); }   // so the view does not jump when it lets go
-            if (inShaft || landedAt > 0 && now - landedAt < 2600 || Suck.active() || NetClient.arriveAt > 0 && now - NetClient.arriveAt < 1500 || falling || roomLocked(now)) {
+            if (inShaft || landedAt > 0 && now - landedAt < 2600 || Suck.active() || NetClient.arriveAt > 0 && now - NetClient.arriveAt < 1500 || falling || roomLocked(now) || rising(now) || NetClient.liftUpAt > 0 && now - NetClient.liftUpAt < 3200) {
                 var in = e.getInput();
                 in.forwardImpulse = 0; in.leftImpulse = 0; in.jumping = false; in.shiftKeyDown = false;
                 in.up = in.down = in.left = in.right = false;

@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 24, CENTER = 1;
+    static final int VERSION = 24, CENTER = 2;
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center;
 
@@ -181,23 +181,31 @@ public final class Lobby extends SavedData {
         return Math.abs(x - (CityPlan.CX + 0.5)) < CityPlan.POZO_R + 1 && Math.abs(z - (CityPlan.CZ + 0.5)) < CityPlan.POZO_R + 1;
     }
 
-    /** Standing in the cage: ticks until the lift leaves. */
-    static final Map<UUID, Integer> CAGE = new HashMap<>();
+    /** Server tick when the lift leaves (-1: waiting at the top). */
+    static long liftAt = -1;
 
-    /** The lift down to EL POZO: stand in the cage for a second and it goes down the shaft, slow and steady;
-     *  on the way you choose where to come out. */
+    static boolean inCage(ServerPlayer p) {
+        double r = CityPlan.POZO_R + 0.5;
+        return p.level().dimension() == Plots.WORLD && Math.abs(p.getX() - (CityPlan.CX + 0.5)) < r && Math.abs(p.getZ() - (CityPlan.CZ + 0.5)) < r
+            && p.getY() > CityPlan.G + 0.8 && p.getY() < CityPlan.G + 3.5;
+    }
+
+    /** Someone used the lift's computer: it leaves in 5 seconds with everyone inside. */
+    static void callLift(ServerPlayer p) {
+        long now = p.server.getTickCount();
+        if (!inCage(p)) { Fx.err(p, "ASCENSOR", "Entrá al ascensor para usar su PC."); return; }
+        if (liftAt < 0) { liftAt = now + 100; Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.9f, 0.7f); }
+        ServerLevel city = p.server.getLevel(Plots.WORLD);
+        if (city != null) for (ServerPlayer t : city.players()) if (inCage(t)) Net.send(t, "liftCall", Map.of("ms", (liftAt - now) * 50));
+    }
+
+    /** The lift down to EL POZO: when it leaves, everyone in the cage goes down the shaft together, slow and steady;
+     *  on the way each one chooses where to come out. */
     static void pozo(ServerPlayer p, long now) {
         UUID id = p.getUUID();
         Integer t = DROP.get(id);
         if (t == null) {
-            double r = CityPlan.POZO_R + 0.5;
-            boolean in = Math.abs(p.getX() - (CityPlan.CX + 0.5)) < r && Math.abs(p.getZ() - (CityPlan.CZ + 0.5)) < r && p.getY() > CityPlan.G + 0.8 && p.getY() < CityPlan.G + 2.5
-                && !Computers.SUCKING.containsKey(id);
-            if (!in) { CAGE.remove(id); return; }
-            int c = CAGE.merge(id, 2, Integer::sum);
-            if (c == 2) Fx.sound(p, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, 0.9f, 0.6f);
-            if (c < 24) return;
-            CAGE.remove(id);
+            if (liftAt < 0 || now < liftAt || !inCage(p) || Computers.SUCKING.containsKey(id)) return;
             DROP.put(id, 0);
             p.setNoGravity(true);
             p.teleportTo(CityPlan.CX + 0.5, CityPlan.G - 2.2, CityPlan.CZ + 0.5);
@@ -265,7 +273,7 @@ public final class Lobby extends SavedData {
     }
 
     static void useComputer(ServerPlayer p, BlockPos pos) {
-        if (p.level().dimension() == WORLD) Rooms.pc(p); else Computers.use(p, pos);
+        if (p.level().dimension() == WORLD) Rooms.pc(p); else if (p.level().dimension() == Plots.WORLD) callLift(p); else Computers.use(p, pos);
     }
 
     @SubscribeEvent
@@ -304,10 +312,12 @@ public final class Lobby extends SavedData {
         }
         MinecraftServer s = e.getServer();
         long now = s.getTickCount();
+        Rooms.tick(s);
         if (s.getLevel(WORLD) instanceof ServerLevel l && now % 20 == 3)
             for (ServerPlayer p : List.copyOf(l.players())) if (p.getY() < Rooms.Y - 30 && !FALLING.containsKey(p.getUUID())) send(p);   // fell out of the room somehow
         if (s.getLevel(Plots.WORLD) instanceof ServerLevel city) {
             if (now % 2 == 0) for (ServerPlayer p : List.copyOf(city.players())) { pozo(p, now); pvpDoor(p, now); }
+            if (liftAt >= 0 && now > liftAt + 4) liftAt = -1;   // it left: back at the top for the next ones
             boolean cars = !"off".equals(Social.get(s).cfg.get("cars"));   // admin switch
             if (!cars && !TRAIN.isEmpty()) { TRAIN.forEach(Entity::discard); TRAIN.clear(); OFFSETS.clear(); CARS.clear(); }
             if (PENDING.isEmpty() && !city.players().isEmpty()) {

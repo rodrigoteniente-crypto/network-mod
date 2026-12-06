@@ -213,6 +213,8 @@ public final class CityPlan {
             r(dx, G + 5, dz, edge ? "polished_blackstone" : "iron_trapdoor[half=bottom]");
         }
         r(0, G + 3, 0, "light[level=11]");
+        r(0, G + 1, -POZO_R + 1, "polished_blackstone");   // the lift's computer: use it and the lift goes down in 5 seconds
+        r(0, G + 2, -POZO_R + 1, "network:computer[facing=south,lit=true]");
     }
 
     // ------------------------------------------------------------------ the alley
