@@ -3,9 +3,11 @@ loaderVersion="[4,)"
 license="All rights reserved"
 [[mods]]
 modId="network"
-version="0.45.0"
+version="0.46.0"
 displayName="NETWORK Client"
 description="RODSQUARE PRESENTA: NETWORK"
+[[mixins]]
+config="network.mixins.json"
 [[dependencies.network]]
 modId="neoforge"
 type="required"

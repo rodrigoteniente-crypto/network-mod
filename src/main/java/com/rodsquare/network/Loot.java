@@ -213,6 +213,7 @@ public final class Loot extends SavedData {
     public static void crafted(PlayerEvent.ItemCraftedEvent e) {
         if (e.getCrafting().getMaxStackSize() == 1 && e.getEntity() != null)   // (what does not stack: tools, weapons, armour; the name goes with it to whoever gets it)
             CustomData.update(DataComponents.CUSTOM_DATA, e.getCrafting(), t -> t.putString("network_owner", e.getEntity().getGameProfile().getName()));
+        if (e.getCrafting().getMaxStackSize() == 1 && e.getEntity() instanceof ServerPlayer sp) Stickers.dress(sp, e.getCrafting());
         var inv = e.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++)
             if (has(inv.getItem(i), RISK)) { mark(e.getCrafting(), RISK, SAFE); return; }

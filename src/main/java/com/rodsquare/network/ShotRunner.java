@@ -177,6 +177,17 @@ public final class ShotRunner {
         new Shot("18e_pc_tienda", 90, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.TIENDA); Rooms.pc(p); }),
         new Shot("18e1_uniforme", 40, (s, p) -> { client(() -> { Uniform.test = true; RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),   // as someone who is not an operator: the black top
         new Shot("18e1b_uniforme_fin", 10, (s, p) -> client(() -> Uniform.test = false)),
+        new Shot("18g_sticker_crear", 80, (s, p) -> client(() -> {   // the maker with a test picture: round, white edge, holographic all over
+            StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.open(picture("sticker", 0xFF1F3D, 0x00E5FF)); StickerScreen.Maker.shape = 1; java.util.Arrays.fill(StickerScreen.Maker.mask, (byte) 2);
+            Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g2_sticker_aprobar", 60, (s, p) -> client(() -> { StickerScreen.Maker.name = "PRUEBA"; StickerScreen.Maker.rar = 3; StickerScreen.Maker.approve(); })),
+        new Shot("18g3_sticker_capsula", 84, (s, p) -> { for (int i = 0; i < 3; i++) Stickers.msg(p, "stBuy", new com.google.gson.JsonObject()); client(() -> { StickerScreen.tab = StickerScreen.CAPSULA; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+        new Shot("18g4_sticker_pegar", 150, (s, p) -> {
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"id\":1,\"x\":0.3,\"y\":0.3,\"r\":15,\"s\":0.3}").getAsJsonObject());
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"id\":1,\"nb\":true,\"x\":0.3,\"y\":0.4,\"r\":0,\"s\":0.6}").getAsJsonObject());
+            client(() -> { StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.wonAt = 0; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+        new Shot("18g5_sticker_compras", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.COMPRAS; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g6_sticker_catalogo", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CATALOGO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18e2_notebook_de_frente", 30, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT))),   // your figure, holding it
         new Shot("18e3_notebook_de_atras", 30, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK))),
         new Shot("18f_cartel_admin", 60, (s, p) -> { client(() -> { RoomScreen.tab = 0; Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(null); }); tp(p, Plots.WORLD, CX + 6.5, G + 1, CZ - 6.5, 180, -8); }),
@@ -290,7 +301,7 @@ public final class ShotRunner {
         if (i + 1 < SHOTS.length) run(s, i + 1);
     }
 
-    static final java.util.Set<String> FB = java.util.Set.of("18b_pc_inicio", "18e1_uniforme", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
+    static final java.util.Set<String> FB = java.util.Set.of("18b_pc_inicio", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
 
     static void client(Runnable r) { Minecraft.getInstance().execute(r); }
 

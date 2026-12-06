@@ -72,6 +72,9 @@ public final class NetClient {
             case "me" -> me = o;
             case "radio" -> RadioClient.onList(o);
             case "houseView" -> HouseView.onData(o);
+            case "st" -> StickerScreen.onState(o);
+            case "stWon" -> { StickerScreen.wonId = i(o, "id", 0); StickerScreen.wonAt = now; }
+            case "stNb" -> StickerFx.NOTEBOOKS.put(java.util.UUID.fromString(s(o, "u", "")), StickerScreen.placed(arr(o, "list")));
             case "op" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Uniform.OPS.add(u); else Uniform.OPS.remove(u); }
             case "nb" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Laptop.OPEN.add(u); else Laptop.OPEN.remove(u); }
             case "pcs" -> pcs = e.getAsJsonArray();

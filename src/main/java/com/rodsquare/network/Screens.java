@@ -15,6 +15,7 @@ final class Screens {
             case "uploaded" -> {
                 String key = NetClient.s(o, "key", "");
                 MapData.uploaded(key);
+                StickerScreen.Maker.uploaded(key);
                 RoomScreen.uploaded(key);   // a picture for the room
                 Integer idx = MenuScreen.PENDING_SCREEN.remove(key);   // an admin's image for a city screen
                 if (idx != null && idx < 0) NetClient.send("adminBank", java.util.Map.of("media", key));   // straight to the bank

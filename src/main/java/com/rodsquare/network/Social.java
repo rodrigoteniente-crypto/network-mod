@@ -433,6 +433,7 @@ public final class Social extends SavedData {
             if (t != p && t.hasPermissions(2)) Net.send(p, "op", Map.of("u", t.getUUID().toString(), "on", true));
             if (t != p) Net.send(t, "op", Map.of("u", p.getUUID().toString(), "on", p.hasPermissions(2)));
         }
+        Stickers.login(p);
         for (UUID u : NOTEBOOKS) if (!u.equals(p.getUUID())) Net.send(p, "nb", Map.of("u", u.toString(), "on", true));
         if (!CityPlan.EXTRAS.equals(get(p.server).cfg.getOrDefault("extras", ""))) CityPlan.setExtras(get(p.server).cfg.getOrDefault("extras", ""));
         sync(p);

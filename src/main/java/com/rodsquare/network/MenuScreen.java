@@ -316,6 +316,7 @@ public class MenuScreen extends DeckScreen {
         btn("+64 DIAM", x + 75, height - 34, 72, b -> NetClient.send("adminDiamonds", null));
         btn("MODO ADMIN", x + 150, height - 34, 72, b -> NetClient.send("adminStaff", null));
         btn("FALSOS", x + 225, height - 34, 50, b -> NetClient.send("adminFakes", null));
+        btn("STICKERS", x + 278, height - 34, 60, b -> { StickerScreen.tab = StickerScreen.CREAR; minecraft.setScreen(new StickerScreen()); });
         if (rx + 110 > right()) return;
         led1 = addRenderableWidget(new EditBox(font, rx, 96, rw, 16, Component.literal("led1")));
         led1.setValue(NetClient.cfg.getOrDefault("led1", "RODSQUARE.ONLINE"));

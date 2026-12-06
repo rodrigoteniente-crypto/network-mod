@@ -57,7 +57,7 @@ public final class Net {
                 case "rank" -> rank(p);
                 case "houseView" -> Plots.houseView(p, i(o, "n", 0));
                 case "nb" -> Social.notebook(p, i(o, "on", 0) == 1);
-                default -> Social.msg(p, m.kind(), o);
+                default -> { if (m.kind().startsWith("st") && m.kind().length() > 2 && Character.isUpperCase(m.kind().charAt(2))) Stickers.msg(p, m.kind(), o); else Social.msg(p, m.kind(), o); }
             }
         } catch (Exception e) {
             NetworkMod.LOG.warn("bad message {} from {}: {}", m.kind(), p.getGameProfile().getName(), e.toString());

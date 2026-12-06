@@ -139,11 +139,13 @@ public class RoomScreen extends DeckScreen {
                     if (!got[i]) b.icon(Items.DIAMOND);
                     b.active = !got[i];
                 }
+                add(new NButton(16, 252, 568, 18, ClientEvents.vt("CÁPSULAS DE STICKERS"), b -> { StickerScreen.tab = StickerScreen.CAPSULA; minecraft.setScreen(new StickerScreen()); }, false).accent(BONE), 400);
                 for (int i = 0; i < frames().size() && i < 6; i++) {   // the pictures bought for the room before: their image can still change
                     int idx = i;
                     add(new NButton(16 + i * 80, 290, 76, 16, ClientEvents.vt("CUADRO " + (i + 1)), b -> pick(idx), false).accent(BONE), 340 + i * 40);
                 }
             }
+            case INVENTARIO -> add(new NButton(284, 214, 100, 18, ClientEvents.vt("STICKERS"), b -> minecraft.setScreen(new StickerScreen()), false).accent(BONE), 460);
             case MAPA -> {
                 for (int i = 0; i < Math.min(8, NetClient.pcs.size()); i++) {
                     var pc = NetClient.pcs.get(i).getAsJsonObject();

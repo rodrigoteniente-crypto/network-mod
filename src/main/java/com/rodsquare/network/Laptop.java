@@ -106,6 +106,9 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         float x0 = 4.6f / 16, x1 = -4.6f / 16, y0 = -6.7f / 16, y1 = -0.3f / 16, z = 0.28f / 16, vt = live ? 1 : 0, vb = live ? 0 : 1;
         float[][] q = {{x0, y0, 0, vt}, {x0, y1, 0, vb}, {x1, y1, 1, vb}, {x1, y0, 1, vt}};
         for (float[] v : q) vc.addVertex(pose, v[0], v[1], z).setColor(-1).setUv(v[2], v[3]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, 0, 0, 1);
+        Object[][] st = StickerFx.NOTEBOOKS.get(p.getUUID());   // its stickers, on the cover
+        if (st != null) for (int i = 0; i < st.length; i++)
+            StickerFx.quad(pose, buf, light, (String) st[i][0], (-5 + (Float) st[i][1] * 10) / 16, (-7 + (Float) st[i][2] * 7) / 16, 7f / 16, -7f / 16, (Float) st[i][3], (Float) st[i][4], -(0.27f + i * 0.004f) / 16, true);
         ps.popPose();
     }
 }
