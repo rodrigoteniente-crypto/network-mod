@@ -268,9 +268,9 @@ public class MenuScreen extends Screen {
         }
         int rx = x + 236, rw = Math.max(110, right() - rx);
         // try the game as a newcomer: start over, get diamonds to spend, come back to admin
-        btn("EMPEZAR DE CERO", x, height - 34, 110, b -> { NetClient.send("adminFresh", null); onClose(); });
-        btn("+64 DIAMANTES", x + 114, height - 34, 90, b -> NetClient.send("adminDiamonds", null));
-        btn("MODO ADMIN", x + 208, height - 34, 80, b -> NetClient.send("adminStaff", null));
+        btn("DE CERO", x, height - 34, 72, b -> { NetClient.send("adminFresh", null); onClose(); });
+        btn("+64 ◆", x + 75, height - 34, 72, b -> NetClient.send("adminDiamonds", null));
+        btn("MODO ADMIN", x + 150, height - 34, 72, b -> NetClient.send("adminStaff", null));
         if (rx + 110 > right()) return;
         led1 = addRenderableWidget(new EditBox(font, rx, 96, rw, 16, Component.literal("led1")));
         led1.setValue(NetClient.cfg.getOrDefault("led1", "RODSQUARE.ONLINE"));
