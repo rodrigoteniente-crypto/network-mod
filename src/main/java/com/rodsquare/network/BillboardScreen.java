@@ -24,6 +24,7 @@ final class BillboardScreen extends Screen {
 
     BillboardScreen(int idx) { super(Component.literal("CARTEL")); this.idx = idx; }
 
+    static String cut(String s, int n) { return s.length() > n ? s.substring(0, n - 1) + "…" : s; }
     CityPlan.Spec spec() { return CityPlan.Spec.parse(NetClient.screens.get(Integer.toString(idx))); }
     int px() { return width - PW - 12; }
     int bankY() { return idx >= 0 ? 146 : 52; }
@@ -86,13 +87,13 @@ final class BillboardScreen extends Screen {
         g.fill(x, 18, x + PW, bottom, alpha(0xFF070707, 0.92f * a));
         g.renderOutline(x, 18, PW, bottom - 18, alpha(LINE, a));
         g.fill(x, 18, x + 2, bottom, alpha(RED, a));
-        String title = idx < 0 ? "BANCO DE IMÁGENES" : String.format("CARTEL %02d · %s", idx, CityPlan.NAMES.getOrDefault(idx, idx < CityPlan.GIANT ? "GIGANTE" : "PANTALLA"));
+        String title = idx < 0 ? "BANCO DE IMÁGENES" : String.format("CARTEL %02d · %s", idx, cut(CityPlan.name(idx), 22));
         label(g, title, x + 10, 26, 1.3f, alpha(TEXT, a));
         if (idx >= 0) {
             List<String> keys = spec().keys();
             body(g, keys.isEmpty() ? "Sin imágenes: muestra su animación." : "Se turnan cada 8 s. Click: quitar.", x + 10, 46, alpha(MUTED, a));
             for (int i = 0; i < keys.size(); i++) thumb(g, keys.get(i), x + 10 + i * (OWN + 3), 60, OWN, OWN, mx, my, a);
-        } else body(g, "Lo que subís acá queda para elegir en cualquier cartel.", x + 10, 40, alpha(MUTED, a));
+        } else body(g, "Subí acá y elegí después en cada cartel.", x + 10, 40, alpha(MUTED, a));
         int y = bankY();
         label(g, "BANCO · " + NetClient.bank.size(), x + 10, y, 1f, alpha(SOFT, a));
         body(g, idx >= 0 ? "click: al cartel · derecho: borrar" : "click derecho: borrar", x + 70, y + 1, alpha(MUTED, a));

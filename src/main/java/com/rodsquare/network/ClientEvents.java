@@ -51,7 +51,7 @@ public final class ClientEvents {
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
     static String prompt(Minecraft mc) {
-        if (LobbyFx.edit && LobbyFx.target >= 0 && mc.level != null && mc.level.dimension() == Plots.WORLD) return "EDITAR CARTEL " + String.format("%02d", LobbyFx.target);
+        if (LobbyFx.edit && LobbyFx.target >= 0 && mc.screen == null && mc.level != null && mc.level.dimension() == Plots.WORLD) return "EDITAR CARTEL " + String.format("%02d", LobbyFx.target);
         if (!(mc.hitResult instanceof BlockHitResult hit) || mc.level == null || mc.player == null) return null;
         var st = mc.level.getBlockState(hit.getBlockPos());
         if (st.getBlock() instanceof StairBlock && !mc.player.isPassenger() && !st.is(net.minecraft.world.level.block.Blocks.POLISHED_BLACKSTONE_STAIRS)) return "SENTARSE";   // not the metro stairs

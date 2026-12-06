@@ -235,6 +235,14 @@ public final class CityPlan {
     // ------------------------------------------------------------------ everything added after: its screens go last so the old numbers stay
 
     public static final java.util.Map<Integer, String> NAMES = new java.util.HashMap<>();
+
+    /** What the admin calls screen i: its own name, or what it is. */
+    public static String name(int i) {
+        if (NAMES.containsKey(i)) return NAMES.get(i);
+        if (i < GIANT) return "GIGANTE " + new String[]{"N", "S", "O", "E"}[i];
+        Screen s = SCREENS.get(i);
+        return switch (s.kind()) { case WAVE -> "ONDAS"; case MOSAIC -> "MOSAICO"; case TEXT -> "LED " + s.text(); case DEST -> s.text(); default -> "LOGO"; };
+    }
     void named(String name, int x0, int y0, int z0, int w, int h, char face, int kind, int rgb, String text) {
         if (!real) NAMES.put(SCREENS.size(), name);
         screen(x0, y0, z0, w, h, face, kind, rgb, text);

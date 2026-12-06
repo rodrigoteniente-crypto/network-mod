@@ -99,20 +99,29 @@ public final class LobbyFx {
                 CityPlan.Screen s = CityPlan.SCREENS.get(i);
                 if (!near(cam, s)) continue;
                 lift = layer(cam, s, 2);
-                boolean on = i == target;
-                float th = Math.max(Math.max(0.08f, s.h() * 0.015f), Mth.sqrt(dist2(cam, s)) * 0.004f) * (on ? 2 : 1);   // seen from afar too
-                int c = on ? 0xFFFFFF : 0xFFD23F;
-                th = Math.min(th, Math.min(s.w(), s.h()) / 2f);
+                float th = edge(cam, s, i == target);
+                int c = i == target ? 0xFFFFFF : 0xFFD23F;
                 cell(s, 0, 0, s.w(), th, c, 0.95f); cell(s, 0, s.h() - th, s.w(), s.h(), c, 0.95f);
                 cell(s, 0, th, th, s.h() - th, c, 0.95f); cell(s, s.w() - th, th, s.w(), s.h() - th, c, 0.95f);   // the sides between the two bars: nothing overlaps
             }
             buf.endBatch(RenderType.lightning());
+            // its number and name in the top left corner, on a dark plate so it reads over anything
+            VC = buf.getBuffer(RenderType.debugQuads());
             for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
                 CityPlan.Screen s = CityPlan.SCREENS.get(i);
                 if (!near(cam, s)) continue;
                 lift = layer(cam, s, 2);
-                float sc = Math.max(Math.max(0.03f, Math.min(0.3f, s.w() / 70f)), Mth.sqrt(dist2(cam, s)) * 0.002f);   // readable from afar too
-                line(ps, buf, mc.font, s, 0, s.h() + 10 * sc, sc, ClientEvents.vt(String.format("%02d %s", i, CityPlan.NAMES.getOrDefault(i, "CARTEL"))), i == target ? 0xFFFFFFFF : 0xFFFFD23F);
+                float th = edge(cam, s, i == target), sc = labelScale(cam, s);
+                float u1 = Math.min(s.w() - th, th + (mc.font.width(label(i)) + 4) * sc), v1 = s.h() - th, v0 = Math.max(th, v1 - 11 * sc);
+                for (float[] q : new float[][]{at(s, th, v0), at(s, u1, v0), at(s, u1, v1), at(s, th, v1)}) VC.addVertex(M, q[0], q[1], q[2]).setColor(0xD8000000);
+            }
+            buf.endBatch(RenderType.debugQuads());
+            for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
+                CityPlan.Screen s = CityPlan.SCREENS.get(i);
+                if (!near(cam, s)) continue;
+                lift = layer(cam, s, 3);
+                float th = edge(cam, s, i == target), sc = labelScale(cam, s);
+                line(ps, buf, mc.font, s, th + 2 * sc, s.h() - th - 1.5f * sc, sc, label(i), i == target ? 0xFFFFFFFF : 0xFFFFD23F);
             }
             buf.endBatch();
         }
@@ -343,6 +352,13 @@ public final class LobbyFx {
         float d2 = dist2(cam, s);
         return 0.03f * Math.max(0, d2 / 25600 - 1) + layer * 0.015f * Math.max(1, d2 / 6400);
     }
+
+    /** Edit mode: how thick a screen's outline is and how big its label, so both are seen from afar too. */
+    static float edge(Vec3 cam, CityPlan.Screen s, boolean on) {
+        return Math.min(Math.max(Math.max(0.08f, s.h() * 0.015f), Mth.sqrt(dist2(cam, s)) * 0.004f) * (on ? 2 : 1), Math.min(s.w(), s.h()) / 4f);
+    }
+    static float labelScale(Vec3 cam, CityPlan.Screen s) { return Math.max(Math.max(0.03f, Math.min(0.3f, s.w() / 70f)), Mth.sqrt(dist2(cam, s)) * 0.002f); }
+    static Component label(int i) { String n = CityPlan.name(i); return ClientEvents.vt(String.format("%02d %s", i, n.length() > 20 ? n.substring(0, 19) + "…" : n)); }
 
     /** Squared distance from the camera to the middle of a screen. */
     static float dist2(Vec3 cam, CityPlan.Screen s) {

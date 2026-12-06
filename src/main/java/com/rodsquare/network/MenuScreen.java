@@ -77,7 +77,7 @@ public class MenuScreen extends Screen {
         // ESC opens this: settings, back to your room, the tutorial; friends when you came for them; admin for admins
         int row = 0;
         addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("CONFIGURACIÓN"), b -> minecraft.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options)), false).icon(Items.COMPARATOR).accent(BONE));
-        NButton roomBtn = addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("MI HABITACIÓN"), b -> ClientEvents.Game.quitToRoom(), false).icon(Items.RED_BED).accent(RED));
+        NButton roomBtn = addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("IR A MI HABITACIÓN"), b -> ClientEvents.Game.quitToRoom(), false).icon(Items.RED_BED).accent(RED));
         roomBtn.active = minecraft.level != null && minecraft.level.dimension() != Lobby.WORLD;
         addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("TUTORIAL"), b -> minecraft.setScreen(new TutorialScreen()), false).icon(Items.BOOK).accent(BONE));
         if (selected == AMIGOS) addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("AMIGOS"), b -> { }, true).icon(ICONS[AMIGOS]).accent(ACCENTS[AMIGOS]));
@@ -316,8 +316,7 @@ public class MenuScreen extends Screen {
         int per = Math.max(1, (height - 150) / 20), y = 84;
         for (int i = adminPage * per; i < Math.min(CityPlan.SCREENS.size(), (adminPage + 1) * per); i++) {
             CityPlan.Screen s = CityPlan.SCREENS.get(i);
-            String kind = CityPlan.NAMES.containsKey(i) ? CityPlan.NAMES.get(i) : i < CityPlan.GIANT ? "GIGANTE " + new String[]{"N", "S", "O", "E"}[i]
-                : switch (s.kind()) { case CityPlan.WAVE -> "ONDAS"; case CityPlan.MOSAIC -> "MOSAICO"; case CityPlan.TEXT -> "LED " + s.text(); case CityPlan.DEST -> s.text(); default -> "LOGO"; };
+            String kind = CityPlan.name(i);
             CityPlan.Spec sp = CityPlan.Spec.parse(NetClient.screens.get(Integer.toString(i)));
             boolean custom = NetClient.screens.containsKey(Integer.toString(i));
             title(g, String.format("%02d", i), x, y + 5, 1f, custom ? RED : MUTED, a);
