@@ -309,7 +309,7 @@ public class MenuScreen extends Screen {
     static String[] mapCfg;   // sent when the slider is released, not on every drag step
 
     void adminText(GuiGraphics g, int x, float a) {
-        text(g, "+IMG suma imágenes que se turnan · efecto · CHAT · AZAR mezcla las de todos los que lo tengan · IR te lleva.", x, 66, MUTED, a);
+        text(g, "+IMG suma imágenes (se turnan) · efecto · CHAT · AZAR las mezcla · IR te lleva · X limpia", x, 66, MUTED, a);
         int per = Math.max(1, (height - 150) / 20), y = 84;
         for (int i = adminPage * per; i < Math.min(CityPlan.SCREENS.size(), (adminPage + 1) * per); i++) {
             CityPlan.Screen s = CityPlan.SCREENS.get(i);
