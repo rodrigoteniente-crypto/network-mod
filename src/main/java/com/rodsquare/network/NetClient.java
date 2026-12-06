@@ -23,6 +23,8 @@ public final class NetClient {
     static long cityMapAt, arriveAt, pozoAt, liftCallAt, liftLeaves, liftUpAt, riseAt;
     static int riseTo, pozoMode, liftState;
     static long liftUntil;
+    /** The admin's image bank (media keys). */
+    static final java.util.List<String> bank = new java.util.ArrayList<>();
     /** The last chat lines, for the screens that show the chat: {name, text}. */
     static final java.util.ArrayDeque<String[]> chat = new java.util.ArrayDeque<>();
     static void say(String name, String text) { chat.addLast(new String[]{name, text}); while (chat.size() > 30) chat.removeFirst(); }
@@ -87,6 +89,7 @@ public final class NetClient {
             case "pozoFall" -> { pozoAt = now; pozoMode = 0; }
             case "pozoRise" -> { pozoAt = now; pozoMode = b(o, "wait") ? 2 : 1; }
             case "lift" -> { liftState = i(o, "state", 0); liftUntil = now + i(o, "ms", 0); }
+            case "bank" -> { bank.clear(); e.getAsJsonArray().forEach(x -> bank.add(x.getAsString())); }
             case "kickChat" -> say(s(o, "user", ""), s(o, "text", ""));
             case "liftCall" -> { liftCallAt = now; liftLeaves = now + i(o, "ms", 5000); }
             case "liftUp" -> liftUpAt = now;

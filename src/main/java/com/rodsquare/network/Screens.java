@@ -17,7 +17,8 @@ final class Screens {
                 MapData.uploaded(key);
                 RoomScreen.uploaded(key);   // a picture for the room
                 Integer idx = MenuScreen.PENDING_SCREEN.remove(key);   // an admin's image for a city screen
-                if (idx != null) NetClient.send("adminScreen", java.util.Map.of("idx", idx, "media", key));
+                if (idx != null && idx < 0) NetClient.send("adminBank", java.util.Map.of("media", key));   // straight to the bank
+                else if (idx != null) NetClient.send("adminScreen", java.util.Map.of("idx", idx, "media", key));
             }
             case "mapClan" -> MapData.clanLoad(o);
             case "mapEl" -> MapData.clanPut(o);

@@ -193,14 +193,14 @@ public final class NHud {
         // info box
         String route = ClientEvents.route(mc).replace(" // ", " · ");
         String coords = "X " + mc.player.getBlockX() + "  Y " + mc.player.getBlockY() + "  Z " + mc.player.getBlockZ();
-        float by = y + s + p(8), bw = Math.max(w(route, 20), Math.max(w(coords, 20), w("(N) MENÚ   (M) MAPA", 26))) + p(24);
+        float by = y + s + p(8), bw = Math.max(w(route, 20), Math.max(w(coords, 20), w("(N) TU PC   (M) MAPA", 26))) + p(24);
         fill(x, by, bw, p(4 + 22 * 2 + 6 + 30 + 6), a(INK, 0.72f));
         t(route, x + p(8), by + p(4), 20, TEXT);
         t(coords, x + p(8), by + p(26), 20, SOFT);
         float ky = by + p(52);
         float kw = rich("[N]", x + p(8), ky + p(2), 26, TEXT);
-        t("MENÚ", x + p(8) + kw + p(8), ky + p(2), 26, TEXT);
-        float mx0 = x + p(8) + kw + p(8) + w("MENÚ", 26) + p(18);
+        t("TU PC", x + p(8) + kw + p(8), ky + p(2), 26, TEXT);
+        float mx0 = x + p(8) + kw + p(8) + w("TU PC", 26) + p(18);
         chipMx = mx0 + p(28); chipMy = ky + p(10);
         float kw2 = rich("[M]", mx0, ky + p(4), 20, TEXT);
         t("MAPA", mx0 + kw2 + p(6), ky + p(4), 20, SOFT);

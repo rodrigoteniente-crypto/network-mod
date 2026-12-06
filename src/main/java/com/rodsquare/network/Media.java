@@ -38,7 +38,7 @@ public final class Media {
         boolean allowed = p.hasPermissions(2) || Social.get(s).memberOf.containsKey(p.getUUID()) || Rooms.canUpload(p);   // clan maps, admin screens, room pictures
         if (!allowed) return;
         int used = USED.merge(p.getUUID(), b.data().length, Integer::sum);
-        if (used > QUOTA || b.total() * (long) CHUNK > MAX + CHUNK) { UPLOADS.remove(p.getUUID()); return; }
+        if (used > QUOTA && !p.hasPermissions(2) || b.total() * (long) CHUNK > MAX + CHUNK) { UPLOADS.remove(p.getUUID()); return; }   // admins fill the image bank: no quota for them
         var mine = UPLOADS.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
         var out = mine.computeIfAbsent(b.key(), k -> new ByteArrayOutputStream());
         out.writeBytes(b.data());

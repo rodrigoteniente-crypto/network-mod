@@ -51,6 +51,7 @@ public final class ClientEvents {
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
     static String prompt(Minecraft mc) {
+        if (LobbyFx.edit && LobbyFx.target >= 0 && mc.level != null && mc.level.dimension() == Plots.WORLD) return "EDITAR CARTEL " + String.format("%02d", LobbyFx.target);
         if (!(mc.hitResult instanceof BlockHitResult hit) || mc.level == null || mc.player == null) return null;
         var st = mc.level.getBlockState(hit.getBlockPos());
         if (st.getBlock() instanceof StairBlock && !mc.player.isPassenger() && !st.is(net.minecraft.world.level.block.Blocks.POLISHED_BLACKSTONE_STAIRS)) return "SENTARSE";   // not the metro stairs
@@ -220,7 +221,7 @@ public final class ClientEvents {
 
     static void lifts(GuiGraphics g, Minecraft mc, long now) {
         int W = g.guiWidth(), H = g.guiHeight();
-        boolean ride = falling || rising(now);   // seen from outside, like a film: you still turn and look around
+        boolean ride = falling || rising(now);   // seen from outside, like a film (going down the view is held, see turn())
         if (ride && !cine) { cineBefore = mc.options.getCameraType(); mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); }
         if (!ride && cine) mc.options.setCameraType(cineBefore == null ? net.minecraft.client.CameraType.FIRST_PERSON : cineBefore);
         cine = ride;
@@ -383,9 +384,10 @@ public final class ClientEvents {
         @SubscribeEvent
         static void pre(ClientTickEvent.Pre e) {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player != null && mc.screen == null && prompt(mc) != null && mc.options.keyInventory.consumeClick())
-                PacketDistributor.sendToServer(new NetworkMod.Action(NetworkMod.INTERACT, ""));
-            else if (mc.player != null) PlotHolo.input(mc);
+            if (mc.player != null && mc.screen == null && prompt(mc) != null && mc.options.keyInventory.consumeClick()) {
+                if (LobbyFx.edit && LobbyFx.target >= 0 && mc.level.dimension() == Plots.WORLD) mc.setScreen(new BillboardScreen(LobbyFx.target));   // the admin editing a screen
+                else PacketDistributor.sendToServer(new NetworkMod.Action(NetworkMod.INTERACT, ""));
+            } else if (mc.player != null) PlotHolo.input(mc);
         }
 
         @SubscribeEvent
@@ -472,6 +474,12 @@ public final class ClientEvents {
             }
         }
 
+        /** Going down in the lift the view is held: the mouse does not turn you. */
+        @SubscribeEvent
+        static void turn(net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent e) {
+            if (falling && NetClient.pozoMode == 0) e.setMouseSensitivity(-1.0 / 3.0);
+        }
+
         /** Nothing to point at or break while a cinematic plays (the intro field, the room waking up, the lifts). */
         @SubscribeEvent
         static void outline(net.neoforged.neoforge.client.event.RenderHighlightEvent.Block e) {
@@ -517,6 +525,7 @@ public final class ClientEvents {
             // the voice chat's own setup screen must not cut an arrival or show up in the room: it opens later with its key
             var ns = e.getNewScreen();
             if (ns instanceof net.minecraft.client.gui.screens.PauseScreen && Minecraft.getInstance().level != null && (inShaft || roomLocked(Util.getMillis()))) { e.setCanceled(true); return; }   // no pause until the computer can be used
+            if (ns instanceof net.minecraft.client.gui.screens.PauseScreen ps && ps.showsPauseMenu() && Minecraft.getInstance().level != null) { e.setNewScreen(MenuScreen.open(MenuScreen.INICIO)); return; }   // ESC is our menu
             if (ns != null && ns.getClass().getName().startsWith("de.maxhenkel.voicechat") && ns.getClass().getSimpleName().contains("Onboarding") && (wasRoom || busy(Util.getMillis()))) { e.setCanceled(true); return; }
             if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.TitleScreen && !(e.getCurrentScreen() instanceof TitleScreen2)) e.setNewScreen(new TitleScreen2());
         }
@@ -580,11 +589,11 @@ public final class ClientEvents {
             }
         }
 
-        /** The N menu, reachable from the inventory. */
+        /** Your PC, reachable from the inventory. */
         @SubscribeEvent
         static void inventoryButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
             if (e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv) {
-                e.addListener(new Ui.NButton(inv.width / 2 - 40, inv.height / 2 - 83 - 20, 80, 16, vt("MENÚ  [N]"), b -> Minecraft.getInstance().setScreen(new MenuScreen()), false).accent(RED));
+                e.addListener(new Ui.NButton(inv.width / 2 - 40, inv.height / 2 - 83 - 20, 80, 16, vt("TU PC  [N]"), b -> notebook(), false).accent(RED));
             }
         }
 

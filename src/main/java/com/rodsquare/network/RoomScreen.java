@@ -98,7 +98,7 @@ public class RoomScreen extends Screen {
             default -> { }
         }
         add(new NButton(ox + 406, 306, 84, 18, ClientEvents.vt("TUTORIAL"), b -> minecraft.setScreen(new TutorialScreen()), false).accent(BONE), 420);
-        add(new NButton(ox + 494, 306, 88, 18, ClientEvents.vt("AMIGOS Y MÁS"), b -> minecraft.setScreen(new MenuScreen()), false).accent(BONE), 440);
+        add(new NButton(ox + 494, 306, 88, 18, ClientEvents.vt("AMIGOS Y CLAN"), b -> minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)), false).accent(BONE), 440);
         NHud.pcOpened = true;
     }
 
@@ -452,7 +452,7 @@ public class RoomScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (ClientEvents.MENU.matches(key, scan)) { minecraft.setScreen(new MenuScreen()); return true; }
+        if (ClientEvents.MENU.matches(key, scan)) { onClose(); return true; }   // N opens and closes the PC; the menu is on ESC
         if (ClientEvents.MAP.matches(key, scan)) { minecraft.setScreen(new CityMapScreen()); return true; }
         return super.keyPressed(key, scan, mods);
     }

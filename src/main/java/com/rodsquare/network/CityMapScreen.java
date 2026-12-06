@@ -324,11 +324,10 @@ public class CityMapScreen extends Screen {
         int x0 = CityPlan.CX - 68, z0 = CityPlan.CZ - 68;
         g.fill(Math.round(sx(x0)), Math.round(sy(z0)), Math.round(sx(x0 + 136)), Math.round(sy(z0 + 136)), alpha(0xFF0A0A0A, rv));
         for (int[] m : CityPlan.MASSES) g.fill(Math.round(sx(CityPlan.CX + m[0])), Math.round(sy(CityPlan.CZ + m[1])), Math.round(sx(CityPlan.CX + m[2] + 1)), Math.round(sy(CityPlan.CZ + m[3] + 1)), alpha(0xFF1B1B1B, rv));
-        float t = now / 1000f;
         int[][] screens = {{-24, -27, 48, 1}, {-24, 26, 48, 1}, {-27, -24, 1, 48}, {26, -24, 1, 48}};
         for (int s = 0; s < 4; s++) {
             int[] q = screens[s];
-            int c = net.minecraft.util.Mth.hsvToRgb((t * 0.05f + s * 0.25f) % 1f, 0.75f, 1f);
+            int c = 0xFF1F3D;   // the centre is the pozo: all red
             g.fill(Math.round(sx(CityPlan.CX + q[0])), Math.round(sy(CityPlan.CZ + q[1])), Math.round(sx(CityPlan.CX + q[0] + q[2])) + 1, Math.round(sy(CityPlan.CZ + q[1] + q[3])) + 1, alpha(0xFF000000 | c, rv * 0.9f));
         }
         float cx = sx(CityPlan.CX + 0.5), cz = sy(CityPlan.CZ + 0.5);
@@ -336,7 +335,7 @@ public class CityMapScreen extends Screen {
             float f = ((now / 900f) + ring * 0.25f) % 1f, s = (4 + ring * 3 + f * 3) * zoom;
             g.renderOutline(Math.round(cx - s), Math.round(cz - s), Math.round(s * 2), Math.round(s * 2), alpha(RED, (1 - f) * 0.7f * rv));
         }
-        g.fill(Math.round(cx - 3.5f * zoom), Math.round(cz - 3.5f * zoom), Math.round(cx + 3.5f * zoom), Math.round(cz + 3.5f * zoom), alpha(0xFF000000, rv));
+        g.fill(Math.round(cx - 3.5f * zoom), Math.round(cz - 3.5f * zoom), Math.round(cx + 3.5f * zoom), Math.round(cz + 3.5f * zoom), alpha(RED, rv));
         String s = "EL POZO";
         label(g, s, Math.round(cx - width(s, 1f) / 2f), Math.round(cz + 6 * zoom), 1f, alpha(RED, rv));
     }

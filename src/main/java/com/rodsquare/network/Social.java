@@ -31,6 +31,8 @@ public final class Social extends SavedData {
 
     final Map<UUID, Set<UUID>> friends = new HashMap<>(), requests = new HashMap<>();
     final Map<String, Clan> clans = new LinkedHashMap<>();
+    /** The admin's bank: every image or GIF uploaded for the city's screens, to pick from again. */
+    final java.util.List<String> bank = new java.util.ArrayList<>();
     final Map<UUID, String> memberOf = new HashMap<>();
     final Map<UUID, Set<String>> invites = new HashMap<>();
     /** clan id -> map elements (JSON objects as strings) and ink tiles ("dim|cx|cz" -> 256 ARGB). */
@@ -54,6 +56,7 @@ public final class Social extends SavedData {
     static Social load(CompoundTag t, net.minecraft.core.HolderLookup.Provider p) {
         Social d = new Social();
         CompoundTag f = t.getCompound("friends"), r = t.getCompound("requests"), c = t.getCompound("clans"), el = t.getCompound("els"), ink = t.getCompound("ink"), sc = t.getCompound("screens"), cf = t.getCompound("cfg");
+        for (Tag e : t.getList("bank", Tag.TAG_STRING)) d.bank.add(e.getAsString());
         for (String k : f.getAllKeys()) d.friends.put(UUID.fromString(k), uuids(f.getList(k, Tag.TAG_STRING)));
         for (String k : r.getAllKeys()) d.requests.put(UUID.fromString(k), uuids(r.getList(k, Tag.TAG_STRING)));
         for (String k : c.getAllKeys()) {
@@ -85,6 +88,9 @@ public final class Social extends SavedData {
         clanInk.forEach((k, m) -> { CompoundTag e = new CompoundTag(); m.forEach(e::putString); ink.put(k, e); });
         screens.forEach((k, v) -> sc.putString(k.toString(), v));
         cfg.forEach(cf::putString);
+        net.minecraft.nbt.ListTag bk = new net.minecraft.nbt.ListTag();
+        bank.forEach(key -> bk.add(net.minecraft.nbt.StringTag.valueOf(key)));
+        t.put("bank", bk);
         t.put("friends", f); t.put("requests", r); t.put("clans", c); t.put("els", el); t.put("ink", ink); t.put("screens", sc); t.put("cfg", cf);
         return t;
     }
@@ -222,10 +228,19 @@ public final class Social extends SavedData {
                     CityPlan.Spec sp = CityPlan.Spec.parse(d.screens.get(idx));
                     if (!sp.keys().contains(key) && sp.keys().size() < 8) sp.keys().add(key);
                     d.screens.put(idx, sp.str());
+                    if (!d.bank.contains(key)) { d.bank.add(key); for (ServerPlayer t : s.getPlayerList().getPlayers()) Net.send(t, "bank", d.bank); }
                 } else return;
                 d.setDirty();
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) sendScreens(t);
                 Fx.toast(p, Fx.RED, "ADMIN", "Cartel " + idx + (key.isEmpty() ? " restaurado." : " actualizado para todos."));
+            }
+            case "adminBank" -> {
+                if (!p.hasPermissions(2)) return;
+                String key = Net.s(o, "media", "");
+                if (Net.i(o, "del", 0) == 1) d.bank.remove(key);
+                else if (Media.exists(s, key) && !d.bank.contains(key)) d.bank.add(key);
+                d.setDirty();
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) Net.send(t, "bank", d.bank);
             }
             case "adminScreenOpt" -> {
                 if (!p.hasPermissions(2)) return;
@@ -235,6 +250,7 @@ public final class Social extends SavedData {
                     case "fx" -> sp = new CityPlan.Spec(sp.keys(), (sp.fx() + 1) % CityPlan.FX.length, sp.chat(), sp.rand());
                     case "chat" -> sp = new CityPlan.Spec(sp.keys(), sp.fx(), !sp.chat(), sp.rand());
                     case "rand" -> sp = new CityPlan.Spec(sp.keys(), sp.fx(), sp.chat(), !sp.rand());
+                    case "del" -> sp.keys().remove(Net.s(o, "media", ""));
                     default -> { }
                 }
                 if (sp.empty()) d.screens.remove(idx); else d.screens.put(idx, sp.str());
@@ -344,6 +360,7 @@ public final class Social extends SavedData {
         Map<String, String> m = new HashMap<>();
         get(p.server).screens.forEach((k, v) -> m.put(k.toString(), v));
         Net.send(p, "screens", m);
+        Net.send(p, "bank", get(p.server).bank);
     }
 
     /** Achievements arrive as our own toasts (vanilla's covered the HUD). */

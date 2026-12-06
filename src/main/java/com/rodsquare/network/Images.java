@@ -81,6 +81,49 @@ public final class Images {
 
     static Decoded decode(byte[] b) throws Exception {
         if (b.length > MAX_BYTES) throw new IllegalArgumentException("La imagen pesa más de 2,5 MB.");
+        return packed(b) ? unpack(b) : decodeRaw(b);
+    }
+
+    /** Our own little animation file, for images too heavy to send as they are (a long GIF, a huge picture): the frames
+     *  already made small and few, each one a JPEG. "NWA1", width, height, frame count, then delay + length + JPEG per frame. */
+    static boolean packed(byte[] b) { return b.length > 16 && b[0] == 'N' && b[1] == 'W' && b[2] == 'A' && b[3] == '1'; }
+
+    static byte[] pack(Decoded d) throws Exception {
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        java.io.DataOutputStream o = new java.io.DataOutputStream(bo);
+        o.write(new byte[]{'N', 'W', 'A', '1'});
+        o.writeInt(d.w()); o.writeInt(d.h()); o.writeInt(d.frames().length);
+        for (int i = 0; i < d.frames().length; i++) {
+            int[] px = d.frames()[i], rgb = new int[px.length];
+            for (int q = 0; q < px.length; q++) { int a = px[q] >>> 24; rgb[q] = ((px[q] >> 16 & 255) * a / 255) << 16 | ((px[q] >> 8 & 255) * a / 255) << 8 | (px[q] & 255) * a / 255; }   // see-through becomes black
+            BufferedImage img = new BufferedImage(d.w(), d.h(), BufferedImage.TYPE_INT_RGB);
+            img.setRGB(0, 0, d.w(), d.h(), rgb, 0, d.w());
+            java.io.ByteArrayOutputStream fo = new java.io.ByteArrayOutputStream();
+            if (!ImageIO.write(img, "jpg", fo)) throw new IllegalArgumentException("No se pudo achicar la imagen.");
+            o.writeInt(d.delays()[i]); o.writeInt(fo.size()); o.write(fo.toByteArray());
+        }
+        return bo.toByteArray();
+    }
+
+    static Decoded unpack(byte[] b) throws Exception {
+        java.io.DataInputStream in = new java.io.DataInputStream(new ByteArrayInputStream(b));
+        in.skipBytes(4);
+        int w = in.readInt(), h = in.readInt(), n = in.readInt();
+        if (w < 1 || h < 1 || w > MAX_SIDE || h > MAX_SIDE || n < 1 || n > MAX_FRAMES) throw new IllegalArgumentException("Animación inválida.");
+        int[][] frames = new int[n][];
+        int[] delays = new int[n];
+        for (int i = 0; i < n; i++) {
+            delays[i] = Math.max(20, in.readInt());
+            int len = in.readInt();
+            if (len < 0 || len > b.length) throw new IllegalArgumentException("Animación inválida.");
+            BufferedImage img = ImageIO.read(new ByteArrayInputStream(in.readNBytes(len)));
+            if (img == null || img.getWidth() != w || img.getHeight() != h) throw new IllegalArgumentException("Animación inválida.");
+            frames[i] = img.getRGB(0, 0, w, h, null, 0, w);
+        }
+        return new Decoded(w, h, frames, delays);
+    }
+
+    static Decoded decodeRaw(byte[] b) throws Exception {
         boolean gif = b.length > 4 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F';
         boolean webp = b.length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
         List<BufferedImage> frames = new ArrayList<>();
@@ -137,6 +180,17 @@ public final class Images {
     }
 
     /** GIF frames are patches: composite them on a canvas honouring offsets and disposal. */
+    /** A copy no bigger than MAX_SIDE on its longest side. */
+    static BufferedImage small(BufferedImage src) {
+        float sc = Math.min(1f, MAX_SIDE / (float) Math.max(src.getWidth(), src.getHeight()));
+        BufferedImage dst = new BufferedImage(Math.max(1, Math.round(src.getWidth() * sc)), Math.max(1, Math.round(src.getHeight() * sc)), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = dst.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(src, 0, 0, dst.getWidth(), dst.getHeight(), null);
+        g.dispose();
+        return dst;
+    }
+
     static void gif(byte[] b, List<BufferedImage> frames, List<Integer> delays) throws Exception {
         ImageReader r = ImageIO.getImageReadersByFormatName("gif").next();
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(b))) {
@@ -162,7 +216,7 @@ public final class Images {
                 Graphics2D g = canvas.createGraphics();
                 g.drawImage(f, x, y, null);
                 g.dispose();
-                frames.add(copy(canvas));
+                frames.add(small(canvas));   // kept small as we go: a long GIF whole at full size would not fit in memory
                 delays.add(delay <= 10 ? 100 : delay);
                 if (disposal.equals("restoreToBackgroundColor")) {
                     Graphics2D c = canvas.createGraphics();
@@ -189,8 +243,10 @@ public final class Images {
     /** Copies a file from the PC into the media folder after checking it decodes. Returns its key. */
     static String importFile(Path p) throws Exception {
         long size = Files.size(p);
-        if (size > MAX_BYTES) throw new IllegalArgumentException("La imagen pesa más de 2,5 MB.");
+        if (size > 60_000_000) throw new IllegalArgumentException("El archivo pesa más de 60 MB.");
         byte[] b = Files.readAllBytes(p);
+        if (b.length > MAX_BYTES) b = pack(decodeRaw(b));   // too heavy to send as it is: the same animation, small and with fewer frames
+        if (b.length > MAX_BYTES) throw new IllegalArgumentException("Aun achicada pesa más de 2,5 MB.");
         Decoded d = decode(b);
         String key = sha1(b);
         Files.createDirectories(dir());

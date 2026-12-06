@@ -31,6 +31,7 @@ public final class LobbyFx {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         if (mc.level.dimension() == Lobby.WORLD) { room(e); return; }
+        target = -1;
         if (mc.level.dimension() != Plots.WORLD) return;
         lots(e);
         PlotHolo.render(e);
@@ -44,7 +45,8 @@ public final class LobbyFx {
         ps.translate(-cam.x, -cam.y, -cam.z);
         M = ps.last().pose();
         VC = buf.getBuffer(RenderType.lightning());
-        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (near(cam, s) && custom(i) == null) pixels(s, t); }
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (near(cam, s) && custom(i) == null) { lift = layer(cam, s, 0); pixels(s, t); } }
+        lift = 0;
         if (!off("planes")) planes(t);
         if (!off("searchlights")) searchlights(t);
         neon(cam, t);
@@ -52,20 +54,22 @@ public final class LobbyFx {
         glows(cam, t);
         screenLight(cam, t);
         buf.endBatch(RenderType.lightning());
+        // logos, texts and images go in front of the pixels (layer 1)
         VertexConsumer lv = buf.getBuffer(RenderType.entityTranslucentEmissive(LOGO));
-        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (s.kind() == CityPlan.LOGO && near(cam, s) && custom(i) == null) logo(lv, s, t); }
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (s.kind() == CityPlan.LOGO && near(cam, s) && custom(i) == null) { lift = layer(cam, s, 1); logo(lv, s, t); } }
         for (CityPlan.Decal d : CityPlan.DECALS) if (d.tex().equals("logo")) decal(lv, d);
         buf.endBatch(RenderType.entityTranslucentEmissive(LOGO));
         VertexConsumer pv = buf.getBuffer(RenderType.entityCutoutNoCull(POSTER));
         for (CityPlan.Decal d : CityPlan.DECALS) if (d.tex().equals("poster")) decal(pv, d);
         buf.endBatch(RenderType.entityCutoutNoCull(POSTER));
-        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s) && custom(i) == null) text(ps, buf, mc.font, s, t); }
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s) && custom(i) == null) { lift = layer(cam, s, 1); text(ps, buf, mc.font, s, t); } }
         buf.endBatch();
         // screens an admin replaced with an image or GIF
         for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
             String key = custom(i);
             CityPlan.Screen s = CityPlan.SCREENS.get(i);
             if (key == null || !near(cam, s)) continue;
+            lift = layer(cam, s, 1);
             if (key.equals("#chat")) { chat(ps, buf, mc.font, s); buf.endBatch(); continue; }
             Images.Img img = Images.get(key);
             if (img == null) continue;
@@ -75,6 +79,44 @@ public final class LobbyFx {
             image(iv, s, img.w / (float) img.h, sp == null ? 0 : sp.fx(), t + i * 1.7f);
             buf.endBatch(RenderType.entityTranslucentEmissive(rl));
         }
+        // the admin's edit mode: every screen outlined with its number and name, the one you look at in white
+        target = -1;
+        if (edit && mc.player != null && mc.player.hasPermissions(2)) {
+            org.joml.Vector3f lk = mc.gameRenderer.getMainCamera().getLookVector();
+            double best = 160;
+            for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
+                CityPlan.Screen s = CityPlan.SCREENS.get(i);
+                boolean ns = s.face() == 'S' || s.face() == 'N';
+                double plane = s.face() == 'S' || s.face() == 'E' ? s.z0() + 1.03 : s.z0() - 0.03, dir = ns ? lk.z() : lk.x(), from = ns ? cam.z : cam.x;
+                if (Math.abs(dir) < 1e-4) continue;
+                double tt = (plane - from) / dir;
+                if (tt <= 0 || tt >= best) continue;
+                double hy = cam.y + lk.y() * tt, along = ns ? cam.x + lk.x() * tt : cam.z + lk.z() * tt;
+                if (along >= s.x0() && along <= s.x0() + s.w() && hy >= s.y0() && hy <= s.y0() + s.h()) { best = tt; target = i; }
+            }
+            VC = buf.getBuffer(RenderType.lightning());
+            for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
+                CityPlan.Screen s = CityPlan.SCREENS.get(i);
+                if (!near(cam, s)) continue;
+                lift = layer(cam, s, 2);
+                boolean on = i == target;
+                float th = Math.max(Math.max(0.08f, s.h() * 0.015f), Mth.sqrt(dist2(cam, s)) * 0.004f) * (on ? 2 : 1);   // seen from afar too
+                int c = on ? 0xFFFFFF : 0xFFD23F;
+                th = Math.min(th, Math.min(s.w(), s.h()) / 2f);
+                cell(s, 0, 0, s.w(), th, c, 0.95f); cell(s, 0, s.h() - th, s.w(), s.h(), c, 0.95f);
+                cell(s, 0, th, th, s.h() - th, c, 0.95f); cell(s, s.w() - th, th, s.w(), s.h() - th, c, 0.95f);   // the sides between the two bars: nothing overlaps
+            }
+            buf.endBatch(RenderType.lightning());
+            for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
+                CityPlan.Screen s = CityPlan.SCREENS.get(i);
+                if (!near(cam, s)) continue;
+                lift = layer(cam, s, 2);
+                float sc = Math.max(Math.max(0.03f, Math.min(0.3f, s.w() / 70f)), Mth.sqrt(dist2(cam, s)) * 0.002f);   // readable from afar too
+                line(ps, buf, mc.font, s, 0, s.h() + 10 * sc, sc, ClientEvents.vt(String.format("%02d %s", i, CityPlan.NAMES.getOrDefault(i, "CARTEL"))), i == target ? 0xFFFFFFFF : 0xFFFFD23F);
+            }
+            buf.endBatch();
+        }
+        lift = 0;
         ps.popPose();
     }
 
@@ -98,6 +140,7 @@ public final class LobbyFx {
             CityPlan.Screen s = CityPlan.SCREENS.get(i);
             if (!near(cam, s)) continue;
             int c = screenColor(i, s, t);
+            lift = layer(cam, s, 0);
             float a = 0.20f + 0.04f * Mth.sin(t * 2 + i);
             float y = CityPlan.G + 1.04f + i * 0.03f, reach = 30;   // each on its own height: overlapping lights on one plane flickered in stripes
             float[] b0 = at(s, 0, 0), b1 = at(s, s.w(), 0);
@@ -105,9 +148,12 @@ public final class LobbyFx {
             switch (s.face()) { case 'S' -> nz = 1; case 'N' -> nz = -1; case 'E' -> nx = 1; default -> nx = -1; }
             vtx(b0[0], y, b0[2], c, a); vtx(b1[0], y, b1[2], c, a); vtx(b1[0] + nx * reach, y, b1[2] + nz * reach, c, 0); vtx(b0[0] + nx * reach, y, b0[2] + nz * reach, c, 0);
             vtx(b0[0] + nx * reach, y, b0[2] + nz * reach, c, 0); vtx(b1[0] + nx * reach, y, b1[2] + nz * reach, c, 0); vtx(b1[0], y, b1[2], c, a); vtx(b0[0], y, b0[2], c, a);
-            float pad = 2.5f;   // halo around the screen
-            float[] h0 = at(s, -pad, -pad), h1 = at(s, s.w() + pad, -pad), h2 = at(s, s.w() + pad, s.h() + pad), h3 = at(s, -pad, s.h() + pad);
-            quad(new float[]{h0[0], h0[1], h0[2], h1[0], h1[1], h1[2], h2[0], h2[1], h2[2], h3[0], h3[1], h3[2]}, c, 0.07f);
+            // the halo: a frame AROUND the screen. It used to be one sheet over the whole wall, on the same plane as the
+            // pixels, the LED line below and the tower screens above: they fought it and flickered in stripes.
+            float pad = 2.5f, below = 1, above = 2;   // down to the LED line, up to the tower screens, never over them
+            cell(s, -pad, -below, 0, s.h() + above, c, 0.07f); cell(s, s.w(), -below, s.w() + pad, s.h() + above, c, 0.07f);
+            cell(s, 0, -below, s.w(), 0, c, 0.07f); cell(s, 0, s.h(), s.w(), s.h() + above, c, 0.07f);
+            lift = 0;
         }
     }
 
@@ -287,14 +333,31 @@ public final class LobbyFx {
         for (int k = 3; k >= 0; k--) vtx(p[k * 3], p[k * 3 + 1], p[k * 3 + 2], rgb, a);
     }
 
+    /** How far in front of the screen's own plane the next things are drawn: set from layer() before drawing on a screen. */
+    static float lift;
+
+    /** Depth of a screen's layers: 0 its pixels, 1 what goes over them (logo, text, image), 2 the admin's outlines. Two
+     *  things on the same plane fight and flicker in stripes, so each layer has its own; and from far away the depth
+     *  buffer can't tell small gaps apart, so the gaps grow with the square of the distance. */
+    static float layer(Vec3 cam, CityPlan.Screen s, int layer) {
+        float d2 = dist2(cam, s);
+        return 0.03f * Math.max(0, d2 / 25600 - 1) + layer * 0.015f * Math.max(1, d2 / 6400);
+    }
+
+    /** Squared distance from the camera to the middle of a screen. */
+    static float dist2(Vec3 cam, CityPlan.Screen s) {
+        boolean ns = s.face() == 'S' || s.face() == 'N';
+        return (float) cam.distanceToSqr(ns ? s.x0() + s.w() / 2.0 : s.z0(), s.y0() + s.h() / 2.0, ns ? s.z0() : s.x0() + s.w() / 2.0);
+    }
+
     /** World position of screen-local (u along the face as the viewer reads it, v up). */
     static float[] at(CityPlan.Screen s, float u, float v) {
         float y = s.y0() + v;
         return switch (s.face()) {
-            case 'S' -> new float[]{s.x0() + u, y, s.z0() + 1.03f};
-            case 'N' -> new float[]{s.x0() + s.w() - u, y, s.z0() - 0.03f};
-            case 'E' -> new float[]{s.z0() + 1.03f, y, s.x0() + s.w() - u};
-            default -> new float[]{s.z0() - 0.03f, y, s.x0() + u};
+            case 'S' -> new float[]{s.x0() + u, y, s.z0() + 1.03f + lift};
+            case 'N' -> new float[]{s.x0() + s.w() - u, y, s.z0() - 0.03f - lift};
+            case 'E' -> new float[]{s.z0() + 1.03f + lift, y, s.x0() + s.w() - u};
+            default -> new float[]{s.z0() - 0.03f - lift, y, s.x0() + u};
         };
     }
 
@@ -350,13 +413,15 @@ public final class LobbyFx {
             default -> {   // DEST: pulsing frame + chevrons falling toward the door
                 float pulse = 0.6f + 0.4f * Mth.sin(t * 3);
                 for (int u = 0; u < w; u++) { cell(s, u, 0, u + 1, 0.7f, s.rgb(), pulse); cell(s, u, h - 0.7f, u + 1, h, s.rgb(), pulse); }
-                for (int v = 0; v < h; v++) { cell(s, 0, v, 0.7f, v + 1, s.rgb(), pulse); cell(s, w - 0.7f, v, w, v + 1, s.rgb(), pulse); }
+                cell(s, 0, 0.7f, 0.7f, h - 0.7f, s.rgb(), pulse); cell(s, w - 0.7f, 0.7f, w, h - 0.7f, s.rgb(), pulse);   // the sides, between the two bars
                 float mid = w / 2f;
                 for (int k = 0; k < 3; k++) {
                     float y = (t * 2.5f + k * 1.3f) % 4f, vy = 3.2f - y * 0.7f, a = 1 - y / 4f;
-                    for (int d = 0; d < 3; d++) {   // a "v" shape
-                        cell(s, mid - 2.5f + d * 0.9f, vy + 1.2f - d * 0.6f, mid - 1.7f + d * 0.9f, vy + 1.8f - d * 0.6f, s.rgb(), a);
-                        cell(s, mid + 1.7f - d * 0.9f, vy + 1.2f - d * 0.6f, mid + 2.5f - d * 0.9f, vy + 1.8f - d * 0.6f, s.rgb(), a);
+                    for (int d = 0; d < 3; d++) {   // a "v" shape, kept between the frame's bars
+                        float c0 = Math.max(0.7f, vy + 1.2f - d * 0.6f), c1 = Math.min(h - 0.7f, vy + 1.8f - d * 0.6f);
+                        if (c1 <= c0) continue;
+                        cell(s, mid - 2.5f + d * 0.9f, c0, mid - 1.7f + d * 0.9f, c1, s.rgb(), a);
+                        cell(s, mid + 1.7f - d * 0.9f, c0, mid + 2.5f - d * 0.9f, c1, s.rgb(), a);
                     }
                 }
             }
@@ -365,6 +430,9 @@ public final class LobbyFx {
 
     static boolean off(String k) { return "off".equals(NetClient.cfg.get(k)); }
 
+    /** The admin is editing screens: outlines on, and which screen the crosshair is on (-1: none). */
+    static boolean edit;
+    static int target = -1;
     static final java.util.Map<String, CityPlan.Spec> SPECS = new java.util.HashMap<>();
     static java.util.List<String> pool = java.util.List.of();
     static int poolOf;

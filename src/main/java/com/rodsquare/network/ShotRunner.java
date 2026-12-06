@@ -112,6 +112,14 @@ public final class ShotRunner {
             });
             tp(p, Plots.WORLD, CX - 14.5, G + 1.5, CZ + 18.5, 160, -14);
         }),
+        new Shot("10b_editar_carteles", 70, (s, p) -> { client(() -> LobbyFx.edit = true); tp(p, Plots.WORLD, CX + 0.5, G + 1.5, CZ + 22.5, 180, -30); }),
+        new Shot("10c_editor_cartel", 60, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new BillboardScreen(0)))),
+        new Shot("10d_banco", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new BillboardScreen(-1)))),
+        new Shot("10e_carteles_calle", 80, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); tp(p, Plots.WORLD, CX + 6.5, G + 1.5, CZ - 6.5, 180, -6); }),
+        // right against the walls, looking along them: where two layers on one plane used to flicker in stripes
+        new Shot("10f_mosaico_cerca", 80, (s, p) -> { client(() -> LobbyFx.edit = false); tp(p, Plots.WORLD, CX + 20.5, G + 18, CZ - 14.5, 215, -32); }),
+        new Shot("10g_imagen_cerca", 80, (s, p) -> tp(p, Plots.WORLD, CX - 14.5, G + 18, CZ - 20.5, 150, -30)),
+        new Shot("10h_led_cerca", 80, (s, p) -> tp(p, Plots.WORLD, CX + 14.5, G + 9, CZ + 21.5, 20, -28)),
         new Shot("11_aerea_centro", 160, (s, p) -> tp(p, Plots.WORLD, CX + 120.5, G + 80, CZ + 140.5, 135, 28)),
         new Shot("12_ascensor_afuera", 60, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 9.5, 180, -8)),
         new Shot("12b_ascensor_destino", 40, (s, p) -> { tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 1.5, 180, 10); Lobby.callLift(p); }),
@@ -209,7 +217,7 @@ public final class ShotRunner {
             return;
         }
         int i = stage - 2;
-        if (i >= SHOTS.length) { mc.stop(); return; }
+        if (i >= SHOTS.length) { NetworkMod.LOG.info("shots done; littletiles loaded: {}", net.neoforged.fml.ModList.get().isLoaded("littletiles")); mc.stop(); return; }
         if (++wait < SHOTS[i].ticks()) return;
         Screenshot.grab(mc.gameDirectory, SHOTS[i].name() + ".png", mc.getMainRenderTarget(), m -> { });
         stage++; wait = 0;

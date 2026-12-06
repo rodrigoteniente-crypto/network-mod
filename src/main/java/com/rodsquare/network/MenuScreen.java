@@ -74,24 +74,25 @@ public class MenuScreen extends Screen {
         width = Math.round(realW / k); height = Math.round(realH / k);
         if (selected == ADMIN && !op()) selected = INICIO;
         if (selected == RANKING && NetClient.rank.isEmpty()) NetClient.send("rank", null);
+        // ESC opens this: settings, back to your room, the tutorial; friends when you came for them; admin for admins
         int row = 0;
-        for (int i = 0; i < count(); i++) {
-            int idx = i;
-            if (i != INICIO && i != AMIGOS && i != ADMIN) continue;   // the rest lives in the PC now
-            addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt(SECTIONS[i]), b -> {
-                selected = idx; sectionAt = Util.getMillis(); rebuildWidgets();
-                if (idx == RANKING) { NetClient.send("rank", null); minecraft.getConnection().send(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.REQUEST_STATS)); }
-            }, i == selected).icon(ICONS[i]).accent(ACCENTS[i]));
-        }
+        addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("CONFIGURACIÓN"), b -> minecraft.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options)), false).icon(Items.COMPARATOR).accent(BONE));
+        NButton roomBtn = addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("MI HABITACIÓN"), b -> ClientEvents.Game.quitToRoom(), false).icon(Items.RED_BED).accent(RED));
+        roomBtn.active = minecraft.level != null && minecraft.level.dimension() != Lobby.WORLD;
+        addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("TUTORIAL"), b -> minecraft.setScreen(new TutorialScreen()), false).icon(Items.BOOK).accent(BONE));
+        if (selected == AMIGOS) addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("AMIGOS"), b -> { }, true).icon(ICONS[AMIGOS]).accent(ACCENTS[AMIGOS]));
+        if (op()) addRenderableWidget(new NButton(12, 70 + row++ * 24, 128, 20, ClientEvents.vt("ADMIN"), b -> { selected = selected == ADMIN ? INICIO : ADMIN; sectionAt = Util.getMillis(); rebuildWidgets(); }, selected == ADMIN).icon(ICONS[ADMIN]).accent(ACCENTS[ADMIN]));
+        addRenderableWidget(new NButton(12, height - 76, 128, 18, ClientEvents.vt("SALIR DEL SERVER"), b -> {
+            boolean local = minecraft.isLocalServer();
+            if (minecraft.level != null) minecraft.level.disconnect();
+            if (local) minecraft.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(Component.literal("Guardando…"))); else minecraft.disconnect();
+            minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+        }, false).accent(MUTED));
         int x = cx(), w = Math.min(300, right() - x);
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
         boolean lobbyOrPlots = minecraft.level.dimension() == Lobby.WORLD || minecraft.level.dimension() == Plots.WORLD;
         switch (selected) {
             case INICIO -> {
-                int by = 238;
-                Button room = primary("IR A MI HABITACIÓN", x, by, w / 2 - 3, b -> ClientEvents.Game.quitToRoom());
-                room.active = minecraft.level.dimension() != Lobby.WORLD;
-                btn("TUTORIAL", x + w / 2 + 3, by + 2, w / 2 - 3, b -> minecraft.setScreen(new TutorialScreen()));
             }
             case POZO -> {
                 Button go = primary("ENTRAR AL POZO", x, 196, w / 2 - 3, b -> send(NetworkMod.GO_WORLD, ""));
@@ -266,6 +267,8 @@ public class MenuScreen extends Screen {
             r.active = NetClient.screens.containsKey(Integer.toString(idx));
             y += 20;
         }
+        btn(LobbyFx.edit ? "DEJAR DE EDITAR" : "EDITAR CARTELES", x + 60, y + 4, 104, b -> { LobbyFx.edit = !LobbyFx.edit; onClose(); });
+        btn("BANCO DE IMÁGENES", x + 168, y + 4, 110, b -> minecraft.setScreen(new BillboardScreen(-1)));
         if (pages > 1) {
             btn("◀", x, y + 4, 24, b -> { adminPage--; rebuildWidgets(); }).active = adminPage > 0;
             btn("▶", x + 28, y + 4, 24, b -> { adminPage++; rebuildWidgets(); }).active = adminPage < pages - 1;
@@ -404,7 +407,7 @@ public class MenuScreen extends Screen {
         int x = cx(), slide = Math.round((1 - sec) * 10);
         g.pose().pushPose();
         g.pose().translate(slide, 0, 0);
-        title(g, SECTIONS[selected], x, 22, 2.6f, TEXT, sec);
+        title(g, selected == INICIO ? "MENÚ" : SECTIONS[selected], x, 22, 2.6f, TEXT, sec);
         g.fill(x, 50, x + 28, 52, alpha(ACCENTS[selected], sec));
         content(g, x, mx, my, sec, now);
         g.pose().popPose();
@@ -533,33 +536,9 @@ public class MenuScreen extends Screen {
         text(g, where, x + 26, y + 12, MUTED, a);
     }
 
-    /** INICIO: hello, what it's all about (pozo, diamonds, your house) with a diamond going along it, and four numbers. */
+    /** The ESC menu's home: four numbers (unsaved, saved diamonds, your house, terminals found). */
     void home(GuiGraphics g, int x, int y, int w, float a, long now) {
-        text(g, "Hola, " + minecraft.player.getGameProfile().getName() + ". Todo se resume en esto:", x, y, SOFT, a);
-        String[] steps = {"EL POZO", "DIAMANTES", "TU CASA", "MÁS GRANDE"};
-        String[] subs = {"bajás y juntás", "volvés y guardás", "la mejorás", "la más grande gana"};
-        Item[] icons = {Items.DIAMOND_PICKAXE, Items.DIAMOND, Items.OAK_DOOR, Items.GOLD_BLOCK};
-        int[] cols = {BONE, CYAN, YELLOW, YELLOW};
-        int gap = 12, bw = (w - 3 * gap) / 4, top = y + 16;
-        float cyc = (now % 6000) / 1500f;
-        int cur = (int) cyc;
-        for (int i = 0; i < 4; i++) {
-            int bx = x + i * (bw + gap);
-            boolean on = i == cur;
-            g.fill(bx, top, bx + bw, top + 50, alpha(on ? ACTIVE : PANEL, a));
-            g.renderOutline(bx, top, bw, 50, alpha(on ? cols[i] : LINE, a));
-            float bob = on ? (float) Math.sin(now / 160.0) * 1.5f : 0;
-            ClientEvents.icon(g, icons[i], bx + bw / 2 - 8, Math.round(top + 6 + bob), 1f);
-            title(g, steps[i], bx + (bw - width(steps[i], 1f)) / 2, top + 26, 1f, alpha(on ? cols[i] : SOFT, a), a);
-            float sc = Math.min(1f, (bw - 4) / (float) font.width(ClientEvents.mono(subs[i])));
-            g.pose().pushPose();
-            g.pose().translate(bx + bw / 2f - font.width(ClientEvents.mono(subs[i])) * sc / 2, top + 38, 0);
-            g.pose().scale(sc, sc, 1);
-            g.drawString(font, ClientEvents.mono(subs[i]), 0, 0, alpha(MUTED, a), false);
-            g.pose().popPose();
-            if (i < 3) title(g, ">", bx + bw + 3, top + 20, 1.2f, MUTED, a);
-        }
-        int ty = top + 64, tw = (w - 6) / 2;
+        int ty = y, tw = (w - 6) / 2;
         JsonObject me = NetClient.me;
         tile(g, Items.REDSTONE, String.valueOf(NHud.risk()), "sin guardar", x, ty, tw, NHud.risk() > 0 ? RED : MUTED, a);
         tile(g, Items.DIAMOND, String.valueOf(NetClient.i(me, "safe", 0)), "diamantes guardados", x + tw + 6, ty, tw, CYAN, a);

@@ -51,6 +51,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.10' }
       - run: sudo apt-get update -q && sudo apt-get install -y -q xvfb mesa-utils libgl1-mesa-dri
+      - name: LittleTiles and its library in the test client (the same jars the pack ships)
+        run: |
+          mkdir -p run/mods
+          curl -fsSL -o run/mods/CreativeCore.jar "https://cdn.modrinth.com/data/OsZiaDHq/versions/LjSfJJpW/CreativeCore_NEOFORGE_v2.13.57_mc1.21.1.jar"
+          curl -fsSL -o run/mods/LittleTiles.jar "https://cdn.modrinth.com/data/RCRxC1tD/versions/TXpahHMr/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar"
+          sha1sum run/mods/*.jar
       - name: run client and take screenshots
         env: { NETWORK_SHOTS: '1', LIBGL_ALWAYS_SOFTWARE: '1', MESA_GL_VERSION_OVERRIDE: '4.5' }
         run: timeout 1500 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClient --no-daemon || true
@@ -58,6 +64,7 @@ jobs:
         run: |
           mkdir shots && cp run/screenshots/*.png shots/ || true
           tail -200 run/logs/latest.log > shots/latest.log || true
+          grep -n -i "littletiles\|creativecore" run/logs/latest.log | head -40 > shots/littletiles.log || true
           cd shots && git init -q && git checkout -q -b shots && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "shots ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" shots
 
