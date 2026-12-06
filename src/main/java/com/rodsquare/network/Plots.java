@@ -823,7 +823,7 @@ public final class Plots extends SavedData {
 
     /** No monsters in the city or the rooms. */
     @SubscribeEvent
-    public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
+    public static void noMonsters(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
         if (e.getEntity() instanceof net.minecraft.world.entity.monster.Enemy && (e.getLevel().dimension() == WORLD || e.getLevel().dimension() == Lobby.WORLD)) e.setCanceled(true);
     }
 
