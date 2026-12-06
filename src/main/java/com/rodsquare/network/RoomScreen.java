@@ -62,7 +62,7 @@ public class RoomScreen extends Screen {
         if (!owned()) add(new NButton(ox + 414, 158, 160, 18, ClientEvents.vt("TU PARCELA · " + Plots.HOME_PRICE + " DIAMANTES"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(YELLOW), 340);
         for (int i = 0; i < frames().size() && i < 6; i++) {
             int idx = i;
-            add(new NButton(ox + 520, 184 + i * 17, 54, 15, ClientEvents.vt("CAMBIAR"), b -> pick(idx), false).accent(CYAN), 340 + i * 40);
+            add(new NButton(ox + 520, 196 + i * 17, 54, 15, ClientEvents.vt("CAMBIAR"), b -> pick(idx), false).accent(CYAN), 340 + i * 40);
         }
         add(new NButton(ox + 406, 296, 84, 18, ClientEvents.vt("TUTORIAL"), b -> minecraft.setScreen(new TutorialScreen()), false).accent(BONE), 420);
         add(new NButton(ox + 494, 296, 88, 18, ClientEvents.vt("MENÚ  [N]"), b -> minecraft.setScreen(new MenuScreen()), false).accent(RED), 440);
@@ -223,10 +223,10 @@ public class RoomScreen extends Screen {
         body(g, "en tu habitación.", x + 62, y + 58, alpha(SOFT, a));
         JsonArray f = frames();
         int max = NetClient.i(NetClient.roomState, "max", Rooms.FRAMES.length);
-        label(g, "TUS CUADROS · " + f.size() + " DE " + max, x, y + 110, 1f, alpha(SOFT, a));
-        if (f.isEmpty()) body(g, "Todavía ninguno.", x, y + 126, alpha(MUTED, a));
+        label(g, "TUS CUADROS · " + f.size() + " DE " + max, x, y + 122, 1f, alpha(SOFT, a));
+        if (f.isEmpty()) body(g, "Todavía ninguno.", x, y + 138, alpha(MUTED, a));
         for (int i = 0; i < f.size() && i < 6; i++) {
-            int ry = y + 126 + i * 17;
+            int ry = y + 138 + i * 17;
             String key = f.get(i).getAsString();
             g.fill(x, ry, x + 110, ry + 15, alpha(PANEL, a));
             if (!key.isEmpty()) { g.pose().pushPose(); g.pose().translate(x + 2, ry + 2, 0); Images.draw(g, key, 16, 11, 0, 1, 1, a); g.pose().popPose(); }
