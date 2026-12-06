@@ -625,7 +625,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void inventoryButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
             if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) return;
-            pcButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> notebook()).bounds(inv.getGuiLeft() + 126, inv.height / 2 - 22, 20, 18)
+            pcButton = new net.minecraft.client.gui.components.Button.Builder(Component.empty(), b -> { Minecraft.getInstance().player.closeContainer(); notebook(); }).bounds(inv.getGuiLeft() + 126, inv.height / 2 - 22, 20, 18)
                 .tooltip(net.minecraft.client.gui.components.Tooltip.create(vt("TU PC  [N]"))).build();
             e.addListener(pcButton);
         }
