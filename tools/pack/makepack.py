@@ -13,11 +13,12 @@ EXTRA = [
      "mods/CreativeCore_NEOFORGE_v2.13.57_mc1.21.1.jar", {"client": "required", "server": "required"}),
     ("https://cdn.modrinth.com/data/RCRxC1tD/versions/TXpahHMr/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar",
      "mods/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar", {"client": "required", "server": "required"}),
-    # Spatial GUI (inventory as a 3D plane in front of you) and the config library it needs: client only
-    ("https://cdn.modrinth.com/data/1eAoo2KR/versions/7TVdVtxF/yet_another_config_lib_v3-3.8.2%2B1.21.1-neoforge.jar",
-     "mods/yet_another_config_lib_v3-3.8.2+1.21.1-neoforge.jar", {"client": "required", "server": "unsupported"}),
-    ("https://cdn.modrinth.com/data/zLBn2IE4/versions/5SylsRsc/spatial-gui-1.13.2%2B1.21.1-neoforge.jar",
-     "mods/spatial-gui-1.13.2+1.21.1-neoforge.jar", {"client": "required", "server": "unsupported"}),
+    # Spatial GUI (inventory as a 3D plane in front of you) and Cloth Config, which it needs: client only.
+    # (1.7.2: the newer ones need YACL, whose bundled libraries clash with another mod's in the same game)
+    ("https://cdn.modrinth.com/data/9s6osm5g/versions/izKINKFg/cloth-config-15.0.140-neoforge.jar",
+     "mods/cloth-config-15.0.140-neoforge.jar", {"client": "required", "server": "unsupported"}),
+    ("https://cdn.modrinth.com/data/zLBn2IE4/versions/AOtJWaA9/spatial-gui-1.7.2%2B1.21.1-neoforge.jar",
+     "mods/spatial-gui-1.7.2+1.21.1-neoforge.jar", {"client": "required", "server": "unsupported"}),
 ]
 
 def entry(url, path, env):

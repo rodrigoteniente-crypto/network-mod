@@ -56,8 +56,8 @@ jobs:
           mkdir -p run/mods
           curl -fsSL -o run/mods/CreativeCore.jar "https://cdn.modrinth.com/data/OsZiaDHq/versions/LjSfJJpW/CreativeCore_NEOFORGE_v2.13.57_mc1.21.1.jar"
           curl -fsSL -o run/mods/LittleTiles.jar "https://cdn.modrinth.com/data/RCRxC1tD/versions/TXpahHMr/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar"
-          curl -fsSL -o run/mods/yacl.jar "https://cdn.modrinth.com/data/1eAoo2KR/versions/7TVdVtxF/yet_another_config_lib_v3-3.8.2%2B1.21.1-neoforge.jar"
-          curl -fsSL -o run/mods/spatial-gui.jar "https://cdn.modrinth.com/data/zLBn2IE4/versions/5SylsRsc/spatial-gui-1.13.2%2B1.21.1-neoforge.jar"
+          curl -fsSL -o run/mods/cloth-config.jar "https://cdn.modrinth.com/data/9s6osm5g/versions/izKINKFg/cloth-config-15.0.140-neoforge.jar"
+          curl -fsSL -o run/mods/spatial-gui.jar "https://cdn.modrinth.com/data/zLBn2IE4/versions/AOtJWaA9/spatial-gui-1.7.2%2B1.21.1-neoforge.jar"
           sha1sum run/mods/*.jar
       - name: run client and take screenshots
         env: { NETWORK_SHOTS: '1', LIBGL_ALWAYS_SOFTWARE: '1', MESA_GL_VERSION_OVERRIDE: '4.5' }
