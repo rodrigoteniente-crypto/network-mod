@@ -180,7 +180,32 @@ public final class ShotRunner {
         new Shot("19b_calle", 100, (s, p) -> tp(p, Plots.WORLD, 68.5, G + 1, Plots.OZ + 100.5, 180, 2)),
         new Shot("19c_lote_en_venta", 60, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(5) + 8.5, G + 1, Plots.lotZ(4) + 7.5, 180, 4)),
         new Shot("20_menu_inicio", 60, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.INICIO)))),
-        new Shot("21_menu_casa", 60, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)))),
+        new Shot("20b_casa_armada", 20, (s, p) -> {   // a hut with two chests and a barrel on the test lot, for MI CASA's photos
+            client(() -> Minecraft.getInstance().setScreen(null));
+            ServerLevel city = s.getLevel(Plots.WORLD);
+            int x0 = Plots.lotX(1) + 4, z0 = Plots.lotZ(4) + 4, y0 = G + 1;
+            for (int x = 0; x < 6; x++) for (int z = 0; z < 5; z++) for (int y = 0; y < 4; y++) {
+                boolean wall = x == 0 || x == 5 || z == 0 || z == 4;
+                var at = new net.minecraft.core.BlockPos(x0 + x, y0 + y, z0 + z);
+                if (y == 3) city.setBlock(at, net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS.defaultBlockState(), 3);
+                else if (wall && !(x == 2 && z == 0 && y < 2)) city.setBlock(at, (y == 1 && (x == 4 || z == 2) ? net.minecraft.world.level.block.Blocks.GLASS : net.minecraft.world.level.block.Blocks.OAK_PLANKS).defaultBlockState(), 3);
+            }
+            var c1 = new net.minecraft.core.BlockPos(x0 + 1, y0, z0 + 3); var c2 = new net.minecraft.core.BlockPos(x0 + 4, y0, z0 + 3); var c3 = new net.minecraft.core.BlockPos(x0 + 8, y0, z0 + 1);
+            city.setBlock(c1, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
+            city.setBlock(c2, net.minecraft.world.level.block.Blocks.BARREL.defaultBlockState(), 3);
+            city.setBlock(c3, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
+            var I = net.minecraft.world.item.Items.DIAMOND;
+            if (city.getBlockEntity(c1) instanceof net.minecraft.world.Container ct) {
+                ct.setItem(0, new net.minecraft.world.item.ItemStack(I, 12)); ct.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_LOG, 64));
+                ct.setItem(2, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD)); ct.setItem(3, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 20));
+                ct.setItem(4, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COBBLESTONE, 64)); ct.setItem(5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH, 33));
+            }
+            if (city.getBlockEntity(c2) instanceof net.minecraft.world.Container ct) { ct.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WHEAT, 40)); ct.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT, 9)); }
+        }),
+        new Shot("21_menu_casa", 90, (s, p) -> client(() -> { MenuScreen.casaTab = 0; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
+        new Shot("21b_casa_rayos_x", 40, (s, p) -> client(() -> { HouseView.xray = true; HouseView.pick(0); })),
+        new Shot("21c_casa_cofre", 40, (s, p) -> client(() -> HouseView.xray = false)),
+        new Shot("21d_casa_lotes", 40, (s, p) -> client(() -> { MenuScreen.casaTab = 1; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
         new Shot("22_menu_pozo", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.POZO)))),
         new Shot("23_clan_nuevo", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CLAN)))),
         new Shot("24_clan", 60, (s, p) -> { Social.msg(p, "clanCreate", com.google.gson.JsonParser.parseString("{\"name\":\"LOS DEL POZO\",\"color\":1}").getAsJsonObject()); client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CLAN))); }),
@@ -255,9 +280,13 @@ public final class ShotRunner {
         if (i >= SHOTS.length) { NetworkMod.LOG.info("shots done; littletiles loaded: {}", net.neoforged.fml.ModList.get().isLoaded("littletiles")); mc.stop(); return; }
         if (++wait < SHOTS[i].ticks()) return;
         Screenshot.grab(mc.gameDirectory, SHOTS[i].name() + ".png", mc.getMainRenderTarget(), m -> { });
+        // the notebook's own picture too, at its full size, where the page is new and its small print has to be judged
+        if (FB.contains(SHOTS[i].name()) && mc.screen instanceof DeckScreen && DeckScreen.fb != null) Screenshot.grab(mc.gameDirectory, SHOTS[i].name() + "_fb.png", DeckScreen.fb, m -> { });
         stage++; wait = 0;
         if (i + 1 < SHOTS.length) run(s, i + 1);
     }
+
+    static final java.util.Set<String> FB = java.util.Set.of("21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
 
     static void client(Runnable r) { Minecraft.getInstance().execute(r); }
 

@@ -110,7 +110,7 @@ public final class PlotHolo {
             int li = lot[3], lj = lot[4];
             head = "EN VENTA"; title = casa != null ? casa : first ? "LOTE LIBRE" : "LOTE VECINO"; accent = Ui.YELLOW;
             info.add(fromStreet ? "8×8 EN EL MEDIO DEL LOTE" : "8×8 DONDE ESTÁS PARADO");
-            info.add("TENÉS ◆ " + have);
+            info.add("TENÉS " + have + " ◆");
             opts.add(new Opt(first ? "COMPRAR" + (fromStreet ? "" : " ACÁ") : "SUMAR LOTE", String.valueOf(Plots.LOT_PRICE), Ui.YELLOW, true,
                 fromStreet ? () -> NetClient.send("buyLot", java.util.Map.of("i", li, "j", lj, "x", 8, "z", 8, "clan", false)) : () -> act(NetworkMod.BUY_LOT)));
             opts.add(new Opt("ELEGIR EN EL MAPA", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
@@ -202,20 +202,43 @@ public final class PlotHolo {
         ps.scale(1.5f, 1.5f, 1);
         font.drawInBatch(ClientEvents.vt(title), 0, 0, ta | 0xF4F4F2, false, ps.last().pose(), buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
         ps.popPose();
-        for (int i = 0; i < info.size(); i++) font.drawInBatch(ClientEvents.vt(info.get(i)), 8, 34 + i * 11, ta | 0xC9C9C4, false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+        java.util.List<float[]> gems = new java.util.ArrayList<>();   // where a diamond goes: after a count, before a price
+        for (int i = 0; i < info.size(); i++) {
+            String line = info.get(i);
+            boolean gem = line.endsWith(" ◆");
+            if (gem) line = line.substring(0, line.length() - 2);
+            font.drawInBatch(ClientEvents.vt(line), 8, 34 + i * 11, ta | 0xC9C9C4, false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+            if (gem) gems.add(new float[]{8 + font.width(ClientEvents.vt(line)) + 3, 33 + i * 11});
+        }
         for (int i = 0; i < opts.size(); i++) {
             Opt o = opts.get(i);
             int y = optTop(i) + 4;
             boolean hot = i == hover;
             font.drawInBatch(ClientEvents.vt(o.label()), 15, y, ta | (hot ? 0xF4F4F2 : 0xC9C9C4), false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
             if (!o.price().isEmpty()) {
-                String pr = "◆ " + o.price();   // (the diamond, not the word)
-                font.drawInBatch(ClientEvents.vt(pr), W - 12 - font.width(ClientEvents.vt(pr)), y, ta | 0x00E5FF, false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+                String pr = o.price();   // the number, and Minecraft's own diamond before it (not the word)
+                int pw = font.width(ClientEvents.vt(pr));
+                font.drawInBatch(ClientEvents.vt(pr), W - 12 - pw, y, ta | 0x00E5FF, false, m, buf, Font.DisplayMode.SEE_THROUGH, 0, 0xF000F0);
+                gems.add(new float[]{W - 12 - pw - 12, y - 1});
             }
         }
         buf.endBatch();
+        if (!gems.isEmpty()) {   // the item's own texture, on quads that are seen through walls like the words are
+            RenderType gemType = RenderType.textSeeThrough(GEM);
+            VertexConsumer gv = buf.getBuffer(gemType);
+            int gc = Ui.alpha(0xFFFFFFFF, a);
+            for (float[] q : gems) {
+                float gx = q[0], gy = q[1], gs = 9;
+                float[][] c = {{gx, gy, 0, 0}, {gx, gy + gs, 0, 1}, {gx + gs, gy + gs, 1, 1}, {gx + gs, gy, 1, 0}};
+                for (int k = 0; k < 4; k++) gv.addVertex(m, c[k][0], c[k][1], -0.01f).setColor(gc).setUv(c[k][2], c[k][3]).setLight(0xF000F0);
+                for (int k = 3; k >= 0; k--) gv.addVertex(m, c[k][0], c[k][1], -0.01f).setColor(gc).setUv(c[k][2], c[k][3]).setLight(0xF000F0);
+            }
+            buf.endBatch(gemType);
+        }
         ps.popPose();
     }
+
+    static final net.minecraft.resources.ResourceLocation GEM = net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/item/diamond.png");
 
     // ------------------------------------------------------------------ aim (HUD pass) and input (tick)
 

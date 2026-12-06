@@ -555,6 +555,72 @@ public final class Plots extends SavedData {
         }
     }
 
+    /**
+     * One of your lots block by block, for MI CASA's 3D view: its blocks from the ground up (runs of state ids: x, then z,
+     * then y), every container on it with what it holds, and a few numbers. Sent when the page asks for it.
+     */
+    static void houseView(ServerPlayer p, int n) {
+        MinecraftServer s = p.server;
+        Plots d = get(s);
+        ServerLevel l = s.getLevel(WORLD);
+        UUID me = p.getUUID();
+        List<Long> mine = new ArrayList<>();
+        for (var en : d.lots.entrySet()) if (en.getValue().equals(me)) mine.add(en.getKey());
+        java.util.Collections.sort(mine);
+        Long home = d.homes.get(me);
+        if (home != null && mine.remove(home)) mine.add(0, home);   // your house first, then the lots you added
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("lots", mine.size());
+        if (l == null || mine.isEmpty()) { Net.send(p, "houseView", out); return; }
+        n = Math.floorMod(n, mine.size());
+        long k = mine.get(n);
+        int x0 = lotX(ki(k)), z0 = lotZ(kj(k)), lvl = d.lvl(k);
+        int[] q = d.square(me, k);
+        BlockPos.MutableBlockPos bp = new BlockPos.MutableBlockPos();
+        int top = GROUND;
+        find:
+        for (int y = GROUND + 48; y > GROUND; y--) for (int z = 0; z < LOT; z++) for (int x = 0; x < LOT; x++)
+            if (!l.getBlockState(bp.set(x0 + x, y, z0 + z)).isAir()) { top = y; break find; }
+        List<Integer> runs = new ArrayList<>();
+        int last = -1, count = 0, built = 0;
+        for (int y = GROUND; y <= top; y++) for (int z = 0; z < LOT; z++) for (int x = 0; x < LOT; x++) {
+            net.minecraft.world.level.block.state.BlockState st = l.getBlockState(bp.set(x0 + x, y, z0 + z));
+            int id = st.isAir() ? 0 : net.minecraft.world.level.block.Block.getId(st);
+            if (y > GROUND && id != 0) built++;
+            if (id == last) count++;
+            else { if (count > 0) { runs.add(last); runs.add(count); } last = id; count = 1; }
+        }
+        if (count > 0) { runs.add(last); runs.add(count); }
+        List<Object> chests = new ArrayList<>();
+        int stored = 0;
+        for (int cx = x0 >> 4; cx <= (x0 + LOT - 1) >> 4; cx++) for (int cz = z0 >> 4; cz <= (z0 + LOT - 1) >> 4; cz++)
+            for (var be : l.getChunk(cx, cz).getBlockEntities().entrySet()) {
+                BlockPos c = be.getKey();
+                if (chests.size() >= 64 || c.getX() < x0 || c.getX() >= x0 + LOT || c.getZ() < z0 || c.getZ() >= z0 + LOT || c.getY() < GROUND || c.getY() > top
+                    || !(be.getValue() instanceof net.minecraft.world.Container ct)) continue;
+                Map<String, Integer> sum = new HashMap<>();
+                int total = 0, used = 0;
+                for (int i = 0; i < ct.getContainerSize(); i++) {
+                    ItemStack st = ct.getItem(i);
+                    if (st.isEmpty()) continue;
+                    sum.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), st.getCount(), Integer::sum);
+                    total += st.getCount(); used++;
+                }
+                List<Object> items = new ArrayList<>();
+                sum.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(60).forEach(e -> items.add(List.of(e.getKey(), e.getValue())));
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("x", c.getX() - x0); m.put("y", c.getY() - GROUND); m.put("z", c.getZ() - z0);
+                m.put("b", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(c).getBlock()).toString());
+                m.put("slots", ct.getContainerSize()); m.put("used", used); m.put("n", total); m.put("items", items);
+                chests.add(m);
+                stored += total;
+            }
+        out.put("n", n); out.put("i", ki(k)); out.put("j", kj(k)); out.put("lvl", lvl); out.put("area", q[2]); out.put("mx", q[0]); out.put("mz", q[1]);
+        out.put("h", top - GROUND + 1); out.put("runs", runs); out.put("chests", chests); out.put("built", built); out.put("stored", stored);
+        out.put("paid", paidFor(lvl)); out.put("sell", sellValue(lvl));
+        Net.send(p, "houseView", out);
+    }
+
     /** How many items sit in the containers on your lots. */
     static int stored(ServerPlayer p) {
         int[] n = {0};

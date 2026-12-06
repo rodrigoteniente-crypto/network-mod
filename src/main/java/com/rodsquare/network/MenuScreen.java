@@ -36,6 +36,9 @@ public class MenuScreen extends DeckScreen {
     private static final Item[] ICONS = {Items.ENDER_EYE, Items.DIAMOND_PICKAXE, Items.OAK_DOOR, Items.PLAYER_HEAD, Items.GOLD_INGOT, Items.COMPARATOR, Items.BOOK, Items.COMMAND_BLOCK};
     private static final int[] ACCENTS = {RED, BONE, YELLOW, CYAN, YELLOW, SOFT, BONE, RED};
     private static int selected = 0, adminPage = 0, tab = 0, rankTab = 0;
+    static int casaTab;
+    static long rankAt;
+    int seenHouse;
     static int clanColor = 0;
 
     private final long openedAt = Util.getMillis();
@@ -78,7 +81,7 @@ public class MenuScreen extends DeckScreen {
     void build() {
         NHud.menuOpened(selected);
         if (selected == ADMIN && !op()) selected = INICIO;
-        if (selected == RANKING && NetClient.rank.isEmpty()) NetClient.send("rank", null);
+        if (selected == RANKING && (NetClient.rank.isEmpty() || Util.getMillis() - rankAt > 10000)) { rankAt = Util.getMillis(); NetClient.send("rank", null); }
         if (flat()) list(); else tabs(selected == AMIGOS ? RoomScreen.AMIGOS : selected == RANKING ? RoomScreen.RANKING : -1);
         sections();
     }
@@ -121,6 +124,20 @@ public class MenuScreen extends DeckScreen {
             }
             case CASA -> {
                 boolean has = pi.myLots() > 0;
+                HouseView.dragging = false;
+                if (has) {   // two pages: the house itself (3D, numbers, chests), and its lots and guests
+                    addRenderableWidget(new NButton(108, 37, 62, 16, ClientEvents.vt("VISTA 3D"), b -> { casaTab = 0; rebuildWidgets(); }, casaTab == 0).accent(YELLOW));
+                    addRenderableWidget(new NButton(173, 37, 116, 16, ClientEvents.vt("LOTES E INVITADOS"), b -> { casaTab = 1; rebuildWidgets(); }, casaTab == 1).accent(YELLOW));
+                }
+                if (has && casaTab == 0) {
+                    HouseView.ask(HouseView.lot, false);
+                    if (HouseView.data != null && NetClient.i(HouseView.data, "lots", 1) > 1) {
+                        addRenderableWidget(new NButton(356, 37, 18, 16, ClientEvents.vt("◀"), b -> HouseView.ask(HouseView.lot - 1, true), false).accent(YELLOW));
+                        addRenderableWidget(new NButton(376, 37, 18, 16, ClientEvents.vt("▶"), b -> HouseView.ask(HouseView.lot + 1, true), false).accent(YELLOW));
+                    }
+                    addRenderableWidget(new NButton(452, 37, 66, 16, ClientEvents.vt("RAYOS X"), b -> { HouseView.xray = !HouseView.xray; rebuildWidgets(); }, HouseView.xray).accent(RED));
+                    addRenderableWidget(new NButton(522, 37, 62, 16, ClientEvents.vt("ACTUALIZAR"), b -> HouseView.ask(HouseView.lot, true), false).accent(BONE));
+                } else {
                 int next = NetClient.i(NetClient.me, "next", 0);
                 if (has && next > 0) primary("AGRANDAR · " + next + " DIAMANTES", x, 204, w / 2 - 3, b -> NetClient.send("houseUp", null));
                 else if (!has) primary("ELEGIR DÓNDE EN EL MAPA", x, 204, w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
@@ -138,14 +155,13 @@ public class MenuScreen extends DeckScreen {
                 }
                 int j = 0;
                 for (String host : split(pi.invitedTo())) if (j < 3) btn("VISITAR A " + host, x + w / 2 + 3, 252 + 20 * j++, w / 2 - 3, b -> send(NetworkMod.VISIT, host));
+                }
             }
             case AMIGOS -> { amigos(FX, FW); clan(KX, FW); }   // side by side on the notebook: your friends, your clan
             case RANKING -> {
-                String[] tabs = {"DIAMANTES", "MUERTES", "CASAS", "VIAJES", "VOS"};
-                for (int i = 0; i < tabs.length; i++) {
-                    int idx = i;
-                    addRenderableWidget(new NButton(x + i * 66, 60, 62, 18, ClientEvents.vt(tabs[i]), b -> { rankTab = idx; rebuildWidgets(); }, rankTab == i).accent(YELLOW));
-                }
+                addRenderableWidget(new NButton(108, 37, 76, 16, ClientEvents.vt("LA CIUDAD"), b -> { rankTab = 0; sectionAt = Util.getMillis(); rebuildWidgets(); }, rankTab != 4).accent(YELLOW));
+                addRenderableWidget(new NButton(187, 37, 40, 16, ClientEvents.vt("VOS"), b -> { rankTab = 4; rebuildWidgets(); }, rankTab == 4).accent(YELLOW));
+                addRenderableWidget(new NButton(230, 37, 72, 16, ClientEvents.vt("ACTUALIZAR"), b -> NetClient.send("rank", null), false).accent(BONE));
             }
             case AJUSTES -> {
                 int y = 66;
@@ -371,7 +387,20 @@ public class MenuScreen extends DeckScreen {
     @Override
     boolean up(double mx, double my, int button) {
         if (mapCfg != null) { NetClient.send("adminCfg", java.util.Map.of("k", mapCfg[0], "v", mapCfg[1])); mapCfg = null; }
+        HouseView.up();
         return super.up(mx, my, button);
+    }
+
+    @Override
+    boolean dragged(double mx, double my, int b, double dx, double dy) {
+        if (HouseView.dragging) { HouseView.drag(dx, dy); return true; }   // turning your house (MI CASA)
+        return super.dragged(mx, my, b, dx, dy);
+    }
+
+    @Override
+    boolean wheeled(double mx, double my, double sx, double sy) {
+        if (selected == CASA && casaTab == 0 && HouseView.wheel(mx, my, sy)) return true;
+        return super.wheeled(mx, my, sx, sy);
     }
 
     static List<String> split(String csv) { return csv.isEmpty() ? List.of() : Arrays.asList(csv.split(",")); }
@@ -483,6 +512,12 @@ public class MenuScreen extends DeckScreen {
             case CASA -> {
                 int lvl = NetClient.i(me, "level", 0), next = NetClient.i(me, "next", 0), nextArea = NetClient.i(me, "nextArea", 0), lotsN = NetClient.i(me, "lots", 1), size = NetClient.i(me, "size", 0);
                 boolean has = pi.myLots() > 0;
+                if (has && casaTab == 0) {   // the house itself
+                    int rank = 1, houses = 0;
+                    for (var e : NetClient.arr(me, "sizes")) { houses++; if (e.getAsInt() > size) rank++; }
+                    HouseView.draw(g, 16, 60, 332, 264, mx, my, a, now);
+                    HouseView.panel(g, 356, 60, 228, 264, mx, my, a, now, rank, houses);
+                } else {
                 if (has) {
                     title(g, lotsN + (lotsN == 1 ? " LOTE" : " LOTES") + " · " + size + " BLOQUES", x, y, 1.6f, YELLOW, a);
                     text(g, next > 0 ? "agrandar un lote a " + nextArea + "×" + nextArea + ": " + next + " DIAMANTES guardados" : "lotes completos · sumá otro pegado: " + Plots.LOT_PRICE + " DIAMANTES", x, y + 18, SOFT, a);
@@ -498,6 +533,7 @@ public class MenuScreen extends DeckScreen {
                 Houses.chart(g, x, y + 94, w, 42, size, has, sizes, a, easeOut((now - sectionAt - 200) / 900f));
                 if (has) title(g, "INVITADOS · " + split(pi.myGuests()).size() + " DE " + pi.limit(), x, 238, 1f, SOFT, a);
                 if (!split(pi.invitedTo()).isEmpty()) title(g, "TE INVITARON", x + w / 2 + 3, 238, 1f, SOFT, a);
+                }
             }
             case AMIGOS -> {
                 JsonArray friends = NetClient.arr(NetClient.social, "friends");
@@ -583,6 +619,10 @@ public class MenuScreen extends DeckScreen {
     }
 
     /** RANKING: diamonds secured, deaths and house level for everyone; VOS: your own numbers. */
+    /**
+     * RANKING: the four lists side by side (diamonds kept, deaths, houses, trips), the first eight of each with a bar that
+     * grows, and where you are in each; out of the first eight, your own row takes the last place. VOS: your own numbers.
+     */
     void ranking(GuiGraphics g, int x, int w, float a) {
         int y = 88;
         if (rankTab == 4) {
@@ -597,27 +637,45 @@ public class MenuScreen extends DeckScreen {
             tile(g, Items.CHEST, String.valueOf(NetClient.i(NetClient.me, "exp", 0)), "viajes guardados", x + tw + 6, y + 88, tw, BONE, a);
             return;
         }
-        List<JsonObject> rows = new ArrayList<>();
-        for (var e : NetClient.rank) rows.add(e.getAsJsonObject());
-        String key = rankTab == 0 ? "diamonds" : rankTab == 1 ? "deaths" : rankTab == 2 ? "level" : "trips";
-        rows.sort((p, q) -> Integer.compare(NetClient.i(q, key, 0), NetClient.i(p, key, 0)));
-        int cw = (w - 150) / 4;
-        title(g, "JUGADOR", x + 26, y, 1f, MUTED, a);
-        String[] cols = {"DIAMANTES", "MUERTES", "CASA", "VIAJES"};
-        for (int c = 0; c < 4; c++) title(g, cols[c], x + 150 + c * cw, y, 1f, c == rankTab ? YELLOW : MUTED, a);
-        int i = 0;
-        for (JsonObject r : rows) {
-            int ry = y + 16 + i * 18;
-            if (ry > height - 24) break;
-            boolean me = NetClient.b(r, "me");
-            if (me) g.fill(x - 4, ry - 3, x + w, ry + 12, alpha(ACTIVE, a));
-            title(g, String.format("%02d", i + 1), x, ry, 1.1f, i == 0 ? YELLOW : MUTED, a);
-            title(g, NetClient.s(r, "name", "?").toUpperCase(), x + 26, ry, 1.1f, me ? YELLOW : TEXT, a);
-            int[] v = {NetClient.i(r, "diamonds", 0), NetClient.i(r, "deaths", 0), NetClient.i(r, "level", 0), NetClient.i(r, "trips", 0)};
-            for (int c = 0; c < 4; c++) title(g, String.valueOf(v[c]), x + 150 + c * cw, ry, 1.1f, c == 0 ? CYAN : c == 1 ? RED : c == 2 ? YELLOW : BONE, a);
-            i++;
+        long now = Util.getMillis();
+        String[] keys = {"diamonds", "deaths", "level", "trips"}, names = {"DIAMANTES", "MUERTES", "CASAS", "VIAJES"}, what = {"guardados en casa", "en el pozo", "bloques de casa", "completos"};
+        int[] cols = {CYAN, RED, YELLOW, BONE};
+        Item[] icons = {Items.DIAMOND, Items.SKELETON_SKULL, Items.OAK_DOOR, Items.CHEST};
+        List<JsonObject> all = new ArrayList<>();
+        for (var e : NetClient.rank) all.add(e.getAsJsonObject());
+        int gap = 6, cw = (VW - 32 - 3 * gap) / 4, top = 62, ch = VH - top - 12;
+        for (int c = 0; c < 4; c++) {
+            String key = keys[c];
+            int cx = 16 + c * (cw + gap), col = cols[c];
+            float ca = a * easeOut((now - sectionAt - 80 * c) / 400f);
+            card(g, cx, top, cw, ch, ca);
+            g.fill(cx, top, cx + cw, top + 2, alpha(col, ca));
+            if (ca > 0.5f) ClientEvents.icon(g, icons[c], cx + 6, top + 8, 0.75f);
+            title(g, names[c], cx + 22, top + 9, 1.3f, col, ca);
+            text(g, what[c], cx + 6, top + 26, MUTED, ca);
+            List<JsonObject> rows = new ArrayList<>(all);
+            rows.sort((p, q) -> Integer.compare(NetClient.i(q, key, 0), NetClient.i(p, key, 0)));
+            int max = rows.isEmpty() ? 1 : Math.max(1, NetClient.i(rows.get(0), key, 0)), mine = -1;
+            for (int i = 0; i < rows.size(); i++) if (NetClient.b(rows.get(i), "me")) mine = i;
+            int shown = Math.min(9, rows.size());
+            for (int i = 0; i < shown; i++) {
+                int idx = i == shown - 1 && mine >= shown ? mine : i;
+                JsonObject r = rows.get(idx);
+                boolean me = idx == mine;
+                int ry = top + 44 + i * 23, v = NetClient.i(r, key, 0);
+                if (me) g.fill(cx + 2, ry - 3, cx + cw - 2, ry + 17, alpha(ACTIVE, ca));
+                title(g, String.format("%02d", idx + 1), cx + 6, ry, 1f, idx == 0 ? col : MUTED, ca);
+                String nm = NetClient.s(r, "name", "?").toUpperCase();
+                title(g, nm.length() > 12 ? nm.substring(0, 11) + "…" : nm, cx + 24, ry, 1f, me ? YELLOW : TEXT, ca);
+                String vs = String.valueOf(v);
+                title(g, vs, cx + cw - 6 - width(vs, 1f), ry, 1f, col, ca);
+                float grow = easeOut((now - sectionAt - 200 - 60 * i - 80 * c) / 600f);
+                g.fill(cx + 6, ry + 12, cx + cw - 6, ry + 14, alpha(LINE, ca));
+                g.fill(cx + 6, ry + 12, cx + 6 + Math.round((cw - 12) * grow * v / (float) max), ry + 14, alpha(col, ca * (me ? 1 : 0.65f)));
+            }
+            if (rows.isEmpty()) text(g, "Cargando…", cx + 6, top + 46, MUTED, ca);
+            else text(g, mine >= 0 ? "vos: puesto " + (mine + 1) + " de " + rows.size() : rows.size() + " en la lista", cx + 6, top + ch - 12, mine >= 0 ? SOFT : MUTED, ca);
         }
-        if (rows.isEmpty()) text(g, "Cargando… (los diamantes cuentan cuando los guardás)", x, y + 18, MUTED, a);
     }
 
     @Override
@@ -628,7 +686,9 @@ public class MenuScreen extends DeckScreen {
                 if (mx >= sx + 40 && mx < sx + 54 && my >= 90 && my < 104) { clanColor = i; click(); return true; }
             }
         }
-        return super.down(mx, my, button);
+        boolean used = super.down(mx, my, button);   // the buttons first; then the house (MI CASA): turn it, pick a chest
+        if (!used && selected == CASA && casaTab == 0 && button == 0) used = HouseView.down(mx, my);
+        return used;
     }
 
     @Override
@@ -644,6 +704,7 @@ public class MenuScreen extends DeckScreen {
     public void tick() {
         super.tick();
         if (selected == ADMIN && NetClient.screens.hashCode() != seenScreens) { seenScreens = NetClient.screens.hashCode(); rebuildWidgets(); }
+        if (selected == CASA && HouseView.stamp != seenHouse) { seenHouse = HouseView.stamp; rebuildWidgets(); }   // a new picture of the house: its buttons may change
         int h = NetClient.social.hashCode() * 31 + NetClient.pcs.hashCode();
         if (h != lastSocial && (selected == AMIGOS || selected == POZO) && !(getFocused() instanceof EditBox)) { lastSocial = h; rebuildWidgets(); }
         else lastSocial = h;

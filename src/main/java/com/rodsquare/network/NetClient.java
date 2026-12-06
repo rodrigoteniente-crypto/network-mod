@@ -71,6 +71,7 @@ public final class NetClient {
             case "social" -> { social = o; MapData.track(o); }
             case "me" -> me = o;
             case "radio" -> RadioClient.onList(o);
+            case "houseView" -> HouseView.onData(o);
             case "pcs" -> pcs = e.getAsJsonArray();
             case "pcsNear" -> { near = e.getAsJsonArray(); nearAt = now; }
             case "grow" -> PlotHolo.grow(i(o, "i", 0), i(o, "j", 0), i(o, "from", 8), i(o, "to", 10));
