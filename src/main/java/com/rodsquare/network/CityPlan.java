@@ -56,7 +56,24 @@ public final class CityPlan {
     CityPlan(Sink s) { this.s = s; }
 
     /** Screens, beacons and searchlights are computed without building, so the client knows them too. */
-    static void layout() { new CityPlan((x, y, z, st) -> { }).build(false); }
+    static void layout() { new CityPlan((x, y, z, st) -> { }).build(false); BASE = SCREENS.size(); addExtras(); }
+
+    /** Screens the admin added by hand come after the built-in ones: "x0,y0,z0,w,h,face;..." (kept in the shared settings, so both sides know them). */
+    static int BASE;
+    static String EXTRAS = "";
+    static void setExtras(String raw) {
+        EXTRAS = raw == null ? "" : raw;
+        if (SCREENS.isEmpty()) { layout(); return; }
+        while (SCREENS.size() > BASE) SCREENS.remove(SCREENS.size() - 1);
+        addExtras();
+    }
+    static void addExtras() {
+        for (String e : EXTRAS.split(";")) {
+            String[] v = e.split(",");
+            if (v.length != 6) continue;
+            try { SCREENS.add(new Screen(Integer.parseInt(v[0]), Integer.parseInt(v[1]), Integer.parseInt(v[2]), Integer.parseInt(v[3]), Integer.parseInt(v[4]), v[5].charAt(0), WAVE, 0xFF1F3D, "")); } catch (RuntimeException ignored) { }
+        }
+    }
 
     public static void build(Sink sink) { new CityPlan(sink).build(true); }
     /** The intro shaft lives in the lobby dimension; built on its own. */
@@ -238,6 +255,7 @@ public final class CityPlan {
 
     /** What the admin calls screen i: its own name, or what it is. */
     public static String name(int i) {
+        if (BASE > 0 && i >= BASE) return "NUEVO " + (i - BASE + 1);
         if (NAMES.containsKey(i)) return NAMES.get(i);
         if (i < GIANT) return "GIGANTE " + new String[]{"N", "S", "O", "E"}[i];
         Screen s = SCREENS.get(i);

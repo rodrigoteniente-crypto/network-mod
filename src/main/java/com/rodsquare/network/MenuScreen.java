@@ -276,8 +276,9 @@ public class MenuScreen extends DeckScreen {
             addRenderableWidget(new NButton(x + 180, y, 30, 18, ClientEvents.vt("CHAT"), b -> NetClient.send("adminScreenOpt", java.util.Map.of("idx", idx, "k", "chat")), sp.chat()).accent(CYAN));
             addRenderableWidget(new NButton(x + 212, y, 30, 18, ClientEvents.vt("AZAR"), b -> NetClient.send("adminScreenOpt", java.util.Map.of("idx", idx, "k", "rand")), sp.rand()).accent(YELLOW));
             btn("IR", x + 244, y, 18, b -> { NetClient.send("adminGo", java.util.Map.of("idx", idx)); onClose(); });
-            Button r = btn("X", x + 264, y, 14, b -> NetClient.send("adminScreen", java.util.Map.of("idx", idx, "media", "")));
-            r.active = NetClient.screens.containsKey(Integer.toString(idx));
+            boolean lastNew = idx >= CityPlan.BASE && idx == CityPlan.SCREENS.size() - 1;
+            Button r = btn("X", x + 264, y, 14, b -> { if (lastNew && !NetClient.screens.containsKey(Integer.toString(idx))) NetClient.send("adminDelLast", null); else NetClient.send("adminScreen", java.util.Map.of("idx", idx, "media", "")); });
+            r.active = NetClient.screens.containsKey(Integer.toString(idx)) || lastNew;
             y += 20;
         }
         btn(LobbyFx.edit ? "DEJAR DE EDITAR" : "EDITAR CARTELES", x + 60, y + 4, 104, b -> { LobbyFx.edit = !LobbyFx.edit; onClose(); });
@@ -325,7 +326,7 @@ public class MenuScreen extends DeckScreen {
     static String[] mapCfg;   // sent when the slider is released, not on every drag step
 
     void adminText(GuiGraphics g, int x, float a) {
-        text(g, "+IMG suma imágenes (se turnan) · efecto · CHAT · AZAR las mezcla · IR te lleva · X limpia", x, 66, MUTED, a);
+        text(g, "+IMG suma imágenes (se turnan) · efecto · CHAT · AZAR las mezcla · IR te lleva · X limpia o borra el último nuevo", x, 66, MUTED, a);
         int per = Math.max(1, (height - 150) / 20), y = 84;
         for (int i = adminPage * per; i < Math.min(CityPlan.SCREENS.size(), (adminPage + 1) * per); i++) {
             CityPlan.Screen s = CityPlan.SCREENS.get(i);

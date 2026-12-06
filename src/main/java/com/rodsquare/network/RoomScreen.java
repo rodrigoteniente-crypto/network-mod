@@ -93,13 +93,13 @@ public class RoomScreen extends DeckScreen {
         switch (tab) {
             case INICIO -> {
                 if (entry || inRoom) {
-                    add(new NButton(204, 200, 380, 40, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> enter("city"), false).primary(RED).big(2f), 120);
-                    if (owned()) add(new NButton(204, 246, 380, 22, ClientEvents.vt("IR A MI CASA"), b -> enter("home"), false).accent(BONE), 200);
+                    add(new NButton(204, 218, 380, 34, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> enter("city"), false).primary(RED).big(2f), 120);
+                    if (owned()) add(new NButton(204, 256, 380, 22, ClientEvents.vt("IR A MI CASA"), b -> enter("home"), false).accent(BONE), 200);
                 } else {
-                    if (owned() && next > 0) add(new NButton(204, 200, 380, 30, ClientEvents.vt("AGRANDAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND).big(1.5f), 120);
-                    else if (!owned() && paid()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("ELEGIR EL LUGAR DE TU CASA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED).big(1.5f), 120);
-                    else if (!owned()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED).big(1.5f), 120);
-                    if (owned()) add(new NButton(204, 236, 380, 22, ClientEvents.vt(network ? "IR A MI CASA" : "IR A MI CASA: SOLO DESDE NETWORK"), b -> enter("home"), false).accent(BONE), 200).active = network;
+                    if (owned() && next > 0) add(new NButton(204, 218, 380, 30, ClientEvents.vt("AGRANDAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND).big(1.5f), 120);
+                    else if (!owned() && paid()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("ELEGIR EL LUGAR DE TU CASA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED).big(1.5f), 120);
+                    else if (!owned()) add(new NButton(204, 218, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED).big(1.5f), 120);
+                    if (owned()) add(new NButton(204, 254, 380, 22, ClientEvents.vt(network ? "IR A MI CASA" : "IR A MI CASA: SOLO DESDE NETWORK"), b -> enter("home"), false).accent(BONE), 200).active = network;
                 }
                 if (!entry) {   // the pages that have no tab of their own
                     String[] more = {"MI CASA", "EL POZO", "RANKING", "AJUSTES", "AYUDA"};
@@ -228,7 +228,7 @@ public class RoomScreen extends DeckScreen {
     /** INICIO: you, big and turning; your name; three cards (diamonds, house, city); the way in or the next thing for your house. */
     void home(GuiGraphics g, long now) {
         float a = t(now, 40, 300);
-        int px = 16, py = 46, pw = 170, ph = 246;
+        int px = 16, py = 46, pw = 170, ph = 138;
         g.fill(px, py, px + pw, py + ph, alpha(0xD00C0C0C, a));
         g.renderOutline(px, py, pw, ph, alpha(LINE, a));
         corners(g, px, py, pw, ph, alpha(RED, a));
@@ -244,7 +244,7 @@ public class RoomScreen extends DeckScreen {
         float ns = Math.min(4.2f, 380f / Math.max(1, width(name, 1f)));
         label(g, name, 204, 62, ns, alpha(TEXT, a));
 
-        int cy = 110, cw = 121, ch = 80;
+        int cy = 98, cw = 121, ch = 76;
         float a1 = t(now, 120, 280), a2 = t(now, 200, 280), a3 = t(now, 280, 280);
         card(g, 204, cy, cw, ch, a1);
         label(g, "GUARDADOS", 212, cy + 8, 0.9f, alpha(MUTED, a1));
@@ -276,8 +276,44 @@ public class RoomScreen extends DeckScreen {
 
         float a4 = t(now, 420, 300);
         if (entry) { String esc = "ESC: OPCIONES Y SALIR"; label(g, esc, VW - 16 - width(esc, 1f), VH - 16, 1f, alpha(MUTED, a4)); }
+        // the map as a square under you, and the bar of items, hearts and hunger under the three cards
+        float a5 = t(now, 300, 300);
+        int ms = 100, mx = px + (pw - ms) / 2, my = py + ph + 6;
+        g.fill(mx - 2, my - 2, mx + ms + 2, my + ms + 2, alpha(0xD00C0C0C, a5));
+        if (WorldMap.usable(minecraft) && minecraft.player != null) WorldMap.draw(g, mx, my, ms, ms, minecraft.player.getX(), minecraft.player.getZ(), 1f, false);
+        else label(g, "SIN MAPA AQUÍ", mx + 8, my + ms / 2 - 4, 0.8f, alpha(MUTED, a5));
+        g.renderOutline(mx - 2, my - 2, ms + 4, ms + 4, alpha(LINE, a5));
+        g.fill(mx + ms / 2 - 1, my + ms / 2 - 1, mx + ms / 2 + 2, my + ms / 2 + 2, alpha(RED, a5));
+        bar(g, 204, 180, a5);
         String stats = NetClient.i(me(), "secured", 0) + " objetos guardados  ·  " + NetClient.i(NetClient.roomPc, "stored", 0) + " en tus cofres  ·  " + NetClient.i(me(), "lost", 0) + " perdidos  ·  " + NetClient.i(me(), "deaths", 0) + " muertes";
-        body(g, stats, 204, 282, alpha(MUTED, a4));
+        body(g, stats, 204, 284, alpha(MUTED, a4));
+    }
+
+    /** What the HUD shows at the bottom of the game, repeated on the notebook: hearts, hunger and the nine slots. */
+    void bar(GuiGraphics g, int x, int y, float a) {
+        var p = minecraft.player;
+        if (p == null) return;
+        var full = net.minecraft.resources.ResourceLocation.withDefaultNamespace("hud/heart/full");
+        var half = net.minecraft.resources.ResourceLocation.withDefaultNamespace("hud/heart/half");
+        var back = net.minecraft.resources.ResourceLocation.withDefaultNamespace("hud/heart/container");
+        var ff = net.minecraft.resources.ResourceLocation.withDefaultNamespace("hud/food_full");
+        var fh = net.minecraft.resources.ResourceLocation.withDefaultNamespace("hud/food_half");
+        var fe = net.minecraft.resources.ResourceLocation.withDefaultNamespace("hud/food_empty");
+        int hp = Math.round(p.getHealth()), food = p.getFoodData().getFoodLevel();
+        for (int i = 0; i < 10; i++) {
+            g.blitSprite(back, x + i * 8, y, 9, 9);
+            if (hp >= i * 2 + 2) g.blitSprite(full, x + i * 8, y, 9, 9); else if (hp == i * 2 + 1) g.blitSprite(half, x + i * 8, y, 9, 9);
+            int fx = x + 180 - 9 - i * 8;
+            g.blitSprite(fe, fx, y, 9, 9);
+            if (food >= i * 2 + 2) g.blitSprite(ff, fx, y, 9, 9); else if (food == i * 2 + 1) g.blitSprite(fh, fx, y, 9, 9);
+        }
+        for (int i = 0; i < 9; i++) {
+            int sx = x + i * 20, sy = y + 12;
+            g.fill(sx, sy, sx + 19, sy + 19, alpha(0xD00C0C0C, a));
+            g.renderOutline(sx, sy, 19, 19, alpha(i == p.getInventory().selected ? TEXT : LINE, a));
+            var st = p.getInventory().getItem(i);
+            if (!st.isEmpty()) { g.renderItem(st, sx + 1, sy + 1); g.renderItemDecorations(minecraft.font, st, sx + 1, sy + 1); }
+        }
     }
 
     // ------------------------------------------------------------------ INVENTARIO

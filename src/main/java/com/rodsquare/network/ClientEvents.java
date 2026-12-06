@@ -62,6 +62,7 @@ public final class ClientEvents {
 
     static void hud(GuiGraphics g, Minecraft mc, float dt) {
         long now = Util.getMillis();
+        BillEdit.hud(g, mc);
         float ap = appear(now) * uncovered(now);
         if (ap > 0) {
             g.setColor(1, 1, 1, ap);
@@ -409,6 +410,7 @@ public final class ClientEvents {
             EntryCam.tick(Minecraft.getInstance());
             firstCity(Minecraft.getInstance());
             WorldMap.tick(Minecraft.getInstance());
+            BillEdit.tick(Minecraft.getInstance());
             MapData.tick();
             Suck.tick(Minecraft.getInstance());
             Minecraft.getInstance().getToasts().clear();   // vanilla advancement/recipe toasts covered our HUD

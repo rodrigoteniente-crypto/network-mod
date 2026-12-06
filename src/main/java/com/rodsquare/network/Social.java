@@ -277,6 +277,42 @@ public final class Social extends SavedData {
                 p.setNoGravity(false);
                 p.teleportTo(city, x, y, z, yaw, pitch);
             }
+            case "adminFly" -> {   // editing the screens you fly through walls: spectator, and back to what you were
+                if (!p.hasPermissions(2)) return;
+                if (Net.i(o, "on", 0) == 1) { FLY.computeIfAbsent(p.getUUID(), k -> p.gameMode.getGameModeForPlayer()); p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR); }
+                else { var prev = FLY.remove(p.getUUID()); if (prev != null) p.setGameMode(prev); }
+            }
+            case "adminAdd" -> {   // a new screen between two corners, on a wall or in the air (a black backing where there is nothing)
+                if (!p.hasPermissions(2)) return;
+                int x0 = Net.i(o, "x0", 0), y0 = Net.i(o, "y0", 0), z0 = Net.i(o, "z0", 0), w = Net.i(o, "w", 0), h = Net.i(o, "h", 0);
+                String fc = Net.s(o, "face", "S");
+                if (w < 1 || h < 1 || w > 48 || h > 48 || fc.length() != 1 || "SNEW".indexOf(fc.charAt(0)) < 0) return;
+                if (d.cfg.getOrDefault("extras", "").split(";").length > 60) return;
+                net.minecraft.server.level.ServerLevel city = s.getLevel(Plots.WORLD);
+                if (city == null) return;
+                boolean ns = fc.charAt(0) == 'S' || fc.charAt(0) == 'N';
+                for (int u = 0; u < w; u++) for (int v = 0; v < h; v++) {
+                    var bp = new net.minecraft.core.BlockPos(ns ? x0 + u : z0, y0 + v, ns ? z0 : x0 + u);
+                    if (city.getBlockState(bp).isAir()) city.setBlock(bp, net.minecraft.world.level.block.Blocks.BLACK_CONCRETE.defaultBlockState(), 3);
+                }
+                String old = d.cfg.getOrDefault("extras", "");
+                d.cfg.put("extras", (old.isEmpty() ? "" : old + ";") + x0 + "," + y0 + "," + z0 + "," + w + "," + h + "," + fc);
+                d.setDirty();
+                CityPlan.setExtras(d.cfg.get("extras"));
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) Net.send(t, "cfg", d.cfg);
+                Fx.toast(p, Fx.RED, "ADMIN", "Cartel " + (CityPlan.SCREENS.size() - 1) + " creado.");
+            }
+            case "adminDelLast" -> {   // only the last hand-made screen goes: the numbers of the rest stay where they are
+                if (!p.hasPermissions(2)) return;
+                String old = d.cfg.getOrDefault("extras", "");
+                if (old.isEmpty()) return;
+                int cut = old.lastIndexOf(';');
+                if (cut < 0) d.cfg.remove("extras"); else d.cfg.put("extras", old.substring(0, cut));
+                d.screens.remove(CityPlan.SCREENS.size() - 1);
+                d.setDirty();
+                CityPlan.setExtras(d.cfg.getOrDefault("extras", ""));
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) { Net.send(t, "cfg", d.cfg); sendScreens(t); }
+            }
             case "adminFresh" -> { if (p.hasPermissions(2)) Plots.wipe(p); }
             case "adminDiamonds" -> {
                 if (!p.hasPermissions(2)) return;
@@ -373,9 +409,17 @@ public final class Social extends SavedData {
         });
     }
 
+    static final Map<UUID, net.minecraft.world.level.GameType> FLY = new HashMap<>();
+
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) { var prev = FLY.remove(p.getUUID()); if (prev != null) p.setGameMode(prev); }
+    }
+
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if (!CityPlan.EXTRAS.equals(get(p.server).cfg.getOrDefault("extras", ""))) CityPlan.setExtras(get(p.server).cfg.getOrDefault("extras", ""));
         sync(p);
         sendMap(p);
         sendScreens(p);

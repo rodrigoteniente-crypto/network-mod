@@ -76,7 +76,7 @@ public final class NetClient {
             case "rank" -> { rank = e.getAsJsonArray(); }
             case "sig" -> { signal = (float) d(o, "s", 0); signalAt = now; }
             case "screens" -> { screens.clear(); o.entrySet().forEach(en -> screens.put(en.getKey(), en.getValue().getAsString())); }
-            case "cfg" -> { cfg.clear(); o.entrySet().forEach(en -> cfg.put(en.getKey(), en.getValue().getAsString())); WorldMap.recolor(); }
+            case "cfg" -> { cfg.clear(); o.entrySet().forEach(en -> cfg.put(en.getKey(), en.getValue().getAsString())); WorldMap.recolor(); CityPlan.setExtras(cfg.get("extras")); }
             case "died" -> { lastLost = i(o, "lost", 0); lastPozo = b(o, "pozo"); diedAt = now; }
             case "suck" -> { suckAt = now; suckX = d(o, "x", 0); suckY = d(o, "y", 0); suckZ = d(o, "z", 0); Suck.target(suckX, suckY, suckZ); if (mc.screen != null) mc.setScreen(null); }
             case "secured" -> { securedAt = now; Loading.start("GUARDANDO EN TU CASA", Ui.BONE, 2600, i(o, "n", 0) + " objetos guardados · viaje " + i(o, "exp", 0)); }

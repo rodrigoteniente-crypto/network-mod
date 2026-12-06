@@ -97,7 +97,7 @@ public final class LobbyFx {
                 double hy = cam.y + lk.y() * tt, along = ns ? cam.x + lk.x() * tt : cam.z + lk.z() * tt;
                 if (along >= s.x0() && along <= s.x0() + s.w() && hy >= s.y0() && hy <= s.y0() + s.h()) { best = tt; target = i; }
             }
-            VC = buf.getBuffer(RenderType.lightning());
+            VC = buf.getBuffer(Through.QUADS);
             for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
                 CityPlan.Screen s = CityPlan.SCREENS.get(i);
                 if (!near(cam, s)) continue;
@@ -107,7 +107,7 @@ public final class LobbyFx {
                 cell(s, 0, 0, s.w(), th, c, 0.95f); cell(s, 0, s.h() - th, s.w(), s.h(), c, 0.95f);
                 cell(s, 0, th, th, s.h() - th, c, 0.95f); cell(s, s.w() - th, th, s.w(), s.h() - th, c, 0.95f);   // the sides between the two bars: nothing overlaps
             }
-            buf.endBatch(RenderType.lightning());
+            buf.endBatch(Through.QUADS);
             // its number and name in the top left corner, on a dark plate so it reads over anything
             VC = buf.getBuffer(RenderType.debugQuads());
             for (int i = 0; i < CityPlan.SCREENS.size(); i++) {

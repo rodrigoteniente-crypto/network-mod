@@ -181,6 +181,7 @@ public final class NHud {
 
     /** Top-left: map with a north tab, then route, coordinates and the two keys nobody should forget. */
     static void minimap() {
+        if (mc.screen instanceof DeckScreen d && d.mode() != DeckScreen.FLAT && !(d instanceof MapScreen)) return;   // the map is on the notebook's INICIO now
         float x = p(24), y = p(24), s = p(176);
         fill(x, y, s, s, PANEL);
         float in = p(2);
