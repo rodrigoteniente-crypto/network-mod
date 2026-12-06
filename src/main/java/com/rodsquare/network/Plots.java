@@ -257,8 +257,50 @@ public final class Plots extends SavedData {
     static void no(ServerPlayer p, String s) { Fx.err(p, "TU CASA", s); }
 
     /** Takes n diamonds from the inventory, all or nothing. */
+    /** Admins who chose to play as a new player: they pay and follow the rules like everyone (until the server restarts). */
+    static final Set<UUID> AS_PLAYER = new HashSet<>();
+    static boolean staff(ServerPlayer p) { return p.hasPermissions(2) && !AS_PLAYER.contains(p.getUUID()); }
+
+    /** ADMIN · EMPEZAR DE CERO: your parcels (and your clan's, if you were its only member) go back to the city empty,
+     *  your clan, room, inventory and tutorial are gone, and you join again as a new player. */
+    static void wipe(ServerPlayer p) {
+        MinecraftServer s = p.server;
+        Plots d = get(s);
+        UUID me = p.getUUID();
+        Set<UUID> owners = new HashSet<>(Set.of(me));
+        Social so = Social.get(s);
+        String cid = so.memberOf.get(me);
+        if (cid != null && so.clans.get(cid) != null && so.clans.get(cid).members.size() <= 1) owners.add(clanId(cid));
+        ServerLevel l = s.getLevel(WORLD);
+        for (var it = d.lots.entrySet().iterator(); it.hasNext(); ) {
+            var en = it.next();
+            if (!owners.contains(en.getValue())) continue;
+            long k = en.getKey();
+            it.remove();
+            if (l != null) {
+                int x = lotX(ki(k)), z = lotZ(kj(k));
+                for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) for (int y = GROUND + 1; y < GROUND + 120; y++) {
+                    BlockPos bp = new BlockPos(x + a, y, z + c);
+                    if (!l.getBlockState(bp).isAir()) { l.removeBlockEntity(bp); l.setBlock(bp, Blocks.AIR.defaultBlockState(), 2 | 16); }
+                }
+                floor(l, k, false);
+            }
+        }
+        for (UUID o : owners) { d.homes.remove(o); d.level.remove(o); d.spot.remove(o); d.guests.remove(o); d.limits.remove(o); d.clanOwners.remove(o); }
+        d.setDirty();
+        if (cid != null) Social.msg(p, "clanLeave", new com.google.gson.JsonObject());
+        Rooms r = Rooms.get(s);
+        r.frames.remove(me); r.built.remove(me); r.setDirty();
+        p.getInventory().clearContent();
+        p.experienceLevel = 0; p.experienceProgress = 0;
+        AS_PLAYER.add(me);
+        Net.send(p, "fresh", Map.of());
+        refreshAll(s);
+        Lobby.intro(p);
+    }
+
     static boolean pay(ServerPlayer p, int n) {
-        if (p.hasPermissions(2)) return true;   // staff can test and build without paying
+        if (staff(p)) return true;   // staff can test and build without paying
         if (p.getInventory().countItem(Items.DIAMOND) < n) return false;
         p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), n, p.inventoryMenu.getCraftSlots());
         return true;
@@ -342,7 +384,7 @@ public final class Plots extends SavedData {
         if (owner != null && owns(s, p.getUUID(), owner)) { no(p, "Ese lote ya es tuyo."); return; }
         if (!d.touches(buyer, k)) { no(p, "Para crecer, el lote tiene que estar pegado a tu parcela."); return; }
         if (CITY.equals(owner) || owner != null && d.clanOwners.containsKey(owner)) { no(p, "Ese lote no se vende."); return; }
-        if (!p.hasPermissions(2) && d.lotsOf(buyer) >= d.maxLots(buyer)) { no(p, "Tu casa nivel " + d.level(buyer) + " permite " + d.maxLots(buyer) + (d.maxLots(buyer) == 1 ? " lote" : " lotes") + ". Mejorala para crecer."); return; }
+        if (!staff(p) && d.lotsOf(buyer) >= d.maxLots(buyer)) { no(p, "Tu casa nivel " + d.level(buyer) + " permite " + d.maxLots(buyer) + (d.maxLots(buyer) == 1 ? " lote" : " lotes") + ". Mejorala para crecer."); return; }
         if (!pay(p, LOT_PRICE)) { no(p, "Sumar un lote cuesta " + LOT_PRICE + " diamantes."); return; }
         if (owner != null) {   // a neighbour: their whole build moves to a free lot nearby
             d.relocate(l, k, owner);
@@ -453,7 +495,7 @@ public final class Plots extends SavedData {
         int lvl = d.level(u);
         if (lvl >= MAX_LEVEL) { no(p, "Esa casa ya está al máximo."); return; }
         int exp = Loot.get(s).of(p.getUUID())[0];
-        if (!p.hasPermissions(2) && exp < lvl + 1) { no(p, "Nivel " + (lvl + 1) + " pide " + (lvl + 1) + (lvl == 0 ? " viaje" : " viajes") + " guardados. Llevás " + exp + "."); return; }
+        if (!staff(p) && exp < lvl + 1) { no(p, "Nivel " + (lvl + 1) + " pide " + (lvl + 1) + (lvl == 0 ? " viaje" : " viajes") + " guardados. Llevás " + exp + "."); return; }
         int cost = levelCost(lvl);
         if (!Loot.paySafe(p, cost)) { no(p, "Nivel " + (lvl + 1) + " cuesta " + cost + " diamantes GUARDADOS."); return; }
         d.level.put(u, lvl + 1);
@@ -607,7 +649,7 @@ public final class Plots extends SavedData {
     enum Access { NONE, GUEST, OWNER }
 
     static Access access(Player pl, LevelAccessor la, BlockPos pos) {
-        if (!(la instanceof ServerLevel l) || pl.hasPermissions(2)) return Access.OWNER;
+        if (!(la instanceof ServerLevel l) || pl instanceof ServerPlayer sp && staff(sp)) return Access.OWNER;
         if (l.dimension() == Lobby.WORLD || l.dimension() == OLD) return Access.GUEST;
         if (l.dimension() != WORLD) return Access.OWNER;
         if (pos.getY() < GROUND - 8) return Access.NONE;   // under the dirt is the city's bedrock layer
@@ -641,7 +683,7 @@ public final class Plots extends SavedData {
     public static void onTick(PlayerTickEvent.Post e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
         // only someone else's lot is private; streets and free lots are open to everyone
-        if (p.level().dimension() == WORLD && !p.hasPermissions(2) && p.getY() >= GROUND - 1) {
+        if (p.level().dimension() == WORLD && !staff(p) && p.getY() >= GROUND - 1) {
             Plots d = get(p.server);
             Long k = lotAt(p.blockPosition());
             UUID h = k == null ? null : d.lots.get(k);

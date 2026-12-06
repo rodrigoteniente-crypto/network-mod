@@ -222,6 +222,16 @@ public final class Social extends SavedData {
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) sendScreens(t);
                 Fx.toast(p, Fx.RED, "ADMIN", "Cartel " + idx + (key.isEmpty() ? " restaurado." : " actualizado para todos."));
             }
+            case "adminFresh" -> { if (p.hasPermissions(2)) Plots.wipe(p); }
+            case "adminDiamonds" -> {
+                if (!p.hasPermissions(2)) return;
+                net.minecraft.world.item.ItemStack st = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 64);
+                Loot.mark(st, Loot.SAFE, Loot.RISK);
+                if (!p.getInventory().add(st)) p.drop(st, false);
+                Fx.toast(p, Fx.CYAN, "ADMIN", "+64 DIAMANTES GUARDADOS");
+                Plots.sync(p);
+            }
+            case "adminStaff" -> { if (p.hasPermissions(2)) { Plots.AS_PLAYER.remove(p.getUUID()); Fx.toast(p, Fx.RED, "ADMIN", "Volviste a modo admin: construís y comprás sin pagar."); } }
             case "adminCfg" -> {
                 if (!p.hasPermissions(2)) return;
                 d.cfg.put(Net.s(o, "k", "?"), Net.s(o, "v", ""));

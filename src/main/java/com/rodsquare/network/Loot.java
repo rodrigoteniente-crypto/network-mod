@@ -214,7 +214,7 @@ public final class Loot extends SavedData {
     }
 
     static boolean paySafe(ServerPlayer p, int n) {
-        if (p.hasPermissions(2)) return true;
+        if (Plots.staff(p)) return true;
         if (safeDiamonds(p) < n) return false;
         p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.DIAMOND) && !has(s, RISK), n, p.inventoryMenu.getCraftSlots());
         return true;

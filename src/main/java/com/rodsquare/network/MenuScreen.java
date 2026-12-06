@@ -252,7 +252,7 @@ public class MenuScreen extends Screen {
     static final java.util.Map<String, Integer> PENDING_SCREEN = new java.util.HashMap<>();
 
     void admin(int x) {
-        int per = Math.max(1, (height - 120) / 20), pages = (CityPlan.SCREENS.size() + per - 1) / per;
+        int per = Math.max(1, (height - 150) / 20), pages = (CityPlan.SCREENS.size() + per - 1) / per;
         adminPage = Math.max(0, Math.min(adminPage, pages - 1));
         int y = 84;
         for (int i = adminPage * per; i < Math.min(CityPlan.SCREENS.size(), (adminPage + 1) * per); i++) {
@@ -267,6 +267,10 @@ public class MenuScreen extends Screen {
             btn("▶", x + 28, y + 4, 24, b -> { adminPage++; rebuildWidgets(); }).active = adminPage < pages - 1;
         }
         int rx = x + 236, rw = Math.max(110, right() - rx);
+        // try the game as a newcomer: start over, get diamonds to spend, come back to admin
+        btn("EMPEZAR DE CERO", x, height - 34, 110, b -> { NetClient.send("adminFresh", null); onClose(); });
+        btn("+64 DIAMANTES", x + 114, height - 34, 90, b -> NetClient.send("adminDiamonds", null));
+        btn("MODO ADMIN", x + 208, height - 34, 80, b -> NetClient.send("adminStaff", null));
         if (rx + 110 > right()) return;
         led1 = addRenderableWidget(new EditBox(font, rx, 96, rw, 16, Component.literal("led1")));
         led1.setValue(NetClient.cfg.getOrDefault("led1", "RODSQUARE.ONLINE"));
