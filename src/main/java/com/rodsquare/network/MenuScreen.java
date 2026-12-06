@@ -122,7 +122,7 @@ public class MenuScreen extends DeckScreen {
             case CASA -> {
                 boolean has = pi.myLots() > 0;
                 int next = NetClient.i(NetClient.me, "next", 0);
-                if (has && next > 0) primary("MEJORAR · " + next + " DIAMANTES", x, 204, w / 2 - 3, b -> NetClient.send("houseUp", null));
+                if (has && next > 0) primary("AGRANDAR · " + next + " DIAMANTES", x, 204, w / 2 - 3, b -> NetClient.send("houseUp", null));
                 else if (!has) primary("ELEGIR DÓNDE EN EL MAPA", x, 204, w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
                 if (has) btn(lobbyOrPlots ? "IR A MI CASA" : "IR A MI CASA (DESDE NETWORK)", x + w / 2 + 3, 206, w / 4 - 3, b -> send(NetworkMod.GO_PLOT, "")).active = lobbyOrPlots;
                 btn("EL MAPA", x + w / 2 + 3 + (has ? w / 4 : 0), 206, has ? w / 4 - 3 : w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
@@ -141,7 +141,7 @@ public class MenuScreen extends DeckScreen {
             }
             case AMIGOS -> { amigos(FX, FW); clan(KX, FW); }   // side by side on the notebook: your friends, your clan
             case RANKING -> {
-                String[] tabs = {"DIAMANTES", "MUERTES", "NIVEL", "VOS"};
+                String[] tabs = {"DIAMANTES", "MUERTES", "CASA", "VOS"};
                 for (int i = 0; i < tabs.length; i++) {
                     int idx = i;
                     addRenderableWidget(new NButton(x + i * 74, 60, 70, 18, ClientEvents.vt(tabs[i]), b -> { rankTab = idx; rebuildWidgets(); }, rankTab == i).accent(YELLOW));
@@ -473,21 +473,21 @@ public class MenuScreen extends DeckScreen {
                 if (NetClient.pcs.isEmpty()) text(g, "Ninguna todavía: en el pozo, seguí el pitido.", x, 252, MUTED, a);
             }
             case CASA -> {
-                int lvl = NetClient.i(me, "level", 0), area = NetClient.i(me, "area", 8), next = NetClient.i(me, "next", 0), nextArea = NetClient.i(me, "nextArea", 0);
+                int lvl = NetClient.i(me, "level", 0), next = NetClient.i(me, "next", 0), nextArea = NetClient.i(me, "nextArea", 0), lotsN = NetClient.i(me, "lots", 1), size = NetClient.i(me, "size", 0);
                 boolean has = pi.myLots() > 0;
                 if (has) {
-                    title(g, "NIVEL " + lvl + " · " + Houses.NAMES[Math.min(lvl, 8)], x, y, 1.6f, YELLOW, a);
-                    text(g, area + "×" + area + " bloques" + (NetClient.i(me, "lots", 1) > 1 ? " + " + (NetClient.i(me, "lots", 1) - 1) + " lotes" : "") + " · " + (next > 0 ? "el próximo: " + (nextArea > area ? nextArea + "×" + nextArea : "+1 lote") + " por " + next + " DIAMANTES" : "nivel máximo"), x, y + 18, SOFT, a);
+                    title(g, lotsN + (lotsN == 1 ? " LOTE" : " LOTES") + " · " + size + " BLOQUES", x, y, 1.6f, YELLOW, a);
+                    text(g, next > 0 ? "agrandar un lote a " + nextArea + "×" + nextArea + ": " + next + " DIAMANTES guardados" : "lotes completos · sumá otro pegado: " + Plots.LOT_PRICE + " DIAMANTES", x, y + 18, SOFT, a);
                 } else {
                     title(g, "SIN CASA TODAVÍA", x, y, 1.6f, YELLOW, a);
                     text(g, "Elegí dónde en el mapa: doble click en un lote libre. Cuesta " + Plots.HOME_PRICE + " DIAMANTES.", x, y + 18, SOFT, a);
                 }
-                // every level: what you have in colour, the next one waiting, the rest locked in black
-                Houses.row(g, x, y + 34, w, lvl, has, a, now);
+                // the three sizes of a lot, to scale: what the one you are on has, and what comes next
+                Houses.sizes(g, x, y + 36, w, has ? lvl : 0, a, now);
                 title(g, "VOS CONTRA LA CIUDAD", x, y + 84, 1f, TEXT, a);
                 List<Integer> sizes = new ArrayList<>();
                 for (var e : NetClient.arr(me, "sizes")) sizes.add(e.getAsInt());
-                Houses.chart(g, x, y + 94, w, 42, area, NetClient.i(me, "lots", 1), has, sizes, a, easeOut((now - sectionAt - 200) / 900f));
+                Houses.chart(g, x, y + 94, w, 42, size, has, sizes, a, easeOut((now - sectionAt - 200) / 900f));
                 if (has) title(g, "INVITADOS · " + split(pi.myGuests()).size() + " DE " + pi.limit(), x, 238, 1f, SOFT, a);
                 if (!split(pi.invitedTo()).isEmpty()) title(g, "TE INVITARON", x + w / 2 + 3, 238, 1f, SOFT, a);
             }
@@ -526,7 +526,7 @@ public class MenuScreen extends DeckScreen {
                     g.fill(KX, 44, KX + 12, 56, col);
                     title(g, NetClient.s(c, "name", "CLAN"), KX + 18, 42, 1.6f, col, a);
                     var ch = NetClient.obj(me, "clanHome");
-                    text(g, NetClient.arr(c, "members").size() + " miembros · " + (ch != null ? "parcela nivel " + NetClient.i(ch, "level", 0) : "sin parcela todavía"), KX, 62, MUTED, a);
+                    text(g, NetClient.arr(c, "members").size() + " miembros · " + (ch != null ? "parcela de " + NetClient.i(ch, "size", 0) + " bloques" : "sin parcela todavía"), KX, 62, MUTED, a);
                     int my2 = 78;
                     for (var e : NetClient.arr(c, "members")) { if (my2 > 258) break; person(g, e.getAsJsonObject(), KX, my2, a); my2 += 24; }
                 }
@@ -570,7 +570,7 @@ public class MenuScreen extends DeckScreen {
         JsonObject me = NetClient.me;
         tile(g, Items.REDSTONE, String.valueOf(NHud.risk()), "sin guardar", x, ty, tw, NHud.risk() > 0 ? RED : MUTED, a);
         tile(g, Items.DIAMOND, String.valueOf(NetClient.i(me, "safe", 0)), "diamantes guardados", x + tw + 6, ty, tw, CYAN, a);
-        tile(g, Items.OAK_DOOR, NetworkMod.clientPlot.myLots() > 0 ? "NV " + NetClient.i(me, "level", 0) : "—", NetworkMod.clientPlot.myLots() > 0 ? "tu casa" : "sin casa: elegila en el mapa", x, ty + 44, tw, YELLOW, a);
+        tile(g, Items.OAK_DOOR, NetworkMod.clientPlot.myLots() > 0 ? String.valueOf(NetClient.i(me, "size", 0)) : "—", NetworkMod.clientPlot.myLots() > 0 ? "tu casa" : "sin casa: elegila en el mapa", x, ty + 44, tw, YELLOW, a);
         tile(g, Items.COMPASS, String.valueOf(NetClient.pcs.size()), "terminales descubiertas", x + tw + 6, ty + 44, tw, BONE, a);
     }
 
@@ -595,7 +595,7 @@ public class MenuScreen extends DeckScreen {
         rows.sort((p, q) -> Integer.compare(NetClient.i(q, key, 0), NetClient.i(p, key, 0)));
         int cw = (w - 150) / 3;
         title(g, "JUGADOR", x + 26, y, 1f, MUTED, a);
-        String[] cols = {"DIAMANTES", "MUERTES", "NIVEL"};
+        String[] cols = {"DIAMANTES", "MUERTES", "CASA"};
         for (int c = 0; c < 3; c++) title(g, cols[c], x + 150 + c * cw, y, 1f, c == rankTab ? YELLOW : MUTED, a);
         int i = 0;
         for (JsonObject r : rows) {

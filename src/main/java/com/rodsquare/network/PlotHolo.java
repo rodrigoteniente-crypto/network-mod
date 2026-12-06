@@ -40,20 +40,40 @@ public final class PlotHolo {
     static final List<String> info = new ArrayList<>();
     static final List<Opt> opts = new ArrayList<>();
 
-    /** Lot under the player from the lot map: {kind, house, area, i, j, square x, square z, clan} or null. */
+    /** True when the lot in the panel is one you are looking at from the street, not the one under your feet. */
+    static boolean fromStreet;
+
+    /**
+     * The lot the panel is about, from the lot map: the one under the player; or, standing in the street, the lot for
+     * sale just in front of you. {kind, house, area, i, j, square x, square z, clan, size 1-3} or null.
+     */
     static int[] lotHere(Minecraft mc) {
         Integer i = Plots.lotIndex(mc.player.getBlockX(), Plots.OX), j = Plots.lotIndex(mc.player.getBlockZ(), Plots.OZ);
-        if (i == null || j == null || Plots.central(Plots.key(i, j))) return null;
+        fromStreet = false;
+        if (i == null || j == null) {   // in the street: a few steps ahead, where you are looking
+            double yaw = Math.toRadians(mc.player.getYRot());
+            for (double d = 1.5; d <= 5 && (i == null || j == null); d += 0.5) {
+                i = Plots.lotIndex((int) Math.floor(mc.player.getX() - Math.sin(yaw) * d), Plots.OX);
+                j = Plots.lotIndex((int) Math.floor(mc.player.getZ() + Math.cos(yaw) * d), Plots.OZ);
+            }
+            if (i == null || j == null) return null;
+            fromStreet = true;
+        }
+        if (Plots.central(Plots.key(i, j))) return null;
         for (String part : NetworkMod.clientLots.split(";")) {
             String[] v = part.split(",");
             if (v.length >= 3 && v[0].equals(i.toString()) && v[1].equals(j.toString())) {
-                int area = v.length > 4 ? Integer.parseInt(v[4]) : 16;
-                return new int[]{Integer.parseInt(v[2]), v.length > 3 ? Integer.parseInt(v[3]) : 0, area, i, j,
-                    v.length > 6 ? Integer.parseInt(v[5]) : (16 - area) / 2, v.length > 6 ? Integer.parseInt(v[6]) : (16 - area) / 2, v.length > 7 ? Integer.parseInt(v[7]) : 0};
+                int area = v.length > 4 ? Integer.parseInt(v[4]) : 16, kind = Integer.parseInt(v[2]);
+                if (fromStreet && kind != 1 && kind != 4) return null;   // from the street only what is for sale speaks
+                return new int[]{kind, v.length > 3 ? Integer.parseInt(v[3]) : 0, area, i, j,
+                    v.length > 6 ? Integer.parseInt(v[5]) : (16 - area) / 2, v.length > 6 ? Integer.parseInt(v[6]) : (16 - area) / 2, v.length > 7 ? Integer.parseInt(v[7]) : 0, v.length > 8 ? Integer.parseInt(v[8]) : 0};
             }
         }
-        return new int[]{2, 0, 16, i, j, 0, 0, 0};   // owned by someone and not in our map: show it as theirs
+        return fromStreet ? null : new int[]{2, 0, 16, i, j, 0, 0, 0, 3};   // owned by someone and not in our map: show it as theirs
     }
+
+    /** Selling asks for a longer hold than buying: it cannot be undone. */
+    static long holdMs(Opt o) { return o.label().startsWith("VENDER") ? 1800 : 900; }
 
     static void act(int id) { PacketDistributor.sendToServer(new NetworkMod.Action(id, "")); }
 
@@ -67,25 +87,30 @@ public final class PlotHolo {
         String casa = house > 0 ? "CASA " + String.format("%02d", house) : null;
         var me = NetClient.me;
         int risk = NHud.risk(), have = mc.player.getInventory().countItem(Items.DIAMOND);
-        if (kind == 0) {   // yours (or your clan's)
+        if (kind == 0) {   // yours (or your clan's): this lot's own size, its next one, and what selling it gives back
             boolean clan = lot[7] == 1;
-            var ch = NetClient.obj(me, "clanHome");
-            int lvl = clan && ch != null ? NetClient.i(ch, "level", 0) : NetClient.i(me, "level", 0), next = clan && ch != null ? NetClient.i(ch, "next", 0) : NetClient.i(me, "next", 0);
-            int nextArea = Math.min(16, 8 + 2 * (lvl + 1));
-            head = clan ? "CASA DEL CLAN" : "TU CASA"; title = casa != null ? casa : clan ? "DEL CLAN" : "TU LOTE"; accent = Ui.YELLOW;
-            info.add("NIVEL " + lvl + " · " + area + "×" + area);
+            int lvl = Math.max(1, lot[8]), next = lvl >= Plots.LOT_MAX ? 0 : Plots.upCost(lvl), nextArea = Plots.areaOf(lvl + 1), li = lot[3], lj = lot[4];
+            head = clan ? "LOTE DEL CLAN" : "TU LOTE"; title = area + "×" + area; accent = Ui.YELLOW;
+            info.add(next > 0 ? "PUEDE CRECER A " + nextArea + "×" + nextArea : "LOTE COMPLETO");
             info.add(risk > 0 ? risk + " SIN GUARDAR" : "TODO GUARDADO");
             if (risk > 0) opts.add(new Opt("GUARDAR LO QUE TRAJE", String.valueOf(Loot.FEE), Ui.RED, true, () -> NetClient.send("secure", null)));
-            if (next > 0) opts.add(new Opt(nextArea > area ? "AGRANDAR A " + nextArea + "×" + nextArea : "MEJORAR · +1 LOTE", String.valueOf(next), Ui.YELLOW, true, () -> NetClient.send("houseUp", java.util.Map.of("clan", clan))));
+            if (next > 0) opts.add(new Opt("AGRANDAR A " + nextArea + "×" + nextArea, String.valueOf(next), Ui.YELLOW, true, () -> NetClient.send("houseUp", java.util.Map.of("clan", clan, "i", li, "j", lj))));
             opts.add(new Opt("MAPA Y MÁS", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
+            opts.add(new Opt("VENDER ESTE LOTE", "+" + Plots.sellValue(lvl), Ui.SOFT, true, () -> NetClient.send("sellLot", java.util.Map.of("clan", clan, "i", li, "j", lj))));
         } else if (kind == 1) {   // for sale
             boolean first = pi.myLots() == 0;
-            int price = first ? Plots.HOME_PRICE : Plots.LOT_PRICE;
+            int li = lot[3], lj = lot[4];
             head = "EN VENTA"; title = casa != null ? casa : first ? "LOTE LIBRE" : "LOTE VECINO"; accent = Ui.YELLOW;
-            info.add(first ? "8×8 DONDE ESTÁS PARADO" : "SE SUMA A TU CASA");
+            info.add(fromStreet ? "8×8 EN EL MEDIO DEL LOTE" : "8×8 DONDE ESTÁS PARADO");
             info.add("TENÉS " + have + " DIAMANTES");
-            opts.add(new Opt(first ? "COMPRAR ACÁ" : "SUMAR LOTE", String.valueOf(price), Ui.YELLOW, true, () -> act(NetworkMod.BUY_LOT)));
+            opts.add(new Opt(first ? "COMPRAR" + (fromStreet ? "" : " ACÁ") : "SUMAR LOTE", String.valueOf(Plots.LOT_PRICE), Ui.YELLOW, true,
+                fromStreet ? () -> NetClient.send("buyLot", java.util.Map.of("i", li, "j", lj, "x", 8, "z", 8, "clan", false)) : () -> act(NetworkMod.BUY_LOT)));
             opts.add(new Opt("ELEGIR EN EL MAPA", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
+        } else if (kind == 4) {   // free, but it does not touch your lots
+            head = "EN VENTA"; title = "LOTE LIBRE"; accent = Ui.SOFT;
+            info.add("NO TOCA TUS LOTES");
+            info.add("SUMÁ UNO PEGADO A LOS TUYOS");
+            opts.add(new Opt("VER EL MAPA", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
         } else if (kind == 3) {   // a neighbour next to yours: they move, you grow
             head = "LOTE VECINO"; title = pi.host().isEmpty() ? "OCUPADO" : pi.host().toUpperCase(); accent = Ui.RED;
             info.add("SU CASA SE MUDA ENTERA");
@@ -95,8 +120,11 @@ public final class PlotHolo {
             info.add(area + "×" + area + (casa != null ? " · " + casa : ""));
         }
         show(true);
-        // where it floats: over the lot's centre, pushed away when you're close so it stays in front of you
-        Vec3 c = new Vec3(Plots.lotX(lot[3]) + lot[5] + area / 2.0, Plots.GROUND + 2.7, Plots.lotZ(lot[4]) + lot[6] + area / 2.0), p = mc.player.position();
+        // where it floats: over the lot's centre (over its sign, seen from the street), pushed away when you're close so it stays in front of you
+        int[] sp = Plots.signSpot(Plots.key(lot[3], lot[4]));
+        Vec3 c = fromStreet ? new Vec3(Plots.lotX(lot[3]) + sp[0] + 0.5, Plots.GROUND + 3.1, Plots.lotZ(lot[4]) + sp[1] + 0.5)
+            : new Vec3(Plots.lotX(lot[3]) + lot[5] + area / 2.0, Plots.GROUND + 2.7, Plots.lotZ(lot[4]) + lot[6] + area / 2.0);
+        Vec3 p = mc.player.position();
         Vec3 d = new Vec3(c.x - p.x, 0, c.z - p.z);
         double dist = d.length();
         Vec3 target = dist < 3.4 ? new Vec3(p.x, c.y, p.z).add(dist < 0.1 ? new Vec3(0, 0, 3.4) : d.scale(3.4 / dist)) : c;
@@ -153,7 +181,7 @@ public final class PlotHolo {
             quad(v, m, 8, y, W - 8, y + ROW, Ui.alpha(hot ? 0xFF202020 : 0xFF141414, a));
             quad(v, m, 8, y, 10, y + ROW, Ui.alpha(o.color(), a * (hot ? 1 : 0.6f)));
             if (hot && o.hold() && holding && !fired) {
-                float f = Math.min(1, (now - holdStart) / 900f);
+                float f = Math.min(1, (now - holdStart) / (float) holdMs(o));
                 quad(v, m, 10, y + ROW - 2, 10 + (W - 18) * f, y + ROW, Ui.alpha(o.color(), a));
             }
         }
@@ -218,7 +246,7 @@ public final class PlotHolo {
         Opt o = opts.get(hover);
         while (mc.options.keyInventory.consumeClick()) if (!holding) { holding = true; fired = false; holdStart = now; }
         boolean down = mc.options.keyInventory.isDown();
-        if (holding && !fired && (!o.hold() || down && now - holdStart > 900)) {
+        if (holding && !fired && (!o.hold() || down && now - holdStart > holdMs(o))) {
             fired = true;
             o.act().run();
             mc.getSoundManager().play(SimpleSoundInstance.forUI(o.hold() ? SoundEvents.PLAYER_LEVELUP : SoundEvents.UI_BUTTON_CLICK.value(), o.hold() ? 1.4f : 1.2f, 0.5f));

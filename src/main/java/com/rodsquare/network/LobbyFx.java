@@ -274,6 +274,9 @@ public final class LobbyFx {
         ps.popPose();
     }
 
+    static Vec3 lastAt;
+    static long movedAt;
+
     /** Lot borders on the ground: yours glow yellow, buyable ones march in white, others are faint. */
     static void lots(RenderLevelStageEvent e) {
         Minecraft mc = Minecraft.getInstance();
@@ -287,20 +290,32 @@ public final class LobbyFx {
         ps.translate(-cam.x, -cam.y, -cam.z);
         M = ps.last().pose();
         VC = buf.getBuffer(RenderType.lightning());
+        // your own lines get out of the way when you are on them, and come half back once you stand still (to find your edges while building)
+        Vec3 me = mc.player == null ? cam : mc.player.position();
+        long nowMs = Util.getMillis();
+        if (lastAt == null || me.distanceToSqr(lastAt) > 0.0009) { lastAt = me; movedAt = nowMs; }
+        float still = Ui.smooth((nowMs - movedAt - 900) / 700f);
         for (String part : csv.split(";")) {
             if (part.startsWith("H")) continue;
             String[] v = part.split(",");
             if (v.length < 3) continue;
             int i = Integer.parseInt(v[0]), j = Integer.parseInt(v[1]), kind = Integer.parseInt(v[2]);
+            if (kind == 4) continue;   // free but not for you: no lines
             float area = v.length > 4 ? Integer.parseInt(v[4]) : Plots.LOT;
+            float mine = 1;
+            if (kind == 0) {   // how far you are from this lot, 0 on it .. 1 from eight blocks away
+                double dx = Math.max(0, Math.max(Plots.lotX(i) - me.x, me.x - Plots.lotX(i) - Plots.LOT)), dz = Math.max(0, Math.max(Plots.lotZ(j) - me.z, me.z - Plots.lotZ(j) - Plots.LOT));
+                float far = Ui.smooth((float) ((Math.hypot(dx, dz) - 1.5) / 6.5));
+                mine = Math.max(far, 0.5f * still);
+            }
             if (i == PlotHolo.growI && j == PlotHolo.growJ && Util.getMillis() - PlotHolo.growAt < 1400)   // the square grows after an upgrade
                 area = PlotHolo.growFrom + (PlotHolo.growTo - PlotHolo.growFrom) * Ui.back((Util.getMillis() - PlotHolo.growAt) / 1400f);
             if (kind == 0 && area < Plots.LOT) {   // where it will grow to: the whole lot, very faint
                 float fx0 = Plots.lotX(i) + 0.15f, fz0 = Plots.lotZ(j) + 0.15f, fx1 = fx0 + Plots.LOT - 0.3f, fz1 = fz0 + Plots.LOT - 0.3f;
                 for (float s = 0; s < Plots.LOT - 0.3f; s += 2f) {
                     float e1 = Math.min(s + 1, Plots.LOT - 0.3f);
-                    flat(fx0 + s, fz0, fx0 + e1, fz0 + 0.12f, y, 0xFFD23F, 0.18f); flat(fx0 + s, fz1 - 0.12f, fx0 + e1, fz1, y, 0xFFD23F, 0.18f);
-                    flat(fx0, fz0 + s, fx0 + 0.12f, fz0 + e1, y, 0xFFD23F, 0.18f); flat(fx1 - 0.12f, fz0 + s, fx1, fz0 + e1, y, 0xFFD23F, 0.18f);
+                    flat(fx0 + s, fz0, fx0 + e1, fz0 + 0.12f, y, 0xFFD23F, 0.18f * mine); flat(fx0 + s, fz1 - 0.12f, fx0 + e1, fz1, y, 0xFFD23F, 0.18f * mine);
+                    flat(fx0, fz0 + s, fx0 + 0.12f, fz0 + e1, y, 0xFFD23F, 0.18f * mine); flat(fx1 - 0.12f, fz0 + s, fx1, fz0 + e1, y, 0xFFD23F, 0.18f * mine);
                 }
             }
             int full = v.length > 4 ? Integer.parseInt(v[4]) : Plots.LOT;
@@ -308,7 +323,8 @@ public final class LobbyFx {
             float x0 = Plots.lotX(i) + mgx + 0.15f, z0 = Plots.lotZ(j) + mgz + 0.15f, x1 = x0 + area - 0.3f, z1 = z0 + area - 0.3f;
             boolean first = NetworkMod.clientPlot.myLots() == 0;   // with no house yet every lot is for sale: show them quietly
             int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : kind == 3 ? 0xFF1F3D : 0x9A9A96;
-            float a = kind == 0 ? 0.65f + 0.25f * Mth.sin(t * 2) : kind == 1 ? (first ? 0.22f : 0.8f) : kind == 3 ? 0.8f : 0.25f;
+            float a = kind == 0 ? (0.65f + 0.25f * Mth.sin(t * 2)) * mine : kind == 1 ? (first ? 0.22f : 0.8f) : kind == 3 ? 0.8f : 0.25f;
+            if (a < 0.01f) continue;
             float w = kind == 0 ? 0.3f : 0.2f;
             for (float s = 0; s < area - 0.3f; s += 1f) {
                 if ((kind == 1 && !first || kind == 3) && ((int) (s + t * 3)) % 2 == 0) continue;   // marching dashes

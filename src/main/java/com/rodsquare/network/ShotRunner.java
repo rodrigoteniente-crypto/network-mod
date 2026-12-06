@@ -45,19 +45,21 @@ public final class ShotRunner {
         Plots d = Plots.get(s);
         ServerLevel l = s.getLevel(Plots.WORLD);
         String[] names = {"lucho", "maia", "rodsquare", "nico"};
-        int[][] at = {{5, 1, 3}, {-6, 0, 1}, {4, -3, 7}, {-5, -5, 0}};
+        int[][] at = {{5, 1, 2}, {-6, 0, 1}, {4, -3, 3}, {-5, -5, 1}};   // lot i, j and its size 1-3
         for (int n = 0; n < names.length; n++) {
             java.util.UUID u = java.util.UUID.nameUUIDFromBytes(names[n].getBytes());
             FAKE[n] = u;
             if (s.getProfileCache() != null) s.getProfileCache().add(new com.mojang.authlib.GameProfile(u, names[n]));
             long k = Plots.key(at[n][0], at[n][1]);
             d.ensureBuilt(l, k);
-            d.lots.put(k, u); d.homes.put(u, k); d.level.put(u, at[n][2]); d.spot.put(u, (4 + n * 2) * 16 + 7);
+            d.lots.put(k, u); d.homes.put(u, k);
+            d.start(k, 4 + n * 2, 7);
+            for (int up = 1; up < at[n][2]; up++) d.grow(k);
             int[] q = d.square(u, k);
             for (int x = 0; x < q[2]; x++) for (int z = 0; z < q[2]; z++) if (x == 0 || z == 0 || x == q[2] - 1 || z == q[2] - 1)   // a low wall where their square is
                 for (int y = 1; y <= 2 + n % 2; y++) l.setBlock(new net.minecraft.core.BlockPos(Plots.lotX(at[n][0]) + q[0] + x, G + y, Plots.lotZ(at[n][1]) + q[1] + z), net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS.defaultBlockState(), 3);
         }
-        if (d.level.get(FAKE[2]) >= 5) { long k2 = Plots.key(4, -2); d.lots.put(k2, FAKE[2]); }
+        { long k2 = Plots.key(4, -2); d.lots.put(k2, FAKE[2]); d.start(k2, 8, 8); d.grow(k2); }   // the biggest neighbour has a second lot
         d.setDirty();
     }
 

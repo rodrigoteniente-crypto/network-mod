@@ -96,7 +96,7 @@ public class RoomScreen extends DeckScreen {
                     add(new NButton(204, 200, 380, 40, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> enter("city"), false).primary(RED).big(2f), 120);
                     if (owned()) add(new NButton(204, 246, 380, 22, ClientEvents.vt("IR A MI CASA"), b -> enter("home"), false).accent(BONE), 200);
                 } else {
-                    if (owned() && next > 0) add(new NButton(204, 200, 380, 30, ClientEvents.vt("MEJORAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND).big(1.5f), 120);
+                    if (owned() && next > 0) add(new NButton(204, 200, 380, 30, ClientEvents.vt("AGRANDAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND).big(1.5f), 120);
                     else if (!owned() && paid()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("ELEGIR EL LUGAR DE TU CASA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED).big(1.5f), 120);
                     else if (!owned()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED).big(1.5f), 120);
                     if (owned()) add(new NButton(204, 236, 380, 22, ClientEvents.vt(network ? "IR A MI CASA" : "IR A MI CASA: SOLO DESDE NETWORK"), b -> enter("home"), false).accent(BONE), 200).active = network;
@@ -259,14 +259,14 @@ public class RoomScreen extends DeckScreen {
         if (owned()) {
             label(g, lots + (lots == 1 ? " LOTE" : " LOTES"), 212 + cw + 8, cy + 24, 2.2f, alpha(TEXT, a2));
             for (int i = 0; i < Math.min(8, lots); i++) g.fill(212 + cw + 8 + i * 13, cy + 48, 212 + cw + 8 + i * 13 + 11, cy + 59, alpha(YELLOW, a2));
-            body(g, "nivel " + NetClient.i(me(), "level", 0) + " · " + area + "×" + area, 212 + cw + 8, cy + 66, alpha(SOFT, a2));
+            body(g, NetClient.i(me(), "size", 0) + " bloques", 212 + cw + 8, cy + 66, alpha(SOFT, a2));
         } else {
             label(g, paid() ? "LISTA" : "SIN CASA", 212 + cw + 8, cy + 24, 2.2f, alpha(paid() ? YELLOW : RED, a2));
             body(g, paid() ? "falta elegir dónde va" : "la parcela: " + Plots.HOME_PRICE + " diamantes", 212 + cw + 8, cy + 54, alpha(SOFT, a2));
         }
 
         int online = NetClient.i(NetClient.roomPc, "city", 0), rank = 1, houses = 0;
-        for (var e : NetClient.arr(me(), "sizes")) { houses++; if (e.getAsInt() > area * area * Math.max(1, lots)) rank++; }
+        for (var e : NetClient.arr(me(), "sizes")) { houses++; if (e.getAsInt() > NetClient.i(me(), "size", 0)) rank++; }
         card(g, 204 + 2 * (cw + 8), cy, cw, ch, a3);
         label(g, "LA CIUDAD", 212 + 2 * (cw + 8), cy + 8, 0.9f, alpha(MUTED, a3));
         g.fill(212 + 2 * (cw + 8), cy + 31, 212 + 2 * (cw + 8) + 9, cy + 40, alpha(online > 0 ? GREEN : MUTED, a3));
@@ -477,9 +477,9 @@ public class RoomScreen extends DeckScreen {
         g.renderOutline(hx, hy, 184, 150, alpha(LINE, a));
         if (owned()) {
             if (a > 0.6f) iso(g, hx + 92, hy + 96, 150, now);
-            int lvl = NetClient.i(me(), "level", 0), area = NetClient.i(me(), "area", 8), lots = NetClient.i(me(), "lots", 1);
-            label(g, "NIVEL " + lvl + "  ·  " + area + "×" + area, hx, hy + 158, 1.2f, alpha(TEXT, a));
-            body(g, lots + (lots == 1 ? " lote" : " lotes") + " · " + NetClient.i(NetClient.roomPc, "stored", 0) + " objetos en tus cofres", hx, hy + 176, alpha(SOFT, a));
+            int lots = NetClient.i(me(), "lots", 1);
+            label(g, lots + (lots == 1 ? " LOTE" : " LOTES") + "  ·  " + NetClient.i(me(), "size", 0) + " BLOQUES", hx, hy + 158, 1.2f, alpha(TEXT, a));
+            body(g, NetClient.i(NetClient.roomPc, "stored", 0) + " objetos en tus cofres", hx, hy + 176, alpha(SOFT, a));
         } else {
             label(g, "SIN CASA", hx + 92 - width("SIN CASA", 1.6f) / 2, hy + 60, 1.6f, alpha(RED, a));
             body(g, "La parcela está en la TIENDA.", hx + 14, hy + 84, alpha(MUTED, a));
@@ -546,7 +546,7 @@ public class RoomScreen extends DeckScreen {
     public void tick() {
         super.tick();
         if (hum++ % 70 == 0) minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_AMBIENT, 0.55f, 0.22f));   // the machine is on
-        int h = NetClient.roomState.hashCode() * 31 + NetClient.i(me(), "level", 0) * 7 + (owned() ? 3 : 0) + 1 + NetClient.pcs.hashCode();
+        int h = NetClient.roomState.hashCode() * 31 + NetClient.i(me(), "size", 0) * 7 + NetClient.i(me(), "next", 0) * 13 + (owned() ? 3 : 0) + 1 + NetClient.pcs.hashCode();
         if (lastState != 0 && h != lastState) rebuildWidgets();
         lastState = h;
     }

@@ -38,11 +38,12 @@ public class CityMapScreen extends DeckScreen {
     long dataAt = -1, newHomeAt;
     boolean hadHome;
 
-    record Home(int i, int j, String name, int lvl, int mx, int mz, int area, int lots, boolean me, boolean clan, boolean ours, int color) {}
+    record Home(int i, int j, String name, int lvl, int mx, int mz, int area, int lots, int size, boolean me, boolean clan, boolean ours, int color) {}
+    /** A lot that is not its owner's first: whose it is and its square. */
+    record Extra(String name, boolean mine, boolean ours, int lvl, int mx, int mz, int area) {}
     final List<Home> homes = new ArrayList<>();
     final Map<Long, Home> byLot = new HashMap<>();
-    final Map<Long, String> extra = new HashMap<>();
-    final Map<Long, Boolean> extraMine = new HashMap<>();
+    final Map<Long, Extra> extra = new HashMap<>();
     Home mine, ours, biggest;
 
     CityMapScreen() { super(Component.literal("LA CIUDAD")); NetClient.send("pcPeek", null); }
@@ -75,22 +76,21 @@ public class CityMapScreen extends DeckScreen {
     void parse() {
         if (NetClient.cityMapAt == dataAt) return;
         dataAt = NetClient.cityMapAt;
-        homes.clear(); byLot.clear(); extra.clear(); extraMine.clear(); mine = null; ours = null; biggest = null;
+        homes.clear(); byLot.clear(); extra.clear(); mine = null; ours = null; biggest = null;
         for (var e : NetClient.arr(NetClient.cityMap, "homes")) {
             JsonObject o = e.getAsJsonObject();
             Home h = new Home(NetClient.i(o, "i", 0), NetClient.i(o, "j", 0), NetClient.s(o, "name", "?"), NetClient.i(o, "lvl", 0), NetClient.i(o, "mx", 4), NetClient.i(o, "mz", 4),
-                NetClient.i(o, "area", 8), NetClient.i(o, "lots", 1), NetClient.b(o, "me"), NetClient.b(o, "clan"), NetClient.b(o, "ours"), NetClient.i(o, "color", 0));
+                NetClient.i(o, "area", 8), NetClient.i(o, "lots", 1), NetClient.i(o, "size", 64), NetClient.b(o, "me"), NetClient.b(o, "clan"), NetClient.b(o, "ours"), NetClient.i(o, "color", 0));
             homes.add(h);
             byLot.put(Plots.key(h.i, h.j), h);
             if (h.me) mine = h;
             if (h.ours) ours = h;
-            if (biggest == null || Houses.side(h.area, h.lots) > Houses.side(biggest.area, biggest.lots)) biggest = h;
+            if (biggest == null || h.size > biggest.size) biggest = h;
         }
         for (var e : NetClient.arr(NetClient.cityMap, "extra")) {
             JsonObject o = e.getAsJsonObject();
             long key = Plots.key(NetClient.i(o, "i", 0), NetClient.i(o, "j", 0));
-            extra.put(key, NetClient.s(o, "name", "?"));
-            extraMine.put(key, NetClient.b(o, "me"));
+            extra.put(key, new Extra(NetClient.s(o, "name", "?"), NetClient.b(o, "me"), NetClient.b(o, "ours"), NetClient.i(o, "lvl", 3), NetClient.i(o, "mx", 0), NetClient.i(o, "mz", 0), NetClient.i(o, "area", 16)));
         }
         if (mine != null && !hadHome && dataAt > 0 && Util.getMillis() - openedAt > 400) { newHomeAt = Util.getMillis(); play(SoundEvents.PLAYER_LEVELUP, 1.2f, 0.6f); }
         hadHome = mine != null;
@@ -121,7 +121,8 @@ public class CityMapScreen extends DeckScreen {
         int i = Plots.ki(key), j = Plots.kj(key);
         for (long n : new long[]{Plots.key(i + 1, j), Plots.key(i - 1, j), Plots.key(i, j + 1), Plots.key(i, j - 1)}) {
             Home h = byLot.get(n);
-            if (h != null && (forClan ? h.ours : h.me) || Boolean.TRUE.equals(extraMine.get(n))) return true;
+            Extra x = extra.get(n);
+            if (h != null && (forClan ? h.ours : h.me) || x != null && (forClan ? x.ours : x.mine && !x.ours)) return true;
         }
         return false;
     }
@@ -131,20 +132,21 @@ public class CityMapScreen extends DeckScreen {
         if (key == Long.MIN_VALUE) return new String[]{null, ""};
         if (Plots.central(key)) return new String[]{null, "EL CENTRO DE LA CIUDAD: NO SE VENDE"};
         Home h = byLot.get(key);
-        if (h != null && (forClan ? h.ours : h.me)) {
-            int next = forClan ? NetClient.i(NetClient.cityMap, "clanNext", 0) : NetClient.i(NetClient.cityMap, "next", 0);
-            return next > 0 ? new String[]{"MEJORAR", "DOBLE CLICK: MEJORAR · " + next + " DIAMANTES"} : new String[]{null, "ESTÁ AL MÁXIMO"};
+        Extra x = extra.get(key);
+        if (h != null && (forClan ? h.ours : h.me) || x != null && (forClan ? x.ours : x.mine && !x.ours)) {   // one of yours: its next size
+            int lvl = h != null ? h.lvl : x.lvl, next = lvl >= Plots.LOT_MAX ? 0 : Plots.upCost(lvl), to = Plots.areaOf(lvl + 1);
+            return next > 0 ? new String[]{"MEJORAR", "DOBLE CLICK: AGRANDAR A " + to + "×" + to + " · " + next + " DIAMANTES GUARDADOS"} : new String[]{null, "LOTE COMPLETO · 16×16"};
         }
-        if (h != null || extra.containsKey(key)) return new String[]{null, "ES DE " + (h != null ? h.name : extra.get(key)).toUpperCase()};
+        if (h != null || x != null) return new String[]{null, "ES DE " + (h != null ? h.name : x.name).toUpperCase()};
+        int price = NetClient.i(NetClient.cityMap, "price", Plots.HOME_PRICE), have = NetClient.i(NetClient.cityMap, "have", 0);
         if (buyer()) {
-            int price = NetClient.i(NetClient.cityMap, "price", Plots.HOME_PRICE), have = NetClient.i(NetClient.cityMap, "have", 0);
             if (have < price && !NetClient.b(NetClient.cityMap, "op")) return new String[]{null, "TU CASA CUESTA " + price + " DIAMANTES · TENÉS " + have + ", TE FALTAN " + (price - have)};
             return new String[]{"COMPRAR", "DOBLE CLICK: TU CASA ACÁ · " + price + " DIAMANTES"};
         }
-        if (!touches(key)) return new String[]{null, "PARA SUMAR LOTES, TIENEN QUE TOCAR TU CASA"};
-        int lots = NetClient.i(NetClient.cityMap, "lots", 1), max = NetClient.i(NetClient.cityMap, "maxLots", 1);
-        if (!forClan && lots >= max && !NetClient.b(NetClient.cityMap, "op")) return new String[]{null, "MEJORÁ TU CASA A NIVEL " + (4 + lots) + " PARA SUMAR LOTES"};
-        return new String[]{"SUMAR", "DOBLE CLICK: SUMAR ESTE LOTE · " + NetClient.i(NetClient.cityMap, "lotPrice", Plots.LOT_PRICE) + " DIAMANTES"};
+        if (!touches(key)) return new String[]{null, "PARA SUMAR LOTES, TIENEN QUE TOCAR LOS TUYOS"};
+        int lot = NetClient.i(NetClient.cityMap, "lotPrice", Plots.LOT_PRICE);
+        if (have < lot && !NetClient.b(NetClient.cityMap, "op")) return new String[]{null, "SUMAR ESTE LOTE CUESTA " + lot + " DIAMANTES · TENÉS " + have};
+        return new String[]{"SUMAR", "DOBLE CLICK: SUMAR ESTE LOTE · " + lot + " DIAMANTES"};
     }
 
     // ------------------------------------------------------------------ drawing
@@ -243,26 +245,30 @@ public class CityMapScreen extends DeckScreen {
         float cx = sx(lx + 8), cy = sy(lz + 8), half = 8 * zoom * pop;
         int x0 = Math.round(cx - half + zoom * 0.5f), y0 = Math.round(cy - half + zoom * 0.5f), x1 = Math.round(cx + half - zoom * 0.5f), y1 = Math.round(cy + half - zoom * 0.5f);
         Home h = byLot.get(key);
-        String ex = extra.get(key);
+        Extra ex = extra.get(key);
         boolean hot = key == hoverKey;
         String[] act = hot ? action(key) : null;
         if (h == null && ex == null) {   // free
             g.fill(x0, y0, x1, y1, alpha(hot && act[0] != null ? 0xFF1A1810 : 0xFF0B0B0B, rv));
             g.renderOutline(x0, y0, x1 - x0, y1 - y0, alpha(hot && act[0] != null ? 0xFF6A5A20 : 0xFF222222, rv));
-            if (hot && act[0] != null && act[0].equals("COMPRAR")) {   // the square follows the mouse: that's where it goes
+            if (hot && act[0] != null) {   // the square follows the mouse: that's where it goes
                 int[] q = spot(i, j, mx, my);
                 float qx = sx(lx + q[0]), qz = sy(lz + q[1]), qs = 8 * zoom;
                 float p = 0.5f + 0.5f * (float) Math.sin(now / 160.0);
                 g.fill(Math.round(qx), Math.round(qz), Math.round(qx + qs), Math.round(qz + qs), alpha(YELLOW, 0.18f + 0.12f * p));
                 dashed(g, qx, qz, qs, alpha(YELLOW, 0.9f), now);
                 label(g, "8×8", Math.round(qx + 2), Math.round(qz + 2), 0.75f, YELLOW);
-            } else if (hot && act[0] != null) g.fill(x0, y0, x1, y1, alpha(YELLOW, 0.12f));
+            }
             return;
         }
-        if (h == null) {   // somebody's extra lot
-            boolean me = Boolean.TRUE.equals(extraMine.get(key));
-            g.fill(x0, y0, x1, y1, alpha(me ? 0xFF3A3010 : 0xFF262626, rv));
-            g.renderOutline(x0, y0, x1 - x0, y1 - y0, alpha(me ? YELLOW : 0xFF3A3A3A, rv));
+        if (h == null) {   // one more lot of somebody's: its own square, like a house's but without the name
+            int ec = ex.mine ? YELLOW : 0xFF8A8A86;
+            g.fill(x0, y0, x1, y1, alpha(ex.mine ? 0xFF16140C : 0xFF151515, rv));
+            g.renderOutline(x0, y0, x1 - x0, y1 - y0, alpha(0xFF2A2A2A, rv));
+            float es = ex.area * zoom * pop, exx = sx(lx + ex.mx + ex.area / 2.0) - es / 2, ez = sy(lz + ex.mz + ex.area / 2.0) - es / 2;
+            g.fill(Math.round(exx), Math.round(ez), Math.round(exx + es), Math.round(ez + es), alpha(ec, (ex.mine ? 0.35f : 0.28f) * rv));
+            g.renderOutline(Math.round(exx), Math.round(ez), Math.max(1, Math.round(es)), Math.max(1, Math.round(es)), alpha(ec, rv));
+            if (hot) g.renderOutline(Math.round(exx) - 2, Math.round(ez) - 2, Math.round(es) + 4, Math.round(es) + 4, alpha(TEXT, 0.6f));
             return;
         }
         boolean mineH = h.me || h.ours;
@@ -283,20 +289,20 @@ public class CityMapScreen extends DeckScreen {
             g.renderOutline(Math.round(qx + qs / 2) - rr, Math.round(qz + qs / 2) - rr, rr * 2, rr * 2, alpha(YELLOW, 1 - f));
         }
         if (zoom >= 1.1f) {
-            String n = (h.me ? "VOS" : h.name.toUpperCase()) + " · NV " + h.lvl;
+            String n = h.me ? "VOS" : h.name.toUpperCase();
             float sc = zoom >= 2.4f ? 1f : 0.75f;
             int tw = width(n, sc);
             int tx = Math.round(cx - tw / 2f), ty = Math.round(sy(lz + 16)) - Math.round(9 * sc) - 1;
             g.fill(tx - 2, ty - 1, tx + tw + 2, ty + Math.round(8 * sc) + 1, alpha(0xE0070707, rv));
             label(g, n, tx, ty, sc, alpha(mineH ? YELLOW : SOFT, rv));
         }
-        if (zoom >= 2.2f && qs > 18) Houses.draw(g, qx + qs / 2 - 7, qz + qs / 2 - 9, 14, h.lvl, 0, rv * 0.9f, now);
+        if (zoom >= 2.2f && qs > 18) Houses.draw(g, qx + qs / 2 - 7, qz + qs / 2 - 9, 14, Houses.stage(h.size), 0, rv * 0.9f, now);
     }
 
     /** Where the 8x8 square goes inside lot (i, j) for the mouse at (mx, my): its top-left corner in lot blocks. */
     int[] spot(int i, int j, double mx, double my) {
         int lx = (int) Math.floor(wx(mx)) - Plots.lotX(i), lz = (int) Math.floor(wz(my)) - Plots.lotZ(j);
-        return new int[]{Math.max(0, Math.min(8, lx - 4)), Math.max(0, Math.min(8, lz - 4))};
+        return new int[]{Math.max(1, Math.min(7, lx - 4)), Math.max(1, Math.min(7, lz - 4))};   // one block clear of the lot's edge, as the server places it
     }
 
     static void dashed(GuiGraphics g, float x, float y, float s, int c, long now) {
@@ -365,13 +371,11 @@ public class CityMapScreen extends DeckScreen {
         int px = x + 12, y = TOP + 8, pw = w - 24;
         JsonObject cm = NetClient.cityMap;
         Home h = forClan ? ours : mine;
-        int lvl = h == null ? 0 : h.lvl;
         label(g, forClan ? "CASA DEL CLAN" : "TU CASA", px, y, 1f, alpha(MUTED, a));
         if (h != null) {
-            Houses.draw(g, px, y + 11, 30, lvl, 0, a, now);
-            label(g, "NIVEL " + lvl, px + 36, y + 12, 1.5f, alpha(YELLOW, a));
-            int next = forClan ? NetClient.i(cm, "clanNext", 0) : NetClient.i(cm, "next", 0);
-            body(g, h.area + "×" + h.area + (h.lots > 1 ? " + " + (h.lots - 1) + " lotes" : "") + (next > 0 ? " · sigue: " + next : " · máximo"), px + 36, y + 30, alpha(SOFT, a));
+            Houses.draw(g, px, y + 11, 30, Houses.stage(h.size), 0, a, now);
+            label(g, h.lots + (h.lots == 1 ? " LOTE" : " LOTES"), px + 36, y + 12, 1.5f, alpha(YELLOW, a));
+            body(g, h.size + " bloques para construir", px + 36, y + 30, alpha(SOFT, a));
         } else {
             Houses.draw(g, px, y + 11, 30, 0, 1, a, now);
             label(g, "ELEGÍ DÓNDE", px + 36, y + 12, 1.5f, alpha(YELLOW, a));
@@ -397,7 +401,8 @@ public class CityMapScreen extends DeckScreen {
         g.fill(px, y - 4, px + pw, y - 3, alpha(LINE, a));
         label(g, "LAS CASAS MÁS GRANDES", px, y, 1f, alpha(TEXT, a));
         List<Home> top = new ArrayList<>(homes);
-        top.sort((p, q) -> Float.compare(Houses.side(q.area, q.lots), Houses.side(p.area, p.lots)));
+        top.sort((p, q) -> Integer.compare(q.size, p.size));
+        label(g, "BLOQUES", px + pw - width("BLOQUES", 0.75f), y + 2, 0.75f, alpha(MUTED, a));
         if (top.isEmpty()) body(g, "todavía no hay ninguna", px, y + 13, alpha(MUTED, a));
         for (int i = 0; i < Math.min(5, top.size()); i++) {
             Home o = top.get(i);
@@ -407,16 +412,16 @@ public class CityMapScreen extends DeckScreen {
             label(g, String.valueOf(i + 1), px, ry, 1f, alpha(i == 0 ? YELLOW : MUTED, ra));
             String n = (o.me ? "VOS" : o.name.toUpperCase());
             label(g, n.length() > 14 ? n.substring(0, 13) + "…" : n, px + 12, ry, 1f, alpha(c, ra));
-            String sz = o.area + "×" + o.area + (o.lots > 1 ? " +" + (o.lots - 1) : "");
+            String sz = String.valueOf(o.size);
             label(g, sz, px + pw - width(sz, 1f), ry, 1f, alpha(c, ra));
         }
         y += 13 + 5 * 11 + 6;
         g.fill(px, y - 4, px + pw, y - 3, alpha(LINE, a));
         label(g, "VOS CONTRA LA CIUDAD", px, y, 1f, alpha(TEXT, a));
         List<Integer> sizes = new ArrayList<>();
-        for (Home o : homes) sizes.add(o.area * 100 + o.lots);
-        sizes.sort((p, q) -> Float.compare(Houses.side(q / 100, q % 100), Houses.side(p / 100, p % 100)));
-        Houses.chart(g, px, y + 11, pw, Math.max(24, height - 72 - (y + 11)), h == null ? 8 : h.area, h == null ? 1 : h.lots, h != null, sizes, a, easeOut((now - openedAt - 500) / 900f));
+        for (Home o : homes) sizes.add(o.size);
+        sizes.sort((p, q) -> q - p);
+        Houses.chart(g, px, y + 11, pw, Math.max(24, height - 72 - (y + 11)), h == null ? 64 : h.size, h != null, sizes, a, easeOut((now - openedAt - 500) / 900f));
     }
 
     // ------------------------------------------------------------------ input
@@ -450,13 +455,17 @@ public class CityMapScreen extends DeckScreen {
         }
         int i = Plots.ki(key), j = Plots.kj(key);
         switch (a[0]) {
-            case "MEJORAR" -> { NetClient.send("houseUp", Map.of("clan", forClan)); say("MEJORANDO…", YELLOW); }
+            case "MEJORAR" -> { NetClient.send("houseUp", Map.of("clan", forClan, "i", i, "j", j)); say("AGRANDANDO…", YELLOW); }
             case "COMPRAR" -> {
                 int[] q = spot(i, j, mx, my);
                 NetClient.send("buyLot", Map.of("i", i, "j", j, "x", q[0] + 4, "z", q[1] + 4, "clan", forClan));
                 say("COMPRANDO…", YELLOW);
             }
-            default -> { NetClient.send("buyLot", Map.of("i", i, "j", j, "x", 8, "z", 8, "clan", forClan)); say("SUMANDO EL LOTE…", YELLOW); }
+            default -> {
+                int[] q = spot(i, j, mx, my);
+                NetClient.send("buyLot", Map.of("i", i, "j", j, "x", q[0] + 4, "z", q[1] + 4, "clan", forClan));
+                say("SUMANDO EL LOTE…", YELLOW);
+            }
         }
         play(SoundEvents.AMETHYST_BLOCK_CHIME, 1.3f, 0.9f);
     }

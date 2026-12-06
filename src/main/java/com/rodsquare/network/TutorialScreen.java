@@ -115,21 +115,26 @@ public class TutorialScreen extends Screen {
         label(g, pct, cx - width(pct, 3.4f) / 2, cy + 58, 3.4f, alpha(RED, easeOut((t - 0.9f) / 0.4f)));
     }
 
-    /** Diamonds go in, the house grows: each level costs double. */
+    /** Diamonds go in, the lot grows: 8×8, 12×12, the whole 16×16; and then another lot. */
     void money(GuiGraphics g, int cx, int cy, float t, long now) {
-        int lvl = Math.min(8, (int) (t / 1.1f));
-        float step = (t / 1.1f) % 1f;
+        int step = (int) (t / 1.4f) % 4;   // 0 the lot, 1 and 2 its sizes, 3 one more lot
+        float f0 = (t / 1.4f) % 1f;
         for (int i = 0; i < 5; i++) {   // diamonds travelling into the house
             float f = (t * 0.9f + i * 0.2f) % 1f;
             ClientEvents.icon(g, Items.DIAMOND, cx - 210 + Math.round(f * 170), cy - 10 + Math.round((float) Math.sin(f * 6.28f) * 6), 1.5f);
         }
-        float size = 54 + lvl * 9 + (lvl < 8 ? step * 9 : 0);
-        Houses.draw(g, cx + 30 - size / 2 + 40, cy + 40 - size, size, lvl, 0, 1f, now);
-        String lv = "NIVEL " + lvl, cost = lvl >= 8 ? "MÁXIMO" : String.valueOf(10 << lvl);
-        label(g, lv, cx + 150, cy - 30, 1.6f, YELLOW);
+        int lvl = Math.min(3, step + 1), bx = cx + 10, by = cy - 44;
+        float side = Plots.areaOf(lvl) * 4.5f, grow = step > 0 && step < 3 ? (Plots.areaOf(lvl - 1) + (Plots.areaOf(lvl) - Plots.areaOf(lvl - 1)) * Ui.back(Math.min(1, f0 * 2))) * 4.5f : side;
+        g.renderOutline(bx, by, 72, 72, 0xFF3A3A3A);   // the lot, and the square you build in
+        int q = Math.round(grow), qx = bx + (72 - q) / 2, qy = by + (72 - q) / 2;
+        g.fill(qx, qy, qx + q, qy + q, 0x55FFD23F);
+        g.renderOutline(qx, qy, q, q, YELLOW);
+        if (step == 3) { g.fill(bx + 76, by, bx + 76 + 36, by + 36, 0x55FFD23F); g.renderOutline(bx + 76, by, 36, 36, alpha(YELLOW, 0.5f + 0.5f * (float) Math.sin(now / 200.0))); }
+        String what = step == 3 ? "OTRO LOTE" : Plots.areaOf(lvl) + "×" + Plots.areaOf(lvl), cost = String.valueOf(step == 0 || step == 3 ? Plots.LOT_PRICE : Plots.upCost(lvl - 1));
+        label(g, what, cx + 150, cy - 30, 1.6f, YELLOW);
         label(g, cost, cx + 150, cy - 8, 2.2f, TEXT);
-        if (lvl < 8) ClientEvents.icon(g, Items.DIAMOND, cx + 154 + width(cost, 2.2f), cy - 10, 1.5f);
-        body(g, "cada nivel cuesta el doble", cx + 150, cy + 18, MUTED);
+        ClientEvents.icon(g, Items.DIAMOND, cx + 154 + width(cost, 2.2f), cy - 10, 1.5f);
+        body(g, step == 3 ? "todos los lotes que quieras" : "cada lote crece por su cuenta", cx + 150, cy + 18, MUTED);
     }
 
     /** The city filling up: everybody's houses, yours in yellow getting bigger. */

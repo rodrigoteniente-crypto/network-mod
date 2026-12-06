@@ -50,32 +50,41 @@ final class Houses {
         g.fill(cx - Math.max(1, u / 2), cy, cx + Math.max(1, u / 2) + (u > 1 ? 0 : 1), cy + 2 * u, 0xFF000000);
     }
 
-    /** The row of houses 0..8 for a house at `level`: done in colour, next highlighted, the rest locked. */
-    static void row(GuiGraphics g, int x, int y, int w, int level, boolean owned, float a, long now) {
-        int n = SHAPES.length, cell = w / n, size = Math.min(cell - 4, 30);
-        for (int i = 0; i < n; i++) {
-            int cx = x + i * cell + (cell - size) / 2;
-            int mode = !owned ? (i == 0 ? 1 : 2) : i <= level ? 0 : i == level + 1 ? 1 : 2;
-            if (owned && i == level) { g.fill(x + i * cell + 1, y - 2, x + (i + 1) * cell - 1, y + size + 12, alpha(0xFF1E1A10, a)); g.renderOutline(x + i * cell + 1, y - 2, cell - 2, size + 14, alpha(YELLOW, a)); }
-            draw(g, cx, y, size, i, mode, a, now);
-            String lbl = "NV " + i;
-            label(g, lbl, x + i * cell + (cell - width(lbl, 0.75f)) / 2, y + size + 2, 0.75f, alpha(mode == 0 ? (i == level ? YELLOW : SOFT) : mode == 1 ? YELLOW : 0xFF4A4A4A, a));
+    /** The three sizes of a lot, to scale, with what each costs; `level` is the size of the lot you are on (0: none). */
+    static void sizes(GuiGraphics g, int x, int y, int w, int level, float a, long now) {
+        int cell = w / 3;
+        for (int i = 1; i <= Plots.LOT_MAX; i++) {
+            int side = Plots.areaOf(i), px = Math.round(side * 1.75f), cx = x + (i - 1) * cell, bx = cx + 2, by = y + 30 - px;
+            boolean has = level >= i, next = level + 1 == i;
+            int c = has ? YELLOW : next ? alpha(YELLOW, 0.55f + 0.45f * (float) Math.sin(now / 240.0)) : 0xFF4A4A4A;
+            if (has) g.fill(bx, by, bx + px, by + px, alpha(0x55FFD23F, a));
+            g.renderOutline(bx, by, px, px, alpha(c, a));
+            label(g, side + "×" + side, cx + 36, y + 6, 1.2f, alpha(has ? YELLOW : next ? TEXT : MUTED, a));
+            label(g, i == 1 ? "EL LOTE: " + Plots.LOT_PRICE : "+" + Plots.upCost(i - 1) + " GUARDADOS", cx + 36, y + 20, 0.75f, alpha(has ? SOFT : MUTED, a));
         }
     }
 
-    /** Equivalent side of a house: its square, or more when it has extra lots. */
-    static float side(int area, int lots) { return (float) Math.sqrt(area * area + Math.max(0, lots - 1) * 256.0); }
+    /** Which little house stands for this much ground (blocks). */
+    static int stage(int size) {
+        int[] from = {0, 144, 256, 512, 768, 1024, 1536, 2048, 3072};
+        int s = 0;
+        for (int i = 0; i < from.length; i++) if (size >= from[i]) s = i;
+        return s;
+    }
+
+    /** A house's ground as the side of one square: what the chart draws to scale. */
+    static float side(int size) { return (float) Math.sqrt(Math.max(1, size)); }
 
     /**
      * You against the city: every house as a square to scale, biggest first, yours in yellow. When yours is the big
      * one, everybody else's looks tiny next to it, which is the point.
      */
-    static void chart(GuiGraphics g, int x, int y, int w, int h, int myArea, int myLots, boolean owned, List<Integer> sizes, float a, float grow) {
+    static void chart(GuiGraphics g, int x, int y, int w, int h, int mySize, boolean owned, List<Integer> sizes, float a, float grow) {
         List<float[]> sq = new ArrayList<>();   // side, mine
         boolean placed = false;
-        float mine = owned ? side(myArea, myLots) : 0;
+        float mine = owned ? side(mySize) : 0;
         for (int v : sizes) {
-            float s = side(v / 100, v % 100);
+            float s = side(v);
             if (owned && !placed && Math.abs(s - mine) < 0.01f) { sq.add(new float[]{s, 1}); placed = true; }
             else sq.add(new float[]{s, 0});
         }

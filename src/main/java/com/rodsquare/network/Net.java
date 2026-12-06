@@ -41,7 +41,8 @@ public final class Net {
                 case "spawnCancel" -> Computers.cancel(p);
                 case "pcExtract" -> Computers.extract(p);
                 case "pcFav" -> Computers.favorite(p, l(o, "key", 0));
-                case "houseUp" -> Plots.levelUp(p, o.has("clan") && o.get("clan").getAsBoolean());
+                case "houseUp" -> Plots.levelUp(p, o.has("clan") && o.get("clan").getAsBoolean(), o.has("i") && o.has("j") ? Plots.key(i(o, "i", 0), i(o, "j", 0)) : null);
+                case "sellLot" -> Plots.sell(p, Plots.key(i(o, "i", 0), i(o, "j", 0)), o.has("clan") && o.get("clan").getAsBoolean());
                 case "buyLot" -> Plots.buy(p, Plots.key(i(o, "i", 0), i(o, "j", 0)), i(o, "x", 8), i(o, "z", 8), o.has("clan") && o.get("clan").getAsBoolean());
                 case "cityMap" -> Plots.cityMap(p);
                 case "goHome" -> { Long k = Plots.get(p.server).homes.get(p.getUUID()); if (k != null && !Loot.inPozo(p.level())) Plots.tp(p, p.getUUID(), k); }
@@ -71,7 +72,7 @@ public final class Net {
         for (java.util.UUID u : all) {
             int[] pr = l.of(u);
             java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
-            m.put("name", Plots.name(s, u)); m.put("diamonds", pr[3]); m.put("deaths", pr[4]); m.put("level", d.level(u)); m.put("me", u.equals(p.getUUID()));
+            m.put("name", Plots.name(s, u)); m.put("diamonds", pr[3]); m.put("deaths", pr[4]); m.put("level", d.size(u)); m.put("me", u.equals(p.getUUID()));
             out.add(m);
         }
         out.sort((a, b) -> Integer.compare((Integer) b.get("diamonds"), (Integer) a.get("diamonds")));

@@ -596,10 +596,9 @@ public final class NHud {
         t(risk > 0 ? (pozo ? "SIN GUARDAR" : "SIN GUARDAR · A TU CASA") : "TODO GUARDADO", x + pad + p(32) + w(n3, 34) + p(10), cy + p(12), 18, SOFT);
         cy += p(34) + p(8);
         plotIcon(x + pad, cy + p(6), p(22), Ui.YELLOW);
-        int lvl = NetClient.i(NetClient.me, "level", 0);
         String n2 = Integer.toString(NetworkMod.clientPlot.myLots());
         t(n2, x + pad + p(32), cy, 34, Ui.YELLOW);
-        t((NetworkMod.clientPlot.myLots() == 1 ? "LOTE" : "LOTES") + " · CASA NV " + lvl, x + pad + p(32) + w(n2, 34) + p(10), cy + p(12), 18, SOFT);
+        t((NetworkMod.clientPlot.myLots() == 1 ? "LOTE" : "LOTES") + (NetworkMod.clientPlot.myLots() > 0 ? " · " + NetClient.i(NetClient.me, "size", 0) + " BLOQUES" : " · SIN CASA"), x + pad + p(32) + w(n2, 34) + p(10), cy + p(12), 18, SOFT);
         cy += p(34) + p(8);
         fill(x + pad, cy, pw - 2 * pad, 1, LINE);
         cy += p(8);
