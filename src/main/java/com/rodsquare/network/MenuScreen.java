@@ -139,11 +139,7 @@ public class MenuScreen extends DeckScreen {
                 int j = 0;
                 for (String host : split(pi.invitedTo())) if (j < 3) btn("VISITAR A " + host, x + w / 2 + 3, 252 + 20 * j++, w / 2 - 3, b -> send(NetworkMod.VISIT, host));
             }
-            case AMIGOS -> {
-                addRenderableWidget(new NButton(x, 60, 70, 18, ClientEvents.vt("AMIGOS"), b -> { tab = 0; rebuildWidgets(); }, tab == 0).accent(CYAN));
-                addRenderableWidget(new NButton(x + 74, 60, 70, 18, ClientEvents.vt("CLAN"), b -> { tab = 1; rebuildWidgets(); }, tab == 1).accent(YELLOW));
-                if (tab == 0) amigos(x, w); else clan(x, w);
-            }
+            case AMIGOS -> { amigos(FX, FW); clan(KX, FW); }   // side by side on the notebook: your friends, your clan
             case RANKING -> {
                 String[] tabs = {"DIAMANTES", "MUERTES", "NIVEL", "VOS"};
                 for (int i = 0; i < tabs.length; i++) {
@@ -180,28 +176,32 @@ public class MenuScreen extends DeckScreen {
 
     // ------------------------------------------------------------------ friends and clan
 
+    /** AMIGOS on the notebook: two columns, friends on the left and the clan on the right. */
+    static final int FX = 16, KX = 308, FW = 276;
+    EditBox clanBox;
+    int friendsTop() { return 94 + 20 * Math.min(2, NetClient.arr(NetClient.social, "requests").size()); }
+
     void amigos(int x, int w) {
-        nameBox = addRenderableWidget(new EditBox(font, x, 88, w - 84, 18, Component.literal("nombre")));
+        nameBox = addRenderableWidget(new EditBox(font, x, 64, w - 84, 18, Component.literal("nombre")));
         nameBox.setHint(ClientEvents.mono("Nombre del jugador").withColor(MUTED));
         nameBox.setMaxLength(16);
-        btn("AGREGAR", x + w - 80, 88, 80, b -> { if (!nameBox.getValue().isBlank()) { NetClient.send("friendAdd", java.util.Map.of("name", nameBox.getValue().trim())); nameBox.setValue(""); } });
-        int y = 112;
+        btn("AGREGAR", x + w - 80, 64, 80, b -> { if (!nameBox.getValue().isBlank()) { NetClient.send("friendAdd", java.util.Map.of("name", nameBox.getValue().trim())); nameBox.setValue(""); } });
+        int y = 88;
         for (var e : NetClient.arr(NetClient.social, "requests")) {
-            if (y > 130) break;
+            if (y > 108) break;
             String u = NetClient.s(e.getAsJsonObject(), "uuid", "");
             btn("ACEPTAR", x + w - 110, y, 70, b -> NetClient.send("friendAccept", java.util.Map.of("uuid", u)));
             btn("NO", x + w - 36, y, 36, b -> NetClient.send("friendDeny", java.util.Map.of("uuid", u)));
             y += 20;
         }
-        int fy = 160;
+        int fy = friendsTop();
         for (var e : NetClient.arr(NetClient.social, "friends")) {
-            if (fy > height - 50) break;
+            if (fy > 264) break;
             JsonObject o = e.getAsJsonObject();
             String u = NetClient.s(o, "uuid", "");
-            boolean on = NetClient.b(o, "online");
-            Button loc = btn("MANDAR UBICACIÓN", x + w - 182, fy, 120, b -> NetClient.send("sendLoc", java.util.Map.of("uuid", u)));
-            loc.active = on;
-            btn("QUITAR", x + w - 58, fy, 58, b -> NetClient.send("friendRemove", java.util.Map.of("uuid", u)));
+            Button loc = btn("UBICACIÓN", x + w - 128, fy, 74, b -> NetClient.send("sendLoc", java.util.Map.of("uuid", u)));
+            loc.active = NetClient.b(o, "online");
+            btn("QUITAR", x + w - 50, fy, 50, b -> NetClient.send("friendRemove", java.util.Map.of("uuid", u)));
             fy += 24;
         }
         java.util.Set<String> known = new java.util.HashSet<>();
@@ -218,11 +218,11 @@ public class MenuScreen extends DeckScreen {
     void clan(int x, int w) {
         JsonObject c = NetClient.obj(NetClient.social, "clan");
         if (c == null) {
-            nameBox = addRenderableWidget(new EditBox(font, x, 88, w, 18, Component.literal("clan")));
-            nameBox.setHint(ClientEvents.mono("Nombre del clan").withColor(MUTED));
-            nameBox.setMaxLength(14);
-            primary("FUNDAR CLAN", x, 178, w / 2, b -> { if (!nameBox.getValue().isBlank()) NetClient.send("clanCreate", java.util.Map.of("name", nameBox.getValue().trim(), "color", clanColor)); });
-            int y = 216;
+            clanBox = addRenderableWidget(new EditBox(font, x, 64, w, 18, Component.literal("clan")));
+            clanBox.setHint(ClientEvents.mono("Nombre del clan").withColor(MUTED));
+            clanBox.setMaxLength(14);
+            primary("FUNDAR CLAN", x, 152, w / 2, b -> { if (!clanBox.getValue().isBlank()) NetClient.send("clanCreate", java.util.Map.of("name", clanBox.getValue().trim(), "color", clanColor)); });
+            int y = 198;
             for (var e : NetClient.arr(NetClient.social, "invites")) {
                 if (y > height - 30) break;
                 JsonObject o = e.getAsJsonObject();
@@ -233,15 +233,15 @@ public class MenuScreen extends DeckScreen {
             return;
         }
         boolean owner = NetClient.s(c, "owner", "").equals(minecraft.player.getUUID().toString());
-        int y = 120;
+        int y = 78;
         for (var e : NetClient.arr(c, "members")) {
-            if (y > height - 70) break;
+            if (y > 258) break;
             JsonObject o = e.getAsJsonObject();
             String u = NetClient.s(o, "uuid", "");
             if (!u.equals(minecraft.player.getUUID().toString())) {
-                Button loc = btn("UBICACIÓN", x + w - (owner ? 152 : 76), y, 74, b -> NetClient.send("sendLoc", java.util.Map.of("uuid", u)));
+                Button loc = btn("UBICACIÓN", x + w - (owner ? 128 : 74), y, 74, b -> NetClient.send("sendLoc", java.util.Map.of("uuid", u)));
                 loc.active = NetClient.b(o, "online");
-                if (owner) btn("SACAR", x + w - 74, y, 74, b -> NetClient.send("clanKick", java.util.Map.of("uuid", u)));
+                if (owner) btn("SACAR", x + w - 50, y, 50, b -> NetClient.send("clanKick", java.util.Map.of("uuid", u)));
             }
             y += 24;
         }
@@ -254,15 +254,11 @@ public class MenuScreen extends DeckScreen {
             btn("INVITAR " + nm, x + n * (w / 3), height - 52, w / 3 - 4, b -> NetClient.send("clanInvite", java.util.Map.of("name", nm)));
             n++;
         }
-        btn("SALIR DEL CLAN", x, height - 28, w / 2, b -> NetClient.send("clanLeave", null));
+        btn("SALIR DEL CLAN", x, height - 28, w / 3, b -> NetClient.send("clanLeave", null));
         var ch = NetClient.obj(NetClient.me, "clanHome");
-        if (ch == null) btn("COMPRAR LA PARCELA DEL CLAN", x + w / 2 + 4, height - 28, w / 2 - 4, b -> { CityMapScreen.forClan = true; minecraft.setScreen(new CityMapScreen()); });
-        else if (NetClient.i(ch, "next", 0) > 0) btn("MEJORAR LA DEL CLAN · " + NetClient.i(ch, "next", 0) + " DIAMANTES", x + w / 2 + 4, height - 28, w / 2 - 4, b -> NetClient.send("houseUp", java.util.Map.of("clan", true)));
+        if (ch == null) btn("COMPRAR LA PARCELA DEL CLAN", x + w / 3 + 4, height - 28, w - w / 3 - 4, b -> { CityMapScreen.forClan = true; minecraft.setScreen(new CityMapScreen()); });
+        else if (NetClient.i(ch, "next", 0) > 0) btn("MEJORAR LA DEL CLAN · " + NetClient.i(ch, "next", 0), x + w / 3 + 4, height - 28, w - w / 3 - 4, b -> NetClient.send("houseUp", java.util.Map.of("clan", true)));
     }
-
-    // ------------------------------------------------------------------ admin
-
-    static final java.util.Map<String, Integer> PENDING_SCREEN = new java.util.HashMap<>();
 
     void admin(int x) {
         int per = Math.max(1, (height - 150) / 20), pages = (CityPlan.SCREENS.size() + per - 1) / per;
@@ -492,36 +488,36 @@ public class MenuScreen extends DeckScreen {
                 if (!split(pi.invitedTo()).isEmpty()) title(g, "TE INVITARON", x + w / 2 + 3, 238, 1f, SOFT, a);
             }
             case AMIGOS -> {
-                if (tab == 0) {
-                    JsonArray req = NetClient.arr(NetClient.social, "requests");
-                    int ry = 112;
-                    for (var e : req) { if (ry > 130) break; title(g, NetClient.s(e.getAsJsonObject(), "name", "?").toUpperCase() + " QUIERE SER TU AMIGO", x, ry + 5, 1f, CYAN, a); ry += 20; }
-                    title(g, "AMIGOS · " + NetClient.arr(NetClient.social, "friends").size(), x, 144, 1f, SOFT, a);
-                    int fy = 160;
-                    for (var e : NetClient.arr(NetClient.social, "friends")) { if (fy > height - 50) break; person(g, e.getAsJsonObject(), x, fy, a); fy += 24; }
-                    if (NetClient.arr(NetClient.social, "friends").isEmpty()) text(g, "Todavía no agregaste a nadie.", x, 162, MUTED, a);
-                } else {
-                    JsonObject c = NetClient.obj(NetClient.social, "clan");
-                    if (c == null) {
-                        title(g, "COLOR", x, 116, 1f, SOFT, a);
-                        for (int i = 0; i < Social.CLAN_COLORS.length; i++) {
-                            int sx = x + 40 + i * 18;
-                            g.fill(sx, 112, sx + 14, 126, 0xFF000000 | Social.CLAN_COLORS[i]);
-                            if (i == clanColor) g.renderOutline(sx - 2, 110, 18, 18, TEXT);
-                        }
-                        text(g, "Un clan comparte el mapa: imágenes, dibujos y marcas.", x, 134, MUTED, a);
-                        text(g, "Y pueden COMPRAR UNA PARCELA EN CONJUNTO: todos", x, 146, YELLOW, a);
-                        text(g, "construyen adentro y cualquiera paga las mejoras.", x, 158, YELLOW, a);
-                        if (!NetClient.arr(NetClient.social, "invites").isEmpty()) title(g, "TE INVITARON", x, 204, 1f, YELLOW, a);
-                    } else {
-                        int col = 0xFF000000 | NetClient.i(c, "color", 0xF4F4F2);
-                        g.fill(x, 90, x + 12, 102, col);
-                        title(g, NetClient.s(c, "name", "CLAN"), x + 18, 88, 1.6f, col, a);
-                        var ch = NetClient.obj(me, "clanHome");
-                        text(g, NetClient.arr(c, "members").size() + " miembros · comparten el mapa" + (ch != null ? " · parcela nivel " + NetClient.i(ch, "level", 0) : " · sin parcela todavía"), x, 106, MUTED, a);
-                        int ry = 120;
-                        for (var e : NetClient.arr(c, "members")) { if (ry > height - 70) break; person(g, e.getAsJsonObject(), x, ry, a); ry += 24; }
+                JsonArray friends = NetClient.arr(NetClient.social, "friends");
+                title(g, "AMIGOS · " + friends.size(), FX, 42, 1.6f, TEXT, a);
+                int ry = 88;
+                for (var e : NetClient.arr(NetClient.social, "requests")) { if (ry > 108) break; title(g, NetClient.s(e.getAsJsonObject(), "name", "?").toUpperCase() + " QUIERE SER TU AMIGO", FX, ry + 5, 1f, CYAN, a); ry += 20; }
+                int fy = friendsTop();
+                for (var e : friends) { if (fy > 264) break; person(g, e.getAsJsonObject(), FX, fy, a); fy += 24; }
+                if (friends.isEmpty()) text(g, "Todavía no agregaste a nadie.", FX, friendsTop() + 4, MUTED, a);
+                title(g, "CONECTADOS AHORA", FX, height - 40, 0.75f, MUTED, a);
+                g.fill(300, 44, 301, height - 10, alpha(LINE, a));
+                JsonObject c = NetClient.obj(NetClient.social, "clan");
+                if (c == null) {
+                    title(g, "CLAN", KX, 42, 1.6f, TEXT, a);
+                    title(g, "COLOR", KX, 94, 1f, SOFT, a);
+                    for (int i = 0; i < Social.CLAN_COLORS.length; i++) {
+                        int sx = KX + 40 + i * 18;
+                        g.fill(sx, 90, sx + 14, 104, 0xFF000000 | Social.CLAN_COLORS[i]);
+                        if (i == clanColor) g.renderOutline(sx - 2, 88, 18, 18, TEXT);
                     }
+                    text(g, "Un clan comparte el mapa: imágenes, dibujos", KX, 112, MUTED, a);
+                    text(g, "y marcas. Y pueden COMPRAR UNA PARCELA EN", KX, 124, YELLOW, a);
+                    text(g, "CONJUNTO: todos construyen adentro.", KX, 136, YELLOW, a);
+                    if (!NetClient.arr(NetClient.social, "invites").isEmpty()) title(g, "TE INVITARON", KX, 186, 1f, YELLOW, a);
+                } else {
+                    int col = 0xFF000000 | NetClient.i(c, "color", 0xF4F4F2);
+                    g.fill(KX, 44, KX + 12, 56, col);
+                    title(g, NetClient.s(c, "name", "CLAN"), KX + 18, 42, 1.6f, col, a);
+                    var ch = NetClient.obj(me, "clanHome");
+                    text(g, NetClient.arr(c, "members").size() + " miembros · " + (ch != null ? "parcela nivel " + NetClient.i(ch, "level", 0) : "sin parcela todavía"), KX, 62, MUTED, a);
+                    int my2 = 78;
+                    for (var e : NetClient.arr(c, "members")) { if (my2 > 258) break; person(g, e.getAsJsonObject(), KX, my2, a); my2 += 24; }
                 }
             }
             case RANKING -> ranking(g, x, w, a);
@@ -607,10 +603,10 @@ public class MenuScreen extends DeckScreen {
 
     @Override
     boolean down(double mx, double my, int button) {
-        if (selected == AMIGOS && tab == 1 && NetClient.obj(NetClient.social, "clan") == null) {
+        if (selected == AMIGOS && NetClient.obj(NetClient.social, "clan") == null) {
             for (int i = 0; i < Social.CLAN_COLORS.length; i++) {
-                int sx = cx() + i * 18;
-                if (mx >= sx + 40 && mx < sx + 54 && my >= 112 && my < 126) { clanColor = i; click(); return true; }
+                int sx = KX + i * 18;
+                if (mx >= sx + 40 && mx < sx + 54 && my >= 90 && my < 104) { clanColor = i; click(); return true; }
             }
         }
         return super.down(mx, my, button);

@@ -89,10 +89,9 @@ public final class ShotRunner {
             p.getInventory().setItem(p.getInventory().selected, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE));
             client(() -> { RoomScreen.tab = RoomScreen.INVENTARIO; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); });
         }),
-        new Shot("03_habitacion", 140, (s, p) -> {   // giving up is the only way to the room now: go there as RENDIRSE would
-            client(() -> { RoomScreen.tab = 0; NetClient.entryOn = false; Minecraft.getInstance().setScreen(null); });
-            Lobby.ENTRY.remove(p.getUUID()); p.setNoGravity(false); Rooms.send(p);
-        }),
+        new Shot("03b_entra_por_ascensor", 110, (s, p) -> client(() -> { RoomScreen.tab = 0; if (Minecraft.getInstance().screen instanceof RoomScreen rs) { rs.refresh(); rs.enter("city"); } })),   // the real button: up by the lift
+        new Shot("03c_llego_a_la_ciudad", 200, (s, p) -> { }),
+        new Shot("03_habitacion", 140, (s, p) -> Lobby.quitToRoom(p)),   // RENDIRSE, as its confirm does: the only way to the room now
         new Shot("03b_habitacion_despierta", 50, (s, p) -> {
             for (int i = 0; i < 4; i++) { net.minecraft.world.item.ItemStack st = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 64); Loot.mark(st, Loot.SAFE, Loot.RISK); p.getInventory().add(st); }
             client(() -> ClientEvents.roomAt = net.minecraft.Util.getMillis());
@@ -200,7 +199,9 @@ public final class ShotRunner {
             p.getInventory().add(loot);
         }),
         new Shot("44_hud_pozo", 120, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); walk(p); }),
+        new Shot("44a_supervivencia", 20, (s, p) -> p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL)),
         new Shot("44b_inventario_e", 50, (s, p) -> client(() -> { var mc = Minecraft.getInstance(); mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)); })),
+        new Shot("44c_creativo", 20, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); p.setGameMode(net.minecraft.world.level.GameType.CREATIVE); }),
         new Shot("45_mapa_costado", 80, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new MapScreen()))),
         new Shot("45b_mapa_editor", 80, (s, p) -> client(ShotRunner::mapDemo)),
         new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); MapScreen.editing = true; m.importPanel = true; Minecraft.getInstance().setScreen(m); })),

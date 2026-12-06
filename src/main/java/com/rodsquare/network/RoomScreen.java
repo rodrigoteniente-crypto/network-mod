@@ -88,12 +88,12 @@ public class RoomScreen extends DeckScreen {
         switch (tab) {
             case INICIO -> {
                 if (entry || inRoom) {
-                    add(new NButton(204, 200, 380, 40, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> enter("city"), false).primary(RED), 120);
+                    add(new NButton(204, 200, 380, 40, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> enter("city"), false).primary(RED).big(2f), 120);
                     if (owned()) add(new NButton(204, 246, 380, 22, ClientEvents.vt("IR A MI CASA"), b -> enter("home"), false).accent(BONE), 200);
                 } else {
-                    if (owned() && next > 0) add(new NButton(204, 200, 380, 30, ClientEvents.vt("MEJORAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND), 120);
-                    else if (!owned() && paid()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("ELEGIR EL LUGAR DE TU CASA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED), 120);
-                    else if (!owned()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED), 120);
+                    if (owned() && next > 0) add(new NButton(204, 200, 380, 30, ClientEvents.vt("MEJORAR TU CASA · " + next), b -> NetClient.send("houseUp", null), false).primary(RED).icon(Items.DIAMOND).big(1.5f), 120);
+                    else if (!owned() && paid()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("ELEGIR EL LUGAR DE TU CASA"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(RED).big(1.5f), 120);
+                    else if (!owned()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED).big(1.5f), 120);
                     if (owned()) add(new NButton(204, 236, 380, 22, ClientEvents.vt(network ? "IR A MI CASA" : "IR A MI CASA: SOLO DESDE NETWORK"), b -> enter("home"), false).accent(BONE), 200).active = network;
                 }
                 if (!entry) {   // the pages that have no tab of their own
@@ -268,6 +268,7 @@ public class RoomScreen extends DeckScreen {
         body(g, houses + (houses == 1 ? " casa" : " casas") + " en total", 212 + 2 * (cw + 8), cy + 68, alpha(MUTED, a3));
 
         float a4 = t(now, 420, 300);
+        if (entry) { String esc = "ESC: OPCIONES Y SALIR"; label(g, esc, VW - 16 - width(esc, 1f), VH - 16, 1f, alpha(MUTED, a4)); }
         String stats = NetClient.i(me(), "secured", 0) + " objetos guardados  ·  " + NetClient.i(NetClient.roomPc, "stored", 0) + " en tus cofres  ·  " + NetClient.i(me(), "lost", 0) + " perdidos  ·  " + NetClient.i(me(), "deaths", 0) + " muertes";
         body(g, stats, 204, 282, alpha(MUTED, a4));
     }
@@ -521,6 +522,7 @@ public class RoomScreen extends DeckScreen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        if (entry && key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { MenuScreen.vanilla = true; minecraft.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); return true; }   // options and the way out; the menu comes back after it
         if (!entry && ClientEvents.MENU.matches(key, scan)) { onClose(); return true; }   // N opens and closes the PC; the menu is on ESC
         if (!entry && ClientEvents.MAP.matches(key, scan)) { minecraft.setScreen(new CityMapScreen()); return true; }
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_Q) { go((tab + TABS.length - 2) % (TABS.length - 1)); return true; }   // Q and E walk the tabs (AMIGOS is another screen: by click)

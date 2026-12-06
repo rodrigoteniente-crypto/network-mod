@@ -341,7 +341,7 @@ abstract class DeckScreen extends Screen {
     /** With the map at the side you keep walking: the movement keys go on working while this screen is up. */
     @Override
     public void tick() {
-        if (mode() != SIDE || getFocused() instanceof EditBox) return;
+        if (mode() != SIDE || NetClient.entryOn || getFocused() instanceof EditBox) return;   // (not from the entry menu: there you are waiting for the lift)
         var o = minecraft.options;
         long win = minecraft.getWindow().getWindow();
         for (KeyMapping k : new KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keySprint, o.keyShift})
