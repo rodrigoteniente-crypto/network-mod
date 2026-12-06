@@ -218,9 +218,9 @@ public class RoomScreen extends Screen {
         g.fill(fx, fy + 24, fx + fw, fy + fh, alpha(0xFF3A0B12, a));
         g.fill(fx + 10, fy + 18, fx + 24, fy + fh, alpha(0xFF7A1222, a));
         label(g, "CUADRO", x + 62, y + 22, 1.4f, alpha(CYAN, a));
-        body(g, "Una imagen o GIF", x + 62, y + 38, alpha(SOFT, a));
-        body(g, "de tu PC, colgada", x + 62, y + 48, alpha(SOFT, a));
-        body(g, "en tu habitación.", x + 62, y + 58, alpha(SOFT, a));
+        body(g, "Un cuadro de verdad:", x + 62, y + 38, alpha(SOFT, a));
+        body(g, "lo colgás en tu casa", x + 62, y + 48, alpha(SOFT, a));
+        body(g, "con tu imagen.", x + 62, y + 58, alpha(SOFT, a));
         JsonArray f = frames();
         int max = NetClient.i(NetClient.roomState, "max", Rooms.FRAMES.length);
         if (!owned()) {   // the parcel, sold like the picture: its own card
