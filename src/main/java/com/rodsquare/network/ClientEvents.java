@@ -648,7 +648,13 @@ public final class ClientEvents {
 
 
         /** Spatial GUI's settings, reached by name: the mod may not be there, or be another version. */
+        static Object spatialHolder;   // 1.7.x keeps its settings in AutoConfig (Cloth); newer ones in a class of their own
         static Object spatial() {
+            try {
+                Class<?> cfg = Class.forName("org.tastytrash.spatialGUI.client.SpatialGUIConfig");
+                spatialHolder = Class.forName("me.shedaniel.autoconfig.AutoConfig").getMethod("getConfigHolder", Class.class).invoke(null, cfg);
+                return Class.forName("me.shedaniel.autoconfig.ConfigHolder").getMethod("getConfig").invoke(spatialHolder);
+            } catch (Throwable t) { spatialHolder = null; }
             try { return Class.forName("org.tastytrash.spatialGUI.config.SpatialGUIConfig").getMethod("get").invoke(null); } catch (Throwable t) { return null; }
         }
         static boolean spatialOn() {
@@ -658,7 +664,10 @@ public final class ClientEvents {
             try {
                 Object c = spatial();
                 c.getClass().getField("enabled").setBoolean(c, on);
-                try { Object h = c.getClass().getField("HANDLER").get(null); h.getClass().getMethod("save").invoke(h); } catch (Throwable ignored) { }   // kept for next time where the mod can
+                try {   // kept for next time
+                    if (spatialHolder != null) Class.forName("me.shedaniel.autoconfig.ConfigHolder").getMethod("save").invoke(spatialHolder);
+                    else { Object h = c.getClass().getField("HANDLER").get(null); h.getClass().getMethod("save").invoke(h); }
+                } catch (Throwable ignored) { }
             } catch (Throwable ignored) { }
         }
 
