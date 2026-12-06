@@ -398,7 +398,7 @@ public final class NHud {
             R = (float) Math.max(p(60), Math.min(p(220), g.guiHeight() * 0.9 / Math.max(1.5, world.distanceTo(me))));
         } else if (step == 2) {
             if (d != Plots.WORLD) return;
-            s = new float[]{chipMx, chipMy}; R = p(64);
+            s = new float[]{chipMx, chipMy}; R = p(50);
             line = "[M]  ELEGÍ DÓNDE VA TU CASA";
         } else if (step == 3) {
             if (d != Plots.WORLD) return;

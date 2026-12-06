@@ -31,7 +31,7 @@ public final class Rooms extends SavedData {
     /** Picture slots (room-local): {wall: 0 west, 1 east, 2 south; start along the wall; bottom y; width; height}. */
     static final int[][] FRAMES = {{0, 3, 2, 3, 2}, {0, 7, 2, 3, 2}, {1, 3, 2, 3, 2}, {1, 7, 2, 3, 2}, {2, 2, 2, 3, 2}, {2, 6, 2, 3, 2}};
     /** Where you stand when you arrive (room-local), looking at the computer. */
-    static final double IN_X = 5.5, IN_Z = 7.5;
+    static final double IN_X = 5.5, IN_Z = 5.5;
     static final int PC_X = 5, PC_Y = 2, PC_Z = 1;
 
     final Map<UUID, Integer> slots = new HashMap<>(), built = new HashMap<>();
@@ -76,16 +76,16 @@ public final class Rooms extends SavedData {
     /** The room is a void: a black floor that fades into nothing, the computer on a block under one light, a door
      *  standing alone behind you. Invisible walls keep you near; your pictures float where the walls would be. */
     static void build(ServerLevel l, int ox) {
-        BlockState air = Blocks.AIR.defaultBlockState(), black = b("minecraft:black_concrete"), fence = Blocks.BARRIER.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState(), black = b("minecraft:black_concrete"), fence = Blocks.BARRIER.defaultBlockState(), pool = b("minecraft:polished_blackstone");   // the floor near the computer catches the light
         for (int x = -12; x <= 22; x++) for (int y = -1; y <= 12; y++) for (int z = -12; z <= 24; z++) {
             boolean shell = x == -12 || x == 22 || z == -12 || z == 24 || y == 12, in = x >= 0 && x <= 10 && z >= 0 && z <= 12;
             boolean wall = in && y >= 1 && (y == 7 || y < 7 && (x == 0 || x == 10 || z == 0 || z == 12));
-            l.setBlock(new BlockPos(ox + x, Y + y, Z + z), y == 0 || shell && y > 0 ? black : wall ? fence : air, 2);
+            l.setBlock(new BlockPos(ox + x, Y + y, Z + z), y == 0 && in ? pool : y == 0 || shell && y > 0 ? black : wall ? fence : air, 2);
         }
         String[][] things = {
             {"5", "1", "1", "minecraft:polished_blackstone"},
             {"5", "1", "12", "minecraft:iron_door[half=lower,facing=north,hinge=left]"}, {"5", "2", "12", "minecraft:iron_door[half=upper,facing=north,hinge=left]"},
-            {"5", "4", "2", "minecraft:light[level=10]"}, {"5", "3", "10", "minecraft:light[level=5]"}};
+            {"5", "4", "2", "minecraft:light[level=13]"}, {"5", "3", "10", "minecraft:light[level=5]"}};
         for (String[] t : things) l.setBlock(new BlockPos(ox + Integer.parseInt(t[0]), Y + Integer.parseInt(t[1]), Z + Integer.parseInt(t[2])), b(t[3]), 2);
         l.setBlock(new BlockPos(ox + PC_X, Y + PC_Y, Z + PC_Z), NetworkMod.COMPUTER.get().defaultBlockState()
             .setValue(ComputerBlock.FACING, net.minecraft.core.Direction.SOUTH).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, true), 2);

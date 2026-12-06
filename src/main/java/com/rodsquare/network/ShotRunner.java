@@ -111,8 +111,8 @@ public final class ShotRunner {
         new Shot("11_aerea_centro", 160, (s, p) -> tp(p, Plots.WORLD, CX + 120.5, G + 80, CZ + 140.5, 135, 28)),
         new Shot("12_ascensor_afuera", 60, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 9.5, 180, -8)),
         new Shot("12b_ascensor_adentro", 14, (s, p) -> { tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 1.5, 180, 10); walk(p); }),
-        new Shot("12c_ascensor_baja", 70, (s, p) -> { }),
-        new Shot("13_pozo_lista", 40, (s, p) -> { }),
+        new Shot("12c_ascensor_baja", 36, (s, p) -> { }),
+        new Shot("13_pozo_lista", 50, (s, p) -> { }),
         new Shot("14_mapa_ciudad", 120, (s, p) -> {
             client(() -> Minecraft.getInstance().setScreen(null));
             Computers.cancel(p);
