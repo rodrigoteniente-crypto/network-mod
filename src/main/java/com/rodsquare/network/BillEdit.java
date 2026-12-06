@@ -14,14 +14,24 @@ import org.lwjgl.glfw.GLFW;
 final class BillEdit {
     private BillEdit() { }
 
-    static boolean flying, has, g0, h0, l0;
+    static boolean flying, ghost, checked, has, g0, h0, l0, v0;
     static char face;
     static int plane, along, row;
 
     static void tick(Minecraft mc) {
-        boolean on = LobbyFx.edit && mc.player != null && mc.level != null && mc.level.dimension() == Plots.WORLD;
+        if (mc.player == null) { checked = false; return; }
+        boolean edit = LobbyFx.edit && mc.level != null && mc.level.dimension() == Plots.WORLD;
+        if (!checked) {   // left as a ghost by an earlier session (the server forgot what you were): back to normal
+            checked = true;
+            if (!edit && mc.player.isSpectator() && mc.player.hasPermissions(2)) NetClient.send("adminFly", java.util.Map.of("on", 0));
+        }
+        if (!edit) ghost = false;
+        boolean vk = edit && mc.screen == null && InputConstants.isKeyDown(mc.getWindow().getWindow(), GLFW.GLFW_KEY_V);
+        if (vk && !v0) ghost = !ghost;
+        v0 = vk;
+        boolean on = edit && ghost;
         if (on != flying) { flying = on; NetClient.send("adminFly", java.util.Map.of("on", on ? 1 : 0)); }
-        if (!on) { has = false; return; }
+        if (!edit) { has = false; return; }
         if (mc.screen != null) return;
         long win = mc.getWindow().getWindow();
         boolean g = InputConstants.isKeyDown(win, GLFW.GLFW_KEY_G), h = InputConstants.isKeyDown(win, GLFW.GLFW_KEY_H), l = InputConstants.isKeyDown(win, GLFW.GLFW_KEY_L);
@@ -75,7 +85,7 @@ final class BillEdit {
 
     static void hud(GuiGraphics g, Minecraft mc) {
         if (!LobbyFx.edit || mc.level == null || mc.level.dimension() != Plots.WORLD || mc.screen != null) return;
-        String m = "[G] " + (has ? "ESQUINA 2 · [H] CANCELAR" : "ESQUINA 1 · NUEVO CARTEL") + " · [L] LISTA";
+        String m = "[G] " + (has ? "ESQUINA 2 · [H] CANCELAR" : "ESQUINA 1 · NUEVO CARTEL") + " · [L] LISTA · [V] FANTASMA " + (ghost ? "SÍ" : "NO");
         var c = ClientEvents.vt(m);
         int x = (g.guiWidth() - mc.font.width(c)) / 2;
         g.fill(x - 4, 6, x + mc.font.width(c) + 4, 19, 0xB0000000);

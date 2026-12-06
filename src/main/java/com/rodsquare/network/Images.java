@@ -37,7 +37,7 @@ import org.w3c.dom.Node;
  */
 public final class Images {
     static final int MAX_BYTES = 2_500_000, MAX_SIDE = 256, MAX_FRAMES = 48, CHUNK = 30000;
-    static final long BUDGET = 16_000_000L;   // pixels kept in memory (CPU copy + one GPU copy each)
+    static final long BUDGET = 48_000_000L;   // pixels kept in memory (CPU copy + one GPU copy each)
 
     static final class Img {
         final String key;

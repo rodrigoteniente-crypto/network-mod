@@ -31,7 +31,10 @@ public class RoomScreen extends DeckScreen {
     static int target = -1;   // the picture a dropped file goes to
     static boolean viaNotebook;   // (older callers set it; the notebook is always what you see now)
 
-    final long openedAt = Util.getMillis();
+    /** Coming from another page of the notebook (AMIGOS): it is already on, so no start-up line and no hum again. */
+    static boolean warm;
+    final boolean wasWarm = warm;
+    final long openedAt = Util.getMillis() - (wasWarm ? 3000 : 0);
     final List<AbstractWidget> anim = new ArrayList<>();
     final List<Long> animAt = new ArrayList<>();
     final boolean entry = NetClient.entryOn;
@@ -42,7 +45,7 @@ public class RoomScreen extends DeckScreen {
     static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "MAPA", "RADIO", "AMIGOS"};
     static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, MAPA = 3, RADIO = 4, AMIGOS = 5;
 
-    RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; }
+    RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; }
 
     @Override int mode() { return entry ? FLAT : SIDE; }
     @Override public boolean shouldCloseOnEsc() { return !entry; }
@@ -65,6 +68,7 @@ public class RoomScreen extends DeckScreen {
     void go(int t) {
         if (t == AMIGOS) { minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)); return; }
         if (t != tab) { tabFrom = tab; tabAt = Util.getMillis(); }
+        if (t == RADIO) NetClient.send("radioGet", null);
         tab = t;
         rebuildWidgets();
     }
@@ -90,7 +94,6 @@ public class RoomScreen extends DeckScreen {
         boolean inRoom = NetClient.b(NetClient.roomPc, "inRoom");
         int next = NetClient.i(me(), "next", 0);
         boolean network = minecraft.level != null && (minecraft.level.dimension() == Plots.WORLD || minecraft.level.dimension() == Lobby.WORLD);
-        if (tab == RADIO) NetClient.send("radioGet", null);
         switch (tab) {
             case RADIO -> radioBuild();
             case INICIO -> {

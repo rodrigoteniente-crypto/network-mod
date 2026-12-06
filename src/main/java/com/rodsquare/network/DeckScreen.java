@@ -71,7 +71,7 @@ abstract class DeckScreen extends Screen {
         build();
     }
 
-    @Override public void removed() { closedAt = Util.getMillis(); closedMode = mode(); closedFront = mode() == FLAT ? 0 : (1 - sideF) * open(); super.removed(); }
+    @Override public void removed() { if (RadioClient.on) RadioClient.cardAt = Util.getMillis(); closedAt = Util.getMillis(); closedMode = mode(); closedFront = mode() == FLAT ? 0 : (1 - sideF) * open(); super.removed(); }
     @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
     @Override public boolean isPauseScreen() { return false; }
 
@@ -335,6 +335,7 @@ abstract class DeckScreen extends Screen {
             Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 8, RoomScreen.TABS[i], 1.5f, i == on, b -> {
                 if (idx == RoomScreen.AMIGOS) { minecraft.setScreen(MenuScreen.open(MenuScreen.AMIGOS)); return; }
                 RoomScreen.tab = idx;
+                RoomScreen.warm = true;
                 NetClient.send("roomPc", null);   // its numbers come fresh, and it opens on that tab
             }));
             x += t.getWidth() + 2;

@@ -280,7 +280,7 @@ public final class Social extends SavedData {
             case "adminFly" -> {   // editing the screens you fly through walls: spectator, and back to what you were
                 if (!p.hasPermissions(2)) return;
                 if (Net.i(o, "on", 0) == 1) { FLY.computeIfAbsent(p.getUUID(), k -> p.gameMode.getGameModeForPlayer()); p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR); }
-                else { var prev = FLY.remove(p.getUUID()); if (prev != null) p.setGameMode(prev); }
+                else { var prev = FLY.remove(p.getUUID()); if (prev != null) p.setGameMode(prev); else if (p.isSpectator()) p.setGameMode(s.getDefaultGameType() == net.minecraft.world.level.GameType.SPECTATOR ? net.minecraft.world.level.GameType.SURVIVAL : s.getDefaultGameType()); }
             }
             case "adminAdd" -> {   // a new screen between two corners, on a wall or in the air (a black backing where there is nothing)
                 if (!p.hasPermissions(2)) return;

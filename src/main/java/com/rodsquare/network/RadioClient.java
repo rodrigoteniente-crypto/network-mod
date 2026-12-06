@@ -46,6 +46,7 @@ final class RadioClient {
     static volatile List<St> stations = List.of();
     static volatile long offset;   // server clock minus ours
     static int stamp;
+    static String lastSig = "";
     static volatile String current = "";
     static volatile boolean on;
     static volatile int vol = 50;
@@ -77,8 +78,9 @@ final class RadioClient {
             }
             out.add(s);
         }
+        String sig = String.valueOf(o.get("st"));
+        if (!sig.equals(lastSig)) { lastSig = sig; stamp++; }   // (a rebuild on every answer made the buttons click without end)
         stations = out;
-        stamp++;
         if (!prefsLoaded) loadPrefs();
         if (st() == null && !out.isEmpty()) current = out.get(0).id;
         for (St s : out) if (s.logo) want("r:" + s.id + "|logo");
@@ -358,7 +360,7 @@ final class RadioClient {
     static void hud(GuiGraphics g, Minecraft mc, long now) {
         if (!on || mc.screen instanceof DeckScreen || cardAt == 0 || title.isEmpty()) return;
         long age = now - cardAt;
-        if (age > 5200) return;
+        if (age < 0 || age > 5200) return;
         float a = Math.min(1, age / 350f) * Math.min(1, (5200 - age) / 900f);
         int w = 230, h = 42, x = (g.guiWidth() - w) / 2, y = 10 - (int) ((1 - Math.min(1, age / 350f)) * 20);
         g.fill(x, y, x + w, y + h, Ui.alpha(0xFF0A0A0A, 0.85f * a));
