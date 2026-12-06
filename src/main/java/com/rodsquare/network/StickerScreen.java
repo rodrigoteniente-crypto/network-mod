@@ -184,7 +184,7 @@ public class StickerScreen extends DeckScreen {
     /** Turned as the mouse left it: the thing's own space (or the notebook's cover's) to the screen's. */
     void pose(PoseStack ps) {
         ps.translate(VX + VS / 2f, VY + VS / 2f, 400);
-        if (target == NB) ps.scale(260, 260, -260); else { float s = StickerFx.block(model(inv(target))) ? 105 : 150; ps.scale(s, -s, s); }
+        if (target == NB) ps.scale(175, 175, -175); else { float s = StickerFx.block(model(inv(target))) ? 105 : 150; ps.scale(s, -s, s); }
         ps.mulPose(Axis.XP.rotation(target == NB ? -pitch : pitch));
         ps.mulPose(Axis.YP.rotation(yaw));
         if (target == NB) ps.translate(0, 3.2f / 16, 0);
