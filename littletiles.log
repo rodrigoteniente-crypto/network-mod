@@ -1,0 +1,40 @@
+16:		CreativeCore 2.13.57 (creativecore)
+17:		FirstPerson 2.7.3 (firstperson)
+18:		LittleTiles 1.6.0-pre243 (littletiles)
+22:		NotEnoughAnimations 1.12.7 (notenoughanimations)
+23:		Spatial GUI 1.7.2 (spatial_gui)
+29:[06Dec2026 16:10:00.881] [main/WARN] [mixin/]: Reference map 'spatial-gui.refmap.json' for spatial-gui.mixins.json could not be read. If this is a development environment you can ignore this message
+30:[06Dec2026 16:10:00.882] [main/WARN] [mixin/]: Reference map 'littletiles.mixins.refmap.json' for littletiles.mixins.json could not be read. If this is a development environment you can ignore this message
+31:[06Dec2026 16:10:00.883] [main/WARN] [mixin/]: Reference map 'creativecore.mixins.refmap.json' for creativecore.mixins.json could not be read. If this is a development environment you can ignore this message
+32:[06Dec2026 16:10:00.887] [main/WARN] [mixin/]: Reference map 'creativecore.mixins.refmap.json' for creativecore.forge.mixins.json could not be read. If this is a development environment you can ignore this message
+37:[06Dec2026 16:10:01.410] [main/WARN] [mixin/]: @Mixin target io.wispforest.owo.shader.BlurProgram was not found spatial-gui.mixins.json:render.OwoBlurMixin from mod spatial_gui
+39:[06Dec2026 16:10:01.502] [main/WARN] [mixin/]: @Mixin target dev.ryanhcode.sable.physics.config.block_properties.PhysicsBlockPropertyHelper was not found littletiles.mixins.json:sable.PhysicsBlockPropertyHelperMixin from mod littletiles
+41:[06Dec2026 16:10:01.503] [main/WARN] [mixin/]: @Mixin target dev.ryanhcode.sable.api.SubLevelAssemblyHelper was not found littletiles.mixins.json:sable.SubLevelAssemblyHelperMixin from mod littletiles
+43:[06Dec2026 16:10:01.648] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.compile.buffers.BakedChunkModelBuilder was not found littletiles.mixins.json:sodium.BakedChunkModelBuilderMixin from mod littletiles
+45:[06Dec2026 16:10:01.650] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.compile.pipeline.BlockRenderContext was not found littletiles.mixins.json:sodium.BlockRenderContextAccessor from mod littletiles
+47:[06Dec2026 16:10:01.651] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.compile.pipeline.BlockRenderer was not found littletiles.mixins.json:sodium.BlockRendererMixin from mod littletiles
+49:[06Dec2026 16:10:01.652] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.data.BuiltSectionMeshParts was not found littletiles.mixins.json:sodium.BuiltSectionMeshPartsMixin from mod littletiles
+51:[06Dec2026 16:10:01.653] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.compile.ChunkBuildBuffers was not found littletiles.mixins.json:sodium.ChunkBuildBuffersAccessor from mod littletiles
+53:[06Dec2026 16:10:01.654] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.compile.executor.ChunkBuilder was not found littletiles.mixins.json:sodium.ChunkBuilderAccessor from mod littletiles
+55:[06Dec2026 16:10:01.655] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.compile.tasks.ChunkBuilderMeshingTask was not found littletiles.mixins.json:sodium.ChunkBuilderMeshingTaskMixin from mod littletiles
+57:[06Dec2026 16:10:01.656] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.vertex.builder.ChunkMeshBufferBuilder was not found littletiles.mixins.json:sodium.ChunkMeshBufferBuilderAccessor from mod littletiles
+59:[06Dec2026 16:10:01.657] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.DefaultChunkRenderer was not found littletiles.mixins.json:sodium.DefaultChunkRendererMixin from mod littletiles
+61:[06Dec2026 16:10:01.658] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.gl.buffer.GlBuffer was not found littletiles.mixins.json:sodium.GlBufferMixin from mod littletiles
+63:[06Dec2026 16:10:01.662] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.gl.arena.GlBufferSegment was not found littletiles.mixins.json:sodium.GlBufferSegmentAccessor from mod littletiles
+65:[06Dec2026 16:10:01.663] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.gl.device.GLRenderDevice was not found littletiles.mixins.json:sodium.GLRenderDeviceAccessor from mod littletiles
+67:[06Dec2026 16:10:01.663] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.world.LevelSlice was not found littletiles.mixins.json:sodium.LevelSliceMixin from mod littletiles
+69:[06Dec2026 16:10:01.664] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.neoforge.block.NeoForgeBlockAccess was not found littletiles.mixins.json:sodium.NeoForgeBlockAccessMixin from mod littletiles
+71:[06Dec2026 16:10:01.665] [main/WARN] [mixin/]: @Mixin target net/caffeinemc/mods/sodium/client/render/chunk/region/RenderRegionManager$PendingSectionMeshUpload was not found littletiles.mixins.json:sodium.PendingSectionMeshUploadAccessor from mod littletiles
+73:[06Dec2026 16:10:01.666] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.region.RenderRegionManager was not found littletiles.mixins.json:sodium.RenderRegionManagerMixin from mod littletiles
+75:[06Dec2026 16:10:01.666] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.RenderSectionManager was not found littletiles.mixins.json:sodium.RenderSectionManagerAccessor from mod littletiles
+77:[06Dec2026 16:10:01.667] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.RenderSection was not found littletiles.mixins.json:sodium.RenderSectionMixin from mod littletiles
+79:[06Dec2026 16:10:01.668] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.data.SectionRenderDataStorage was not found littletiles.mixins.json:sodium.SectionRenderDataStorageAccessor from mod littletiles
+81:[06Dec2026 16:10:01.680] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.model.light.smooth.SmoothLightPipeline was not found littletiles.mixins.json:sodium.SmoothLightPipelineAccessor from mod littletiles
+83:[06Dec2026 16:10:01.685] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer was not found littletiles.mixins.json:sodium.SodiumWorldRendererAccessor from mod littletiles
+85:[06Dec2026 16:10:01.686] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass was not found littletiles.mixins.json:sodium.TerrainRenderPassAccessor from mod littletiles
+87:[06Dec2026 16:10:01.687] [main/WARN] [mixin/]: @Mixin target net.caffeinemc.mods.sodium.client.render.chunk.translucent_sorting.TranslucentGeometryCollector was not found littletiles.mixins.json:sodium.TranslucentGeometryCollectorAccessor from mod littletiles
+100:[06Dec2026 16:10:10.335] [modloading-worker-0/INFO] [spatial_gui/]: Initializing Spatial GUI
+225:[06Dec2026 16:10:11.723] [Render thread/INFO] [net.minecraft.server.packs.resources.ReloadableResourceManager/]: Reloading ResourceManager: vanilla, mod_resources, mod/firstperson, mod/trender, mod/cloth_config, mod/spatial_gui, mod/notenoughanimations, mod/littletiles, mod/creativecore, mod/neoforge, mod/transition, mod/network
+228:[06Dec2026 16:10:13.175] [Worker-Main-3/INFO] [FirstPersonModel/]: Loading FirstPerson Mod
+229:[06Dec2026 16:10:13.435] [Worker-Main-2/WARN] [net.minecraft.client.resources.model.BlockStateModelLoader/]: Exception loading blockstate definition: 'littletiles:blockstates/missing.json' missing model for variant: 'littletiles:missing#'
+230:[06Dec2026 16:10:13.460] [Worker-Main-2/WARN] [net.minecraft.client.resources.model.ModelBakery/]: Unable to load model: 'littletiles:item/missing' referenced from: littletiles:item/missing: java.io.FileNotFoundException: littletiles:models/item/missing.json
