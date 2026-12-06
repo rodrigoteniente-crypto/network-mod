@@ -191,8 +191,7 @@ public class RoomScreen extends DeckScreen {
                 int price = NetClient.i(StickerScreen.state, "price", 1);
                 for (int k = 0; k < 3; k++) {   // patches, stickers, charms: bought here, opened at once
                     int kind = KINDS[k];
-                    NButton b = add(new NButton(SX[k] + 6, 118, 68, 16, ClientEvents.vt(String.valueOf(price)), w -> NetClient.send("stBuy", Map.of("kind", kind)), false).primary(RED).icon(Items.DIAMOND), 200 + k * 60);
-                    b.active = sells(kind);
+                    if (sells(kind)) add(new NButton(SX[k] + 6, 118, 68, 16, ClientEvents.vt(String.valueOf(price)), w -> NetClient.send("stBuy", Map.of("kind", kind)), false).primary(RED).icon(Items.DIAMOND), 200 + k * 60);
                 }
             }
             case INVENTARIO -> {
