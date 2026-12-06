@@ -8,7 +8,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * A made-up map of EL POZO in its black-and-red look: land, water, contour lines and a grid. Drawn where we don't
+ * A made-up map of EL POZO in the colours of a real Minecraft map: water, sand, grass, rock, contour lines and a grid. Drawn where we don't
  * know the real terrain (the spawn list, the tutorials): it reads as a map at a glance. Client only, made once.
  */
 final class GenericMap {
@@ -38,6 +38,8 @@ final class GenericMap {
         return h / sum;
     }
 
+    static int mix(int a, int b, float t) { return 0xFF000000 | Math.round((a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t) << 16 | Math.round((a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t) << 8 | Math.round((a & 255) + ((b & 255) - (a & 255)) * t); }
+
     static int abgr(int argb) { return (argb & 0xFF00FF00) | (argb >> 16 & 0xFF) | (argb & 0xFF) << 16; }
 
     static void make() {
@@ -46,14 +48,11 @@ final class GenericMap {
         for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) {
             float h = height(x, y), river = Math.abs(noise(x / 40f, y / 40f, S / 40) - 0.5f);
             int c;
-            if (h < 0.44f || river < 0.018f && h < 0.62f) c = 0xFF0D0204;   // water: almost black
+            if (h < 0.44f || river < 0.018f && h < 0.62f) c = h < 0.38f ? 0xFF274A86 : 0xFF3565A8;   // water
             else {
                 float t = Math.min(1, (h - 0.44f) / 0.4f);
-                int r = Math.round(18 + t * 120), g = Math.round(4 + t * t * 10), b = Math.round(7 + t * t * 14);
-                c = 0xFF000000 | r << 16 | g << 8 | b;
-                float band = (h * 18) % 1f;
-                if (band < 0.07f) c = 0xFF000000 | Math.min(255, r + 70) << 16 | (g + 12) << 8 | (b + 18);   // contour line
-                if (hash(x / 3, y / 3) > 0.985f) c = 0xFF000000 | 200 << 16 | 40 << 8 | 50;   // a few red specks: places
+                c = t < 0.07f ? 0xFFD3C88E : t < 0.6f ? mix(0xFF6AA84A, 0xFF3C7431, t / 0.6f) : mix(0xFF77776E, 0xFFC2C2BA, (t - 0.6f) / 0.4f);   // sand, grass to forest, rock
+                if ((h * 18) % 1f < 0.07f) c = mix(c, 0xFF000000, 0.14f);   // contour line
             }
             if (x % 32 == 0 || y % 32 == 0) c = 0xFF000000 | Math.min(255, (c >> 16 & 255) + 14) << 16 | Math.min(255, (c >> 8 & 255) + 10) << 8 | Math.min(255, (c & 255) + 12);
             img.setPixelRGBA(x, y, abgr(c));

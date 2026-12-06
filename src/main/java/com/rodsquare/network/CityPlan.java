@@ -179,7 +179,7 @@ public final class CityPlan {
         screen(CX - 24, G + 11, CZ - 27, 48, 4, 'S', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
         screen(CX - 24, G + 11, CZ + 26, 48, 4, 'N', TEXT, 0xFF1F3D, "NETWORK");
         screen(CZ - 24, G + 11, CX - 27, 48, 4, 'E', TEXT, 0xFFD23F, "DIAMANTES  >  TU CASA  >  MÁS GRANDE");
-        screen(CZ - 24, G + 11, CX + 26, 48, 4, 'W', TEXT, 0xD8C8A8, "TIRATE AL POZO  ·  VOLVÉ  ·  GUARDÁ");
+        screen(CZ - 24, G + 11, CX + 26, 48, 4, 'W', TEXT, 0xD8C8A8, "BAJÁ AL POZO  ·  VOLVÉ  ·  GUARDÁ");
         screen(CX - 25, G + 52, CZ - 27, 18, 6, 'S', LOGO, 0xF4F4F2, "");
         screen(CX + 7, G + 52, CZ - 27, 18, 6, 'S', LOGO, 0xF4F4F2, "");
         // to the city around: a logo high on each outer face
@@ -192,7 +192,7 @@ public final class CityPlan {
 
     // ------------------------------------------------------------------ the pozo
 
-    /** A square black hole, red rings every ten blocks down, a black floor far below. */
+    /** A square black shaft with red rings every ten blocks and a black floor far below; on top, the lift cage. */
     void pozo() {
         int bottom = G - POZO_DEPTH;
         for (int y = bottom; y <= G; y++) {
@@ -205,6 +205,14 @@ public final class CityPlan {
                 else r(dx, y, dz, ring && Math.abs(dx) == POZO_R && Math.abs(dz) == POZO_R ? "light[level=9]" : "air");
             }
         }
+        // the lift: a grate you stand on, four thin posts, a roof with a red light
+        for (int dx = -POZO_R; dx <= POZO_R; dx++) for (int dz = -POZO_R; dz <= POZO_R; dz++) {
+            boolean edge = Math.max(Math.abs(dx), Math.abs(dz)) == POZO_R, corner = Math.abs(dx) == POZO_R && Math.abs(dz) == POZO_R;
+            r(dx, G, dz, "iron_trapdoor[half=top]");
+            for (int y = G + 1; y <= G + 4; y++) r(dx, y, dz, corner ? "iron_bars" : "air");
+            r(dx, G + 5, dz, edge ? "polished_blackstone" : "iron_trapdoor[half=bottom]");
+        }
+        r(0, G + 3, 0, "light[level=11]");
     }
 
     // ------------------------------------------------------------------ the alley

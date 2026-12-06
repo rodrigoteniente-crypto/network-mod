@@ -31,7 +31,7 @@ public class TutorialScreen extends Screen {
         {"Guardar = volver a tu casa", "Lo que juntás en el pozo está SIN GUARDAR. Volvés por una terminal prendida, aparecés en tu casa y tocás GUARDAR (5 diamantes): pasa a ser GUARDADO, tuyo para siempre.", "Tocá la terminal prendida y después GUARDAR."},
         {"Cada mejora, más grande", "Cada nivel agranda tu casa (de 8×8 a 16×16, después lotes enteros) y cuesta el doble. Las que te faltan están bloqueadas. Mirá la tuya contra las de los demás.", "Tocá MEJORAR."},
         {"Si morís en el pozo", "Lo SIN GUARDAR queda tirado donde caíste. Lo GUARDADO vuelve con vos. Y vos volvés a tu habitación.", "Tocá MORIR EN EL POZO."},
-        {"Volver a bajar", "En la ciudad, tirate al pozo del centro y elegí dónde aparecer: el inicio o una terminal que ya descubriste.", "Elegí una terminal en el mapa."}};
+        {"Volver a bajar", "En la ciudad, subite al ascensor del centro y elegí dónde salir: el inicio o una terminal que ya descubriste.", "Elegí una terminal en el mapa."}};
     static final String[][] PAGES_POZO = {
         {"Buscá una terminal", "Para volver a NETWORK buscá una computadora en el mapa (M) y usala: te chupa adentro y aparecés en tu casa.", "Tocá la terminal prendida en el mapa."},
         {"Tienen horario", "Cada terminal está prendida 3 minutos y apagada 5, cada una a su hora. Solo podés volver desde una prendida: en el mapa ves cuánto le falta.", "Tocala cuando se prenda."},
@@ -69,7 +69,7 @@ public class TutorialScreen extends Screen {
     @Override
     protected void init() {
         int realW = minecraft.getWindow().getGuiScaledWidth(), realH = minecraft.getWindow().getGuiScaledHeight();
-        k = Math.min(1f, Math.min(realW / 600f, realH / 330f));
+        k = Math.min(3f, Math.min(realW / 600f, realH / 330f));
         width = Math.round(realW / k); height = Math.round(realH / k);
         int bx = width - 214, by = height - 30;
         addRenderableWidget(new NButton(bx, by, 64, 20, ClientEvents.vt("ATRÁS"), b -> go(page - 1), false)).active = page > 0;

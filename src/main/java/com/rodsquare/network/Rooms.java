@@ -27,7 +27,7 @@ import net.minecraft.world.level.saveddata.SavedData;
  */
 public final class Rooms extends SavedData {
     /** Rooms float in the lobby dimension, one every 96 blocks along x, far from everything else there. */
-    static final int Y = 100, Z = 2000, SPACING = 96, VERSION = 1, FRAME_PRICE = 5;
+    static final int Y = 100, Z = 2000, SPACING = 96, VERSION = 2, FRAME_PRICE = 5;
     /** Picture slots (room-local): {wall: 0 west, 1 east, 2 south; start along the wall; bottom y; width; height}. */
     static final int[][] FRAMES = {{0, 3, 2, 3, 2}, {0, 7, 2, 3, 2}, {1, 3, 2, 3, 2}, {1, 7, 2, 3, 2}, {2, 2, 2, 3, 2}, {2, 6, 2, 3, 2}};
     /** Where you stand when you arrive (room-local), looking at the computer. */
@@ -73,32 +73,20 @@ public final class Rooms extends SavedData {
         catch (Exception e) { NetworkMod.LOG.error("bad room block {}", id); return Blocks.AIR.defaultBlockState(); }
     }
 
-    /** The room: dark walls, a desk with the computer and a candle, a chair, a rug, a shelf, an iron door. */
+    /** The room is a void: a black floor that fades into nothing, the computer on a block under one light, a door
+     *  standing alone behind you. Invisible walls keep you near; your pictures float where the walls would be. */
     static void build(ServerLevel l, int ox) {
-        l.getChunk(ox >> 4, Z >> 4);
-        l.getChunk((ox + 10) >> 4, (Z + 12) >> 4);
-        BlockState air = Blocks.AIR.defaultBlockState();
-        for (int x = -1; x <= 11; x++) for (int y = -1; y <= 7; y++) for (int z = -1; z <= 13; z++) {
-            boolean edge = x == 0 || x == 10 || z == 0 || z == 12, out = x < 0 || x > 10 || z < 0 || z > 12 || y < 0 || y > 6;
-            BlockState st;
-            if (out) st = air;
-            else if (y == 0) st = b((x + z) % 2 == 0 ? "minecraft:dark_oak_planks" : "minecraft:spruce_planks");
-            else if (y == 6) st = b("minecraft:black_concrete");
-            else if (edge) st = b(y == 1 ? "minecraft:polished_blackstone" : y == 5 ? "minecraft:polished_deepslate" : "minecraft:black_concrete");
-            else st = air;
-            l.setBlock(new BlockPos(ox + x, Y + y, Z + z), st, 2);
+        BlockState air = Blocks.AIR.defaultBlockState(), black = b("minecraft:black_concrete"), fence = Blocks.BARRIER.defaultBlockState();
+        for (int x = -12; x <= 22; x++) for (int y = -1; y <= 12; y++) for (int z = -12; z <= 24; z++) {
+            boolean shell = x == -12 || x == 22 || z == -12 || z == 24 || y == 12, in = x >= 0 && x <= 10 && z >= 0 && z <= 12;
+            boolean wall = in && y >= 1 && (y == 7 || y < 7 && (x == 0 || x == 10 || z == 0 || z == 12));
+            l.setBlock(new BlockPos(ox + x, Y + y, Z + z), y == 0 || shell && y > 0 ? black : wall ? fence : air, 2);
         }
         String[][] things = {
-            {"3", "1", "1", "minecraft:dark_oak_slab[type=top]"}, {"4", "1", "1", "minecraft:dark_oak_slab[type=top]"}, {"5", "1", "1", "minecraft:dark_oak_slab[type=top]"},
-            {"6", "1", "1", "minecraft:dark_oak_slab[type=top]"}, {"7", "1", "1", "minecraft:dark_oak_slab[type=top]"},
-            {"7", "2", "1", "minecraft:black_candle[candles=2,lit=true]"},
-            {"5", "1", "3", "minecraft:dark_oak_stairs[facing=south]"},
-            {"1", "1", "1", "minecraft:bookshelf"}, {"1", "2", "1", "minecraft:bookshelf"}, {"1", "3", "1", "minecraft:dark_oak_slab[type=bottom]"},
-            {"9", "1", "1", "minecraft:potted_dead_bush"},
+            {"5", "1", "1", "minecraft:polished_blackstone"},
             {"5", "1", "12", "minecraft:iron_door[half=lower,facing=north,hinge=left]"}, {"5", "2", "12", "minecraft:iron_door[half=upper,facing=north,hinge=left]"},
-            {"5", "5", "6", "minecraft:light[level=4]"}, {"5", "3", "11", "minecraft:light[level=2]"}};
+            {"5", "4", "2", "minecraft:light[level=10]"}, {"5", "3", "10", "minecraft:light[level=5]"}};
         for (String[] t : things) l.setBlock(new BlockPos(ox + Integer.parseInt(t[0]), Y + Integer.parseInt(t[1]), Z + Integer.parseInt(t[2])), b(t[3]), 2);
-        for (int x = 3; x <= 7; x++) for (int z = 5; z <= 9; z++) l.setBlock(new BlockPos(ox + x, Y + 1, Z + z), b(x == 3 || x == 7 || z == 5 || z == 9 ? "minecraft:red_carpet" : "minecraft:black_carpet"), 2);
         l.setBlock(new BlockPos(ox + PC_X, Y + PC_Y, Z + PC_Z), NetworkMod.COMPUTER.get().defaultBlockState()
             .setValue(ComputerBlock.FACING, net.minecraft.core.Direction.SOUTH).setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT, true), 2);
     }

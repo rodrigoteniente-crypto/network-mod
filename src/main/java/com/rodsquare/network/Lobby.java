@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 23, CENTER = 1;
+    static final int VERSION = 24, CENTER = 1;
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center;
 
@@ -63,7 +63,8 @@ public final class Lobby extends SavedData {
     public CompoundTag save(CompoundTag t, HolderLookup.Provider p) { t.putInt("built", built); t.putInt("plotCity", plotCity); t.putInt("center", center); return t; }
 
     /** Home is your room. */
-    static void send(ServerPlayer p) { Rooms.send(p); }
+    /** Where you start: your parcel if you have one, your room if you do not. */
+    static void send(ServerPlayer p) { p.setNoGravity(false); if (Plots.hasHome(p)) Plots.arrive(p, true); else Rooms.send(p); }
 
     static BlockState b(Block blk) { return blk.defaultBlockState(); }
     static void set(ServerLevel l, int x, int y, int z, BlockState s) { l.setBlock(new BlockPos(x, y, z), s, 2); }
@@ -180,23 +181,38 @@ public final class Lobby extends SavedData {
         return Math.abs(x - (CityPlan.CX + 0.5)) < CityPlan.POZO_R + 1 && Math.abs(z - (CityPlan.CZ + 0.5)) < CityPlan.POZO_R + 1;
     }
 
-    /** Into the pozo: no fall damage, a slow fall into the dark, and the list of where to appear in EL POZO. */
+    /** Standing in the cage: ticks until the lift leaves. */
+    static final Map<UUID, Integer> CAGE = new HashMap<>();
+
+    /** The lift down to EL POZO: stand in the cage for a second and it goes down the shaft, slow and steady;
+     *  on the way you choose where to come out. */
     static void pozo(ServerPlayer p, long now) {
-        boolean in = overPozo(p.getX(), p.getZ()) && p.getY() < CityPlan.G - 0.5;
-        Integer t = DROP.get(p.getUUID());
-        if (!in) { if (t != null) DROP.remove(p.getUUID()); return; }
-        p.fallDistance = 0;
+        UUID id = p.getUUID();
+        Integer t = DROP.get(id);
         if (t == null) {
-            if (Computers.SUCKING.containsKey(p.getUUID())) return;
-            DROP.put(p.getUUID(), 0);
+            double r = CityPlan.POZO_R + 0.5;
+            boolean in = Math.abs(p.getX() - (CityPlan.CX + 0.5)) < r && Math.abs(p.getZ() - (CityPlan.CZ + 0.5)) < r && p.getY() > CityPlan.G + 0.8 && p.getY() < CityPlan.G + 2.5
+                && !Computers.SUCKING.containsKey(id);
+            if (!in) { CAGE.remove(id); return; }
+            int c = CAGE.merge(id, 2, Integer::sum);
+            if (c == 2) Fx.sound(p, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, 0.9f, 0.6f);
+            if (c < 24) return;
+            CAGE.remove(id);
+            DROP.put(id, 0);
+            p.setNoGravity(true);
+            p.teleportTo(CityPlan.CX + 0.5, CityPlan.G - 2.2, CityPlan.CZ + 0.5);
             Net.send(p, "pozoFall", Map.of());
             Fx.sound(p, net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, 0.8f, 0.5f);
+            Fx.sound(p, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, 0.7f, 0.5f);
             return;
         }
-        DROP.put(p.getUUID(), t + 2);
-        var v = p.getDeltaMovement();
-        if (v.y < -0.42) { p.setDeltaMovement(v.x * 0.5, -0.42, v.z * 0.5); p.hurtMarked = true; }
-        if (t + 2 == 24) Computers.offerSpawns(p);
+        if (!(overPozo(p.getX(), p.getZ()) && p.getY() < CityPlan.G - 0.5)) { DROP.remove(id); p.setNoGravity(false); return; }
+        p.fallDistance = 0;
+        DROP.put(id, t + 2);
+        boolean bottom = p.getY() < CityPlan.G - CityPlan.POZO_DEPTH + 2.2;
+        p.setDeltaMovement(0, bottom ? 0 : -0.3, 0);
+        p.hurtMarked = true;
+        if (t + 2 == 50) Computers.offerSpawns(p);
     }
 
     static void pvpDoor(ServerPlayer p, long now) {

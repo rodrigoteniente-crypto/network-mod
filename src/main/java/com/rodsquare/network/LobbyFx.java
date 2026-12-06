@@ -486,6 +486,22 @@ public final class LobbyFx {
                 else quad(new float[]{px - s, y - 0.5f, pz + side[1] * s, px + s, y - 0.5f, pz + side[1] * s, px + s, y + 0.5f, pz + side[1] * s, px - s, y + 0.5f, pz + side[1] * s}, 0xFF1F3D, glow);
             }
         }
+        if (ClientEvents.falling) {   // the lift's cage goes down with you: a grate under your feet, four posts, a frame overhead
+            float y0 = (float) cam.y - 1.6f, y1 = y0 + 2.7f, s = 2.3f, w = 0.05f;
+            for (float y : new float[]{y0, y1}) for (int sd = -1; sd <= 1; sd += 2) {
+                quad(new float[]{px - s, y, pz + sd * s, px + s, y, pz + sd * s, px + s, y + 0.08f, pz + sd * s, px - s, y + 0.08f, pz + sd * s}, 0xFF1F3D, 0.85f);
+                quad(new float[]{px + sd * s, y, pz - s, px + sd * s, y, pz + s, px + sd * s, y + 0.08f, pz + s, px + sd * s, y + 0.08f, pz - s}, 0xFF1F3D, 0.85f);
+            }
+            for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2) {
+                float x = px + sx * s, z = pz + sz * s;
+                quad(new float[]{x - w, y0, z, x + w, y0, z, x + w, y1, z, x - w, y1, z}, 0xD8C8A8, 0.55f);
+                quad(new float[]{x, y0, z - w, x, y0, z + w, x, y1, z + w, x, y1, z - w}, 0xD8C8A8, 0.55f);
+            }
+            for (float o = -s; o <= s + 0.01f; o += s / 4) {
+                quad(new float[]{px - s, y0, pz + o - w, px + s, y0, pz + o - w, px + s, y0, pz + o + w, px - s, y0, pz + o + w}, 0xD8C8A8, 0.3f);
+                quad(new float[]{px + o - w, y0, pz - s, px + o + w, y0, pz - s, px + o + w, y0, pz + s, px + o - w, y0, pz + s}, 0xD8C8A8, 0.3f);
+            }
+        }
         for (CityPlan.Decal d : CityPlan.DECALS) {   // halo behind every sign, in its color
             if (!d.tex().equals("logo") || cam.distanceToSqr(d.face() == 'E' || d.face() == 'W' ? d.plane() : d.x0(), d.y0(), d.face() == 'E' || d.face() == 'W' ? d.x0() : d.plane()) > 160 * 160) continue;
             float pad = 0.6f, a = 0.10f + 0.05f * Mth.sin(t * 2.2f + d.x0());

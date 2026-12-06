@@ -36,7 +36,7 @@ public final class Loading {
     static final String[] VUELTA = {
         "Lo que traés del pozo sigue sin guardar hasta que lo guardes en tu casa.",
         "Tu progreso suma cada vez que guardás un viaje.",
-        "Para volver a bajar, tirate al pozo del centro de la ciudad: elegís en qué terminal aparecer.",
+        "Para volver a bajar, subite al ascensor del centro de la ciudad: elegís en qué terminal salir.",
         "Al morir volvés a tu habitación: la PC te lleva de nuevo a la ciudad."};
     static final String[] PVP = {
         "Las arenas de PVP se están construyendo: la puerta roja de la plaza te avisa cuando abran."};

@@ -46,7 +46,7 @@ public class RoomScreen extends Screen {
     protected void init() {
         anim.clear(); animAt.clear();
         int realW = minecraft.getWindow().getGuiScaledWidth(), realH = minecraft.getWindow().getGuiScaledHeight();
-        k = Math.min(1f, Math.min(realW / (float) W, realH / (float) H));
+        k = Math.min(3f, Math.min(realW / (float) W, realH / (float) H));
         width = Math.round(realW / k); height = Math.round(realH / k);
         int ox = (width - W) / 2;
         add(new NButton(ox + 18, 58, 200, 34, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> { NetClient.send("roomGo", null); onClose(); }, false).primary(RED), 0);

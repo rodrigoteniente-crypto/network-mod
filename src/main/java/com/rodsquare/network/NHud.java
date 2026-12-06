@@ -201,6 +201,7 @@ public final class NHud {
         float kw = rich("[N]", x + p(8), ky + p(2), 26, TEXT);
         t("MENÚ", x + p(8) + kw + p(8), ky + p(2), 26, TEXT);
         float mx0 = x + p(8) + kw + p(8) + w("MENÚ", 26) + p(18);
+        chipMx = mx0 + p(28); chipMy = ky + p(10);
         float kw2 = rich("[M]", mx0, ky + p(4), 20, TEXT);
         t("MAPA", mx0 + kw2 + p(6), ky + p(4), 20, SOFT);
     }
@@ -290,14 +291,13 @@ public final class NHud {
     }
     static void dimension() {
         long now = Util.getMillis();
-        if (mc.level.dimension() == Lobby.WORLD && !TutorialScreen.seen()) tutorialAt = now + 9500;   // after the intro, in your room
         if (mc.level.dimension() == Plots.WORLD) plotAt = now;
-        if (mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !TutorialScreen.seen(1)) pozoTutorialAt = now + 2800;
     }
 
     /** Left card: tutorial step, or the lot under your feet once the tutorial is done. */
     static void card(long now) {
         check();
+        if (step < STEPS.length) return;   // the tutorial is the spotlight now
         float x = p(24), y = p(300), cw = p(380), pad = p(18), inner = cw - 2 * pad;
         String head, title, body, chip, action, foot, foot2;
         int accent = RED;
@@ -370,6 +370,80 @@ public final class NHud {
         }
     }
 
+    // ------------------------------------------------------------------ the tutorial: a spotlight and one line
+
+    static int spotStep = -1;
+    static long spotAt;
+    static float chipMx, chipMy;   // where the [M] chip sits on the HUD
+
+    /** Everything goes dark except the one thing to look at, with one line next to it; then it lets you play
+     *  and only the brackets and the line stay until you do it. */
+    static void spot(GuiGraphics gg, Minecraft m, long now) {
+        g = gg; mc = m;
+        k = Math.max(0.3f, g.guiWidth() / 1600f);
+        check();
+        if (mc.screen != null || ClientEvents.busy(now)) { spotStep = -1; return; }
+        if (step >= STEPS.length) return;
+        var d = mc.level.dimension();
+        Vec3 me = mc.player.position(), world = null;
+        float[] s = null;
+        String line;
+        float R = p(96);
+        boolean hole = true;
+        if (step <= 1) {
+            var rs = NetClient.roomState;
+            if (d != Lobby.WORLD || !rs.has("x")) return;
+            world = new Vec3(NetClient.i(rs, "x", 0) + Rooms.PC_X + 0.5, NetClient.i(rs, "y", 0) + Rooms.PC_Y + 0.5, NetClient.i(rs, "z", 0) + Rooms.PC_Z + 0.5);
+            line = step == 0 ? "[E]  TU PC" : "[E]  PC  →  ENTRAR A LA CIUDAD";
+            R = (float) Math.max(p(60), Math.min(p(220), g.guiHeight() * 0.9 / Math.max(1.5, world.distanceTo(me))));
+        } else if (step == 2) {
+            if (d != Plots.WORLD) return;
+            s = new float[]{chipMx, chipMy}; R = p(64);
+            line = "[M]  ELEGÍ DÓNDE VA TU CASA";
+        } else if (step == 3) {
+            if (d != Plots.WORLD) return;
+            world = new Vec3(CityPlan.CX + 0.5, CityPlan.G + 3, CityPlan.CZ + 0.5);
+            double dist = Math.hypot(world.x - me.x, world.z - me.z);
+            line = "EL ASCENSOR BAJA AL POZO  ·  " + Math.round(dist) + " M";
+            R = (float) Math.max(p(40), Math.min(p(240), g.guiHeight() * 4.5 / Math.max(4, dist)));
+        } else {
+            if (d != net.minecraft.world.level.Level.OVERWORLD) return;
+            line = "JUNTÁ DIAMANTES  ·  VOLVÉ POR UNA TERMINAL PRENDIDA";
+            hole = false;
+            if (now - spotAt > 9000 && spotStep == step) return;
+        }
+        if (spotStep != step) { spotStep = step; spotAt = now; mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_CHIME.value(), 0.6f, 0.5f)); }
+        float W = g.guiWidth(), H = g.guiHeight(), age = (now - spotAt) / 1000f;
+        boolean behind = false;
+        if (world != null) { s = project(world); behind = s == null; }
+        if (s != null) { s[0] = Math.max(R * 0.6f, Math.min(W - R * 0.6f, s[0])); s[1] = Math.max(R * 0.6f, Math.min(H - R * 0.6f, s[1])); }
+        float dim = 0.78f * Ui.easeOut(age / 0.5f) * (1 - ClientEvents.smooth((age - 4.5f) / 1.5f));
+        float cx = s != null && hole ? s[0] : W / 2, cy = s != null && hole ? s[1] : H * 0.6f;
+        if (s != null && hole) {
+            float r = R + (1 - Ui.easeOut(age / 0.7f)) * W;   // the light closes in from the whole screen
+            if (dim > 0.01f) {
+                int c = a(0xFF000000, dim);
+                fill(0, 0, W, cy - r, c); fill(0, cy + r, W, H - cy - r, c); fill(0, cy - r, cx - r, 2 * r, c); fill(cx + r, cy - r, W - cx - r, 2 * r, c);
+                for (int i = 0; i < 6; i++) { float in = i * p(4); frame(cx - r + in, cy - r + in, 2 * (r - in), 2 * (r - in), p(4), a(0xFF000000, dim * (1 - (i + 1) / 7f))); }
+            }
+            float pulse = 0.75f + 0.25f * (float) Math.sin(now / 300.0), L = p(22), th = Math.max(1, p(3));
+            int c = a(TEXT, pulse);
+            for (int sx = -1; sx <= 1; sx += 2) for (int sy = -1; sy <= 1; sy += 2) {
+                float bx = cx + sx * r, by = cy + sy * r;
+                fill(sx < 0 ? bx : bx - L, sy < 0 ? by : by - th, L, th, c);
+                fill(sx < 0 ? bx : bx - th, sy < 0 ? by : by - L, th, L, c);
+            }
+            cy = cy + R + p(46) > H - p(40) ? cy - R - p(58) : cy + R + p(18);
+        } else if (dim > 0.01f) fill(0, 0, W, H, a(0xFF000000, dim * 0.7f));
+        if (behind) line = "DATE VUELTA  ·  " + line;
+        float lw = w(line.replace("[", "").replace("]", ""), 26) + p(44), lx = Math.max(p(12), Math.min(W - lw - p(12), cx - lw / 2)), in = Ui.easeOut((age - 0.35f) / 0.4f);
+        if (in <= 0) return;
+        fill(lx, cy, lw, p(40), a(INK, 0.9f * in));
+        fill(lx, cy, p(4), p(40), a(RED, in));
+        rich(line, lx + p(18), cy + p(8), 26, a(TEXT, in));
+        for (int i = 0; i < STEPS.length; i++) fill(lx + p(18) + i * p(12), cy + p(40) + p(6), p(8), p(3), a(i < step ? TEXT : i == step ? RED : DIM, in));
+    }
+
     // ------------------------------------------------------------------ world markers
 
     /** Projects a world point to screen; null if behind the camera. */
@@ -424,7 +498,6 @@ public final class NHud {
                     if (at.distanceTo(me) > 22 && !PlotHolo.visible && ClientEvents.appear(now) >= 1) pin("TU CASA · " + Math.round(at.distanceTo(me)) + " M", at, 0xFFFFD23F, pulse);
                 }
                 Vec3 pozo = new Vec3(CityPlan.CX + 0.5, CityPlan.G + 1, CityPlan.CZ + 0.5);
-                if (focus == 1 && pozo.distanceTo(me) > 6) pin("EL POZO · " + Math.round(pozo.distanceTo(me)) + " M", pozo, RED, pulse);
             }
             for (WorldMap.Mark m : WorldMap.marksHere()) {
             Vec3 at = new Vec3(m.x() + 0.5, mc.player.getY(), m.z() + 0.5);

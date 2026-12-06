@@ -70,7 +70,8 @@ public final class ClientEvents {
             g.pose().popPose();
             g.setColor(1, 1, 1, 1);
         }
-        String prompt = appear(now) >= 1 ? prompt(mc) : null;
+        NHud.spot(g, mc, now);
+        String prompt = (wasRoom ? !roomLocked(now) : appear(now) >= 1) ? prompt(mc) : null;
         if (prompt != null) {
             Component c = vt("[E] " + prompt);
             int tw = mc.font.width(c), cx = g.guiWidth() / 2 - tw / 2, cy = g.guiHeight() / 2 + 16;
@@ -79,6 +80,16 @@ public final class ClientEvents {
             g.drawString(mc.font, c, cx, cy, YELLOW, false);
         }
         intro(g, mc, now);
+        boolean room = inRoom(mc);
+        if (room && !wasRoom) roomAt = now;
+        wasRoom = room;
+        if (roomLocked(now)) {   // waking up in the void: black, then the computer through cinema bars
+            long rt = now - roomAt;
+            int W = g.guiWidth(), H = g.guiHeight(), bar = Math.round(H * 0.1f * (1 - smooth((rt - ROOM_LOCK + 900) / 900f)));
+            if (rt < 1800) g.fill(0, 0, W, H, alpha(0xFF050505, 1 - smooth(rt / 1800f)));
+            g.fill(0, 0, W, bar, 0xFF050505);
+            g.fill(0, H - bar, W, H, 0xFF050505);
+        }
         pozoFall(g, mc, now);
         arrival(g, mc, now);
         placeCard(g, mc, now);
@@ -112,14 +123,14 @@ public final class ClientEvents {
         if (place < 0) return;
         float a = easeOut((now - placeAt) / 350f);
         int y = g.guiHeight() - 92 - Math.round((1 - a) * 8);
-        String[] t = place == 0 ? new String[]{"EL POZO", "Tirate: elegís dónde aparecer en EL POZO", "SALTÁ ADENTRO"} : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
+        String[] t = place == 0 ? new String[]{"EL POZO", "El ascensor baja a EL POZO: elegís dónde salir", "PARATE ADENTRO"} : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
         int accent = place == 0 ? RED : RED;
         centered(g, mc, vt(t[0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(t[1]), y + 24, 1f, alpha(BONE, a));
         centered(g, mc, vt(t[2]), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
     }
 
-    /** Down the pozo: everything goes dark, no HUD, no hand; a red throb and the wind. */
+    /** Down the lift: dark, no HUD, no hand; a red throb, the wind and the metres going by. */
     static boolean falling, windSounded;
     static long pozoEndAt;
 
@@ -136,10 +147,27 @@ public final class ClientEvents {
         if (!windSounded) { windSounded = true; mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.ELYTRA_FLYING, 0.6f, 0.5f)); }
         float t = (now - NetClient.pozoAt) / 1000f;
         int W = g.guiWidth(), H = g.guiHeight();
-        g.fill(0, 0, W, H, alpha(0xFF020001, Math.min(0.94f, t / 1.3f)));
+        g.fill(0, 0, W, H, alpha(0xFF020001, Math.min(0.45f, t / 2f)));   // dark, but the shaft still goes by
         float pulse = 0.5f + 0.5f * (float) Math.sin(t * 5);
         g.fillGradient(0, 0, W, H / 3, alpha(0xFF3A0008, 0.35f * pulse), 0);
         g.fillGradient(0, H - H / 3, W, H, 0, alpha(0xFF3A0008, 0.35f * pulse));
+        if (mc.screen != null) return;
+        // the depth counter and a ruler that runs with you
+        double depth = Math.max(0, CityPlan.G - mc.player.getY());
+        float sc = Math.max(2f, W / 190f), a = smooth(t / 0.8f);
+        int x = Math.round(W * 0.66f), y = H / 2;
+        for (int k = -6; k <= 6; k++) {
+            float off = (float) ((depth % 5) / 5 - k) * 14 * sc / 3;
+            int ty = Math.round(y + off), len = Math.floorMod((int) Math.floor(depth / 5) + k, 2) == 0 ? 10 : 5;
+            g.fill(x - 8 - len, ty, x - 8, ty + 1, alpha(BONE, a * Math.max(0, 1 - Math.abs(off) / (H * 0.3f))));
+        }
+        g.fill(x - 8, y - Math.round(H * 0.3f), x - 7, y + Math.round(H * 0.3f), alpha(RED, a * 0.7f));
+        g.pose().pushPose();
+        g.pose().translate(x, y - 4 * sc, 0);
+        g.pose().scale(sc, sc, 1);
+        g.drawString(mc.font, vt("-" + Math.round(depth) + " M"), 0, 0, alpha(TEXT, a), false);
+        g.pose().popPose();
+        g.drawString(mc.font, mono("EL POZO  ·  BAJANDO"), x, y - Math.round(4 * sc) - 12, alpha(BONE, a), false);
     }
 
     /** Arriving in the city: black, then the street through cinema bars and its name, the HUD comes back after. */
@@ -176,7 +204,7 @@ public final class ClientEvents {
 
     /** 0 → 1: how much of the HUD and hand is shown after landing (smooth). */
     static float appear(long now) {
-        if (inShaft || falling) return 0;
+        if (inShaft || falling || wasRoom) return 0;   // your room has no HUD at all: it shows up when you step out
         float f = 1;
         if (landedAt > 0) f = Math.min(f, smooth((now - landedAt - 1600) / 1100f));
         if (NetClient.arriveAt > 0) f = Math.min(f, smooth((now - NetClient.arriveAt - 4300) / 900f));
@@ -184,6 +212,17 @@ public final class ClientEvents {
         return f;
     }
     static boolean inShaft;
+
+    /** Your room: nothing on screen. The first seconds the camera is held on the computer; then you walk. */
+    static final int ROOM_LOCK = 4200;
+    static boolean wasRoom;
+    static long roomAt;
+    static boolean inRoom(Minecraft mc) { return mc.level != null && mc.player != null && mc.level.dimension() == Lobby.WORLD && !inShaft && Math.abs(mc.player.getZ() - (Rooms.Z + 6)) < 40; }
+    static boolean roomLocked(long now) { return wasRoom && now - roomAt < ROOM_LOCK; }
+    /** A cinematic is playing: the tutorial waits. */
+    static boolean busy(long now) {
+        return inShaft || falling || Suck.active() || roomLocked(now) || landedAt > 0 && now - landedAt < 2600 || NetClient.arriveAt > 0 && now - NetClient.arriveAt < 5200 || !wasRoom && appear(now) < 1;
+    }
 
     /** Joining: you fall down the shaft; the screen opens from black and the logo fades in from 0 to 100%. */
     static void intro(GuiGraphics g, Minecraft mc, long now) {
@@ -307,7 +346,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void camera(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles e) {
             if (inShaft) { e.setYaw(0); e.setPitch(90); e.setRoll(0); return; }
-            if (falling) { float f = smooth((Util.getMillis() - NetClient.pozoAt) / 1400f); e.setPitch(e.getPitch() + (80 - e.getPitch()) * f); }
+            if (roomLocked(Util.getMillis())) { e.setYaw(180); e.setPitch(3); e.setRoll(0); return; }
             Suck.camera(e);
             TunnelScreen.camera(e);
             FirstPerson.camera(e);
@@ -327,6 +366,7 @@ public final class ClientEvents {
                 boolean lobby = mc.level.dimension() == Lobby.WORLD || mc.level.dimension() == Plots.WORLD;
                 fovMix += ((lobby ? 1 : 0) - fovMix) * (1 - (float) Math.exp(-4 * dt));
                 if (fovMix > 0.001f) e.setFOV(e.getFOV() + (55 - e.getFOV()) * fovMix);
+                if (roomLocked(now)) e.setFOV(e.getFOV() - 16 * (1 - smooth((now - roomAt) / (float) ROOM_LOCK)));   // pulls back from the computer
             }
             Suck.fov(e);
             TunnelScreen.fov(e);
@@ -340,7 +380,8 @@ public final class ClientEvents {
         @SubscribeEvent
         static void input(net.neoforged.neoforge.client.event.MovementInputUpdateEvent e) {
             long now = Util.getMillis();
-            if (inShaft || landedAt > 0 && now - landedAt < 2600 || Suck.active() || NetClient.arriveAt > 0 && now - NetClient.arriveAt < 1500 || falling) {
+            if (roomLocked(now)) { e.getEntity().setYRot(180); e.getEntity().setXRot(3); }   // so the view does not jump when it lets go
+            if (inShaft || landedAt > 0 && now - landedAt < 2600 || Suck.active() || NetClient.arriveAt > 0 && now - NetClient.arriveAt < 1500 || falling || roomLocked(now)) {
                 var in = e.getInput();
                 in.forwardImpulse = 0; in.leftImpulse = 0; in.jumping = false; in.shiftKeyDown = false;
                 in.up = in.down = in.left = in.right = false;
@@ -362,6 +403,9 @@ public final class ClientEvents {
         @SubscribeEvent
         static void death(net.neoforged.neoforge.client.event.ScreenEvent.Opening e) {
             if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.DeathScreen) e.setNewScreen(new TunnelScreen());
+            // the voice chat's own setup screen must not cut an arrival or show up in the room: it opens later with its key
+            var ns = e.getNewScreen();
+            if (ns != null && ns.getClass().getName().startsWith("de.maxhenkel.voicechat") && ns.getClass().getSimpleName().contains("Onboarding") && (wasRoom || busy(Util.getMillis()))) { e.setCanceled(true); return; }
             if (e.getNewScreen() instanceof net.minecraft.client.gui.screens.TitleScreen && !(e.getCurrentScreen() instanceof TitleScreen2)) e.setNewScreen(new TitleScreen2());
         }
 

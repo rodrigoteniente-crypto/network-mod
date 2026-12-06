@@ -52,7 +52,7 @@ public class CityMapScreen extends Screen {
     @Override
     protected void init() {
         int realW = minecraft.getWindow().getGuiScaledWidth(), realH = minecraft.getWindow().getGuiScaledHeight();
-        k = Math.min(1f, Math.min(realW / 600f, realH / 330f));
+        k = Math.min(3f, Math.min(realW / 600f, realH / 330f));
         width = Math.round(realW / k); height = Math.round(realH / k);
         NetClient.send("cityMap", null);
         NetClient.cityDirty = false;

@@ -63,6 +63,7 @@ public final class Plots extends SavedData {
     final Map<Long, UUID> lots = new HashMap<>();
     final Map<UUID, Long> homes = new HashMap<>();
     final Set<Long> builtBlocks = new HashSet<>();
+    int streets;
     final Map<UUID, Set<UUID>> guests = new HashMap<>();
     final Map<UUID, Integer> limits = new HashMap<>();
     /** House level per owner (upgrades), and the numbered pre-built houses of the old town: lot -> house number. */
@@ -128,6 +129,7 @@ public final class Plots extends SavedData {
         for (String k : lt.getAllKeys()) d.lots.put(Long.parseLong(k), lt.getUUID(k));
         for (String k : h.getAllKeys()) d.homes.put(UUID.fromString(k), h.getLong(k));
         for (long b : t.getLongArray("built")) d.builtBlocks.add(b);
+        d.streets = t.getInt("streets");
         for (String k : l.getAllKeys()) d.limits.put(UUID.fromString(k), l.getInt(k));
         CompoundTag lv = t.getCompound("level"), hs = t.getCompound("houses"), sp = t.getCompound("spot"), co = t.getCompound("clanOwners"), rf = t.getCompound("refund");
         for (String k : lv.getAllKeys()) d.level.put(UUID.fromString(k), lv.getInt(k));
@@ -161,6 +163,7 @@ public final class Plots extends SavedData {
         t.put("level", lv); t.put("houses", hs); t.put("spot", sp); t.put("clanOwners", co); t.put("refund", rf);
         t.putBoolean("migrated", migrated);
         t.putLongArray("built", builtBlocks.stream().mapToLong(Long::longValue).toArray());
+        t.putInt("streets", streets);
         return t;
     }
 
@@ -366,7 +369,30 @@ public final class Plots extends SavedData {
     static void floor(ServerLevel l, long k, boolean owned) {
         if (l == null) return;
         int x = lotX(ki(k)), z = lotZ(kj(k));
-        for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) set(l, x + a, GROUND, z + c, Blocks.GRASS_BLOCK.defaultBlockState());
+        for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) {
+            int h = CityPlan.hash(x + a, 3, z + c);   // empty lots are dark waste ground; yours gets its lawn
+            set(l, x + a, GROUND, z + c, (owned ? Blocks.GRASS_BLOCK : h % 6 == 0 ? Blocks.TUFF : h % 9 == 0 ? Blocks.DEEPSLATE : Blocks.COARSE_DIRT).defaultBlockState());
+        }
+        BlockPos at = new BlockPos(x + LOT / 2, GROUND + 1, z + 1);
+        if (!owned) sign(l, at, 0, net.minecraft.world.item.DyeColor.YELLOW, "EN VENTA", "", "MAPA [M]", "doble click");
+        else if (l.getBlockState(at).getBlock() instanceof net.minecraft.world.level.block.SignBlock) set(l, at.getX(), at.getY(), at.getZ(), Blocks.AIR.defaultBlockState());
+    }
+
+    /** A standing sign with glowing text. */
+    static void sign(ServerLevel l, BlockPos at, int rot, net.minecraft.world.item.DyeColor color, String... lines) {
+        l.setBlock(at, Blocks.DARK_OAK_SIGN.defaultBlockState().setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION, rot), 2);
+        if (l.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.SignBlockEntity be) be.updateText(t -> {
+            net.minecraft.world.level.block.entity.SignText s = t;
+            for (int i = 0; i < lines.length && i < 4; i++) s = s.setMessage(i, net.minecraft.network.chat.Component.literal(lines[i]));
+            return s.setColor(color).setHasGlowingText(true);
+        }, true);
+    }
+
+    static boolean hasHome(ServerPlayer p) {
+        Plots d = get(p.server);
+        if (d.homes.containsKey(p.getUUID())) return true;
+        UUID c = clanOf(p.server, p.getUUID());
+        return c != null && d.homes.containsKey(c);
     }
 
     /** Nearest free lot to `from`, preferring one that touches the owner's other lots. */
@@ -453,6 +479,7 @@ public final class Plots extends SavedData {
     /** The city is there from the start: streets and every lot for sale around the centre. */
     static void prefill(ServerLevel l) {
         Plots d = get(l.getServer());
+        if (d.streets < 2) { d.builtBlocks.clear(); d.streets = 2; d.setDirty(); }   // the streets changed: lay them again
         for (int bi = -R; bi <= R; bi++) for (int bj = -R; bj <= R; bj++) {
             if (centralBlock(bi, bj)) continue;
             int fbi = bi, fbj = bj;
@@ -481,13 +508,19 @@ public final class Plots extends SavedData {
             else if (across <= 1 || across >= ROAD - 2) st = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
             else if (across == 3 && Math.floorMod(along, 6) < 3) st = Blocks.GRAY_CONCRETE.defaultBlockState();
             else st = Blocks.BLACK_CONCRETE.defaultBlockState();
+            if (!(sa && sc) && across >= 2 && across <= 5 && across % 2 == 0 && (along <= 1 || along >= PER * LOT - 2)) st = Blocks.WHITE_CONCRETE.defaultBlockState();   // zebra crossing
             set(l, x, GROUND, z, st);
+            if (sa && sc && (ra == 0 || ra == ROAD - 1) && (rc == 0 || rc == ROAD - 1)) {   // a neon post on each corner of the crossing
+                for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState());
+                set(l, x, GROUND + 4, z, ((bi + bj & 1) == 0 ? Blocks.PEARLESCENT_FROGLIGHT : Blocks.OCHRE_FROGLIGHT).defaultBlockState());
+            }
+            if (sa && sc && ra == 1 && rc == 0) sign(l, new BlockPos(x, GROUND + 1, z), 8, net.minecraft.world.item.DyeColor.WHITE, "", "AV " + (bi + R + 1), "CALLE " + (bj + R + 1), "");
             if (!(sa && sc) && across == 1 && Math.floorMod(along, 16) == 8) {
                 for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState());
                 set(l, x, GROUND + 4, z, Blocks.LANTERN.defaultBlockState());
             }
         }
-        for (int i = 0; i < PER; i++) for (int j = 0; j < PER; j++) { long k = key(bi * PER + i, bj * PER + j); floor(l, k, lots.containsKey(k)); }
+        for (int i = 0; i < PER; i++) for (int j = 0; j < PER; j++) { long k = key(bi * PER + i, bj * PER + j); if (!lots.containsKey(k)) floor(l, k, false); }
     }
 
     /** Sends HUD/menu state: lot under the player, their lots and guest lists, their house and the city's sizes. */

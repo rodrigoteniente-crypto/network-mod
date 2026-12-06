@@ -69,7 +69,7 @@ public class MenuScreen extends Screen {
     protected void init() {
         NHud.menuOpened(selected);
         int realW = minecraft.getWindow().getGuiScaledWidth(), realH = minecraft.getWindow().getGuiScaledHeight();
-        k = Math.min(1f, Math.min(realW / 600f, realH / 330f));
+        k = Math.min(3f, Math.min(realW / 600f, realH / 330f));
         width = Math.round(realW / k); height = Math.round(realH / k);
         if (selected == ADMIN && !op()) selected = INICIO;
         if (selected == RANKING && NetClient.rank.isEmpty()) NetClient.send("rank", null);
@@ -495,7 +495,7 @@ public class MenuScreen extends Screen {
                 String[][] lines = {
                     {"N", "menú (también desde el inventario y con ESC)"}, {"M", "en la ciudad: el mapa de las casas · en el pozo: marcas y dibujos"},
                     {"PC", "en tu habitación: entrar a la ciudad, tus números y la tienda"},
-                    {"POZO", "tirate al pozo del centro de la ciudad y elegí dónde aparecer"}, {"VOLVER", "buscá en el mapa una terminal prendida (3 min prendidas, 5 apagadas)"},
+                    {"POZO", "subite al ascensor del centro de la ciudad y elegí dónde salir"}, {"VOLVER", "buscá en el mapa una terminal prendida (3 min prendidas, 5 apagadas)"},
                     {"GUARDAR", "lo del pozo se guarda en tu casa por " + Loot.FEE + " diamantes"}, {"MORIR", "en el pozo perdés lo que no guardaste; volvés a tu habitación"},
                     {"CASA", "cuesta " + Plots.HOME_PRICE + "; arranca 8×8 y crece con cada mejora"}};
                 for (int i = 0; i < lines.length; i++) {

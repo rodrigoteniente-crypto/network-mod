@@ -319,7 +319,7 @@ public final class Computers extends SavedData {
         if (!(p.level().dimension() == Lobby.WORLD || p.level().dimension() == Plots.WORLD)) return;   // only from NETWORK
         ServerLevel ow = p.server.overworld();
         Fx.travel(p);
-        Lobby.DROP.remove(p.getUUID());
+        Lobby.DROP.remove(p.getUUID()); p.setNoGravity(false);
         if (start) {
             BlockPos sp = ow.getSharedSpawnPos();
             p.teleportTo(ow, sp.getX() + 0.5, surface(ow, sp.getX(), sp.getZ()), sp.getZ() + 0.5, p.getYRot(), 0);
@@ -339,7 +339,7 @@ public final class Computers extends SavedData {
             p.teleportTo(CityPlan.CX + 0.5, CityPlan.G + 1, CityPlan.CZ + CityPlan.POZO_R + 3.5);
             p.fallDistance = 0;
         }
-        Lobby.DROP.remove(p.getUUID());
+        Lobby.DROP.remove(p.getUUID()); p.setNoGravity(false);
     }
 
     static void syncList(ServerPlayer p) {

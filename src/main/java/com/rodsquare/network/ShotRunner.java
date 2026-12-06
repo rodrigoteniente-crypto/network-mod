@@ -82,6 +82,8 @@ public final class ShotRunner {
         new Shot("01_intro", 70, (s, p) -> { neighbours(s); Lobby.intro(p); }),
         new Shot("02_intro_network", 110, (s, p) -> { }),
         new Shot("03_habitacion", 300, (s, p) -> { }),
+        new Shot("03b_habitacion_despierta", 50, (s, p) -> client(() -> ClientEvents.roomAt = net.minecraft.Util.getMillis())),
+        new Shot("03c_foco_pc", 58, (s, p) -> { }),
         new Shot("04_pc", 90, (s, p) -> { try { java.nio.file.Files.writeString(TutorialScreen.file(), "ok"); } catch (Exception ignored) { } Rooms.pc(p); }),
         new Shot("05_pc_cuadro_comprado", 60, (s, p) -> { Rooms.buy(p, "foto"); Rooms.buy(p, "foto"); client(() -> { var mc = Minecraft.getInstance(); if (mc.screen != null) mc.setScreen(null); }); }),
         new Shot("06_cuadros", 120, (s, p) -> {
@@ -107,8 +109,10 @@ public final class ShotRunner {
             tp(p, Plots.WORLD, CX - 14.5, G + 1.5, CZ + 18.5, 160, -14);
         }),
         new Shot("11_aerea_centro", 160, (s, p) -> tp(p, Plots.WORLD, CX + 120.5, G + 80, CZ + 140.5, 135, 28)),
-        new Shot("12_pozo_cae", 16, (s, p) -> { tp(p, Plots.WORLD, CX + 0.5, G - 2, CZ + 0.5, 180, 40); walk(p); }),
-        new Shot("13_pozo_lista", 50, (s, p) -> { }),
+        new Shot("12_ascensor_afuera", 60, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 9.5, 180, -8)),
+        new Shot("12b_ascensor_adentro", 14, (s, p) -> { tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 1.5, 180, 10); walk(p); }),
+        new Shot("12c_ascensor_baja", 70, (s, p) -> { }),
+        new Shot("13_pozo_lista", 40, (s, p) -> { }),
         new Shot("14_mapa_ciudad", 120, (s, p) -> {
             client(() -> Minecraft.getInstance().setScreen(null));
             Computers.cancel(p);
@@ -125,6 +129,8 @@ public final class ShotRunner {
         new Shot("17_casa_crece", 26, (s, p) -> Plots.levelUp(p, false)),
         new Shot("18_casa_grande", 60, (s, p) -> { }),
         new Shot("19_ciudad_arriba", 120, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(1) + 8, G + 30, Plots.lotZ(4) + 40, 180, 40)),
+        new Shot("19b_calle", 100, (s, p) -> tp(p, Plots.WORLD, 68.5, G + 1, Plots.OZ + 100.5, 180, 2)),
+        new Shot("19c_lote_en_venta", 60, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(5) + 8.5, G + 1, Plots.lotZ(4) + 7.5, 180, 4)),
         new Shot("20_menu_inicio", 60, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.INICIO)))),
         new Shot("21_menu_casa", 60, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)))),
         new Shot("22_menu_pozo", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.POZO)))),

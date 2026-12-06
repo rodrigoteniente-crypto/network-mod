@@ -109,6 +109,10 @@ public class NetworkMod {
     public static volatile long fadeAt;
 
     public NetworkMod(IEventBus modBus) {
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) try {   // new players: the voice chat starts set up, its English setup screen never cuts the arrival
+            java.nio.file.Path vc = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("voicechat/voicechat-client.properties");
+            if (!java.nio.file.Files.exists(vc)) { java.nio.file.Files.createDirectories(vc.getParent()); java.nio.file.Files.writeString(vc, "onboarding_finished=true\n"); }
+        } catch (Exception ignored) { }
         modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("9")
             .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> {
                 ServerPlayer p = (ServerPlayer) ctx.player();
