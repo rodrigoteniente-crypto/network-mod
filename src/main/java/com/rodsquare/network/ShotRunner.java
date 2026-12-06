@@ -182,16 +182,33 @@ public final class ShotRunner {
             Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g2_sticker_aprobar", 60, (s, p) -> client(() -> { StickerScreen.Maker.name = "PRUEBA"; StickerScreen.Maker.rar = 3; StickerScreen.Maker.approve(); })),
         new Shot("18g3_sticker_capsula", 84, (s, p) -> {   // buy three, open them (the sticker is a thing in your inventory), with a block and the pickaxe to try them on
-            p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE)); p.getInventory().setItem(5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 8));
+            p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE)); p.getInventory().setItem(5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS)); p.getInventory().setItem(7, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
             for (int i = 0; i < 3; i++) capsule(p); }),
         new Shot("18g4_sticker_pegar", 60, (s, p) -> {
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p) + ",\"to\":0,\"f\":0,\"x\":0.7,\"y\":0.25,\"r\":15}").getAsJsonObject());
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p) + ",\"to\":-1,\"x\":0.3,\"y\":0.4,\"r\":0}").getAsJsonObject());
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p) + ",\"to\":5,\"f\":2,\"x\":0.5,\"y\":0.5,\"r\":30}").getAsJsonObject());
-            capsule(p);
+            capsule(p); capsule(p); capsule(p);
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p) + ",\"to\":7,\"f\":0,\"x\":0.5,\"y\":0.3,\"r\":0}").getAsJsonObject());
             client(() -> { StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.wonAt = 0; StickerScreen.target = 0; StickerScreen.yaw = 0.5f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
         new Shot("18g4b_sticker_bloque", 30, (s, p) -> client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.target = 5; StickerScreen.yaw = 0.6f; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4c_sticker_notebook", 30, (s, p) -> client(() -> { StickerScreen.target = StickerScreen.NB; StickerScreen.yaw = 0.5f; })),
+        new Shot("18g4d_sticker_escudo", 30, (s, p) -> client(() -> { StickerScreen.target = 7; StickerScreen.yaw = 0.4f; })),
+        new Shot("18g4e_inventario_menu", 60, (s, p) -> { client(() -> { RoomScreen.tab = RoomScreen.INVENTARIO; RoomScreen.menuSlot = 0; }); Rooms.pc(p); }),
+        new Shot("18g4f_pared", 60, (s, p) -> {   // a wall with two stickers on it, one half peeled
+            client(() -> Minecraft.getInstance().setScreen(null));
+            var at = p.blockPosition().offset(0, 1, -2);
+            p.serverLevel().setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState()); p.serverLevel().setBlockAndUpdate(at.east(), net.minecraft.world.level.block.Blocks.STONE_BRICKS.defaultBlockState());
+            p.teleportTo(p.serverLevel(), p.blockPosition().getX() + 1.0, p.getY(), p.blockPosition().getZ() + 0.5, 180, 0);
+            Stickers d = Stickers.get(s);
+            for (int k = 0; k < 2; k++) {
+                var c = new net.minecraft.nbt.CompoundTag();
+                c.putInt("i", 1); c.putString("k", d.defs.get(1).key()); c.putInt("p", 900 + k); c.putInt("f", 0); c.putFloat("x", 0.5f); c.putFloat("y", 0.5f); c.putFloat("r", k * 8); c.putFloat("w", k * 0.45f);
+                var l = new net.minecraft.nbt.ListTag(); l.add(c);
+                d.at(p.level()).put((k == 0 ? at : at.east()).asLong(), l);
+                Stickers.tell(p.serverLevel(), k == 0 ? at : at.east(), l);
+            }
+        }),
         new Shot("18g5_sticker_compras", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.COMPRAS; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6_sticker_catalogo", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CATALOGO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18e2_notebook_de_frente", 30, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT))),   // your figure, holding it
@@ -307,19 +324,12 @@ public final class ShotRunner {
         if (i + 1 < SHOTS.length) run(s, i + 1);
     }
 
-    static final java.util.Set<String> FB = java.util.Set.of("18b_pc_inicio", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
+    static final java.util.Set<String> FB = java.util.Set.of("18b_pc_inicio", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
 
-    /** Buys a capsule and opens it as a right click would. */
+    /** Buys a capsule and opens it as INVENTARIO does. */
     static void capsule(ServerPlayer p) {
         Stickers.msg(p, "stBuy", new com.google.gson.JsonObject());
-        for (int i = 0; i < 36; i++) if (Stickers.data(p.getInventory().getItem(i)).contains(Stickers.CAPSULE)) {
-            int was = p.getInventory().selected;
-            if (i > 8) { p.getInventory().setItem(8, p.getInventory().getItem(i)); p.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY); i = 8; }
-            p.getInventory().selected = i;
-            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem(p, net.minecraft.world.InteractionHand.MAIN_HAND));
-            p.getInventory().selected = was;
-            return;
-        }
+        for (int i = 0; i < 36; i++) if (Stickers.data(p.getInventory().getItem(i)).contains(Stickers.CAPSULE)) { Stickers.msg(p, "stOpenCap", com.google.gson.JsonParser.parseString("{\"slot\":" + i + "}").getAsJsonObject()); return; }
     }
 
     /** The slot of a loose sticker you carry. */

@@ -1,5 +1,6 @@
 package com.rodsquare.network;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -12,24 +13,35 @@ import java.util.UUID;
 import java.util.function.Function;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.component.CustomData;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
 
 /**
- * Draws stickers on things, and finds where a click lands on them. A sticker lies on a face (of a flat thing: front or
- * back; of a block: any of the six) and is cut to it: on a flat thing only the squares its drawing fills take it, so
- * nothing hangs in the air. Smoothed, not blocky.
+ * Draws stickers on things and on the world's blocks, and finds where a click lands on a thing. A sticker lies on a
+ * face (of a flat thing: front or back; of a block: any of the six; of a shield: its front) and is cut to it: on a flat
+ * thing only the squares its drawing fills take it, so nothing hangs in the air. Smoothed, not blocky.
  */
 public final class StickerFx extends RenderType {
     private StickerFx() { super("network_sticker_ctor", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, false, false, () -> { }, () -> { }); }
@@ -38,32 +50,46 @@ public final class StickerFx extends RenderType {
         RenderType.CompositeState.builder().setShaderState(RENDERTYPE_ENTITY_CUTOUT_NO_CULL_SHADER).setTextureState(new TextureStateShard(t, true, false))
             .setTransparencyState(NO_TRANSPARENCY).setCullState(NO_CULL).setLightmapState(LIGHTMAP).setOverlayState(OVERLAY).createCompositeState(true)));
 
-    /** A sticker's side, as a part of the thing's (a thing is one unit across). */
-    static final float SIZE = 0.38f;
+    /** A sticker's side, in the thing's own units (a thing is one across): small on weapons, tools and armour; bigger on blocks and shields. */
+    static final float SMALL = 0.19f, BIG = 0.38f;
     /** Refunded purchases: their stickers are not drawn. */
     static final Set<Integer> REVOKED = new HashSet<>();
     /** The stickers on each person's notebook: {key, x, y, rot, id, face}. */
     static final Map<UUID, Object[][]> NOTEBOOKS = new HashMap<>();
+    /** The ones on blocks of the world you are in: place -> {key, face, x, y, rot, wear, purchase}. */
+    static final Map<Long, Object[][]> WORLD = new HashMap<>();
     /** The one being placed, shown on the thing the notebook is looking at: {key, face, x, y, rot}. */
     static ItemStack ghostOn;
     static Object[] ghost;
 
     // a block's faces, seen from outside: where its top-left corner is, which way is right, which way is down, which way it faces
-    static final float[][] O = {{0, 1, 1}, {1, 1, 0}, {1, 1, 1}, {0, 1, 0}, {0, 1, 0}, {0, 0, 1}};
-    static final float[][] U = {{1, 0, 0}, {-1, 0, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}};
-    static final float[][] V = {{0, -1, 0}, {0, -1, 0}, {0, -1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    static final float[][] O = Stickers.FO, U = Stickers.FU, V = Stickers.FV;
     static final float[][] N = {{0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
     static final long[] FULL = {-1L, -1L, -1L, -1L};
     static final Map<Item, long[]> MASKS = new HashMap<>();
     static final Map<AbstractTexture, Boolean> SMOOTH = new java.util.WeakHashMap<>();
 
-    static boolean block(BakedModel m) { return m.isGui3d(); }
-    static boolean can(BakedModel m) { return !m.isCustomRenderer(); }
+    /** Where a thing takes stickers: its faces, which of each face's 16 x 16 squares are there, and the sticker's size on it. */
+    record Surf(float[][] o, float[][] u, float[][] v, float[][] n, long[] mask, float size, boolean flat) {
+        float su(int f) { return size / (Math.abs(u[f][0]) + Math.abs(u[f][1]) + Math.abs(u[f][2])); }
+        float sv(int f) { return size / (Math.abs(v[f][0]) + Math.abs(v[f][1]) + Math.abs(v[f][2])); }
+    }
 
-    /** Which of a flat thing's 16 x 16 squares its drawing fills (bit = row * 16 + column, the row from the top). */
-    static long[] mask(ItemStack st, BakedModel m) {
-        if (block(m)) return FULL;
-        return MASKS.computeIfAbsent(st.getItem(), k -> {
+    static final Surf CUBE = new Surf(O, U, V, N, FULL, BIG, false);
+    // a shield's front, as the game draws it in the thing's own space: 12 x 22 sixteenths, two in front of the middle
+    static final Surf SHIELD = new Surf(new float[][]{{-0.375f, 0.6875f, 0.125f}}, new float[][]{{0.75f, 0, 0}}, new float[][]{{0, -1.375f, 0}}, new float[][]{{0, 0, 1}}, FULL, BIG, false);
+
+    /** The flat drawing of a thing (a trident's and a spyglass's are another model in the hand). */
+    static BakedModel model(ItemStack st) {
+        Minecraft mc = Minecraft.getInstance();
+        return st.is(Items.TRIDENT) || st.is(Items.SPYGLASS) ? mc.getItemRenderer().getItemModelShaper().getItemModel(st) : mc.getItemRenderer().getModel(st, mc.level, null, 0);
+    }
+
+    static Surf surf(ItemStack st, BakedModel m) {
+        if (st.getItem() instanceof ShieldItem) return SHIELD;
+        if (m.isCustomRenderer()) return null;
+        if (m.isGui3d()) return CUBE;
+        long[] mask = MASKS.computeIfAbsent(st.getItem(), k -> {
             long[] bits = new long[4];
             Set<Object> seen = new HashSet<>();
             for (var q : m.getQuads(null, null, net.minecraft.util.RandomSource.create(0))) {
@@ -74,16 +100,15 @@ public final class StickerFx extends RenderType {
             }
             return bits;
         });
+        return new Surf(new float[][]{{0, 1, 0.5f + 1 / 32f}, {1, 1, 0.5f - 1 / 32f}}, U, V, N, mask, SMALL, true);
     }
 
     /** Square i (from the left, seen from outside), j (from the top) of a face. On the back of a flat thing the drawing is the other way round. */
-    static boolean filled(long[] m, int f, int i, int j) {
+    static boolean filled(Surf s, int f, int i, int j) {
         if (i < 0 || j < 0 || i > 15 || j > 15) return false;
-        int b = j * 16 + (f == 1 && m != FULL ? 15 - i : i);
-        return (m[b >> 6] >> (b & 63) & 1) != 0;
+        int b = j * 16 + (f == 1 && s.flat ? 15 - i : i);
+        return (s.mask[b >> 6] >> (b & 63) & 1) != 0;
     }
-
-    static float[] origin(int f, boolean flat) { return flat ? new float[]{O[f][0], 1, f == 0 ? 0.5f + 1 / 32f : 0.5f - 1 / 32f} : O[f]; }
 
     static RenderType type(String key) {
         Images.Img img = Images.get(key);
@@ -98,54 +123,85 @@ public final class StickerFx extends RenderType {
         return HD.apply(rl);
     }
 
+    static final ResourceLocation CAPSULE = ResourceLocation.fromNamespaceAndPath("network", "capsule_dyn");
+    static boolean capsuleReady;
+
+    /** The capsule's picture, painted here: a pill, white and red, leaning. */
+    static RenderType capsule() {
+        if (!capsuleReady) {
+            NativeImage img = new NativeImage(32, 32, true);
+            for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+                float rx = ((x - 15.5f) + (y - 15.5f)) * 0.7071f, ry = (-(x - 15.5f) + (y - 15.5f)) * 0.7071f;   // along and across the pill
+                float d = (float) Math.hypot(Math.max(0, Math.abs(rx) - 7), ry);
+                int c = d > 6.5f ? 0 : d > 5.2f ? 0xFF0E0E0E : Math.abs(rx) < 0.8f ? 0xFF0E0E0E : rx < 0 ? (ry < -2.5f ? 0xFFFFFFFF : 0xFFE4E6E6) : (ry < -2.5f ? 0xFF6A52FF : 0xFF3D1FFF);   // ABGR
+                img.setPixelRGBA(x, y, c);
+            }
+            Minecraft.getInstance().getTextureManager().register(CAPSULE, new DynamicTexture(img));
+            capsuleReady = true;
+        }
+        return RenderType.entityCutoutNoCull(CAPSULE);
+    }
+
+    /** A capsule and a loose sticker are drawn as themselves, not as the paper they are underneath. True when it did. */
+    public static boolean icon(ItemStack st, ItemDisplayContext ctx, boolean left, PoseStack ps, MultiBufferSource buf, int light, BakedModel model) {
+        CustomData cd = st.get(DataComponents.CUSTOM_DATA);
+        if (cd == null || !cd.contains(Stickers.STICKER) && !cd.contains(Stickers.CAPSULE)) return false;
+        RenderType rt = cd.contains(Stickers.CAPSULE) ? capsule() : type(cd.getUnsafe().getCompound(Stickers.STICKER).getString("k"));
+        if (rt == null) return false;   // (its picture is still coming: the paper, meanwhile)
+        ps.pushPose();
+        model.applyTransform(ctx, ps, left);
+        ps.translate(-0.5f, -0.5f, -0.5f);
+        VertexConsumer vc = buf.getBuffer(rt);
+        float[][] o = {{0, 1, 0.5f + 0.004f}, {1, 1, 0.5f - 0.004f}};
+        for (int f = 0; f < 2; f++) face(ps.last(), vc, light, o[f], U[f], V[f], N[f], CUBE, f, 0.5f, 0.5f, 1, 1, 0, 0, 0);
+        ps.popPose();
+        return true;
+    }
+
     public static void item(ItemStack st, PoseStack ps, MultiBufferSource buf, int light, BakedModel model) {
         CustomData cd = st.get(DataComponents.CUSTOM_DATA);
-        boolean g = st == ghostOn && ghost != null;
-        if (cd == null && !g) return;
-        if (cd != null && cd.contains(Stickers.STICKER)) {   // a loose sticker looks like itself
-            String k = cd.getUnsafe().getCompound(Stickers.STICKER).getString("k");
-            for (int f = 0; f < 2; f++) face(ps.last(), buf, light, k, origin(f, true), U[f], V[f], N[f], FULL, f, 0.5f, 0.5f, 1, 1, 0, 0.002f);
-            return;
-        }
-        if (!can(model) || !g && !cd.contains(Stickers.TAG)) return;
-        boolean flat = !block(model);
-        long[] m = mask(st, model);
-        int n = 0;
-        if (cd != null && cd.contains(Stickers.TAG)) {
+        boolean g = st == ghostOn && ghost != null, has = cd != null && cd.contains(Stickers.TAG);
+        if (!g && !has) return;
+        Surf s = surf(st, model);
+        if (s == null) return;
+        int n = 0, faces = s.o.length;
+        if (has) {
             ListTag l = cd.getUnsafe().getList(Stickers.TAG, 10);
             for (; n < l.size(); n++) {
                 CompoundTag c = l.getCompound(n);
-                int f = Math.min(flat ? 1 : 5, c.getInt("f"));
-                if (!REVOKED.contains(c.getInt("p"))) face(ps.last(), buf, light, c.getString("k"), origin(f, flat), U[f], V[f], N[f], m, f, c.getFloat("x"), c.getFloat("y"), SIZE, SIZE, c.getFloat("r"), 0.002f + n * 0.0007f);
+                int f = Math.min(faces - 1, c.getInt("f"));
+                RenderType rt = REVOKED.contains(c.getInt("p")) ? null : type(c.getString("k"));
+                if (rt != null) face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, c.getFloat("x"), c.getFloat("y"), s.su(f), s.sv(f), c.getFloat("r"), 0.002f + n * 0.0007f, 0);
             }
         }
-        if (g) { int f = (Integer) ghost[1]; face(ps.last(), buf, light, (String) ghost[0], origin(f, flat), U[f], V[f], N[f], m, f, (Float) ghost[2], (Float) ghost[3], SIZE, SIZE, (Float) ghost[4], 0.002f + n * 0.0007f); }
+        if (g) {
+            int f = Math.min(faces - 1, (Integer) ghost[1]);
+            RenderType rt = type((String) ghost[0]);
+            if (rt != null) face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, (Float) ghost[2], (Float) ghost[3], s.su(f), s.sv(f), (Float) ghost[4], 0.002f + n * 0.0007f, 0);
+        }
     }
 
     /**
      * One sticker on a face: its middle at cu, cv (0..1 across and down the face), su by sv of the face, turned rot degrees.
      * Drawn square by square of the face's 16 x 16, only on the filled ones: cut to the face and to the thing's drawing.
+     * wear (0..1): how much of it has been peeled away, from a corner, raggedly.
      */
-    static void face(PoseStack.Pose pose, MultiBufferSource buf, int light, String key, float[] o, float[] u, float[] v, float[] n, long[] mask, int f, float cu, float cv, float su, float sv, float rot, float lift) {
-        RenderType rt = type(key);
-        if (rt == null) return;
-        VertexConsumer vc = buf.getBuffer(rt);
+    static void face(PoseStack.Pose pose, VertexConsumer vc, int light, float[] o, float[] u, float[] v, float[] n, Surf surf, int f, float cu, float cv, float su, float sv, float rot, float lift, float wear) {
         float cos = (float) Math.cos(Math.toRadians(rot)), sin = (float) Math.sin(Math.toRadians(rot));
         float reach = (Math.abs(cos) + Math.abs(sin)) / 2;
         int i0 = Math.max(0, (int) Math.floor((cu - su * reach) * 16)), i1 = Math.min(15, (int) Math.floor((cu + su * reach) * 16));
         int j0 = Math.max(0, (int) Math.floor((cv - sv * reach) * 16)), j1 = Math.min(15, (int) Math.floor((cv + sv * reach) * 16));
         float[] s = new float[4], t = new float[4];
         for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) {
-            if (!filled(mask, f, i, j)) continue;
+            if (!filled(surf, f, i, j)) continue;
             float[][] c = {{i / 16f, j / 16f}, {i / 16f, (j + 1) / 16f}, {(i + 1) / 16f, (j + 1) / 16f}, {(i + 1) / 16f, j / 16f}};
-            boolean in = false;
             for (int k = 0; k < 4; k++) {
                 float du = (c[k][0] - cu) / su, dv = (c[k][1] - cv) / sv;
                 s[k] = du * cos + dv * sin + 0.5f; t[k] = -du * sin + dv * cos + 0.5f;
             }
-            if (Math.max(Math.max(s[0], s[1]), Math.max(s[2], s[3])) > 0 && Math.min(Math.min(s[0], s[1]), Math.min(s[2], s[3])) < 1
-                && Math.max(Math.max(t[0], t[1]), Math.max(t[2], t[3])) > 0 && Math.min(Math.min(t[0], t[1]), Math.min(t[2], t[3])) < 1) in = true;
-            if (!in) continue;
+            if (Math.max(Math.max(s[0], s[1]), Math.max(s[2], s[3])) <= 0 || Math.min(Math.min(s[0], s[1]), Math.min(s[2], s[3])) >= 1
+                || Math.max(Math.max(t[0], t[1]), Math.max(t[2], t[3])) <= 0 || Math.min(Math.min(t[0], t[1]), Math.min(t[2], t[3])) >= 1) continue;
+            if (wear > 0 && (s[0] + s[2]) / 2 + (t[0] + t[2]) / 2 < wear * 2.3f + ((i * 7 + j * 13) % 5) * 0.06f - 0.12f) continue;   // torn off, from the top-left corner down
             for (int k = 0; k < 4; k++)
                 vc.addVertex(pose, o[0] + u[0] * c[k][0] + v[0] * c[k][1] + n[0] * lift, o[1] + u[1] * c[k][0] + v[1] * c[k][1] + n[1] * lift, o[2] + u[2] * c[k][0] + v[2] * c[k][1] + n[2] * lift)
                     .setColor(-1).setUv(s[k], t[k]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, n[0], n[1], n[2]);
@@ -153,19 +209,59 @@ public final class StickerFx extends RenderType {
     }
 
     /** Where a ray (from, towards; in the thing's own space) first meets a filled square of one of its faces: {face, u, v}, or null. */
-    static float[] pick(Vector3f from, Vector3f dir, boolean flat, long[] mask) {
+    static float[] pick(Vector3f from, Vector3f dir, Surf s) {
         float[] best = null;
         float bt = Float.MAX_VALUE;
-        for (int f = 0; f < (flat ? 2 : 6); f++) {
-            float[] o = origin(f, flat), n = N[f];
+        for (int f = 0; f < s.o.length; f++) {
+            float[] o = s.o[f], n = s.n[f], fu = s.u[f], fv = s.v[f];
             float dn = dir.x * n[0] + dir.y * n[1] + dir.z * n[2];
             if (dn >= -1e-6f) continue;   // it faces away
             float t = ((o[0] - from.x) * n[0] + (o[1] - from.y) * n[1] + (o[2] - from.z) * n[2]) / dn;
             float hx = from.x + dir.x * t - o[0], hy = from.y + dir.y * t - o[1], hz = from.z + dir.z * t - o[2];
-            float u = hx * U[f][0] + hy * U[f][1] + hz * U[f][2], v = hx * V[f][0] + hy * V[f][1] + hz * V[f][2];
-            if (u < 0 || u >= 1 || v < 0 || v >= 1 || t >= bt || !filled(mask, f, (int) (u * 16), (int) (v * 16))) continue;
+            float u = (hx * fu[0] + hy * fu[1] + hz * fu[2]) / (fu[0] * fu[0] + fu[1] * fu[1] + fu[2] * fu[2]), v = (hx * fv[0] + hy * fv[1] + hz * fv[2]) / (fv[0] * fv[0] + fv[1] * fv[1] + fv[2] * fv[2]);
+            if (u < 0 || u >= 1 || v < 0 || v >= 1 || t >= bt || !filled(s, f, (int) (u * 16), (int) (v * 16))) continue;
             bt = t; best = new float[]{f, u, v};
         }
         return best;
+    }
+
+    /** Moved in from the face's edges, so the whole sticker is on it and no corner cuts it (turned as it is). */
+    static void fit(Surf s, float[] h, float rot) {
+        int f = (int) h[0];
+        float reach = (float) (Math.abs(Math.cos(Math.toRadians(rot))) + Math.abs(Math.sin(Math.toRadians(rot)))) / 2;
+        float mu = Math.min(0.5f, s.su(f) * reach), mv = Math.min(0.5f, s.sv(f) * reach);
+        h[1] = Math.max(mu, Math.min(1 - mu, h[1])); h[2] = Math.max(mv, Math.min(1 - mv, h[2]));
+    }
+
+    /** The stickers on the world's blocks, near you. */
+    @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
+    public static final class Out {
+        @SubscribeEvent
+        static void render(RenderLevelStageEvent e) {
+            if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || WORLD.isEmpty()) return;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return;
+            var cam = e.getCamera().getPosition();
+            PoseStack ps = e.getPoseStack();
+            MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+            Set<RenderType> used = new HashSet<>();
+            Direction[] dirs = {Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST, Direction.UP, Direction.DOWN};
+            for (var en : WORLD.entrySet()) {
+                BlockPos pos = BlockPos.of(en.getKey());
+                if (pos.distToCenterSqr(cam) > 48 * 48 || mc.level.getBlockState(pos).isAir()) continue;
+                ps.pushPose();
+                ps.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
+                Object[][] l = en.getValue();
+                for (int i = 0; i < l.length; i++) {
+                    int f = Math.max(0, Math.min(5, (Integer) l[i][1]));
+                    RenderType rt = REVOKED.contains((Integer) l[i][6]) ? null : type((String) l[i][0]);
+                    if (rt == null) continue;
+                    used.add(rt);
+                    face(ps.last(), buf.getBuffer(rt), LevelRenderer.getLightColor(mc.level, pos.relative(dirs[f])), O[f], U[f], V[f], N[f], CUBE, f, (Float) l[i][2], (Float) l[i][3], BIG, BIG, (Float) l[i][4], 0.004f + i * 0.0012f, (Float) l[i][5]);
+                }
+                ps.popPose();
+            }
+            for (RenderType rt : used) buf.endBatch(rt);
+        }
     }
 }

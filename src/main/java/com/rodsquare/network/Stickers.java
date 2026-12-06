@@ -38,7 +38,9 @@ public final class Stickers extends SavedData {
     final Map<UUID, Map<String, ListTag>> designs = new HashMap<>();   // what you stuck, by kind of thing (or the notebook)
     final List<CompoundTag> log = new ArrayList<>();                   // purchases
     final Set<Integer> revoked = new HashSet<>();                      // refunded purchases: their stickers show nowhere
-    final Map<UUID, Integer> owed = new HashMap<>();                   // diamonds to hand back to someone who was away
+    final Map<UUID, Integer> owed = new HashMap<>();
+    /** Stickers on blocks out in the world, by dimension and place. Each: where on which face, how worn (peeling), and whether it came with the block. */
+    final Map<String, Map<Long, ListTag>> world = new HashMap<>();                   // diamonds to hand back to someone who was away
     int price = 1, nextId = 1, nextBuy = 1;
     int[] odds = {80, 16, 3, 1};
 
@@ -57,6 +59,8 @@ public final class Stickers extends SavedData {
         for (String k : ds.getAllKeys()) { CompoundTag c = ds.getCompound(k); Map<String, ListTag> m = new HashMap<>(); for (String it : c.getAllKeys()) m.put(it, c.getList(it, 10)); d.designs.put(UUID.fromString(k), m); }
         for (var e : t.getList("log", 10)) d.log.add((CompoundTag) e);
         for (int n : t.getIntArray("revoked")) d.revoked.add(n);
+        CompoundTag wd = t.getCompound("world");
+        for (String dim : wd.getAllKeys()) { CompoundTag c = wd.getCompound(dim); Map<Long, ListTag> m = new HashMap<>(); for (String k : c.getAllKeys()) m.put(Long.parseLong(k), c.getList(k, 10)); d.world.put(dim, m); }
         CompoundTag ow = t.getCompound("owed");
         for (String k : ow.getAllKeys()) d.owed.put(UUID.fromString(k), ow.getInt(k));
         return d;
@@ -76,6 +80,9 @@ public final class Stickers extends SavedData {
         t.put("designs", ds);
         ListTag lg = new ListTag(); lg.addAll(log); t.put("log", lg);
         t.putIntArray("revoked", revoked.stream().mapToInt(Integer::intValue).toArray());
+        CompoundTag wd = new CompoundTag();
+        world.forEach((dim, m) -> { CompoundTag c = new CompoundTag(); m.forEach((k, l) -> { if (!l.isEmpty()) c.put(Long.toString(k), l); }); wd.put(dim, c); });
+        t.put("world", wd);
         CompoundTag ow = new CompoundTag(); owed.forEach((u, n) -> ow.putInt(u.toString(), n)); t.put("owed", ow);
         return t;
     }
@@ -114,7 +121,135 @@ public final class Stickers extends SavedData {
     }
 
     /** The answer to what you just tried, written on the notebook's page itself (a toast does not show over it). */
-    static void say(ServerPlayer p, boolean ok, String text) { Net.send(p, "stSay", Map.of("ok", ok, "text", text)); if (!ok) Fx.err(p, "STICKERS", text); }
+    static void say(ServerPlayer p, boolean ok, String text) { Net.send(p, "stSay", Map.of("ok", ok, "text", text)); if (ok) Fx.toast(p, Fx.CYAN, "STICKERS", text); else Fx.err(p, "STICKERS", text); }
+
+    static boolean full(net.minecraft.world.level.block.state.BlockState b) { return b.isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO); }
+
+    /** What takes stickers: weapons, tools, armour, the elytra; and a whole block, when it is the only one of its stack. */
+    static boolean allowed(ItemStack st) {
+        var it = st.getItem();
+        if (it instanceof net.minecraft.world.item.BlockItem bi) return st.getCount() == 1 && full(bi.getBlock().defaultBlockState());
+        return it instanceof net.minecraft.world.item.SwordItem || it instanceof net.minecraft.world.item.ProjectileWeaponItem || it instanceof net.minecraft.world.item.TridentItem || it instanceof net.minecraft.world.item.ShieldItem
+            || it instanceof net.minecraft.world.item.MaceItem || it instanceof net.minecraft.world.item.DiggerItem || it instanceof net.minecraft.world.item.ArmorItem || it instanceof net.minecraft.world.item.ElytraItem;
+    }
+
+    // a block's faces as StickerFx draws them: south, north, east, west, up, down; each with its top-left corner, its right and its down
+    public static final float[][] FO = {{0, 1, 1}, {1, 1, 0}, {1, 1, 1}, {0, 1, 0}, {0, 1, 0}, {0, 0, 1}}, FU = {{1, 0, 0}, {-1, 0, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {1, 0, 0}}, FV = {{0, -1, 0}, {0, -1, 0}, {0, -1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    static int face(net.minecraft.core.Direction d) { return switch (d) { case SOUTH -> 0; case NORTH -> 1; case EAST -> 2; case WEST -> 3; case UP -> 4; default -> 5; }; }
+    static final Map<UUID, Object[]> PLACING = new HashMap<>();   // the stickers of the block you are putting down this tick
+
+    Map<Long, ListTag> at(net.minecraft.world.level.Level l) { return world.computeIfAbsent(l.dimension().location().toString(), k -> new HashMap<>()); }
+
+    static Map<String, Object> spot(net.minecraft.core.BlockPos pos, ListTag l) { return Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "l", plain(l)); }
+
+    /** Everyone in that world sees what is on that block now. */
+    static void tell(net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos pos, ListTag list) {
+        for (ServerPlayer t : l.players()) Net.send(t, "stW", spot(pos, list));
+    }
+
+    /** All the stickers of the world you are in. shortcut: the whole dimension at once, send by region when there are thousands. */
+    static void sendWorld(ServerPlayer p) {
+        Stickers d = get(p.server);
+        List<Object> out = new ArrayList<>();
+        d.at(p.level()).forEach((k, l) -> { if (!l.isEmpty()) out.add(spot(net.minecraft.core.BlockPos.of(k), l)); });
+        Net.send(p, "stWAll", Map.of("list", out));
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void moved(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent e) { if (e.getEntity() instanceof ServerPlayer p) sendWorld(p); }
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void back(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent e) { if (e.getEntity() instanceof ServerPlayer p) sendWorld(p); }
+
+    /**
+     * On a block: a sticker in your hand goes on the face you click (where you may build); a block that carries stickers
+     * takes them along when you put it down; and crouching, with an empty hand, holding the click peels the top one off
+     * little by little: it wears, and it is lost when it comes off.
+     */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void useOn(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || e.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND || e.getFace() == null) return;
+        ItemStack st = e.getItemStack();
+        CompoundTag t = data(st);
+        var pos = e.getPos();
+        var level = p.serverLevel();
+        Stickers d = get(p.server);
+        int f = face(e.getFace());
+        if (t.contains(CAPSULE)) { e.setCanceled(true); e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); return; }
+        if (t.contains(STICKER)) {
+            e.setCanceled(true);
+            e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            CompoundTag sc = t.getCompound(STICKER);
+            if (d.revoked.contains(sc.getInt("p"))) { st.shrink(1); return; }
+            if (!full(level.getBlockState(pos))) { say(p, false, "Solo sobre bloques enteros."); return; }
+            if (Plots.access(p, level, pos) != Plots.Access.OWNER) { say(p, false, "Acá no podés pegar: no es tu lugar."); return; }
+            ListTag l = d.at(level).computeIfAbsent(pos.asLong(), k -> new ListTag());
+            d.strip(l);
+            if (l.size() >= MAX) { say(p, false, "Entran " + MAX + " por bloque."); return; }
+            var h = e.getHitVec().getLocation();
+            float hx = (float) (h.x - pos.getX()) - FO[f][0], hy = (float) (h.y - pos.getY()) - FO[f][1], hz = (float) (h.z - pos.getZ()) - FO[f][2];
+            CompoundTag c = new CompoundTag();
+            c.putInt("i", sc.getInt("i")); c.putString("k", sc.getString("k")); c.putInt("p", sc.getInt("p")); c.putInt("f", f);
+            c.putFloat("x", Math.max(0.19f, Math.min(0.81f, hx * FU[f][0] + hy * FU[f][1] + hz * FU[f][2]))); c.putFloat("y", Math.max(0.19f, Math.min(0.81f, hx * FV[f][0] + hy * FV[f][1] + hz * FV[f][2])));
+            c.putFloat("r", p.getRandom().nextInt(21) - 10);   // by hand: never quite straight
+            l.add(c);
+            st.shrink(1);
+            d.setDirty();
+            tell(level, pos, l);
+            Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_PLACE, 0.7f, 1.5f);
+            return;
+        }
+        if (st.getItem() instanceof net.minecraft.world.item.BlockItem && t.contains(TAG)) { PLACING.put(p.getUUID(), new Object[]{t.getList(TAG, 10), p.server.getTickCount()}); return; }
+        ListTag l = d.at(level).get(pos.asLong());
+        if (!st.isEmpty() || !p.isShiftKeyDown() || l == null) return;
+        for (int i = l.size() - 1; i >= 0; i--) {
+            CompoundTag c = l.getCompound(i);
+            if (c.getInt("f") != f) continue;
+            e.setCanceled(true);
+            e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            if (Plots.access(p, level, pos) != Plots.Access.OWNER) return;
+            c.putFloat("w", c.getFloat("w") + 0.04f);   // about five seconds of holding
+            if (c.getFloat("w") >= 1) { l.remove(i); Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, 0.7f, 1.3f); }
+            else if (p.server.getTickCount() % 8 < 4) Fx.sound(p, net.minecraft.sounds.SoundEvents.WOOL_BREAK, 0.4f, 1.6f);
+            d.setDirty();
+            tell(level, pos, l);
+            return;
+        }
+    }
+
+    @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void placed(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) {
+        if (e.isCanceled() || !(e.getEntity() instanceof ServerPlayer p)) return;
+        Object[] pl = PLACING.remove(p.getUUID());
+        if (pl == null || p.server.getTickCount() - (Integer) pl[1] > 1) return;
+        Stickers d = get(p.server);
+        ListTag l = ((ListTag) pl[0]).copy();
+        d.strip(l);
+        for (var c : l) ((CompoundTag) c).putBoolean("b", true);   // they are the block's: breaking it gives it back with them
+        d.at(p.level()).put(e.getPos().asLong(), l);
+        d.setDirty();
+        tell(p.serverLevel(), e.getPos(), l);
+    }
+
+    /** A block with its own stickers comes back to your inventory with them; the ones stuck on it afterwards are lost with it. */
+    @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void broken(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) {
+        if (e.isCanceled() || !(e.getPlayer() instanceof ServerPlayer p)) return;
+        Stickers d = get(p.server);
+        ListTag l = d.at(p.level()).remove(e.getPos().asLong());
+        if (l == null) return;
+        d.setDirty();
+        var pos = e.getPos().immutable();
+        tell(p.serverLevel(), pos, new ListTag());
+        ListTag own = new ListTag();
+        for (var c : l) if (((CompoundTag) c).getBoolean("b") && !d.revoked.contains(((CompoundTag) c).getInt("p"))) { CompoundTag k = ((CompoundTag) c).copy(); k.remove("b"); k.remove("w"); own.add(k); }
+        if (own.isEmpty()) return;
+        ItemStack it = new ItemStack(e.getState().getBlock().asItem());
+        if (it.isEmpty()) return;
+        write(it, own);
+        e.setCanceled(true);   // (no loose drop: it goes to your hands)
+        hand(p, it);
+        p.server.execute(() -> p.serverLevel().destroyBlock(pos, false));
+    }
 
     static void hand(ServerPlayer p, ItemStack st) { if (!p.getInventory().add(st)) p.drop(st, false); }
 
@@ -130,7 +265,7 @@ public final class Stickers extends SavedData {
 
     static List<Map<String, Object>> plain(ListTag l) {
         List<Map<String, Object>> out = new ArrayList<>();
-        for (var e : l) { CompoundTag c = (CompoundTag) e; out.add(Map.of("i", c.getInt("i"), "k", c.getString("k"), "x", c.getFloat("x"), "y", c.getFloat("y"), "r", c.getFloat("r"), "f", c.getInt("f"), "p", c.getInt("p"))); }
+        for (var e : l) { CompoundTag c = (CompoundTag) e; out.add(Map.of("i", c.getInt("i"), "k", c.getString("k"), "x", c.getFloat("x"), "y", c.getFloat("y"), "r", c.getFloat("r"), "f", c.getInt("f"), "p", c.getInt("p"), "w", c.getFloat("w"))); }
         return out;
     }
 
@@ -168,6 +303,7 @@ public final class Stickers extends SavedData {
         if (old != null) { for (int[] a : old) { Def f = d.defs.get(a[0]); if (f != null && !d.revoked.contains(a[1])) hand(p, sticker(f, a[1])); } d.setDirty(); }
         for (ServerPlayer t : p.server.getPlayerList().getPlayers()) { tellNotebook(t, p); if (t != p) tellNotebook(p, t); }
         send(p);
+        sendWorld(p);
     }
 
     static void give(ServerPlayer p, int n) {
@@ -176,7 +312,7 @@ public final class Stickers extends SavedData {
 
     static void all(MinecraftServer s) { for (ServerPlayer t : s.getPlayerList().getPlayers()) send(t); }
 
-    /** Right click with a capsule opens it; with a sticker, the notebook asks what to stick it on. */
+    /** Right click in the air with a sticker: the notebook asks what to stick it on. (A capsule opens from INVENTARIO.) */
     @net.neoforged.bus.api.SubscribeEvent
     public static void use(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) {
         CompoundTag t = data(e.getItemStack());
@@ -186,24 +322,7 @@ public final class Stickers extends SavedData {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         Stickers d = get(p.server);
         if (t.contains(STICKER)) { Net.send(p, "stOpen", Map.of("slot", e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? p.getInventory().selected : 40)); return; }
-        int n = t.getInt(CAPSULE);
-        if (d.revoked.contains(n)) { e.getItemStack().shrink(1); return; }
-        List<Def> pool = new ArrayList<>();
-        int total = 0;
-        for (int w : d.odds) total += Math.max(0, w);
-        int roll = total <= 0 ? 0 : p.getRandom().nextInt(total), rar = 0;
-        for (int i = 0; i < 4; i++) { roll -= Math.max(0, d.odds[i]); if (roll < 0) { rar = i; break; } }
-        for (int r = rar; r >= 0 && pool.isEmpty(); r--) for (Def f : d.defs.values()) if (f.on && f.rar == r) pool.add(f);   // nothing of that rarity yet: the one below it
-        if (pool.isEmpty()) for (Def f : d.defs.values()) if (f.on) pool.add(f);
-        if (pool.isEmpty()) { say(p, false, "Todavía no hay stickers para que salgan."); return; }
-        Def won = pool.get(p.getRandom().nextInt(pool.size()));
-        e.getItemStack().shrink(1);
-        hand(p, sticker(won, n));
-        for (CompoundTag c : d.log) if (c.getInt("n") == n) c.putInt("id", won.id);
-        d.setDirty();
-        Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.6f);
-        Net.send(p, "stWon", Map.of("id", won.id));
-        send(p);
+        say(p, true, "La cápsula se abre desde INVENTARIO, en tu notebook (N): tocala ahí.");
     }
 
     /** Slot `to` of your inventory, or your notebook (to < 0): the list of what is stuck there. */
@@ -241,6 +360,31 @@ public final class Stickers extends SavedData {
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.3f);
                 send(p);
             }
+            case "stOpenCap" -> {
+                int slot = Net.i(o, "slot", -1);
+                if (slot < 0 || slot >= size) return;
+                ItemStack cap = p.getInventory().getItem(slot);
+                CompoundTag t = data(cap);
+                if (!t.contains(CAPSULE)) return;
+                int n = t.getInt(CAPSULE);
+                if (d.revoked.contains(n)) { cap.shrink(1); return; }
+                List<Def> pool = new ArrayList<>();
+                int total = 0;
+                for (int w : d.odds) total += Math.max(0, w);
+                int roll = total <= 0 ? 0 : p.getRandom().nextInt(total), rar = 0;
+                for (int i = 0; i < 4; i++) { roll -= Math.max(0, d.odds[i]); if (roll < 0) { rar = i; break; } }
+                for (int r = rar; r >= 0 && pool.isEmpty(); r--) for (Def f : d.defs.values()) if (f.on && f.rar == r) pool.add(f);   // nothing of that rarity yet: the one below it
+                if (pool.isEmpty()) for (Def f : d.defs.values()) if (f.on) pool.add(f);
+                if (pool.isEmpty()) { say(p, false, "Todavía no hay stickers para que salgan."); return; }
+                Def won = pool.get(p.getRandom().nextInt(pool.size()));
+                cap.shrink(1);
+                hand(p, sticker(won, n));
+                for (CompoundTag c : d.log) if (c.getInt("n") == n) c.putInt("id", won.id);
+                d.setDirty();
+                Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.6f);
+                Net.send(p, "stWon", Map.of("id", won.id));
+                send(p);
+            }
             case "stPut" -> {
                 int from = Net.i(o, "from", -1), to = Net.i(o, "to", -1);
                 if (from < 0 || from >= size || to >= size || to == from) return;
@@ -252,6 +396,7 @@ public final class Stickers extends SavedData {
                     ItemStack st = p.getInventory().getItem(to);
                     CompoundTag td = data(st);
                     if (st.isEmpty() || td.contains(STICKER) || td.contains(CAPSULE)) return;
+                    if (!allowed(st)) { say(p, false, st.getItem() instanceof net.minecraft.world.item.BlockItem ? "Un bloque entero y uno solo: separá uno del montón." : "Eso no lleva stickers."); return; }
                     String owner = td.getString("network_owner");
                     if (st.getMaxStackSize() == 1 && !owner.isEmpty() && !owner.equals(p.getGameProfile().getName())) { say(p, false, "Eso lo hizo " + owner + ": solo se personaliza lo tuyo."); return; }
                     if (st.getMaxStackSize() == 1 && owner.isEmpty()) CustomData.update(DataComponents.CUSTOM_DATA, st, t -> t.putString("network_owner", p.getGameProfile().getName()));
@@ -309,6 +454,8 @@ public final class Stickers extends SavedData {
                     d.revoked.add(n);
                     d.owned.values().forEach(l -> l.removeIf(a -> a[1] == n));
                     d.designs.values().forEach(m -> m.values().forEach(d::strip));
+                    d.world.values().forEach(m -> m.values().forEach(d::strip));
+                    for (ServerPlayer t : s.getPlayerList().getPlayers()) sendWorld(t);
                     for (ServerPlayer t : s.getPlayerList().getPlayers()) {   // off what they carry now; anything put away stops showing it and cannot be used
                         for (int i = 0; i < t.getInventory().getContainerSize(); i++) {
                             ItemStack st = t.getInventory().getItem(i);

@@ -14,6 +14,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Stickers go on wherever the game draws a thing: in the hand, on the ground, in a slot, on someone else. */
 @Mixin(ItemRenderer.class)
 public class ItemRendererMixin {
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
+    private void network$icon(ItemStack st, ItemDisplayContext ctx, boolean left, PoseStack ps, MultiBufferSource buf, int light, int overlay, BakedModel model, CallbackInfo ci) {
+        if (!st.isEmpty() && com.rodsquare.network.StickerFx.icon(st, ctx, left, ps, buf, light, model)) ci.cancel();
+    }
+
     @Inject(method = "render", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;popPose()V"))
     private void network$stickers(ItemStack st, ItemDisplayContext ctx, boolean left, PoseStack ps, MultiBufferSource buf, int light, int overlay, BakedModel model, CallbackInfo ci) {
         com.rodsquare.network.StickerFx.item(st, ps, buf, light, model);

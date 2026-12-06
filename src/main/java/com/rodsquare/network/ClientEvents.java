@@ -399,6 +399,7 @@ public final class ClientEvents {
         /** Whoever has the notebook open holds it: on the left arm, raised; the Laptop layer puts it there. */
         @SubscribeEvent
         static void holding(net.neoforged.neoforge.client.event.RenderPlayerEvent.Pre e) {
+            if (NetClient.entryOn && e.getEntity() == Minecraft.getInstance().player && !Laptop.gui) { e.setCanceled(true); return; }   // on the entry menu the camera is over the city: your own body is not part of that picture
             if (!Laptop.holds(e.getEntity())) return;
             var m = e.getRenderer().getModel();
             m.leftArmPose = net.minecraft.client.model.HumanoidModel.ArmPose.BLOCK;   // the left arm comes up under it (the pose of a raised shield); the right keeps what it held

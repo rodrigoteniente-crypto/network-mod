@@ -56,13 +56,25 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     static final float LID_TILT = 0.26f;
     // the cover, seen from outside: its top-left corner, its width, its height, the way it faces (the model's units: y grows downwards)
     static final float[] CO = {-5f / 16, -7f / 16, -0.25f / 16}, CU = {10f / 16, 0, 0}, CV = {0, 7f / 16, 0}, CN = {0, 0, -1};
-    static final float ST = 0.5f;   // a sticker's side, as a part of the cover's height
+    /** The cover as a place for stickers: each half the cover's height across. */
+    static final StickerFx.Surf LID = new StickerFx.Surf(new float[][]{CO}, new float[][]{CU}, new float[][]{CV}, new float[][]{CN}, StickerFx.FULL, 0.5f * 7 / 16, false);
+    static final ResourceLocation KEYS = ResourceLocation.fromNamespaceAndPath("network", "laptop_keys");
     static ModelPart shown;
 
     /** The stickers on a cover (the pose is the lid's): {key, x, y, rot, ...}. */
     static void stickers(PoseStack.Pose pose, MultiBufferSource buf, int light, Object[][] st) {
-        if (st != null) for (int i = 0; i < st.length; i++)
-            StickerFx.face(pose, buf, light, (String) st[i][0], CO, CU, CV, CN, StickerFx.FULL, 0, (Float) st[i][1], (Float) st[i][2], ST * 0.7f, ST, (Float) st[i][3], (0.03f + i * 0.004f) / 16);
+        if (st != null) for (int i = 0; i < st.length; i++) {
+            RenderType rt = StickerFx.type((String) st[i][0]);
+            if (rt != null) StickerFx.face(pose, buf.getBuffer(rt), light, CO, CU, CV, CN, LID, 0, (Float) st[i][1], (Float) st[i][2], LID.su(0), LID.sv(0), (Float) st[i][3], (0.03f + i * 0.004f) / 16, 0);
+        }
+    }
+
+    /** The keyboard, as on the notebook you open with N: dark red keys in rows, W A S D lit (the pose is the base's). */
+    static void deck(PoseStack.Pose pose, MultiBufferSource buf, int light) {
+        VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(KEYS));
+        float x0 = -4.7f / 16, x1 = 4.7f / 16, z0 = -3.0f / 16, z1 = 3.2f / 16, y = -0.37f / 16;
+        float[][] q = {{x0, z0, 0, 0}, {x0, z1, 0, 1}, {x1, z1, 1, 1}, {x1, z0, 1, 0}};
+        for (float[] v : q) vc.addVertex(pose, v[0], y, v[1]).setColor(-1).setUv(v[2], v[3]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, -1, 0);
     }
 
     /** The notebook on its own, for looking at it from every side. */
@@ -72,6 +84,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         shown.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
         ps.pushPose();
         shown.translateAndRotate(ps);
+        deck(ps.last(), buf, light);
         shown.getChild("lid").translateAndRotate(ps);
         stickers(ps.last(), buf, light, st);
         ps.popPose();
@@ -112,6 +125,14 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
             idle.setPixelRGBA(x, y, dot ? 0xFF3D1FFF : ring ? 0xFFF2F4F4 : y == 1 && x > 1 && x < 30 ? 0xFF3A3A3A : 0xFF0A0A0A);
         }
         tm.register(IDLE, new DynamicTexture(idle));
+        NativeImage keys = new NativeImage(112, 56, true);   // 14 x 5 keys and a strip below them; ABGR
+        for (int x = 0; x < 112; x++) for (int y = 0; y < 56; y++) {
+            int c = x / 8, r = y / 8;
+            boolean edge = r < 5 && (x % 8 == 1 || x % 8 == 6 || y % 8 == 1 || y % 8 == 6) && x % 8 >= 1 && x % 8 <= 6 && y % 8 >= 1 && y % 8 <= 6;
+            boolean wasd = r == 1 && c == 2 || r == 2 && c >= 1 && c <= 3;
+            keys.setPixelRGBA(x, y, edge ? (wasd ? 0xFF3D1FFF : 0xFF22165E) : 0xFF120C1E);
+        }
+        tm.register(KEYS, new DynamicTexture(keys));
         ready = true;
     }
 
@@ -127,6 +148,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         ps.mulPose(Axis.YP.rotation(-0.18f));
         base.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
         base.translateAndRotate(ps);
+        deck(ps.last(), buf, light);
         lid.translateAndRotate(ps);
         // the screen: a lit sheet a hair in front of the lid's inner face (a framebuffer's picture has its first row at the bottom)
         VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(live ? LIVE : IDLE));

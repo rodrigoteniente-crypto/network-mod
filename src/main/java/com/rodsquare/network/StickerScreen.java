@@ -71,6 +71,13 @@ public class StickerScreen extends DeckScreen {
         return out;
     }
 
+    /** {key, face, x, y, rot, wear, purchase} */
+    static Object[][] world(JsonArray a) {
+        Object[][] out = new Object[a.size()][];
+        for (int i = 0; i < a.size(); i++) { JsonObject c = a.get(i).getAsJsonObject(); out[i] = new Object[]{NetClient.s(c, "k", ""), NetClient.i(c, "f", 0), (float) NetClient.d(c, "x", 0.5), (float) NetClient.d(c, "y", 0.5), (float) NetClient.d(c, "r", 0), (float) NetClient.d(c, "w", 0), NetClient.i(c, "p", 0)}; }
+        return out;
+    }
+
     static JsonObject def(int id) {
         for (var e : NetClient.arr(state, "defs")) if (NetClient.i(e.getAsJsonObject(), "id", -1) == id) return e.getAsJsonObject();
         return null;
@@ -82,9 +89,10 @@ public class StickerScreen extends DeckScreen {
     static CompoundTag data(ItemStack st) { var cd = st.get(DataComponents.CUSTOM_DATA); return cd == null ? new CompoundTag() : cd.copyTag(); }
     /** The loose sticker in a slot ({i, k, p}), or empty. */
     CompoundTag sticker(int slot) { return data(inv(slot)).getCompound(Stickers.STICKER); }
-    BakedModel model(ItemStack st) { return minecraft.getItemRenderer().getModel(st, minecraft.level, null, 0); }
-    /** Things that take stickers: anything flat or any block; not a loose sticker, a capsule, or the few things drawn by code (a shield, a trident). */
-    boolean takes(ItemStack st) { CompoundTag t = data(st); return !st.isEmpty() && !t.contains(Stickers.STICKER) && !t.contains(Stickers.CAPSULE) && StickerFx.can(model(st)); }
+    BakedModel model(ItemStack st) { return StickerFx.model(st); }
+    StickerFx.Surf surf(ItemStack st) { return st.isEmpty() ? null : StickerFx.surf(st, model(st)); }
+    /** Things that take stickers: weapons, tools, armour, and a whole block that is the only one of its stack. */
+    boolean takes(ItemStack st) { CompoundTag d = data(st); return !st.isEmpty() && !d.contains(Stickers.STICKER) && !d.contains(Stickers.CAPSULE) && Stickers.allowed(st) && surf(st) != null; }
 
     /** What is stuck on the thing you are looking at. */
     Object[][] stuck() {
@@ -99,12 +107,13 @@ public class StickerScreen extends DeckScreen {
 
     @Override
     void build() {
-        tabs(RoomScreen.INVENTARIO);
+        tabs(tab == CAPSULA ? RoomScreen.TIENDA : RoomScreen.INVENTARIO);   // (the capsule is the shop's: it has no tab here)
         if (tab > CAPSULA && !op()) tab = PEGAR;
         int x = 16;
         opTabX = 0;
-        for (int i = 0; i < (op() ? TABS.length : 2); i++) {
+        for (int i = 0; tab != CAPSULA && i < (op() ? TABS.length : 1); i++) {
             int idx = i;
+            if (i == CAPSULA) continue;
             if (i == CREAR) { x += 26; opTabX = x; }   // the admin's pages stand apart, under the word OP
             Tab t = addRenderableWidget(new Tab(x, 41, TABS[i], 1.1f, i == tab, b -> { tab = idx; page = 0; rebuildWidgets(); }));
             x += t.getWidth() + 2;
@@ -112,7 +121,7 @@ public class StickerScreen extends DeckScreen {
         switch (tab) {
             case PEGAR -> {
                 if (sticker(from).isEmpty()) from = -1;
-                if (target >= 0 && !takes(inv(target))) target = -1;
+                if (target >= 0 && inv(target).isEmpty()) target = -1;   // (a thing that takes no stickers can still be looked at)
                 addRenderableWidget(new NButton(396, 78, 180, 16, ClientEvents.vt("TU NOTEBOOK"), b -> { target = NB; yaw = 0.5f; pitch = 0.35f; rebuildWidgets(); }, target == NB));
                 Object[][] st = target == -1 ? new Object[0][] : stuck();
                 for (int i = 0; i < st.length; i++) { int idx = i; btn("DESPEGAR", 322, 190 + i * 20, 58, () -> NetClient.send("stPeel", Map.of("to", target == NB ? -1 : target, "i", idx))); }
@@ -186,7 +195,7 @@ public class StickerScreen extends DeckScreen {
     /** Turned as the mouse left it: the thing's own space (or the notebook's cover's) to the screen's. */
     void pose(PoseStack ps) {
         ps.translate(VX + VS / 2f, VY + VS / 2f, 400);
-        if (target == NB) ps.scale(175, 175, -175); else { float s = StickerFx.block(model(inv(target))) ? 105 : 150; ps.scale(s, -s, s); }
+        if (target == NB) ps.scale(175, 175, -175); else { StickerFx.Surf sf = surf(inv(target)); float s = sf == null || sf.flat() ? 150 : sf == StickerFx.SHIELD ? 95 : 105; ps.scale(s, -s, s); }
         ps.mulPose(Axis.XP.rotation(target == NB ? -pitch : pitch));
         ps.mulPose(Axis.YP.rotation(yaw));
         if (target == NB) ps.translate(0, 3.2f / 16, 0);
@@ -200,9 +209,17 @@ public class StickerScreen extends DeckScreen {
         if (target == NB) { ps.translate(0, -0.35f / 16, -3.5f / 16); ps.mulPose(Axis.XP.rotation(Laptop.LID_TILT)); } else ps.translate(-0.5f, -0.5f, -0.5f);
         Matrix4f inv = new Matrix4f(ps.last().pose()).invert();
         Vector3f o = inv.transformPosition(new Vector3f((float) mx, (float) my, 5000)), d = inv.transformDirection(new Vector3f(0, 0, -1));
-        if (target != NB) { ItemStack st = inv(target); BakedModel m = model(st); return StickerFx.pick(o, d, !StickerFx.block(m), StickerFx.mask(st, m)); }
+        if (target != NB) {
+            StickerFx.Surf sf = takes(inv(target)) ? surf(inv(target)) : null;
+            float[] h = sf == null ? null : StickerFx.pick(o, d, sf);
+            if (h != null) StickerFx.fit(sf, h, rot);
+            return h;
+        }
         float t = (Laptop.CO[2] - o.z) / d.z, u = (o.x + d.x * t - Laptop.CO[0]) / Laptop.CU[0], v = (o.y + d.y * t - Laptop.CO[1]) / Laptop.CV[1];
-        return d.z <= 0 || u < 0 || u >= 1 || v < 0 || v >= 1 ? null : new float[]{0, u, v};
+        if (d.z <= 0 || u < 0 || u >= 1 || v < 0 || v >= 1) return null;
+        float[] h = {0, u, v};
+        StickerFx.fit(Laptop.LID, h, rot);
+        return h;
     }
 
     @Override
@@ -299,6 +316,7 @@ public class StickerScreen extends DeckScreen {
         if (target == -1) { body(g, "Elegí a la derecha qué", VX + 34, VY + 88, alpha(MUTED, a)); body(g, "querés personalizar.", VX + 40, VY + 100, alpha(MUTED, a)); }
         else {
             float[] h = sk.isEmpty() ? null : hit(mx, my);
+            if (target >= 0 && !takes(inv(target))) body(g, "Esto solo se mira: no lleva stickers.", VX + 6, VY + VS - 14, alpha(MUTED, a));
             Object[][] on = stuck();
             ItemStack st = inv(target);
             StickerFx.ghostOn = null;
@@ -311,7 +329,7 @@ public class StickerScreen extends DeckScreen {
             ps.pushPose();
             pose(ps);
             if (target == NB) Laptop.show(ps, g.bufferSource(), 0xF000F0, nb);
-            else minecraft.getItemRenderer().renderStatic(st, ItemDisplayContext.NONE, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), minecraft.level, 0);
+            else minecraft.getItemRenderer().renderStatic(st, st.is(Items.TRIDENT) ? ItemDisplayContext.GUI : ItemDisplayContext.NONE, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), minecraft.level, 0);
             g.flush();
             ps.popPose();
             unscissor(g);
@@ -349,9 +367,10 @@ public class StickerScreen extends DeckScreen {
             boolean ok = takes(st), over = mx >= x && mx < x + 20 && my >= y && my < y + 20;
             g.fill(x, y, x + 20, y + 20, 0xFF0C0C0C);
             g.renderOutline(x, y, 20, 20, alpha(slot == target ? RED : over && ok ? TEXT : LINE, a));
-            if (!st.isEmpty() && a > 0.5f) { g.renderItem(st, x + 2, y + 2); if (!ok) { g.pose().pushPose(); g.pose().translate(0, 0, 300); g.fill(x + 1, y + 1, x + 19, y + 19, 0xB0070707); g.pose().popPose(); } }
+            if (ok && a > 0.5f) g.renderItem(st, x + 2, y + 2);   // only what takes stickers shows here
         }
-        body(g, "Cualquier cosa plana o", 396, 196, alpha(MUTED, a)); body(g, "cualquier bloque.", 396, 208, alpha(MUTED, a));
+        body(g, "Armas, herramientas, armaduras,", 396, 196, alpha(MUTED, a)); body(g, "y un bloque entero si es uno solo.", 396, 208, alpha(MUTED, a));
+        body(g, "Con el sticker en la mano también", 396, 226, alpha(MUTED, a)); body(g, "se pega en una pared: click derecho.", 396, 238, alpha(MUTED, a));
     }
 
     void capsule(GuiGraphics g, float a, long now) {
@@ -384,7 +403,7 @@ public class StickerScreen extends DeckScreen {
             if (++i >= 28) break;
         }
         if (i == 0) body(g, "Todavía no hay stickers.", 248, 84, alpha(MUTED, a));
-        body(g, "La cápsula queda en tu inventario: click derecho con ella en la mano y te da un sticker al azar.", 16, 296, alpha(MUTED, a));
+        body(g, "La cápsula queda en tu inventario: tocala en INVENTARIO y elegí ABRIR. Te da un sticker al azar.", 16, 296, alpha(MUTED, a));
     }
 
     /** The capsule opening: the stickers run past and slow down on yours. */
