@@ -591,6 +591,7 @@ public class RoomScreen extends DeckScreen {
             int[] at = menuAt();
             g.pose().pushPose();
             g.pose().translate(0, 0, 400);
+            g.fill(at[0] - 1, at[1] - 1, at[0] + 113, at[1] + o.size() * 17, INK);   // nothing shows between its rows
             for (int i = 0; i < o.size(); i++) {
                 int y = at[1] + i * 17;
                 boolean over = mouseX >= at[0] && mouseX < at[0] + 112 && mouseY >= y && mouseY < y + 16;

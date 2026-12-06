@@ -394,7 +394,7 @@ public class StickerScreen extends DeckScreen {
         g.fill(cx - 46, cy - 30, cx + 46, cy + 30, alpha(0xFF1C1C1C, a)); g.renderOutline(cx - 46, cy - 30, 92, 60, alpha(TEXT, a));
         for (int r = 0; r < 4; r++) g.fill(cx - 46 + r * 23, cy + 24, cx - 23 + r * 23, cy + 30, alpha(RAR[r], a));
         g.fill(cx - 7, cy - 9, cx + 7, cy + 5, alpha(TEXT, a)); g.fill(cx - 2, cy - 4, cx + 2, cy, alpha(RED, a));
-        label(g, "CÁPSULA RODSQUARE", 126 - width("CÁPSULA RODSQUARE", 1.2f) / 2, 152, 1.2f, alpha(TEXT, a));
+        label(g, "CÁPSULA DE STICKERS", 126 - width("CÁPSULA DE STICKERS", 1.2f) / 2, 152, 1.2f, alpha(TEXT, a));
         JsonArray odds = NetClient.arr(state, "odds");
         int total = 0;
         for (var e : odds) total += e.getAsInt();
