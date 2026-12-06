@@ -51,7 +51,6 @@ public final class LobbyFx {
         if (!off("searchlights")) searchlights(t);
         neon(cam, t);
         bulbs(t);
-        glows(cam, t);
         screenLight(cam, t);
         buf.endBatch(RenderType.lightning());
         // logos, texts and images go in front of the pixels (layer 1)
@@ -79,6 +78,10 @@ public final class LobbyFx {
             image(iv, s, img.w / (float) img.h, sp == null ? 0 : sp.fx(), t + i * 1.7f);
             buf.endBatch(RenderType.entityTranslucentEmissive(rl));
         }
+        // the lamp cones and halos last: the light batch writes depth, and drawn earlier its cones cut the signs behind them
+        VC = buf.getBuffer(RenderType.lightning());
+        glows(cam, t);
+        buf.endBatch(RenderType.lightning());
         // the admin's edit mode: every screen outlined with its number and name, the one you look at in white
         target = -1;
         if (edit && mc.player != null && mc.player.hasPermissions(2)) {

@@ -434,7 +434,7 @@ public final class ClientEvents {
         static void hand(net.neoforged.neoforge.client.event.RenderHandEvent e) {
             float ap = appear(Util.getMillis()) * uncovered(Util.getMillis());
             if (ap <= 0 || Suck.active()) { e.setCanceled(true); return; }
-            e.getPoseStack().translate(0, -(1 - ap) * 0.6f, 0);
+            e.getPoseStack().translate((e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? -0.2f : 0.2f) * ap, -(1 - ap) * 0.6f, 0);   // the held item sits nearer the middle of the view
             FirstPerson.hand(e);
         }
 
