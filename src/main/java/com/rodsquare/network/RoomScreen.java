@@ -96,6 +96,16 @@ public class RoomScreen extends DeckScreen {
                     else if (!owned()) add(new NButton(204, 200, 380, 30, ClientEvents.vt("TU PARCELA ESTÁ EN LA TIENDA"), b -> go(TIENDA), false).primary(RED), 120);
                     if (owned()) add(new NButton(204, 236, 380, 22, ClientEvents.vt(network ? "IR A MI CASA" : "IR A MI CASA: SOLO DESDE NETWORK"), b -> enter("home"), false).accent(BONE), 200).active = network;
                 }
+                if (!entry) {   // the pages that have no tab of their own
+                    String[] more = {"MI CASA", "EL POZO", "RANKING", "AJUSTES", "AYUDA"};
+                    int[] to = {MenuScreen.CASA, MenuScreen.POZO, MenuScreen.RANKING, MenuScreen.AJUSTES, MenuScreen.AYUDA};
+                    int lx = 199;
+                    for (int i = 0; i < more.length; i++) {
+                        int sec = to[i];
+                        Tab t = add(new Tab(lx, 298, more[i], 1f, false, b -> minecraft.setScreen(MenuScreen.open(sec))).hover(), 460 + i * 40);
+                        lx += t.getWidth() + 4;
+                    }
+                }
             }
             case TIENDA -> {
                 String[] ids = {"parcela", "foto"};
@@ -168,7 +178,7 @@ public class RoomScreen extends DeckScreen {
     void backdrop(GuiGraphics g, int W, int H) {   // the entry menu: the city from the air stays visible, darker towards the left where the words are
         float in = easeOut((Util.getMillis() - openedAt) / 900f);
         for (int i = 0; i < 32; i++) {   // dark where the words are, the city showing through the middle, a little darker again at the far edge
-            float f = i / 31f, k = f < 0.6f ? 0.90f - 0.58f * f / 0.6f : 0.32f + 0.22f * (f - 0.6f) / 0.4f;
+            float f = i / 31f, k = f < 0.6f ? 0.88f - 0.66f * f / 0.6f : 0.22f + 0.2f * (f - 0.6f) / 0.4f;
             g.fill(W * i / 32, 0, W * (i + 1) / 32, H, alpha(0xFF050505, in * k));
         }
         g.fillGradient(0, 0, W, H / 5, alpha(0xFF050505, 0.7f * in), 0);   // under the header, so it reads over anything
@@ -242,7 +252,7 @@ public class RoomScreen extends DeckScreen {
         if (owned()) {
             label(g, lots + (lots == 1 ? " LOTE" : " LOTES"), 212 + cw + 8, cy + 24, 2.2f, alpha(TEXT, a2));
             for (int i = 0; i < Math.min(8, lots); i++) g.fill(212 + cw + 8 + i * 13, cy + 48, 212 + cw + 8 + i * 13 + 11, cy + 59, alpha(YELLOW, a2));
-            body(g, "nivel " + NetClient.i(me(), "level", 0) + " · " + area + "×" + area + " · " + NetClient.i(NetClient.roomPc, "stored", 0) + " en cofres", 212 + cw + 8, cy + 66, alpha(SOFT, a2));
+            body(g, "nivel " + NetClient.i(me(), "level", 0) + " · " + area + "×" + area, 212 + cw + 8, cy + 66, alpha(SOFT, a2));
         } else {
             label(g, paid() ? "LISTA" : "SIN CASA", 212 + cw + 8, cy + 24, 2.2f, alpha(paid() ? YELLOW : RED, a2));
             body(g, paid() ? "falta elegir dónde va" : "la parcela: " + Plots.HOME_PRICE + " diamantes", 212 + cw + 8, cy + 54, alpha(SOFT, a2));
@@ -258,7 +268,7 @@ public class RoomScreen extends DeckScreen {
         body(g, houses + (houses == 1 ? " casa" : " casas") + " en total", 212 + 2 * (cw + 8), cy + 68, alpha(MUTED, a3));
 
         float a4 = t(now, 420, 300);
-        String stats = NetClient.i(me(), "secured", 0) + " objetos guardados  ·  " + NetClient.i(me(), "lost", 0) + " perdidos  ·  " + NetClient.i(me(), "deaths", 0) + " muertes";
+        String stats = NetClient.i(me(), "secured", 0) + " objetos guardados  ·  " + NetClient.i(NetClient.roomPc, "stored", 0) + " en tus cofres  ·  " + NetClient.i(me(), "lost", 0) + " perdidos  ·  " + NetClient.i(me(), "deaths", 0) + " muertes";
         body(g, stats, 204, 282, alpha(MUTED, a4));
     }
 

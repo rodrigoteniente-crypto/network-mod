@@ -137,9 +137,11 @@ abstract class DeckScreen extends Screen {
         float s = Ui.smooth(sideF);
         // in front: the lid takes four fifths of the window's width if its height fits, and a strip of keys shows under it
         float df = Math.max(2 * LX / (0.80f * 2 * tan * aspect), (LTOP + 0.75f) / (2 * tan));
-        // at the side: under half the window, turned towards you
-        float ds = Math.max(9.4f, 2 * LX / (0.44f * 2 * tan * aspect));
-        float d = df + (ds - df) * s, x = (ds * tan * aspect - LX * 0.86f - 0.3f) * s, y = (-df * tan + 0.62f) * (1 - s) + (-ds * tan + 0.9f) * s;
+        // at the side: about half the window, turned towards you, all of it inside the right edge (its right side comes nearer, so it is measured there)
+        float ds = Math.max(8.6f, 2 * LX / (0.48f * 2 * tan * aspect));
+        float sy = (float) Math.sin(Math.toRadians(17)), cy = (float) Math.cos(Math.toRadians(17));
+        float xs = (ds - LX * sy) * tan * aspect - LX * cy - 0.22f;
+        float d = df + (ds - df) * s, x = xs * s, y = (-df * tan + 0.62f) * (1 - s) + (-ds * tan + 0.9f) * s;
         LID.identity().translate(x, y, -d).rotateY((float) Math.toRadians(-5 - 12 * s + Math.sin(t * 0.6) * 0.5)).rotateX(phi);
     }
 
@@ -158,7 +160,8 @@ abstract class DeckScreen extends Screen {
         return new float[]{(lx + SX) / (2 * SX) * VW, (S1 - ly) / (S1 - S0) * VH};
     }
 
-    static float[] flatRect(int W, int H) {
+    /** Where the flat picture goes on the window: as big as fits, in the middle. */
+    float[] flatRect(int W, int H) {
         float s = Math.min(W / (float) VW, H / (float) VH), w = VW * s, h = VH * s;
         return new float[]{(W - w) / 2, (H - h) / 2, w, h};
     }

@@ -310,8 +310,8 @@ public class MapScreen extends DeckScreen {
             g.fill(0, VH - 39, VW, VH - 38, LINE);
             float fade = 1 - Ui.smooth((now - openedAt - 9000) / 1500f);
             if (fade > 0) {
-                String how = "WASD: CAMINAR  ·  ARRASTRÁ AFUERA: MIRAR  ·  RUEDA: ZOOM";
-                label(g, how, VW / 2 - width(how, 1.2f) / 2, VH - 26, 1.2f, alpha(SOFT, fade));
+                String how = "WASD: CAMINAR · ARRASTRÁ AFUERA: MIRAR";
+                label(g, how, VW / 2 - width(how, 1.5f) / 2, VH - 27, 1.5f, alpha(SOFT, fade));
             }
         }
         if (!status.isEmpty() && now - statusAt < 4000) {

@@ -7,7 +7,7 @@ repositories { mavenCentral() }
 neoForge {
     version = '21.1.268'
     mods { network { sourceSet(sourceSets.main) } }
-    runs { client { client(); gameDirectory = project.file('run') } }
+    runs { client { client(); gameDirectory = project.file('run'); if (System.getenv('NETWORK_SHOTS')) programArguments.addAll('--width', '1280', '--height', '720') } }   // the screenshot run: a window close to a real one
 }
 // WEBP decoding for map images (ImageIO has no WEBP): TwelveMonkeys, nested in our jar
 def webp = ['imageio-webp', 'imageio-core', 'imageio-metadata', 'common-lang', 'common-io', 'common-image'].collect {

@@ -200,6 +200,7 @@ public final class ShotRunner {
             p.getInventory().add(loot);
         }),
         new Shot("44_hud_pozo", 120, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); walk(p); }),
+        new Shot("44b_inventario_e", 50, (s, p) -> client(() -> { var mc = Minecraft.getInstance(); mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)); })),
         new Shot("45_mapa_costado", 80, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new MapScreen()))),
         new Shot("45b_mapa_editor", 80, (s, p) -> client(ShotRunner::mapDemo)),
         new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); MapScreen.editing = true; m.importPanel = true; Minecraft.getInstance().setScreen(m); })),

@@ -28,7 +28,7 @@ import static com.rodsquare.network.Ui.*;
  * INICIO what to do now · EL POZO the loop and terminals · MI CASA your house · AMIGOS friends and clan ·
  * RANKING diamonds, deaths and house level (and your own numbers) · AJUSTES · AYUDA · ADMIN.
  */
-public class MenuScreen extends Screen {
+public class MenuScreen extends DeckScreen {
     static final int INICIO = 0, POZO = 1, CASA = 2, AMIGOS = 3, RANKING = 4, AJUSTES = 5, AYUDA = 6, ADMIN = 7;
     /** Old names still used around the code: PARCELAS is MI CASA, CLAN opens AMIGOS on the clan tab, MAPA only advances the tutorial. */
     static final int PARCELAS = CASA, CLAN = 103, MAPA = 99;
@@ -52,11 +52,17 @@ public class MenuScreen extends Screen {
         return new MenuScreen();
     }
 
-    float k = 1;
     int seenScreens;
 
-    int cx() { return 158; }
+    /** The ESC list and the admin panel lie flat over the game; every other page is one of the notebook's. */
+    boolean flat() { return selected == INICIO || selected == ADMIN; }
+    @Override int mode() { return flat() ? FLAT : FRONT; }
+    /** Flat, the list hangs from the window's left edge whatever its shape. */
+    @Override float[] flatRect(int W, int H) { float s = Math.min(W / (float) VW, H / (float) VH); return new float[]{0, (H - VH * s) / 2, VW * s, VH * s}; }
+
+    int cx() { return flat() ? 158 : 16; }
     int right() { return width - 18; }
+    int cw() { return flat() ? Math.min(300, right() - cx()) : 340; }
     boolean op() { return minecraft.player != null && minecraft.player.hasPermissions(2); }
     int count() { return op() ? SECTIONS.length : SECTIONS.length - 1; }
 
@@ -69,13 +75,16 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    protected void init() {
+    void build() {
         NHud.menuOpened(selected);
-        int realW = minecraft.getWindow().getGuiScaledWidth(), realH = minecraft.getWindow().getGuiScaledHeight();
-        k = Math.min(3f, Math.min(realW / 600f, realH / 330f));
-        width = Math.round(realW / k); height = Math.round(realH / k);
         if (selected == ADMIN && !op()) selected = INICIO;
         if (selected == RANKING && NetClient.rank.isEmpty()) NetClient.send("rank", null);
+        if (flat()) list(); else tabs(selected == AMIGOS ? RoomScreen.AMIGOS : -1);
+        sections();
+    }
+
+    /** The big words of ESC (small, at the side, while the admin panel is open). */
+    void list() {
         // ESC opens this: only a list of big words over the game. With a section open (friends, admin) the list shrinks to make room.
         boolean big = selected == INICIO;
         float ls = big ? 2.2f : 1.3f;
@@ -85,11 +94,14 @@ public class MenuScreen extends Screen {
         Tab giveUp = addRenderableWidget(new Tab(lx, 70 + row++ * step, "RENDIRSE", ls, false, b -> ClientEvents.Game.quitToRoom()).hover().color(SOFT));
         giveUp.active = minecraft.level != null && minecraft.level.dimension() != Lobby.WORLD;
         addRenderableWidget(new Tab(lx, 70 + row++ * step, "TUTORIAL", ls, false, b -> minecraft.setScreen(new TutorialScreen())).hover().color(SOFT));
-        if (selected == AMIGOS) addRenderableWidget(new Tab(lx, 70 + row++ * step, "AMIGOS", ls, true, b -> { }));
         if (op()) addRenderableWidget(new Tab(lx, 70 + row++ * step, "ADMIN", ls, selected == ADMIN, b -> { selected = selected == ADMIN ? INICIO : ADMIN; sectionAt = Util.getMillis(); rebuildWidgets(); }).hover().color(SOFT));
         addRenderableWidget(new Tab(lx + 10, height - 30, "kick.com/rodsquare", 1.3f, false, b -> minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmLinkScreen(
             ok -> { if (ok) Util.getPlatform().openUri("https://kick.com/rodsquare"); minecraft.setScreen(this); }, "https://kick.com/rodsquare", true))).color(GREEN));
-        int x = cx(), w = Math.min(300, right() - x);
+    }
+
+    /** The buttons of the page that is open. */
+    void sections() {
+        int x = cx(), w = cw();
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
         boolean lobbyOrPlots = minecraft.level.dimension() == Lobby.WORLD || minecraft.level.dimension() == Plots.WORLD;
         switch (selected) {
@@ -349,9 +361,9 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean mouseReleased(double rx, double ry, int button) {
+    boolean up(double mx, double my, int button) {
         if (mapCfg != null) { NetClient.send("adminCfg", java.util.Map.of("k", mapCfg[0], "v", mapCfg[1])); mapCfg = null; }
-        return super.mouseReleased(rx / k, ry / k, button);
+        return super.up(mx, my, button);
     }
 
     static List<String> split(String csv) { return csv.isEmpty() ? List.of() : Arrays.asList(csv.split(",")); }
@@ -384,33 +396,43 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int rmx, int rmy, float pt) {
-        int mx = Math.round(rmx / k), my = Math.round(rmy / k);
-        g.pose().pushPose();
-        g.pose().scale(k, k, 1);
-        draw(g, mx, my, pt);
-        g.pose().popPose();
+    void backdrop(GuiGraphics g, int W, int H) {   // flat over the game: dark where the words are, the game beyond; the admin panel covers it all
+        float in = easeOut((Util.getMillis() - openedAt) / 320f);
+        if (selected == INICIO) for (int i = 0; i < 28; i++) g.fill(W * i / 52, 0, W * (i + 1) / 52, H, alpha(0xFF050505, in * 0.93f * (1 - i / 28f) * (1 - i / 64f)));
+        else g.fill(0, 0, W, H, alpha(0xF2070707, in));
     }
 
-    void draw(GuiGraphics g, int mx, int my, float pt) {
+    @Override
+    void drawUi(GuiGraphics g, int mx, int my, float pt) {
         long now = Util.getMillis();
         float in = easeOut((now - openedAt) / 320f), sec = easeOut((now - sectionAt) / 260f);
         boolean big = selected == INICIO;
-        if (big) for (int i = 0; i < 26; i++) g.fill(i * 12, 0, (i + 1) * 12, height, alpha(0xFF050505, in * 0.93f * (1 - i / 26f) * (1 - i / 60f)));   // only the list: dark where the words are, the game beyond
-        else { g.fill(0, 0, width, height, alpha(0xF2070707, in)); Loading.grain(g, width, height, 0.5f * in); g.fill(150, 0, 151, height, alpha(LINE, in)); }
-        if (big) Brand.network(g, 20 + 75, 22, 150, in, 0); else Brand.network(g, 76, 22, 124, in, 0);
-        g.fill(big ? 25 : 17, height - 23, big ? 31 : 23, height - 17, alpha(GREEN, in));   // live, next to the link
-        if (big) { super.render(g, mx, my, pt); return; }
-        String route = ClientEvents.route(minecraft);
-        g.drawString(font, ClientEvents.vt(route), right() - font.width(ClientEvents.vt(route)), 14, alpha(SOFT, in), false);
         int x = cx(), slide = Math.round((1 - sec) * 10);
+        if (flat()) {
+            if (!big) { Loading.grain(g, width, height, 0.5f * in); g.fill(150, 0, 151, height, alpha(LINE, in)); }
+            if (big) Brand.network(g, 20 + 75, 22, 150, in, 0); else Brand.network(g, 76, 22, 124, in, 0);
+            g.fill(big ? 25 : 17, height - 23, big ? 31 : 23, height - 17, alpha(GREEN, in));   // live, next to the link
+            if (big) return;
+            String route = ClientEvents.route(minecraft);
+            g.drawString(font, ClientEvents.vt(route), right() - font.width(ClientEvents.vt(route)), 14, alpha(SOFT, in), false);
+            g.pose().pushPose();
+            g.pose().translate(slide, 0, 0);
+            title(g, SECTIONS[selected], x, 22, 2.6f, TEXT, sec);
+            g.fill(x, 50, x + 28, 52, alpha(ACCENTS[selected], sec));
+            content(g, x, mx, my, sec, now);
+            g.pose().popPose();
+            return;
+        }
+        // a page of the notebook: its screen, the header with the tabs, the page's name when no tab carries it
+        g.fill(0, 0, VW, VH, 0xFF070707);
+        for (int gx = 20; gx < VW; gx += 20) g.fill(gx, 0, gx + 1, VH, 0x08FFFFFF);
+        for (int gy = 18; gy < VH; gy += 20) g.fill(0, gy, VW, gy + 1, 0x08FFFFFF);
+        header(g, in);
         g.pose().pushPose();
         g.pose().translate(slide, 0, 0);
-        title(g, selected == INICIO ? "MENÚ" : SECTIONS[selected], x, 22, 2.6f, TEXT, sec);
-        g.fill(x, 50, x + 28, 52, alpha(ACCENTS[selected], sec));
+        if (selected != AMIGOS) { title(g, SECTIONS[selected], x, 40, 1.4f, TEXT, sec); g.fill(x, 54, x + 28, 55, alpha(ACCENTS[selected], sec)); }
         content(g, x, mx, my, sec, now);
         g.pose().popPose();
-        super.render(g, mx, my, pt);
     }
 
     /** Bottom of the sidebar: your face, name and diamonds. */
@@ -427,7 +449,7 @@ public class MenuScreen extends Screen {
     }
 
     void content(GuiGraphics g, int x, int mx, int my, float a, long now) {
-        int y = 66, w = Math.min(300, right() - x);
+        int y = 66, w = cw();
         NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
         JsonObject me = NetClient.me;
         switch (selected) {
@@ -584,25 +606,15 @@ public class MenuScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double rx, double ry, int button) {
-        double mx = rx / k, my = ry / k;
+    boolean down(double mx, double my, int button) {
         if (selected == AMIGOS && tab == 1 && NetClient.obj(NetClient.social, "clan") == null) {
             for (int i = 0; i < Social.CLAN_COLORS.length; i++) {
                 int sx = cx() + i * 18;
                 if (mx >= sx + 40 && mx < sx + 54 && my >= 112 && my < 126) { clanColor = i; click(); return true; }
             }
         }
-        return super.mouseClicked(mx, my, button);
+        return super.down(mx, my, button);
     }
-
-    @Override
-    public boolean mouseDragged(double rx, double ry, int button, double dx, double dy) { return super.mouseDragged(rx / k, ry / k, button, dx / k, dy / k); }
-
-    @Override
-    public boolean mouseScrolled(double rx, double ry, double sx, double sy) { return super.mouseScrolled(rx / k, ry / k, sx, sy); }
-
-    @Override
-    public void mouseMoved(double rx, double ry) { super.mouseMoved(rx / k, ry / k); }
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
@@ -615,12 +627,10 @@ public class MenuScreen extends Screen {
 
     @Override
     public void tick() {
+        super.tick();
         if (selected == ADMIN && NetClient.screens.hashCode() != seenScreens) { seenScreens = NetClient.screens.hashCode(); rebuildWidgets(); }
         int h = NetClient.social.hashCode() * 31 + NetClient.pcs.hashCode();
         if (h != lastSocial && (selected == AMIGOS || selected == POZO) && !(getFocused() instanceof EditBox)) { lastSocial = h; rebuildWidgets(); }
         else lastSocial = h;
     }
-
-    @Override public void renderBackground(GuiGraphics g, int mx, int my, float pt) { }
-    @Override public boolean isPauseScreen() { return false; }
 }
