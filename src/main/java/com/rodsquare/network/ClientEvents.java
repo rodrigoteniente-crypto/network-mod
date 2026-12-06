@@ -632,7 +632,6 @@ public final class ClientEvents {
         /** Your PC, reachable from the inventory: a little notebook next to the recipe book. */
         static net.minecraft.client.gui.components.Button pcButton;
 
-        @SubscribeEvent
         static net.minecraft.client.gui.components.Button sgButton;
 
         /** Spatial GUI's settings, reached by name: the mod may not be there, or be another version. */
@@ -650,6 +649,7 @@ public final class ClientEvents {
             } catch (Throwable ignored) { }
         }
 
+        @SubscribeEvent
         static void inventoryButton(net.neoforged.neoforge.client.event.ScreenEvent.Init.Post e) {
             if (e.getScreen() instanceof net.minecraft.client.gui.screens.ConnectScreen) for (var l : e.getListenersList()) if (l instanceof net.minecraft.client.gui.components.Button b) b.setMessage(vt("CANCELAR"));
             if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen inv)) return;
