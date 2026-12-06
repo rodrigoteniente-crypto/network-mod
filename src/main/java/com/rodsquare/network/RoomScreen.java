@@ -34,7 +34,7 @@ public class RoomScreen extends Screen {
 
     RoomScreen() { super(Component.literal("TU PC")); }
 
-    static final int W = 600, H = 330, BOOT = 650;
+    static final int W = 600, H = 330, BOOT = 2400;
 
     JsonObject me() { return NetClient.me; }
     boolean owned() { return NetClient.i(me(), "house", -1) >= 0; }
@@ -59,7 +59,7 @@ public class RoomScreen extends Screen {
         int price = NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE), max = NetClient.i(NetClient.roomState, "max", Rooms.FRAMES.length);
         NButton buy = add(new NButton(ox + 414, 136, 160, 18, ClientEvents.vt("COMPRAR · " + price + " DIAMANTES"), b -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(CYAN), 300);
         buy.active = frames().size() < max;
-        if (!owned()) add(new NButton(ox + 414, 158, 160, 18, ClientEvents.vt("TU PARCELA · " + Plots.HOME_PRICE + " DIAMANTES"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(YELLOW), 340);
+        if (!owned()) add(new NButton(ox + 414, 252, 160, 18, ClientEvents.vt("ELEGIR LUGAR · " + Plots.HOME_PRICE + " DIAMANTES"), b -> minecraft.setScreen(new CityMapScreen()), false).primary(YELLOW), 340);
         for (int i = 0; i < frames().size() && i < 6; i++) {
             int idx = i;
             add(new NButton(ox + 520, 196 + i * 17, 54, 15, ClientEvents.vt("CAMBIAR"), b -> pick(idx), false).accent(CYAN), 340 + i * 40);
@@ -130,7 +130,7 @@ public class RoomScreen extends Screen {
             String[] lines = {"> NETWORK OS 0.25", "> conectando con la ciudad…", "> hola, " + minecraft.player.getGameProfile().getName()};
             float fade = 1 - Math.max(0, (boot - BOOT) / 300f);
             for (int i = 0; i < lines.length; i++) {
-                int chars = (int) Math.max(0, Math.min(lines[i].length(), (boot - i * 180) / 14));
+                int chars = (int) Math.max(0, Math.min(lines[i].length(), (boot - i * 320) / 22));
                 if (chars > 0) label(g, lines[i].substring(0, chars), ox + 18, 60 + i * 14, 1.2f, alpha(i == 2 ? YELLOW : SOFT, fade));
             }
             if (boot < BOOT) return;
@@ -223,6 +223,19 @@ public class RoomScreen extends Screen {
         body(g, "en tu habitación.", x + 62, y + 58, alpha(SOFT, a));
         JsonArray f = frames();
         int max = NetClient.i(NetClient.roomState, "max", Rooms.FRAMES.length);
+        if (!owned()) {   // the parcel, sold like the picture: its own card
+            int py = y + 110;
+            g.fill(x, py, x + 176, py + 86, alpha(PANEL, a));
+            g.renderOutline(x, py, 176, 86, alpha(YELLOW, a * 0.6f));
+            int grow = 14 + Math.round(8 * (0.5f + 0.5f * (float) Math.sin(now / 600.0)));
+            g.renderOutline(x + 8, py + 8, 46, 34, alpha(LINE, a));
+            g.fill(x + 31 - grow / 2, py + 25 - grow / 2, x + 31 + grow / 2, py + 25 + grow / 2, alpha(YELLOW, a * 0.8f));
+            label(g, "PARCELA", x + 62, py + 6, 1.4f, alpha(YELLOW, a));
+            body(g, "Tu lugar en la ciudad:", x + 62, py + 22, alpha(SOFT, a));
+            body(g, "construís, guardás", x + 62, py + 32, alpha(SOFT, a));
+            body(g, "y la agrandás.", x + 62, py + 42, alpha(SOFT, a));
+            return;
+        }
         label(g, "TUS CUADROS · " + f.size() + " DE " + max, x, y + 122, 1f, alpha(SOFT, a));
         if (f.isEmpty()) body(g, "Todavía ninguno.", x, y + 138, alpha(MUTED, a));
         for (int i = 0; i < f.size() && i < 6; i++) {

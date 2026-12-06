@@ -367,7 +367,7 @@ public final class Computers extends SavedData {
         if (fresh) for (int[] c : new int[][]{{-2, -2}, {2, -2}, {-2, 2}, {2, 2}}) for (int y = top; y <= top + 2; y++)
             l.setBlock(new BlockPos(cx + c[0], y, cz + c[1]), Blocks.IRON_BARS.defaultBlockState(), 2);   // the lift's posts on the surface
         p.setNoGravity(true);
-        p.teleportTo(l, cx + 0.5, bottom, cz + 0.5, p.getYRot(), -50);
+        p.teleportTo(l, cx + 0.5, bottom, cz + 0.5, p.getYRot(), 0);
         RISE.put(p.getUUID(), top);
         Net.send(p, "rise", Map.of("to", top));
         Fx.sound(p, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, 0.8f, 0.5f);
@@ -380,7 +380,7 @@ public final class Computers extends SavedData {
             if (p == null) { RISE_T.remove(en.getKey()); return true; }
             int top = en.getValue(), t = RISE_T.merge(en.getKey(), 1, Integer::sum);
             p.fallDistance = 0;
-            if (p.level() == s.overworld() && p.getY() < top - 0.05 && t < 400) { p.setDeltaMovement(0, Math.min(0.7, (top - p.getY()) * 0.25 + 0.08), 0); p.hurtMarked = true; return false; }
+            if (p.level() == s.overworld() && p.getY() < top - 0.05 && t < 400) { p.setDeltaMovement(0, Math.min(1.3, (top - p.getY()) * 0.25 + 0.08), 0); p.hurtMarked = true; return false; }
             RISE_T.remove(en.getKey());
             p.setNoGravity(false);
             Net.send(p, "riseEnd", Map.of());   // whatever happened, the ride is over: the player moves again

@@ -149,7 +149,7 @@ public final class ClientEvents {
         if (!windSounded) { windSounded = true; mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.ELYTRA_FLYING, 0.6f, 0.5f)); }
         float t = (now - NetClient.pozoAt) / 1000f;
         int W = g.guiWidth(), H = g.guiHeight();
-        g.fill(0, 0, W, H, alpha(0xFF020001, Math.min(0.45f, t / 2f)));   // dark, but the shaft still goes by
+        g.fill(0, 0, W, H, alpha(0xFF020001, Math.min(0.2f, t / 2f)));   // a little dark: you see yourself going down the shaft
         float pulse = 0.5f + 0.5f * (float) Math.sin(t * 5);
         g.fillGradient(0, 0, W, H / 3, alpha(0xFF3A0008, 0.35f * pulse), 0);
         g.fillGradient(0, H - H / 3, W, H, 0, alpha(0xFF3A0008, 0.35f * pulse));
@@ -207,8 +207,24 @@ public final class ClientEvents {
     }
 
     /** The lift's countdown at the top, the room's lift going up, and riding up out of the bottom of EL POZO. */
+    static boolean cine;
+    static net.minecraft.client.CameraType cineBefore;
+    static net.minecraft.client.resources.sounds.SoundInstance drone;
+
     static void lifts(GuiGraphics g, Minecraft mc, long now) {
         int W = g.guiWidth(), H = g.guiHeight();
+        boolean ride = falling || rising(now);   // seen from outside, like a film: you still turn and look around
+        if (ride && !cine) { cineBefore = mc.options.getCameraType(); mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); }
+        if (!ride && cine) mc.options.setCameraType(cineBefore == null ? net.minecraft.client.CameraType.FIRST_PERSON : cineBefore);
+        cine = ride;
+        if (ride) { int bar = Math.round(H * 0.11f); g.fill(0, 0, W, bar, 0xFF050505); g.fill(0, H - bar, W, H, 0xFF050505); }
+        if (inShaft && drone == null) {   // the intro's air: a low, empty hum and a far wind
+            drone = net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.AMBIENT_SOUL_SAND_VALLEY_LOOP.value(), 0.5f, 1f);
+            mc.getSoundManager().play(drone);
+            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.ELYTRA_FLYING, 0.4f, 0.35f));
+            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.AMBIENT_CAVE.value(), 0.5f, 0.8f));
+        }
+        if (!inShaft && drone != null) { mc.getSoundManager().stop(drone); drone = null; }
         if (now < NetClient.liftLeaves && mc.screen == null) {
             int left = (int) Math.ceil((NetClient.liftLeaves - now) / 1000.0);
             float sc = Math.max(3f, W / 110f);

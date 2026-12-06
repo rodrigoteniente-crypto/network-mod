@@ -157,6 +157,17 @@ public final class Rooms extends SavedData {
 
     static void buy(ServerPlayer p, String item) {
         if (!"foto".equals(item)) return;
+        var painting = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("immersive_paintings", "painting"));
+        if (painting != net.minecraft.world.item.Items.AIR) {   // a real painting you hang wherever you build, with your own image
+            if (!Loot.paySafe(p, FRAME_PRICE)) { Fx.err(p, "TIENDA", "Un cuadro cuesta " + FRAME_PRICE + " diamantes guardados. Tenés " + Loot.safeDiamonds(p) + ": te faltan " + (FRAME_PRICE - Loot.safeDiamonds(p)) + "."); return; }
+            net.minecraft.world.item.ItemStack st = new net.minecraft.world.item.ItemStack(painting);
+            Loot.mark(st, Loot.SAFE, Loot.RISK);
+            if (!p.getInventory().add(st)) p.drop(st, false);
+            Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.7f, 1.4f);
+            Fx.toast(p, Fx.CYAN, "TIENDA", "CUADRO COMPRADO|Está en tu inventario: colgalo en tu casa y elegí tu imagen.");
+            pc(p);
+            return;
+        }
         Rooms d = get(p.server);
         List<String> f = d.framesOf(p.getUUID());
         if (f.size() >= FRAMES.length) { Fx.err(p, "TIENDA", "Ya llenaste las paredes: cambiá la imagen de un cuadro."); return; }

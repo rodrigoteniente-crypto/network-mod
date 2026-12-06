@@ -88,8 +88,10 @@ public final class Plots extends SavedData {
     /** Side of the buildable square on lot k: the home lot starts at 8×8 and grows 2 per level; extra lots are whole. */
     int area(UUID owner, long k) {
         Long home = homes.get(owner);
-        return home != null && home == k ? areaFor(level(owner)) : LOT;
+        return home != null && home == k ? areaFor(level(owner)) : areaFor(lotLevel.getOrDefault(k, 1));
     }
+    /** Levels of the extra lots (1 = 10×10 … 4 = the whole 16×16). Lots bought before this existed are whole. */
+    final Map<Long, Integer> lotLevel = new HashMap<>();
 
     static int areaFor(int level) { return Math.min(LOT, 8 + 2 * level); }
 
@@ -97,7 +99,8 @@ public final class Plots extends SavedData {
     int[] square(UUID owner, long k) {
         int a = area(owner, k);
         if (a >= LOT) return new int[]{0, 0, LOT};
-        int s = spot.getOrDefault(owner, 8 * 16 + 8), cx = s / 16, cz = s % 16;
+        Long hm = homes.get(owner);
+        int s = hm != null && hm == k ? spot.getOrDefault(owner, 8 * 16 + 8) : 8 * 16 + 8, cx = s / 16, cz = s % 16;
         return new int[]{Math.max(0, Math.min(LOT - a, cx - a / 2)), Math.max(0, Math.min(LOT - a, cz - a / 2)), a};
     }
 
@@ -130,6 +133,9 @@ public final class Plots extends SavedData {
         for (String k : h.getAllKeys()) d.homes.put(UUID.fromString(k), h.getLong(k));
         for (long b : t.getLongArray("built")) d.builtBlocks.add(b);
         d.streets = t.getInt("streets");
+        CompoundTag ll = t.getCompound("lotLevel");
+        for (String k2 : ll.getAllKeys()) d.lotLevel.put(Long.parseLong(k2), ll.getInt(k2));
+        if (!t.contains("lotLevel")) for (var en : d.lots.entrySet()) if (!Long.valueOf(en.getKey()).equals(d.homes.get(en.getValue()))) d.lotLevel.put(en.getKey(), 4);
         AS_PLAYER.clear();
         for (net.minecraft.nbt.Tag e : t.getList("asPlayer", net.minecraft.nbt.Tag.TAG_STRING)) AS_PLAYER.add(UUID.fromString(e.getAsString()));
         for (String k : l.getAllKeys()) d.limits.put(UUID.fromString(k), l.getInt(k));
@@ -166,6 +172,9 @@ public final class Plots extends SavedData {
         t.putBoolean("migrated", migrated);
         t.putLongArray("built", builtBlocks.stream().mapToLong(Long::longValue).toArray());
         t.putInt("streets", streets);
+        CompoundTag ll = new CompoundTag();
+        lotLevel.forEach((k2, v) -> ll.putInt(Long.toString(k2), v));
+        t.put("lotLevel", ll);
         net.minecraft.nbt.ListTag ap = new net.minecraft.nbt.ListTag();
         AS_PLAYER.forEach(u -> ap.add(net.minecraft.nbt.StringTag.valueOf(u.toString())));
         t.put("asPlayer", ap);   // admins playing as players stay that way across restarts
@@ -306,7 +315,6 @@ public final class Plots extends SavedData {
     }
 
     static boolean pay(ServerPlayer p, int n) {
-        if (staff(p)) return true;   // staff can test and build without paying
         if (p.getInventory().countItem(Items.DIAMOND) < n) return false;
         p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), n, p.inventoryMenu.getCraftSlots());
         return true;
@@ -390,7 +398,7 @@ public final class Plots extends SavedData {
         if (owner != null && owns(s, p.getUUID(), owner)) { no(p, "Ese lote ya es tuyo."); return; }
         if (!d.touches(buyer, k)) { no(p, "Para crecer, el lote tiene que estar pegado a tu parcela."); return; }
         if (CITY.equals(owner) || owner != null && d.clanOwners.containsKey(owner)) { no(p, "Ese lote no se vende."); return; }
-        if (!staff(p) && d.lotsOf(buyer) >= d.maxLots(buyer)) { no(p, "Tu casa nivel " + d.level(buyer) + " permite " + d.maxLots(buyer) + (d.maxLots(buyer) == 1 ? " lote" : " lotes") + ". Mejorala para crecer."); return; }
+        if (d.lotsOf(buyer) >= d.maxLots(buyer)) { no(p, "Tu casa nivel " + d.level(buyer) + " permite " + d.maxLots(buyer) + (d.maxLots(buyer) == 1 ? " lote" : " lotes") + ". Mejorala para crecer."); return; }
         if (!pay(p, LOT_PRICE)) { no(p, "Sumar un lote cuesta " + LOT_PRICE + " diamantes."); return; }
         if (owner != null) {   // a neighbour: their whole build moves to a free lot nearby
             d.relocate(l, k, owner);
@@ -498,12 +506,25 @@ public final class Plots extends SavedData {
         if (u == null) { no(p, "No estás en un clan."); return; }
         if (!d.homes.containsKey(u)) { no(p, clan ? "Tu clan todavía no tiene parcela." : "Primero comprá tu parcela en el mapa [M]."); return; }
         if (Loot.inPozo(p.level())) { no(p, "Mejorá desde NETWORK: tu habitación o la ciudad."); return; }
+        Long here = p.level().dimension() == WORLD ? lotAt(p.blockPosition()) : null;
+        if (here != null && u.equals(d.lots.get(here)) && !here.equals(d.homes.get(u))) {   // standing on one of your extra lots: that lot grows
+            int ll = d.lotLevel.getOrDefault(here, 1);
+            if (ll >= 4) { no(p, "Este lote ya está completo (16×16)."); return; }
+            int c = levelCost(ll);
+            if (!Loot.paySafe(p, c)) { no(p, "Agrandar este lote cuesta " + c + " diamantes guardados. Tenés " + Loot.safeDiamonds(p) + ": te faltan " + (c - Loot.safeDiamonds(p)) + "."); return; }
+            d.lotLevel.put(here, ll + 1);
+            d.setDirty();
+            Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 0.8f);
+            Fx.toast(p, Fx.YELLOW, "LOTE AGRANDADO", "Ahora mide " + areaFor(ll + 1) + "×" + areaFor(ll + 1) + ".");
+            refreshAll(s);
+            return;
+        }
         int lvl = d.level(u);
-        if (lvl >= MAX_LEVEL) { no(p, "Esa casa ya está al máximo."); return; }
+        if (lvl >= MAX_LEVEL) { no(p, "Esa casa ya está al máximo. Para agrandar un lote vecino, parate en él."); return; }
         int exp = Loot.get(s).of(p.getUUID())[0];
-        if (!staff(p) && exp < lvl + 1) { no(p, "Nivel " + (lvl + 1) + " pide " + (lvl + 1) + (lvl == 0 ? " viaje" : " viajes") + " guardados. Llevás " + exp + "."); return; }
+        if (false && exp < lvl + 1) { no(p, "Nivel " + (lvl + 1) + " pide " + (lvl + 1) + (lvl == 0 ? " viaje" : " viajes") + " guardados. Llevás " + exp + "."); return; }
         int cost = levelCost(lvl);
-        if (!Loot.paySafe(p, cost)) { no(p, "Nivel " + (lvl + 1) + " cuesta " + cost + " diamantes GUARDADOS."); return; }
+        if (!Loot.paySafe(p, cost)) { no(p, "Nivel " + (lvl + 1) + " cuesta " + cost + " diamantes guardados. Tenés " + Loot.safeDiamonds(p) + ": te faltan " + (cost - Loot.safeDiamonds(p)) + "."); return; }
         d.level.put(u, lvl + 1);
         d.setDirty();
         long home = d.homes.get(u);
@@ -598,7 +619,10 @@ public final class Plots extends SavedData {
         int[] pr = Loot.get(s).of(me);
         Long homeK = d.homes.get(me);
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("level", lvl); m.put("next", lvl >= MAX_LEVEL ? 0 : levelCost(lvl)); m.put("maxLevel", MAX_LEVEL);
+        int nextCost = lvl >= MAX_LEVEL ? 0 : levelCost(lvl);
+        Long on = p.level().dimension() == WORLD ? lotAt(p.blockPosition()) : null;   // on an extra lot of yours, MEJORAR grows that lot
+        if (on != null && me.equals(d.lots.get(on)) && !on.equals(d.homes.get(me))) { int ll = d.lotLevel.getOrDefault(on, 1); nextCost = ll >= 4 ? 0 : levelCost(ll); }
+        m.put("level", lvl); m.put("next", nextCost); m.put("maxLevel", MAX_LEVEL);
         m.put("exp", pr[0]); m.put("secured", pr[1]); m.put("lost", pr[2]); m.put("diamonds", pr[3]); m.put("deaths", pr[4]);
         m.put("lots", d.lotsOf(me)); m.put("maxLots", d.maxLots(me)); m.put("guests", d.limit(me));
         m.put("house", homeK == null ? -1 : 0);
@@ -795,6 +819,12 @@ public final class Plots extends SavedData {
         });
         owed.forEach((u, n) -> d.refund.merge(u, n, Integer::sum));
         NetworkMod.LOG.info("NETWORK city restart: {} players get diamonds back ({} in total)", owed.size(), owed.values().stream().mapToInt(Integer::intValue).sum());
+    }
+
+    /** No monsters in the city or the rooms. */
+    @SubscribeEvent
+    public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
+        if (e.getEntity() instanceof net.minecraft.world.entity.monster.Enemy && (e.getLevel().dimension() == WORLD || e.getLevel().dimension() == Lobby.WORLD)) e.setCanceled(true);
     }
 
     @SubscribeEvent
