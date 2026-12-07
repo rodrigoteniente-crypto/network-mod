@@ -182,6 +182,7 @@ public final class StickerFx extends RenderType {
         CustomData cd = st.get(DataComponents.CUSTOM_DATA);
         boolean g = st == ghostOn && ghost != null, has = cd != null && cd.contains(Stickers.TAG);
         if (!g && !has) return;
+        if (ArmorStickers.onBody(st) && !g && !(Minecraft.getInstance().screen instanceof StickerScreen)) return;   // armour: they are on the figure wearing it (only the sticker bench shows them on the picture, to place them)
         Surf s = surf(st, model);
         if (s == null) return;
         int n = 0, faces = s.o.length;

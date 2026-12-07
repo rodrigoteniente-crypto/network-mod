@@ -151,6 +151,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
                 pr.addLayer(new Uniform(pr));
                 pr.addLayer(new Backpack(pr));
                 pr.addLayer(new Laptop(pr));
+                pr.addLayer(new ArmorStickers(pr));
             }
         }
     }

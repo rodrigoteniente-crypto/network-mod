@@ -193,6 +193,13 @@ public final class ShotRunner {
             client(() -> { StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.wonAt = 0; StickerScreen.target = 0; StickerScreen.yaw = 0.5f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
         new Shot("18g4b_sticker_bloque", 30, (s, p) -> client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.target = 5; StickerScreen.yaw = 0.6f; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4c_sticker_notebook", 30, (s, p) -> client(() -> { StickerScreen.target = StickerScreen.NB; StickerScreen.yaw = 0.5f; })),
+        new Shot("18g4c2_armadura_stickers", 50, (s, p) -> {   // a chestplate with two stickers, worn: they show on the chest, not on its picture
+            p.getInventory().setItem(8, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_CHESTPLATE));
+            int a1 = loose(p); if (a1 >= 0) Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + a1 + ",\"to\":8,\"f\":0,\"x\":0.35,\"y\":0.35,\"r\":-10}").getAsJsonObject());
+            int a2 = loose(p); if (a2 >= 0) Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + a2 + ",\"to\":8,\"f\":0,\"x\":0.65,\"y\":0.6,\"r\":20}").getAsJsonObject());
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, p.getInventory().getItem(8).copy());
+            client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT); }); }),
+        new Shot("18g4c3_armadura_vuelta", 20, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4d_sticker_escudo", 30, (s, p) -> client(() -> { StickerScreen.target = 7; StickerScreen.yaw = 0.4f; })),
         new Shot("18g4g0_parches", 20, (s, p) -> {   // a patch and a charm made from the same picture, bought
             String key = Stickers.get(s).defs.get(1).key();
