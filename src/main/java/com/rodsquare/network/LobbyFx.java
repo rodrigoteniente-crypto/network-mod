@@ -46,7 +46,7 @@ public final class LobbyFx {
         ps.translate(-cam.x, -cam.y, -cam.z);
         M = ps.last().pose();
         VC = buf.getBuffer(RenderType.lightning());
-        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (near(cam, s) && custom(i) == null) { lift = layer(cam, s, 0); pixels(s, t); } }
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (near(cam, s) && own(i)) { lift = layer(cam, s, 0); pixels(s, t); } }
         lift = 0;
         if (!off("planes")) planes(t);
         if (!off("searchlights")) searchlights(t);
@@ -56,13 +56,13 @@ public final class LobbyFx {
         buf.endBatch(RenderType.lightning());
         // logos, texts and images go in front of the pixels (layer 1)
         VertexConsumer lv = buf.getBuffer(RenderType.entityTranslucentEmissive(LOGO));
-        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (s.kind() == CityPlan.LOGO && near(cam, s) && custom(i) == null) { lift = layer(cam, s, 1); logo(lv, s, t); } }
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if (s.kind() == CityPlan.LOGO && near(cam, s) && own(i)) { lift = layer(cam, s, 1); logo(lv, s, t); } }
         for (CityPlan.Decal d : CityPlan.DECALS) if (d.tex().equals("logo")) decal(lv, d);
         buf.endBatch(RenderType.entityTranslucentEmissive(LOGO));
         VertexConsumer pv = buf.getBuffer(RenderType.entityCutoutNoCull(POSTER));
         for (CityPlan.Decal d : CityPlan.DECALS) if (d.tex().equals("poster")) decal(pv, d);
         buf.endBatch(RenderType.entityCutoutNoCull(POSTER));
-        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s) && custom(i) == null) { lift = layer(cam, s, 1); text(ps, buf, mc.font, s, t); } }
+        for (int i = 0; i < CityPlan.SCREENS.size(); i++) { CityPlan.Screen s = CityPlan.SCREENS.get(i); if ((s.kind() == CityPlan.TEXT || s.kind() == CityPlan.DEST) && near(cam, s) && own(i)) { lift = layer(cam, s, 1); text(ps, buf, mc.font, s, t); } }
         buf.endBatch();
         // screens an admin replaced with an image or GIF
         for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
@@ -473,6 +473,12 @@ public final class LobbyFx {
     static java.util.List<String> pool = java.util.List.of();
     static int poolOf;
     static CityPlan.Spec spec(int i) { String raw = NetClient.screens.get(Integer.toString(i)); return raw == null ? null : SPECS.computeIfAbsent(raw, CityPlan.Spec::parse); }
+
+    /** The screen draws its own animation: nothing else on it, or its image is not here (yet, or it failed): never a black screen. */
+    static boolean own(int i) {
+        String k = custom(i);
+        return k == null || !k.equals("#chat") && Images.get(k) == null;
+    }
 
     /** What screen i shows right now: a media key, "#chat", or null for its own animation. Every 8 seconds the next one,
      *  on the wall clock so everybody sees the same. Screens set to AZAR draw from the images of all the AZAR screens. */
