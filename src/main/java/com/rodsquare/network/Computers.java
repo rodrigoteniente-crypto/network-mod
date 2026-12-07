@@ -36,6 +36,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  */
 public final class Computers extends SavedData {
     static final int REGION = 640;
+    /** The start of EL POZO: five lifts, this far from the centre. */
+    static final int STARTS = 5, START_R = 220;
     final Set<Long> placed = new HashSet<>();
     /** Height of each built terminal's block (older ones are found by scanning their column once). */
     final Map<Long, Integer> ys = new HashMap<>();
@@ -314,9 +316,11 @@ public final class Computers extends SavedData {
         ServerLevel ow = p.server.overworld();
         Fx.travel(p);
         Lobby.DROP.remove(p.getUUID()); p.setNoGravity(false);
-        if (start) {
+        if (start) {   // the start: one of five lifts in a ring around the centre, so not everybody comes up in the same place
             BlockPos sp = ow.getSharedSpawnPos();
-            rise(p, ow, sp.getX(), sp.getZ());
+            int i = p.getRandom().nextInt(STARTS);
+            double a = i * Math.PI * 2 / STARTS + 0.4;
+            rise(p, ow, sp.getX() + (int) Math.round(Math.cos(a) * START_R), sp.getZ() + (int) Math.round(Math.sin(a) * START_R));
             return;
         }
         if (!any && !get(p.server).foundBy(p.getUUID()).contains(k)) { Fx.err(p, "TERMINAL", "No descubriste esa terminal."); return; }
