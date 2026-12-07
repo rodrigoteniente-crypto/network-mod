@@ -73,13 +73,18 @@ public final class FirstPerson {
     static void hand(RenderHandEvent e) {
         Minecraft mc = Minecraft.getInstance();
         float it = (net.minecraft.Util.getMillis() - inspectAt) / 2600f;
-        if (it >= 0 && it < 1 && e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) {   // looking it over: up to the middle, one side, then the other, and back
-            float k = (float) Math.sin(Math.min(1, it * 4) * Math.PI / 2) * (float) Math.sin(Math.min(1, (1 - it) * 4) * Math.PI / 2);
+        if (it >= 0 && it < 1 && e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) {   // looking it over: it comes in a little, turns to show its face, then its back, and goes back
+            float in = Ui.smooth(Math.min(1, it * 5)) * Ui.smooth(Math.min(1, (1 - it) * 5));
+            float turn = (float) Math.sin(Math.min(1, Math.max(0, (it - 0.15f) / 0.7f)) * Math.PI * 2);   // one way, then the other
             PoseStack ip = e.getPoseStack();
-            ip.translate(-0.22f * k, 0.10f * k, 0.05f * k);
-            ip.mulPose(Axis.YP.rotationDegrees(k * (35 + (float) Math.sin(it * Math.PI * 2) * 75)));
-            ip.mulPose(Axis.XP.rotationDegrees(-18 * k));
-            ip.mulPose(Axis.ZP.rotationDegrees((float) Math.sin(it * Math.PI * 3) * 10 * k));
+            boolean right = mc.options.mainHand().get() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+            float px = right ? 0.56f : -0.56f, py = -0.52f, pz = -0.72f;   // where the game holds it: it turns there, not round your eyes
+            ip.translate(px, py, pz);
+            ip.translate((right ? -0.14f : 0.14f) * in, 0.10f * in, 0.08f * in);
+            ip.mulPose(Axis.YP.rotationDegrees((right ? -1 : 1) * (25 * in + 55 * turn * in)));
+            ip.mulPose(Axis.ZP.rotationDegrees((right ? 1 : -1) * 12 * in));
+            ip.mulPose(Axis.XP.rotationDegrees(-8 * in));
+            ip.translate(-px, -py, -pz);
         }
         if (!Settings.sway || Settings.anim <= 0 || mc.player == null) return;
         update(mc.player);
