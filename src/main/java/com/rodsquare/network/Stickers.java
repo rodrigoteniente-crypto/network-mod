@@ -521,13 +521,13 @@ public final class Stickers extends SavedData {
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
                 send(p);
             }
-            case "stPeel" -> {   // it comes off and is lost
+            case "stPeel" -> {   // it comes off: a sticker is lost, a patch or a charm comes back
                 int to = Net.i(o, "to", -1), i = Net.i(o, "i", -1);
                 if (to >= size || to < -2) return;
                 ListTag l = d.listOf(p, to);
                 if (i < 0 || i >= l.size()) return;
                 CompoundTag off = l.getCompound(i);
-                Def kept = off.getInt("t") == 2 ? d.defs.get(off.getInt("i")) : null;   // a charm unhooks whole; a sticker or a patch is lost
+                Def kept = off.getInt("t") == 1 || off.getInt("t") == 2 ? d.defs.get(off.getInt("i")) : null;   // a patch unstitches and a charm unhooks whole; a sticker is lost
                 l.remove(i);
                 if (kept != null) hand(p, sticker(kept, off.getInt("p")));
                 d.store(p, to, l);

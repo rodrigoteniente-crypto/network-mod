@@ -481,7 +481,7 @@ public class StickerScreen extends DeckScreen {
             }
         }
         if (inspect) { looking(g, a); return; }
-        body(g, "Arrastrá: girar la vista  ·  Rueda: girar el sticker " + Math.round(rot) + "°  ·  Click: pegarlo. Despegado, se pierde.", 16, 272, alpha(SOFT, a));
+        body(g, "Arrastrá: girar la vista  ·  Rueda: girar el sticker " + Math.round(rot) + "°  ·  Click: pegarlo. Un sticker despegado se pierde; un parche o un colgante vuelve.", 16, 272, alpha(SOFT, a));
         body(g, "En lo que no se apila (herramientas, armas), los que fabriques después salen con los mismos.", 16, 284, alpha(MUTED, a));
         label(g, target == BAG ? "PARCHES Y COLGANTES" : "STICKERS PARA PEGAR", 226, 64, 1f, alpha(TEXT, a));
         int n = 0;
