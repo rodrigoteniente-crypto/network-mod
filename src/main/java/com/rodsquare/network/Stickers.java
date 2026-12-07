@@ -320,6 +320,7 @@ public final class Stickers extends SavedData {
         ListTag shirt = d.design(p.getUUID(), SHIRT);
         d.strip(shirt);
         m.put("shirt", plain(shirt));
+        m.put("look", d.look(p.getUUID()));
         if (p.hasPermissions(2)) {
             List<Object> lg = new ArrayList<>();
             for (int i = d.log.size() - 1; i >= 0 && lg.size() < 80; i--) { CompoundTag c = d.log.get(i); lg.add(Map.of("n", c.getInt("n"), "who", c.getString("who"), "id", c.getInt("id"), "price", c.getInt("price"), "at", c.getLong("at"), "back", c.getBoolean("back"))); }
@@ -328,13 +329,16 @@ public final class Stickers extends SavedData {
         Net.send(p, "st", m);
     }
 
+    /** How you look under a shirt: bits 0-2 the tone of your arms (0 lightest .. 4 darkest), bit 3 the hood up. */
+    int look(UUID u) { ListTag l = design(u, "look"); return l.isEmpty() ? 1 : l.getCompound(0).getInt("v"); }
+
     /** Everyone sees the stickers on your notebook, and the patches and charms on your backpack. */
     static void tellNotebook(ServerPlayer owner, ServerPlayer to) {
         Stickers d = get(owner.server);
         ListTag nb = d.design(owner.getUUID(), NOTEBOOK), bag = d.design(owner.getUUID(), BAG);
         ListTag shirt = d.design(owner.getUUID(), SHIRT);
         d.strip(nb); d.strip(bag); d.strip(shirt);
-        Net.send(to, "stNb", Map.of("u", owner.getUUID().toString(), "list", plain(nb), "bag", plain(bag), "shirt", plain(shirt)));
+        Net.send(to, "stNb", Map.of("u", owner.getUUID().toString(), "list", plain(nb), "bag", plain(bag), "shirt", plain(shirt), "look", d.look(owner.getUUID())));
     }
 
     static void login(ServerPlayer p) {
@@ -481,6 +485,16 @@ public final class Stickers extends SavedData {
                 sk.shrink(1);
                 d.store(p, to, l);
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_PLACE, 0.7f, 1.5f);
+                send(p);
+            }
+            case "stLook" -> {
+                ListTag l = d.design(me, "look");
+                l.clear();
+                CompoundTag c = new CompoundTag();
+                c.putInt("v", Math.max(0, Math.min(15, Net.i(o, "v", 1))));
+                l.add(c);
+                d.setDirty();
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
                 send(p);
             }
             case "stWear", "stUnwear" -> {   // a shirt: the one you had on comes back to your inventory

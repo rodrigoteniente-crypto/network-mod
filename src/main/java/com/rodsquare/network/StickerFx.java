@@ -60,6 +60,8 @@ public final class StickerFx extends RenderType {
     static final Map<UUID, Object[][]> BAGS = new HashMap<>();
     /** And the shirt each one wears (one entry, or none). */
     static final Map<UUID, Object[][]> SHIRTS = new HashMap<>();
+    /** And how each looks under it: the tone of the arms, the hood up or down (see Stickers.look). */
+    static final Map<UUID, Integer> LOOKS = new HashMap<>();
     /** The ones on blocks of the world you are in: place -> {key, face, x, y, rot, wear, purchase}. */
     static final Map<Long, Object[][]> WORLD = new HashMap<>();
     /** The one being placed, shown on the thing the notebook is looking at: {key, face, x, y, rot}. */

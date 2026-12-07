@@ -225,6 +225,7 @@ public final class ShotRunner {
                 Stickers.tell(p.serverLevel(), k == 0 ? at : at.east(), l);
             }
         }),
+        new Shot("18g4i0_sin_armadura", 10, (s, p) -> { p.getInventory().armor.set(2, net.minecraft.world.item.ItemStack.EMPTY); p.getInventory().armor.set(3, net.minecraft.world.item.ItemStack.EMPTY); client(() -> { TeeMaker.sleeves = 3; TeeMaker.seamK = 75; TeeMaker.wear = 50; }); }),
         new Shot("18g4i_remera", 60, (s, p) -> client(() -> {   // the shirt bench with a picture on the chest
             StickerScreen.inspect = false; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.kind = 3; TeeMaker.colour = 2; TeeMaker.add(picture("remera", 0xF4F4F2, 0x00E5FF));
             Minecraft.getInstance().setScreen(new StickerScreen()); })),

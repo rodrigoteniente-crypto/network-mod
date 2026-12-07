@@ -211,6 +211,11 @@ public class RoomScreen extends DeckScreen {
             }
             case INVENTARIO -> {
                 add(new NButton(284, 214, 100, 18, ClientEvents.vt("STICKERS"), b -> { StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }, false).accent(BONE), 460);
+                int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
+                add(new NButton(16, 286, 96, 16, ClientEvents.vt("COLOR DE PIEL: " + ((look & 7) + 1)), b -> NetClient.send("stLook", Map.of("v", look & 8 | ((look & 7) + 1) % 5)), false).accent(0xFF000000 | Uniform.TONES[Math.min(4, look & 7)]), 480);
+                Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID());
+                Images.Img si = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
+                if (si != null && (si.argb[0][0] >>> 24) != 0) add(new NButton(116, 286, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);
                 if (ClientEvents.fpCore() != null) add(new Toggle(16, 306, 360, "VER TUS PIES Y TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }), 520);
             }
             case MAPA -> {
@@ -388,7 +393,21 @@ public class RoomScreen extends DeckScreen {
         spin += spinVel * dt;
         float ang = spin;
         Laptop.gui = true;   // here your figure holds the notebook too
-        try { net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, cx, feet, size, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(ang), null, minecraft.player); }
+        try {   // as the game draws a figure in a screen, but lit our way: one light in front, one from behind that draws the outline. Only this drawing: nobody else sees it
+            g.pose().pushPose();
+            g.pose().translate(cx, feet, 50);
+            g.pose().scale(size, size, -size);
+            g.pose().mulPose(new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(ang));
+            g.flush();
+            com.mojang.blaze3d.systems.RenderSystem.setShaderLights(new org.joml.Vector3f(0.3f, -0.6f, 0.75f).normalize(), new org.joml.Vector3f(-0.9f, -0.15f, -0.4f).normalize());
+            var disp = minecraft.getEntityRenderDispatcher();
+            disp.setRenderShadow(false);
+            com.mojang.blaze3d.systems.RenderSystem.runAsFancy(() -> disp.render(minecraft.player, 0, 0, 0, 0f, 1f, g.pose(), g.bufferSource(), 15728880));
+            g.flush();
+            disp.setRenderShadow(true);
+            g.pose().popPose();
+            com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
+        }
         finally { Laptop.gui = false; }
     }
 
@@ -566,7 +585,6 @@ public class RoomScreen extends DeckScreen {
             label(g, names[i], x + 27, 260, 0.8f, alpha(MUTED, ca));
             label(g, "—", x + 27, 270, 1f, alpha(0xFF4A4A48, ca));
         }
-        body(g, "La ropa de la tienda va a ir acá: se ve puesta y no protege.", 16, 290, alpha(MUTED, ca));
 
         // what you carry, and your chests at home
         float pa = t(now, 160, 300);
@@ -895,7 +913,7 @@ public class RoomScreen extends DeckScreen {
     public void tick() {
         super.tick();
         if (hum++ % 70 == 0) minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_AMBIENT, 0.55f, 0.22f));   // the machine is on
-        int h = NetClient.roomState.hashCode() * 31 + NetClient.i(me(), "size", 0) * 7 + NetClient.i(me(), "next", 0) * 13 + (owned() ? 3 : 0) + 1 + NetClient.pcs.hashCode() + RadioClient.stamp * 17;
+        int h = StickerScreen.stamp * 131 + NetClient.roomState.hashCode() * 31 + NetClient.i(me(), "size", 0) * 7 + NetClient.i(me(), "next", 0) * 13 + (owned() ? 3 : 0) + 1 + NetClient.pcs.hashCode() + RadioClient.stamp * 17;
         if (lastState != 0 && h != lastState) rebuildWidgets();
         lastState = h;
     }

@@ -34,6 +34,11 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
     final ModelPart body, rightArm, leftArm, rightLeg, leftLeg, tBody, tRight, tLeft;
     /** While a shirt is being made: your figure wears this picture. */
     static ResourceLocation preview;
+    static boolean previewHood;
+    static final int[] TONES = {0xF4D7BE, 0xDDAE86, 0xB58058, 0x73492B, 0x40281A};
+    static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("network", "white_dyn");
+    static boolean whiteReady;
+    ModelPart hoodDown, hoodUp;
 
     Uniform(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
@@ -53,6 +58,11 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         tm.getRoot().addOrReplaceChild("la", CubeListBuilder.create().texOffs(24, 0).mirror().addBox(-1f, -2f, -2f, 4f, 12f, 4f, td), PartPose.ZERO);
         ModelPart tr = LayerDefinition.create(tm, 40, 16).bakeRoot();
         tBody = tr.getChild("body"); tRight = tr.getChild("ra"); tLeft = tr.getChild("la");
+        MeshDefinition hm = new MeshDefinition();   // a hood: down, a roll behind the neck; up, round the head with the face open. (Its picture is "huge", so all of it falls on one plain bit of the shirt's.)
+        hm.getRoot().addOrReplaceChild("down", CubeListBuilder.create().texOffs(40, 40).addBox(-3.5f, -1.5f, 1.8f, 7f, 4.5f, 3f), PartPose.ZERO);
+        hm.getRoot().addOrReplaceChild("up", CubeListBuilder.create().texOffs(40, 40).addBox(-4.6f, -8.7f, -4.3f, 9.2f, 9.2f, 9f, java.util.EnumSet.complementOf(java.util.EnumSet.of(net.minecraft.core.Direction.NORTH))), PartPose.ZERO);
+        ModelPart hr = LayerDefinition.create(hm, 400, 400).bakeRoot();
+        hoodDown = hr.getChild("down"); hoodUp = hr.getChild("up");
         body = root.getChild("body"); rightArm = root.getChild("ra"); leftArm = root.getChild("la"); rightLeg = root.getChild("rl"); leftLeg = root.getChild("ll");
     }
 
@@ -64,16 +74,26 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
     /** The shirt you wear (or the one being made): over your own skin; where it has no sleeve, your arm. */
     void print(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p) {
         ResourceLocation rl = p == Minecraft.getInstance().player ? preview : null;
+        boolean hood = rl != null && previewHood;
         if (rl == null) {
             Object[][] sh = StickerFx.SHIRTS.get(p.getUUID());
             Images.Img img = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
             if (img == null || img.w != TeeMaker.AW || img.h != TeeMaker.AH) return;   // (not a shirt's picture: nothing)
             rl = Images.texture(img, 0, 0, 1, 1);
+            hood = (img.argb[0][0] >>> 24) != 0;   // (a hoodie's picture is marked in its corner)
         }
         var m = getParentModel();
+        int look = StickerFx.LOOKS.getOrDefault(p.getUUID(), 1);
+        if (!whiteReady) { NativeImage w = new NativeImage(2, 2, true); w.fillRect(0, 0, 2, 2, -1); Minecraft.getInstance().getTextureManager().register(WHITE, new DynamicTexture(w)); whiteReady = true; }
+        rightArm.copyFrom(m.rightArm); leftArm.copyFrom(m.leftArm);   // under the shirt your arms are bare, in your tone (not whatever your skin has painted there)
+        var sk = buf.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+        int tone = 0xFF000000 | TONES[Math.min(4, look & 7)];
+        rightArm.render(ps, sk, light, OverlayTexture.NO_OVERLAY, tone); leftArm.render(ps, sk, light, OverlayTexture.NO_OVERLAY, tone);
         tBody.copyFrom(m.body); tRight.copyFrom(m.rightArm); tLeft.copyFrom(m.leftArm);
         var vc = buf.getBuffer(RenderType.entityCutoutNoCull(rl));
         for (ModelPart part : new ModelPart[]{tBody, tRight, tLeft}) part.render(ps, vc, light, OverlayTexture.NO_OVERLAY);
+        if (hood && (look & 8) != 0) { hoodUp.copyFrom(m.head); hoodUp.render(ps, vc, light, OverlayTexture.NO_OVERLAY); }
+        else if (hood) { hoodDown.copyFrom(m.body); hoodDown.render(ps, vc, light, OverlayTexture.NO_OVERLAY); }
     }
 
     @Override
