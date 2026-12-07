@@ -689,7 +689,7 @@ public class MenuScreen extends DeckScreen {
                     {"N", "menú (también desde el inventario y con ESC)"}, {"M", "en la ciudad: el mapa de las casas · en el pozo: marcas y dibujos"},
                     {"PC", "en tu habitación: entrar a la ciudad, tus números y la tienda"},
                     {"POZO", "subite al ascensor del centro de la ciudad y elegí dónde salir"}, {"VOLVER", "buscá en el mapa una terminal prendida (3 min prendidas, 5 apagadas)"},
-                    {"GUARDAR", "lo del pozo se guarda en tu casa por " + Loot.FEE + " diamantes"}, {"MORIR", "en el pozo perdés lo que no guardaste; volvés a tu habitación"},
+                    {"GUARDAR", "lo del pozo se guarda gratis en tu casa"}, {"MORIR", "en el pozo perdés lo que no guardaste; volvés a tu habitación"},
                     {"CASA", "cuesta " + Plots.HOME_PRICE + "; arranca 8×8 y crece con cada mejora"}};
                 for (int i = 0; i < lines.length; i++) {
                     int ry = y + i * 18;

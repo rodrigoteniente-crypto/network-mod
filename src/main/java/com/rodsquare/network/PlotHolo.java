@@ -96,7 +96,7 @@ public final class PlotHolo {
             head = clan ? "LOTE DEL CLAN" : "TU LOTE"; title = area + "×" + area; accent = Ui.YELLOW;
             info.add(next > 0 ? "PUEDE CRECER A " + nextArea + "×" + nextArea : "LOTE COMPLETO");
             info.add(risk > 0 ? risk + " SIN GUARDAR" : "TODO GUARDADO");
-            if (risk > 0) opts.add(new Opt("GUARDAR LO QUE TRAJE", String.valueOf(Loot.FEE), Ui.RED, true, () -> NetClient.send("secure", null)));
+            if (risk > 0) opts.add(new Opt("GUARDAR LO QUE TRAJE", "GRATIS", Ui.RED, true, () -> NetClient.send("secure", null)));
             if (next > 0) opts.add(new Opt("AGRANDAR " + nextArea + "×" + nextArea, String.valueOf(next), Ui.YELLOW, true, () -> NetClient.send("houseUp", java.util.Map.of("clan", clan, "i", li, "j", lj))));
             opts.add(new Opt("MAPA Y MÁS", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
             opts.add(new Opt("VENDER LOTE", "+" + Plots.sellValue(lvl), Ui.SOFT, true, () -> NetClient.send("sellLot", java.util.Map.of("clan", clan, "i", li, "j", lj))));

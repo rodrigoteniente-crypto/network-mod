@@ -27,7 +27,7 @@ public final class Loading {
         "Los diamantes son mucho más escasos que en vanilla: bajá profundo.",
         "Si morís en el pozo, lo que no guardaste queda tirado donde caíste."};
     static final String[] CASA = {
-        "Guardar cuesta 5 diamantes y se hace parado dentro de tu casa.",
+        "Guardar es gratis y se hace parado dentro de tu casa.",
         "Cada lote arranca en 8×8 y crece a 12×12 y a 16×16: 8 y 16 diamantes guardados.",
         "Podés sumar todos los lotes vecinos que quieras: cada uno cuesta 10 diamantes.",
         "Un lote se puede vender: vuelve la cuarta parte de lo que costó y lo construido queda.",

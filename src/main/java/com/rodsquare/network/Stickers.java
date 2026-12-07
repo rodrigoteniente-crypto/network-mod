@@ -439,6 +439,7 @@ public final class Stickers extends SavedData {
                 if (d.defs.values().stream().noneMatch(f -> f.on && f.kind == sort)) { say(p, false, "Todavía no hay " + (sort == 0 ? "stickers" : sort == 1 ? "parches" : sort == 2 ? "colgantes" : "remeras") + " para que salgan."); return; }
                 var coin = d.coin(sort);
                 int cost = d.prices[sort], have = p.getInventory().countItem(coin);
+                if (p.getInventory().getFreeSlot() < 0) { say(p, false, "Tenés el inventario lleno: hacé lugar y volvé a comprar (no se te cobró nada)."); return; }
                 if (have < cost) { say(p, false, "Cuesta " + cost + " de " + coin.getDescription().getString() + " y llevás " + have + " encima (lo de tu casa no cuenta)."); return; }
                 p.getInventory().clearOrCountMatchingItems(st -> st.is(coin), cost, p.inventoryMenu.getCraftSlots());
                 int n = d.nextBuy++;

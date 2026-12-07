@@ -154,7 +154,7 @@ public final class Loot extends SavedData {
         if (k == null || !Plots.owns(p.server, p.getUUID(), d.lots.get(k))) { Fx.err(p, "GUARDAR", "Para guardar tenés que estar dentro de tu parcela."); return; }
         int n = atRisk(p);
         if (n == 0) { Fx.err(p, "GUARDAR", "No tenés nada sin guardar: todo lo que llevás ya es tuyo."); return; }
-        if (!Plots.pay(p, FEE)) { Fx.err(p, "GUARDAR", "Guardar cuesta " + FEE + " diamantes. Traelos del pozo."); return; }
+        // (it used to cost FEE diamonds: free now)
         int dia = 0;
         for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && has(s, RISK)) { if (s.is(net.minecraft.world.item.Items.DIAMOND)) dia += s.getCount(); mark(s, SAFE, RISK); }
         Loot l = get(p.server);
@@ -216,7 +216,7 @@ public final class Loot extends SavedData {
             if (!p.getInventory().add(out)) p.drop(out, false);
             back++;
         }
-        if (back > 0) Fx.err(p, "SIN GUARDAR", "Lo que traés del pozo no entra en cofres hasta que lo guardes: en tu casa, GUARDAR (" + FEE + " diamantes).");
+        if (back > 0) Fx.err(p, "SIN GUARDAR", "Lo que traés del pozo no entra en cofres hasta que lo guardes: en tu casa, GUARDAR (gratis).");
     }
 
     @SubscribeEvent

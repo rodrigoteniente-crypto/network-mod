@@ -190,6 +190,7 @@ public final class Rooms extends SavedData {
             return;
         }
         if (!"foto".equals(item)) return;
+        if (p.getInventory().getFreeSlot() < 0) { Fx.err(p, "TIENDA", "Tenés el inventario lleno: hacé lugar y volvé a comprar (no se te cobró nada)."); return; }
         var painting = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("immersive_paintings", "painting"));
         if (painting != net.minecraft.world.item.Items.AIR) {   // a real painting you hang wherever you build, with your own image
             if (!Loot.paySafe(p, FRAME_PRICE)) { Fx.err(p, "TIENDA", "Un cuadro cuesta " + FRAME_PRICE + " diamantes guardados. Tenés " + Loot.safeDiamonds(p) + ": te faltan " + (FRAME_PRICE - Loot.safeDiamonds(p)) + "."); return; }
