@@ -40,7 +40,7 @@ public final class Computers extends SavedData {
     static final int STARTS = 5, START_R = 260;
     static int[] start(BlockPos sp, int i) { double a = i * Math.PI * 2 / STARTS + 1.3; return new int[]{sp.getX() + (int) Math.round(Math.cos(a) * START_R), sp.getZ() + (int) Math.round(Math.sin(a) * START_R)}; }
 
-    /** Inside or right around a lift's shaft (a start or a terminal's): nobody but the admin breaks or puts anything there. */
+    /** Inside or right around a lift's shaft (a start or a terminal's): nobody breaks or puts anything there (only in creative). */
     static boolean shaft(ServerLevel l, BlockPos p) { return center(l, p, 3) != null; }
 
     /** The middle of the shaft whose column (within r) this is, or null. */
@@ -72,7 +72,7 @@ public final class Computers extends SavedData {
     }
 
     static boolean guard(net.minecraft.world.entity.Entity e, net.minecraft.world.level.LevelAccessor l, BlockPos p) {
-        if (!(l instanceof ServerLevel sl) || !shaft(sl, p) || e instanceof ServerPlayer sp && sp.hasPermissions(2)) return false;
+        if (!(l instanceof ServerLevel sl) || !shaft(sl, p) || e instanceof ServerPlayer sp && sp.isCreative()) return false;   // the admin too, unless in creative
         if (e instanceof ServerPlayer sp && sp.tickCount % 10 == 0) Fx.err(sp, "ASCENSOR", "El hueco del ascensor no se toca.");
         return true;
     }
@@ -380,7 +380,7 @@ public final class Computers extends SavedData {
     /** You come into EL POZO from the bottom of the world: a lit shaft goes from bedrock up to the surface
      *  (glass walls where it crosses water or caves) and the lift brings you up through it. */
     static void rise(ServerPlayer p, ServerLevel l, int cx, int cz) {
-        int top = surface(l, cx, cz), bottom = l.getMinBuildHeight() + 5;
+        int top = surface(l, cx, cz), bottom = -55;   // the lift's floor: Y -55
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) l.getChunk((cx + dx) >> 4, (cz + dz) >> 4);
         boolean fresh = SHAFTS.add(((long) cx << 32) | (cz & 0xFFFFFFFFL));
         for (int y = bottom - 1; y < top; y++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
