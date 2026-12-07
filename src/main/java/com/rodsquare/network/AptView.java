@@ -36,7 +36,10 @@ final class AptView {
         for (int i = 0; i < Math.min(ROWS, l.size() - scroll); i++) {
             JsonObject o = l.get(scroll + i);
             int id = NetClient.i(o, "id", -9);
-            s.addBtn(new NButton(LX, VY + 22 + i * 20, LW, 18, ClientEvents.vt(""), b -> { sel = id; s.reb(); }, id == sel)).accent(GOLD);
+            String owner = NetClient.s(o, "owner", "");
+            String nm = id == -1 ? "ÁTICO · TORRE B" : "TORRE " + "ABCD".charAt(NetClient.i(o, "t", 0)) + " · PISO " + NetClient.i(o, "k", 0);
+            String st = NetClient.b(o, "mine") ? "TUYO" : !owner.isEmpty() ? "VENDIDO" : String.format("%,d", NetClient.i(o, "price", 0)).replace(',', '.') + " ◆";
+            s.addBtn(new NButton(LX, VY + 22 + i * 20, LW, 18, ClientEvents.vt(nm + "   " + st), b -> { sel = id; s.reb(); }, id == sel)).accent(owner.isEmpty() ? GOLD : 0xFF606060);
         }
         JsonObject c = chosen();
         if (c == null) return;
@@ -59,8 +62,8 @@ final class AptView {
         List<JsonObject> l = list();
         if (data == null) { s.text(g, "Cargando…", VX + 8, VY + 8, MUTED, a); return; }
         // ---- the towers, through
-        double yaw = now / 9000.0, pitch = 0.5, sc = VH / 330.0;
-        float cx = VX + VW / 2f, cy = VY + VH * 0.8f;
+        double yaw = now / 9000.0, pitch = 0.5, sc = VH / 255.0;
+        float cx = VX + VW / 2f, cy = VY + VH * 0.9f;
         List<Quad> quads = new ArrayList<>();
         for (var te : NetClient.arr(data, "towers")) {
             var t = te.getAsJsonArray();
@@ -100,21 +103,15 @@ final class AptView {
         int gx = VX + 12 + (int) (sh * 160) - 20;
         g.fill(Math.max(VX + 12, gx), VY + 44, Math.min(VX + 150, gx + 20), VY + 45, alpha(GOLD_HI, a));
         s.text(g, "PISOS ENTEROS · VISTA A TODA LA CIUDAD", VX + 12, VY + 50, 0xFF9C8B5E, a);
-        s.text(g, "■ disponible   ■ vendido   ■ tuyo", VX + 12, VY + VH - 16, MUTED, a);
-        int lw = Minecraft().font.width("■ disponible   ");
-        s.text(g, "■", VX + 12, VY + VH - 16, GOLD, a); s.text(g, "■", VX + 12 + lw, VY + VH - 16, 0xFF606060, a); s.text(g, "■", VX + 12 + Minecraft().font.width("■ disponible   ■ vendido   "), VY + VH - 16, 0xFFFFFFFF, a);
+        int lx = VX + 12, ly = VY + VH - 16;
+        for (Object[] k : new Object[][]{{GOLD, "disponible"}, {0xFF606060, "vendido"}, {0xFFFFFFFF, "tuyo"}}) {
+            g.fill(lx, ly + 1, lx + 6, ly + 7, alpha((Integer) k[0], a));
+            s.text(g, (String) k[1], lx + 10, ly, MUTED, a);
+            lx += 18 + Minecraft().font.width((String) k[1]);
+        }
         // ---- the list
         s.text(g, "R E S I D E N C I A S", LX, VY + 6, GOLD, a);
         if (l.size() > ROWS) s.text(g, (scroll + 1) + "–" + Math.min(l.size(), scroll + ROWS) + " de " + l.size() + " · rueda", LX + LW - 90, VY + 6, MUTED, a);
-        for (int i = 0; i < Math.min(ROWS, l.size() - scroll); i++) {
-            JsonObject o = l.get(scroll + i);
-            int id = NetClient.i(o, "id", -9), y = VY + 22 + i * 20;
-            String owner = NetClient.s(o, "owner", "");
-            String name = id == -1 ? "ÁTICO · TORRE B" : "TORRE " + "ABCD".charAt(NetClient.i(o, "t", 0)) + " · PISO " + NetClient.i(o, "k", 0);
-            s.text(g, name, LX + 5, y + 5, TEXT, a);
-            String st = NetClient.b(o, "mine") ? "TUYO" : !owner.isEmpty() ? "VENDIDO" : String.format("%,d", NetClient.i(o, "price", 0)).replace(',', '.') + " ◆";
-            s.text(g, st, LX + LW - 5 - Minecraft().font.width(st), y + 5, NetClient.b(o, "mine") ? 0xFFFFFFFF : owner.isEmpty() ? GOLD_HI : 0xFF606060, a);
-        }
         JsonObject c = chosen();
         int iy = VY + 26 + ROWS * 20;
         g.fill(LX, iy - 4, LX + LW, iy - 3, alpha(GOLD_DIM, a));
