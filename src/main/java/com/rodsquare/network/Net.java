@@ -36,6 +36,7 @@ public final class Net {
         try {
             JsonObject o = m.json().isEmpty() ? new JsonObject() : JsonParser.parseString(m.json()).getAsJsonObject();
             switch (m.kind()) {
+                case "acHello" -> AntiCheat.hello(p, o);
                 case "secure" -> Loot.secure(p);
                 case "radioGet" -> Radio.send(p);
                 case "spawnGo" -> Computers.go(p, l(o, "key", 0), o.has("start") && o.get("start").getAsBoolean());

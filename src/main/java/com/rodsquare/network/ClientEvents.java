@@ -395,7 +395,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void logout(ClientPlayerNetworkEvent.LoggingOut e) { RadioClient.stop(); RadioClient.teardownSoon = true; }
 
-        static boolean nbSent;
+        static boolean nbSent, acSent;
         static int nbTicks;
 
         /** Whoever has the notebook open holds it: on the left arm, raised; the Laptop layer puts it there. */
@@ -409,7 +409,7 @@ public final class ClientEvents {
 
         @SubscribeEvent
         static void login(ClientPlayerNetworkEvent.LoggingIn e) {
-            nbSent = false; nbTicks = 0; Laptop.OPEN.clear();
+            nbSent = false; acSent = false; nbTicks = 0; Laptop.OPEN.clear();
             joinedAt = Util.getMillis();
             RadioClient.stop();   // the radio does not come along from the last session
             fpSet(Settings.body);
@@ -451,6 +451,10 @@ public final class ClientEvents {
             // the others see you holding the notebook: the server is told when it opens and shuts (not on every change of page)
             Minecraft nmc = Minecraft.getInstance();
             boolean nb = nmc.player != null && nmc.screen instanceof DeckScreen ds && ds.mode() != DeckScreen.FLAT;
+            if (!acSent && nmc.getConnection() != null && nmc.player != null) {   // once, on coming in: what this game runs (see AntiCheat)
+                acSent = true;
+                NetClient.send("acHello", java.util.Map.of("m", net.neoforged.fml.ModList.get().getMods().stream().map(m -> m.getModId()).collect(java.util.stream.Collectors.joining(",")), "p", String.join(",", nmc.getResourcePackRepository().getSelectedIds())));
+            }
             if (nb == nbSent) nbTicks = 0;
             else if (++nbTicks > 3) { nbSent = nb; nbTicks = 0; if (nmc.getConnection() != null) NetClient.send("nb", java.util.Map.of("on", nb ? 1 : 0)); }
             MapData.tick();
