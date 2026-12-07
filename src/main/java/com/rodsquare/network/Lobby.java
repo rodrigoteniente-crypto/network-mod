@@ -587,9 +587,18 @@ public final class Lobby extends SavedData {
         if (e.getEntity() instanceof ServerPlayer p && !e.isEndConquered()) { if (TO_ROOM.remove(p.getUUID())) { p.setNoGravity(false); Rooms.send(p); } else send(p); }
     }
 
+    /** Marked when someone goes out of the game while in EL POZO. Not when the server stops or falls (a restart, a crash), nor in the first 30 s (taken out for an old modpack): nobody loses anything for that. */
+    static final String LEFT = "network_left_pozo";
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && p.server.isRunning() && p.tickCount > 600 && Loot.inPozo(p.level()) && !Computers.SUCKING.containsKey(p.getUUID())) p.getPersistentData().putBoolean(LEFT, true);
+    }
+
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p && Loot.inPozo(p.level()) && !Computers.SUCKING.containsKey(p.getUUID())) {   // you left EL POZO without a terminal (you went out of the game in it): what you carried from there is lost
+        if (e.getEntity() instanceof ServerPlayer p && p.getPersistentData().getBoolean(LEFT)) {   // you left EL POZO without a terminal (you went out of the game in it): what you carried from there is lost
+            p.getPersistentData().remove(LEFT);
             var inv = p.getInventory();
             int n = 0;
             for (int i = 0; i < inv.getContainerSize(); i++) if (Loot.has(inv.getItem(i), Loot.RISK)) { n += inv.getItem(i).getCount(); inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY); }
