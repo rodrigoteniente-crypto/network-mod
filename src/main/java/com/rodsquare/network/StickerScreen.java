@@ -186,22 +186,23 @@ public class StickerScreen extends DeckScreen {
             case CAPSULA -> { }   // (only the opening: it is bought in TIENDA)
             case CREAR -> {
                 if (Maker.kind == 3) { TeeMaker.build(this); break; }   // a shirt has its own bench
-                String[] shapes = {"CUADRADO", "REDONDO", "BORDES REDONDOS", "SILUETA"}, brushes = {"NINGUNO", "RELIEVE", "HOLO", "BRILLO", "BORRAR"};
-                int y = 62, s = 19;
-                btn("ELEGIR IMAGEN (O SOLTALA ACÁ)", 226, y, 160, () -> { java.nio.file.Path p = Pick.file(); if (p != null) Maker.open(p); });
-                btn("FORMA: " + shapes[Maker.shape], 226, y + s, 160, () -> { Maker.shape = (Maker.shape + 1) % 4; Maker.dirtyBase = true; rebuildWidgets(); });
-                btn("BORDE BLANCO: " + Maker.border, 226, y + s * 2, 160, () -> { Maker.border = (Maker.border + 4) % 20; Maker.dirtyBase = true; rebuildWidgets(); });
-                btn("PIXELADO: " + (Maker.pixel == 0 ? "NO, HD" : Maker.pixel + " PX"), 226, y + s * 3, 160, () -> { Maker.pixel = Maker.pixel == 0 ? 64 : Maker.pixel == 64 ? 32 : Maker.pixel == 32 ? 16 : 0; Maker.dirtyBase = true; rebuildWidgets(); });
-                btn("PINCEL: " + brushes[Maker.brush], 226, y + s * 4, 160, () -> { Maker.brush = (Maker.brush + 1) % 5; rebuildWidgets(); });
-                btn("TAMAÑO DEL PINCEL: " + Maker.bsize, 226, y + s * 5, 160, () -> { Maker.bsize = Maker.bsize >= 48 ? 6 : Maker.bsize * 2; rebuildWidgets(); });
-                btn("EFECTO EN TODO EL STICKER", 226, y + s * 6, 160, () -> { java.util.Arrays.fill(Maker.mask, (byte) (Maker.brush == 4 ? 0 : Maker.brush)); Maker.dirtyOut = true; });
-                String[] colours = {"BLANCO", "NEGRO", "ROJO", "AMARILLO", "CIAN", "VERDE", "VIOLETA"};
-                btn("ES UN: " + KIND[Maker.kind], 226, y + s * 9, 160, () -> { Maker.kind = (Maker.kind + 1) % 4; if (Maker.kind == 1 && Maker.edge == 0) Maker.edge = 1; Maker.dirtyBase = true; rebuildWidgets(); });
-                btn("COLOR DEL BORDE: " + colours[Maker.edge], 226, y + s * 10, 160, () -> { Maker.edge = (Maker.edge + 1) % colours.length; Maker.dirtyBase = true; rebuildWidgets(); }).accent(0xFF000000 | Maker.EDGES[Maker.edge]);
-                btn("RAREZA: " + RAR_NAME[Maker.rar], 226, y + s * 7, 160, () -> { Maker.rar = (Maker.rar + 1) % 4; rebuildWidgets(); }).accent(RAR[Maker.rar]);
-                name = addRenderableWidget(new EditBox(font, 226, y + s * 8 + 2, 160, 16, Component.literal("nombre")));
+                String[] shapes = {"CUADRADO", "REDONDO", "REDONDEADO", "SILUETA"}, brushes = {"NINGUNO", "RELIEVE", "HOLO", "BRILLO", "BORRAR"}, edges = {"BLANCO", "NEGRO", "ROJO", "AMARILLO", "CIAN", "VERDE", "VIOLETA"};
+                int kx = 226, kw = 160, kcw = 39, kgp = 1;
+                TeeMaker.add(this, new TeeMaker.Chip(kx, 62, kw, "+ ELEGIR IMAGEN (O SOLTALA ACÁ)", false, 0, () -> { java.nio.file.Path p = Pick.file(); if (p != null) Maker.open(p); }));
+                for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 90, kcw, shapes[k], Maker.shape == k, 0, () -> { Maker.shape = v; Maker.dirtyBase = true; rebuildWidgets(); })); }
+                int[] kpx = {0, 64, 32, 16}; String[] kpn = {"HD", "64 PX", "32 PX", "16 PX"};
+                for (int k = 0; k < 4; k++) { int v = kpx[k]; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 106, kcw, kpn[k], Maker.pixel == v, 0, () -> { Maker.pixel = v; Maker.dirtyBase = true; rebuildWidgets(); })); }
+                addRenderableWidget(new Slider(kx, 124, kw, "BORDE", 0, 16, Maker.border, v -> Math.round(v) == 0 ? "SIN BORDE" : Math.round(v) + "", v -> { if (Math.round(v) != Maker.border) { Maker.border = (int) Math.round(v); Maker.dirtyBase = true; } }).accent(RED));
+                for (int k = 0; k < edges.length; k++) { int v = k; TeeMaker.add(this, new EdgeSwatch(kx + k * 23, 146, 21, Maker.EDGES[k], edges[k], Maker.edge == k, () -> { Maker.edge = v; Maker.dirtyBase = true; rebuildWidgets(); })); }
+                int kbw = (kw - kgp * 4) / 5;
+                for (int k = 0; k < 5; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kbw + kgp), 176, kbw, brushes[k], Maker.brush == k, 0, () -> { Maker.brush = v; rebuildWidgets(); })); }
+                addRenderableWidget(new Slider(kx, 192, kw, "PINCEL", 3, 48, Maker.bsize, v -> Math.round(v) + "", v -> Maker.bsize = (int) Math.round(v)).accent(RED));
+                TeeMaker.add(this, new TeeMaker.Chip(kx, 214, kw, "EFECTO DEL PINCEL EN TODO EL STICKER", false, 0, () -> { java.util.Arrays.fill(Maker.mask, (byte) (Maker.brush == 4 ? 0 : Maker.brush)); Maker.dirtyOut = true; }));
+                for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 244, kcw, KIND[k], Maker.kind == k, 0, () -> { Maker.kind = v; if (v == 1 && Maker.edge == 0) Maker.edge = 1; Maker.dirtyBase = true; rebuildWidgets(); })); }
+                for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 260, kcw, TeeMaker.RAR_SHORT[k], Maker.rar == k, RAR[k], () -> { Maker.rar = v; rebuildWidgets(); })); }
+                name = addRenderableWidget(new EditBox(font, kx, 278, kw, 14, Component.literal("nombre")));
                 name.setMaxLength(24); name.setValue(Maker.name); name.setHint(Component.literal("nombre del sticker")); name.setResponder(v -> Maker.name = v);
-                addRenderableWidget(new NButton(226, y + s * 11 + 4, 160, 20, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> Maker.approve(), false).primary(RED)).active = Maker.src != null;
+                addRenderableWidget(new NButton(kx, 296, kw, 20, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> Maker.approve(), false).primary(RED)).active = Maker.src != null;
             }
             case EXPO -> pager(NetClient.arr(state, "defs").size(), 12, 16, 296);
             case CATALOGO -> {
@@ -831,6 +832,18 @@ public class StickerScreen extends DeckScreen {
     }
 
     /** The admin's sticker maker: a picture cut to a shape, a white edge, blocky or sharp, and effects painted by hand. */
+    /** A border colour to pick. */
+    static final class EdgeSwatch extends net.minecraft.client.gui.components.Button {
+        final int c; final boolean on;
+        EdgeSwatch(int x, int y, int sz, int c, String name, boolean on, Runnable r) { super(x, y, sz, 13, Component.literal(name), b -> r.run(), DEFAULT_NARRATION); this.c = c; this.on = on; setTooltip(net.minecraft.client.gui.components.Tooltip.create(ClientEvents.vt(name))); }
+        @Override protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
+            int x = getX(), y = getY();
+            g.fill(x, y, x + width, y + height, 0xFF000000 | c);
+            g.renderOutline(x, y, width, height, on ? TEXT : isHovered() ? SOFT : LINE);
+            if (on) g.renderOutline(x - 1, y - 1, width + 2, height + 2, RED);
+        }
+    }
+
     static final class Maker {
         static final int N = 256, CX = 16, CY = 62, CS = 200;
         static final ResourceLocation PREVIEW = ResourceLocation.fromNamespaceAndPath("network", "sticker_preview");
@@ -942,6 +955,8 @@ public class StickerScreen extends DeckScreen {
             // on a thing: the one in your hand (or an axe), big and at the size of a slot
             ItemStack st = sc.held().isEmpty() || sc.held().getMaxStackSize() != 1 ? new ItemStack(Items.WOODEN_AXE) : sc.held();
             label(g, "PRUEBA EN EL ÍTEM", 396, 64, 1f, alpha(TEXT, a));
+            label(g, "FORMA Y DEFINICIÓN", 226, 81, 0.8f, alpha(MUTED, a)); label(g, "COLOR DEL BORDE", 226, 138, 0.8f, alpha(MUTED, a));
+            label(g, "PINCEL DE EFECTOS", 226, 167, 0.8f, alpha(MUTED, a)); label(g, "QUÉ ES Y RAREZA", 226, 235, 0.8f, alpha(MUTED, a));
             int[][] at = {{412, 80, 144}, {412, 236, 32}, {456, 244, 16}};
             for (int[] p : at) {
                 g.pose().pushPose(); g.pose().translate(p[0], p[1], 0); g.pose().scale(p[2] / 16f, p[2] / 16f, 1); g.renderItem(st, 0, 0); g.pose().popPose();
