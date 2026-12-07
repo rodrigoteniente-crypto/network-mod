@@ -202,7 +202,7 @@ public final class WorldMap {
         for (Player p : mc.level.players()) {
             int sx = Math.round(x + w / 2f + (float) (p.getX() - cx) * scale), sy = Math.round(y + h / 2f + (float) (p.getZ() - cz) * scale);
             boolean me = p == mc.player;
-            if (!me && MapData.TRACKS.containsKey(p.getUUID().toString())) continue;   // friends are drawn with their face
+            if (!me) continue;   // only you: friends and your clan are drawn with their face (MapData), nobody else shows on the map
             if (me) {
                 // facing tick + pulsing halo
                 double a = Math.toRadians(p.getYRot());
