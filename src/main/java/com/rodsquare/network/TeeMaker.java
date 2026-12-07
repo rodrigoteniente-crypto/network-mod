@@ -36,7 +36,8 @@ final class TeeMaker {
     // a face you put pictures on: where it is on the garment, in units {x, y, w, h}
     static final int[][] RECT = {{4, 4, 8, 12}, {16, 4, 8, 12}, {0, 0, 56, 16}, {24, 4, 4, 12}, {48, 4, 4, 12}};
 
-    static final class Layer { int[] px; int w, h, face; float cx = 0.5f, cy = 0.35f, size = 0.7f; }
+    static final class Layer { int[] px; int w, h, face, keyW, keyB; float cx = 0.5f, cy = 0.35f, size = 0.7f; }
+    static final int[] KEY = {0, 10, 25, 40, 60, 80};
 
     static final List<Layer> layers = new ArrayList<>();
     /** Colours (places in COLOURS) of the body, the right and left sleeves, the cuffs and hem, the collar, the seams. */
@@ -100,8 +101,21 @@ final class TeeMaker {
             float top = (a >>> sh & 255) + ((b >>> sh & 255) - (a >>> sh & 255)) * tx, bot = (c >>> sh & 255) + ((d >>> sh & 255) - (c >>> sh & 255)) * tx;
             out |= Math.round(top + (bot - top) * ty) << sh;
         }
-        return out;
+        return key(l, out);
     }
+
+    /** Takes out the whites (and/or the blacks) of a picture: everything within its range turns clear, with a soft edge. */
+    static int key(Layer l, int c) {
+        if (l.keyW == 0 && l.keyB == 0) return c;
+        int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+        float a = 1;
+        if (l.keyW > 0) a = Math.min(a, ((255 - Math.min(r, Math.min(g, b))) - l.keyW * 2.55f) / 24f);
+        if (l.keyB > 0) a = Math.min(a, (Math.max(r, Math.max(g, b)) - l.keyB * 2.55f) / 24f);
+        a = Math.max(0, Math.min(1, a));
+        return (int) ((c >>> 24) * a) << 24 | c & 0xFFFFFF;
+    }
+    static Layer cur() { return layers.isEmpty() ? null : layers.get(sel >= 0 && sel < layers.size() ? sel : layers.size() - 1); }
+    static int next(int v) { for (int k : KEY) if (k > v) return k; return 0; }
 
     static void bake() {
         S = RES_S[res]; AW = UW * S; AH = UH * S;
@@ -221,10 +235,13 @@ final class TeeMaker {
         s.btn(StickerScreen.RAR_NAME[StickerScreen.Maker.rar], x2, y + st * 7, h, () -> { StickerScreen.Maker.rar = (StickerScreen.Maker.rar + 1) % 4; s.rebuild(); }).accent(StickerScreen.RAR[StickerScreen.Maker.rar]);
         s.btn("BORRAR IMAGEN", x, y + st * 8, h, () -> { if (!layers.isEmpty()) { layers.remove(sel >= 0 && sel < layers.size() ? sel : layers.size() - 1); sel = -1; dirty = true; } });   // the chosen one, or the last put on
         s.btn("REINICIAR", x2, y + st * 8, h, () -> { layers.clear(); sel = -1; body = 0; sleeves = 1; face = 0; wear = 0; seamK = 50; seam = 3; preset(0); s.rebuild(); });
-        EditBox name = s.addRenderableWidget(new EditBox(Minecraft.getInstance().font, x, y + st * 9 + 1, w, 16, Component.literal("nombre")));
+        Layer kl = cur();   // the chosen picture, or the last put on
+        s.btn("QUITAR BLANCO: " + (kl == null || kl.keyW == 0 ? "NO" : kl.keyW + "%"), x, y + st * 9, h, () -> { Layer l = cur(); if (l != null) { l.keyW = next(l.keyW); dirty = true; } s.rebuild(); });
+        s.btn("QUITAR NEGRO: " + (kl == null || kl.keyB == 0 ? "NO" : kl.keyB + "%"), x2, y + st * 9, h, () -> { Layer l = cur(); if (l != null) { l.keyB = next(l.keyB); dirty = true; } s.rebuild(); });
+        EditBox name = s.addRenderableWidget(new EditBox(Minecraft.getInstance().font, x, y + st * 10 + 1, w, 16, Component.literal("nombre")));
         name.setMaxLength(24); name.setValue(StickerScreen.Maker.name); name.setHint(Component.literal("nombre de la prenda")); name.setResponder(v -> StickerScreen.Maker.name = v);
-        s.btn("ES UN: REMERA", x, y + st * 10 + 2, h, () -> { StickerScreen.Maker.kind = 0; s.rebuild(); });
-        s.addRenderableWidget(new NButton(x2, y + st * 10 + 2, h, 16, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> approve(), false).primary(RED));
+        s.btn("ES UN: REMERA", x, y + st * 11 + 2, h, () -> { StickerScreen.Maker.kind = 0; s.rebuild(); });
+        s.addRenderableWidget(new NButton(x2, y + st * 11 + 2, h, 16, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> approve(), false).primary(RED));
     }
 
     /** Where the face being worked on is drawn: {x, y, w, h}, as tall as the bench and as wide as its shape asks. */
