@@ -135,12 +135,12 @@ public class MenuScreen extends DeckScreen {
             case CASA -> {
                 boolean has = pi.myLots() > 0;
                 HouseView.dragging = false;
-                if (has) {   // three pages: the house itself (3D, numbers, chests), its lots and guests, and your pictures
-                    addRenderableWidget(new NButton(108, 37, 62, 16, ClientEvents.vt("VISTA 3D"), b -> { casaTab = 0; rebuildWidgets(); }, casaTab == 0).accent(YELLOW));
-                    addRenderableWidget(new NButton(173, 37, 116, 16, ClientEvents.vt("LOTES E INVITADOS"), b -> { casaTab = 1; rebuildWidgets(); }, casaTab == 1).accent(YELLOW));
-                }
+                addRenderableWidget(new NButton(108, 37, 62, 16, ClientEvents.vt("MI CASA"), b -> { casaTab = 0; rebuildWidgets(); }, casaTab == 0).accent(YELLOW));
+                if (has) addRenderableWidget(new NButton(173, 37, 116, 16, ClientEvents.vt("LOTES E INVITADOS"), b -> { casaTab = 1; rebuildWidgets(); }, casaTab == 1).accent(YELLOW));
+                addRenderableWidget(new NButton(has ? 292 : 173, 37, 110, 16, ClientEvents.vt("DEPARTAMENTOS"), b -> { casaTab = 3; rebuildWidgets(); }, casaTab == 3).accent(YELLOW));
                 if (casaTab == 2) casaTab = 0;   // (the pictures page is gone: they are bought in the shop and hung where you build)
-                if (casaTab == 2) {   // the pictures you bought: change their image, or buy another
+                if (casaTab == 3) AptView.build(this);
+                else if (casaTab == 2) {   // the pictures you bought: change their image, or buy another
                     JsonArray fr = NetClient.arr(NetClient.roomState, "frames");
                     for (int i = 0; i < Math.min(6, fr.size()); i++) { int idx = i; btn("CAMBIAR IMAGEN", 16 + (i % 3) * 192, 64 + (i / 3) * 118 + 96, 180, b -> { stayAt = Util.getMillis(); RoomScreen.pick(idx); }); }
                     int max = NetClient.i(NetClient.roomState, "max", 6), price = NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE);
@@ -475,11 +475,14 @@ public class MenuScreen extends DeckScreen {
         return super.dragged(mx, my, b, dx, dy);
     }
 
+    NButton addBtn(NButton b) { return addRenderableWidget(b); }
+    void reb() { rebuildWidgets(); }
     static int friendScroll;
     @Override
     boolean wheeled(double mx, double my, double sx, double sy) {
         if (selected == AMIGOS && !clanPage && mx < 300) { int was = friendScroll; friendScroll = Math.max(0, Math.min(NetClient.arr(NetClient.social, "friends").size() - 1, friendScroll + (sy > 0 ? -1 : 1))); if (was != friendScroll) rebuildWidgets(); return true; }
         if (selected == CASA && casaTab == 0 && HouseView.wheel(mx, my, sy)) return true;
+        if (selected == CASA && casaTab == 3) { AptView.scroll = Math.max(0, AptView.scroll + (sy > 0 ? -1 : 1)); rebuildWidgets(); return true; }
         return super.wheeled(mx, my, sx, sy);
     }
 
@@ -592,7 +595,8 @@ public class MenuScreen extends DeckScreen {
             case CASA -> {
                 int lvl = NetClient.i(me, "level", 0), next = NetClient.i(me, "next", 0), nextArea = NetClient.i(me, "nextArea", 0), lotsN = NetClient.i(me, "lots", 1), size = NetClient.i(me, "size", 0);
                 boolean has = pi.myLots() > 0;
-                if (casaTab == 2) {
+                if (casaTab == 3) AptView.draw(this, g, mx, my, a, now);
+                else if (casaTab == 2) {
                     JsonArray fr = NetClient.arr(NetClient.roomState, "frames");
                     for (int i = 0; i < Math.min(6, fr.size()); i++) {
                         int fx = 16 + (i % 3) * 192, fy = 64 + (i / 3) * 118;

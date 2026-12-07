@@ -312,8 +312,56 @@ public final class CityPlan {
         }
     }
 
+    /**
+     * A flat for sale: the whole floor of a tower from fy (above G) up 8: a floor of stone and wood, a lit ceiling, the
+     * floor's windows opened all round (ribs kept), and furnished: a living room, a kitchen, a dining table, a bedroom, plants.
+     */
+    void apartment(int x0, int z0, int x1, int z1, int fy) {
+        int f = G + fy, y = f + 1, c = f + 7;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            boolean edge = x == x0 || x == x1 || z == z0 || z == z1, ring = !edge && (x == x0 + 1 || x == x1 - 1 || z == z0 + 1 || z == z1 - 1);
+            int along = z == z0 || z == z1 ? x : z;
+            boolean rib = Math.floorMod(along, 6) == 0 || (x == x0 || x == x1) && (z == z0 || z == z1);
+            if (edge) { for (int h = y; h <= f + 6; h++) r(x, h, z, rib ? "polished_blackstone" : "glass"); continue; }
+            if (ring) { r(x, f, z, "polished_blackstone"); for (int h = y; h <= f + 6; h++) r(x, h, z, "air"); r(x, c, z, "black_concrete"); continue; }
+            boolean wood = (x - x0) < 18 && (z - z0) < 14 || (x1 - x) < 18 && (z - z0) < 14;
+            r(x, f, z, wood ? "spruce_planks" : Math.floorMod(x + z, 2) == 0 ? "smooth_stone" : "polished_andesite");
+            r(x, c, z, Math.floorMod(x - x0, 4) == 2 && Math.floorMod(z - z0, 4) == 2 ? "pearlescent_froglight" : "smooth_quartz");
+        }
+        int cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        r(cx, f, cz, "sea_lantern");   // where you arrive
+        // living room (near corner): an L of sofas, a low table, a rug, a screen
+        int lx = x0 + 3, lz = z0 + 3;
+        fill(lx + 2, y, lz + 2, lx + 11, y, lz + 9, "white_carpet");
+        for (int i = 0; i < 8; i++) r(lx + 3 + i, y, lz + 10, "quartz_stairs[facing=south]");
+        for (int i = 0; i < 5; i++) r(lx + 2, y, lz + 5 + i, "quartz_stairs[facing=west]");
+        fill(lx + 5, y, lz + 6, lx + 8, y, lz + 7, "spruce_slab[type=top]");
+        fill(lx + 4, y, lz, lx + 10, y + 3, lz, "black_concrete");
+        // bedroom (far corner on the same side): a wide bed, rug, lamps, wardrobe
+        int bx = x1 - 16, bz = z0 + 3;
+        fill(bx + 1, y, bz + 2, bx + 12, y, bz + 10, "gray_carpet");
+        for (int i = 0; i < 3; i++) { r(bx + 11, y, bz + 5 + i, "white_bed[facing=east,part=foot]"); r(bx + 12, y, bz + 5 + i, "white_bed[facing=east,part=head]"); }
+        r(bx + 12, y, bz + 4, "sea_lantern"); r(bx + 12, y, bz + 8, "sea_lantern");
+        fill(bx + 1, y, bz, bx + 6, y + 2, bz, "stripped_spruce_wood");
+        for (int h = 0; h < 5; h++) for (int i = 0; i <= 14; i++) if (!(i >= 6 && i <= 8 && h < 3)) r(bx - 1, y + h, bz + i, "white_stained_glass");
+        // kitchen (far side): a counter along the wall, an island, stools
+        int kz = z1 - 3;
+        fill(x0 + 4, y, kz, x0 + 20, y, kz, "stripped_spruce_wood");
+        fill(x0 + 4, y + 1, kz, x0 + 20, y + 1, kz, "smooth_quartz_slab");
+        r(x0 + 7, y, kz, "smoker[facing=north]"); r(x0 + 8, y, kz, "blast_furnace[facing=north]"); r(x0 + 12, y, kz, "cauldron"); r(x0 + 16, y, kz, "barrel[facing=north]");
+        fill(x0 + 7, y, kz - 4, x0 + 16, y, kz - 3, "stripped_spruce_wood");
+        fill(x0 + 7, y + 1, kz - 4, x0 + 16, y + 1, kz - 3, "smooth_quartz_slab");
+        for (int i = 0; i < 5; i++) r(x0 + 8 + i * 2, y, kz - 6, "spruce_stairs[facing=south]");
+        // dining table in the middle
+        fill(cx - 4, y, cz + 3, cx + 4, y, cz + 4, "dark_oak_slab[type=top]");
+        for (int i = -3; i <= 3; i += 2) { r(cx + i, y, cz + 2, "dark_oak_stairs[facing=south]"); r(cx + i, y, cz + 5, "dark_oak_stairs[facing=north]"); }
+        // plants by the glass
+        for (int i = x0 + 8; i < x1 - 4; i += 12) for (int z : new int[]{z0 + 2, z1 - 2}) if (z != z1 - 2 || i > x0 + 22) { r(i, y, z, "decorated_pot"); r(i, y + 1, z, "azalea_leaves[persistent=true]"); r(i, y + 2, z, "flowering_azalea_leaves[persistent=true]"); }
+    }
+
     void towers() {
         for (int[] m : MASSES) mass(m[0], m[1], m[2], m[3], m[4], m[5]);
+        if (real) for (Apartments.Apt a : Apartments.ALL) { int[] m = MASSES[Apartments.TOWER[a.tower()]]; apartment(m[0], m[1], m[2], m[3], a.y() - G); }
         if (!real) {   // searchlights on the two tallest
             SEARCHLIGHTS.add(new int[]{CX - 36, G + 119, CZ - 46}); SEARCHLIGHTS.add(new int[]{CX + 36, G + 137, CZ - 46});
             SEARCHLIGHTS.add(new int[]{CX - 36, G + 101, CZ + 46});

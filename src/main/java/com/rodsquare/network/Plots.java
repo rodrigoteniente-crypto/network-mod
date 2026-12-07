@@ -961,6 +961,8 @@ public final class Plots extends SavedData {
         if (l.dimension() == Lobby.WORLD || l.dimension() == OLD) return Access.GUEST;
         if (l.dimension() != WORLD) return Access.OWNER;
         if (pos.getY() < GROUND - 8) return Access.NONE;   // under the dirt is the city's bedrock layer
+        Apartments.Apt apt = Apartments.at(pos);
+        if (apt != null) return Apartments.owner(l.getServer(), apt).equals(pl.getUUID().toString()) ? Access.OWNER : Access.NONE;   // a flat in the towers: its owner's
         Plots d = get(l.getServer());
         Optional<UUID> h = d.hostAt(pos);
         Long lot = lotAt(pos);

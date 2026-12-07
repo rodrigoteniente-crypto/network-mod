@@ -75,6 +75,7 @@ public final class NetClient {
             case "radio" -> RadioClient.onList(o);
             case "radioNear" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); String st = s(o, "s", ""); if (st.isEmpty()) RadioClient.OTHERS.remove(u); else RadioClient.OTHERS.put(u, st); }
             case "houseView" -> HouseView.onData(o);
+            case "apts" -> AptView.data = o;
             case "st" -> StickerScreen.onState(o);
             case "stWon" -> { StickerScreen.tab = StickerScreen.CAPSULA; mc.setScreen(new StickerScreen()); StickerScreen.wonId = i(o, "id", 0); StickerScreen.wonAt = now; }   // (after: the screen it leaves clears an old one)
             case "stW" -> StickerFx.WORLD.compute(new net.minecraft.core.BlockPos(i(o, "x", 0), i(o, "y", 0), i(o, "z", 0)).asLong(), (k, v) -> arr(o, "l").isEmpty() ? null : StickerScreen.world(arr(o, "l")));

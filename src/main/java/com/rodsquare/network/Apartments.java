@@ -1,6 +1,8 @@
 package com.rodsquare.network;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +19,83 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  */
 @net.neoforged.fml.common.EventBusSubscriber(modid = "network")
 public final class Apartments {
+    /** One for sale: a whole floor (k: the floor, every 9 blocks) of one of the four towers around the square; its inside (x, z), its floor's height, its price. */
+    record Apt(int id, int tower, int k, int x0, int z0, int x1, int z1, int y, int price) {
+        String name() { return "TORRE " + "ABCD".charAt(tower) + " · PISO " + k; }
+        boolean in(net.minecraft.core.BlockPos p) { return p.getX() >= x0 && p.getX() <= x1 && p.getZ() >= z0 && p.getZ() <= z1 && p.getY() > y && p.getY() <= y + 8; }
+    }
+    static final int[] TOWER = {0, 2, 4, 6};   // which of CityPlan.MASSES
+    static final int[] FLOORS = {3, 6, 9};
+    static final int[] PRICE = {500, 1000, 2000};
+    static final List<Apt> ALL = new ArrayList<>();
+    static {
+        int id = 0;
+        for (int t = 0; t < 4; t++) for (int f = 0; f < FLOORS.length; f++) {
+            int[] m = CityPlan.MASSES[TOWER[t]];
+            int k = FLOORS[f];
+            if (9 * k + 9 > m[4] - 4) continue;
+            ALL.add(new Apt(id++, t, k, CityPlan.CX + m[0] + 2, CityPlan.CZ + m[1] + 2, CityPlan.CX + m[2] - 2, CityPlan.CZ + m[3] - 2, CityPlan.G + 9 * k, PRICE[f]));
+        }
+    }
+
+    static Apt at(net.minecraft.core.BlockPos p) { for (Apt a : ALL) if (a.in(p)) return a; return null; }
+    static String owner(net.minecraft.server.MinecraftServer s, Apt a) { return Social.get(s).cfg.getOrDefault("apt" + a.id(), ""); }
+
+    /** Every one, for the CASA → DEPARTAMENTOS page: where it is, its price, whose. And the top flat (not for sale). */
+    static void send(ServerPlayer p) {
+        Social d = Social.get(p.server);
+        List<Map<String, Object>> l = new ArrayList<>();
+        for (Apt a : ALL) {
+            String o = d.cfg.getOrDefault("apt" + a.id(), "");
+            l.add(Map.of("id", a.id(), "t", a.tower(), "k", a.k(), "x0", a.x0() - CityPlan.CX, "z0", a.z0() - CityPlan.CZ, "x1", a.x1() - CityPlan.CX, "z1", a.z1() - CityPlan.CZ, "y", a.y() - CityPlan.G,
+                "price", a.price(), "owner", o.isEmpty() ? "" : d.cfg.getOrDefault("apt" + a.id() + "n", "?"), "mine", o.equals(p.getUUID().toString())));
+        }
+        String fo = d.cfg.getOrDefault("flat1", "");
+        l.add(Map.of("id", -1, "t", 1, "k", 14, "x0", 6, "z0", -66, "x1", 65, "z1", -27, "y", CityPlan.FLAT_Y - CityPlan.G, "price", 0, "owner", d.cfg.getOrDefault("flat1name", "RODSQUARE_"), "mine", fo.equals(p.getUUID().toString()) || fo.isEmpty() && p.hasPermissions(2)));
+        int[][] t = new int[4][];
+        List<List<Integer>> towers = new ArrayList<>();
+        for (int i = 0; i < 4; i++) { int[] m = CityPlan.MASSES[TOWER[i]]; towers.add(List.of(m[0], m[1], m[2], m[3], m[4])); }
+        Net.send(p, "apts", Map.of("list", l, "towers", towers));
+    }
+
+    static void msg(ServerPlayer p, String kind, com.google.gson.JsonObject o) {
+        var s = p.server;
+        Social d = Social.get(s);
+        int id = Net.i(o, "id", -2);
+        switch (kind) {
+            case "aptList" -> send(p);
+            case "aptBuy" -> {
+                if (id < 0 || id >= ALL.size()) return;
+                Apt a = ALL.get(id);
+                if (!owner(s, a).isEmpty()) { Fx.err(p, "DEPARTAMENTO", "Ya tiene dueño."); return; }
+                for (Apt b : ALL) if (owner(s, b).equals(p.getUUID().toString())) { Fx.err(p, "DEPARTAMENTO", "Ya tenés uno: " + b.name() + "."); return; }
+                if (!Loot.paySafe(p, a.price())) { Fx.err(p, "DEPARTAMENTO", "Cuesta " + a.price() + " diamantes y tienen que estar en tu inventario (no de El Pozo)."); return; }
+                d.cfg.put("apt" + id, p.getUUID().toString()); d.cfg.put("apt" + id + "n", p.getGameProfile().getName()); d.setDirty();
+                Fx.toast(p, Fx.RED, "DEPARTAMENTO", "ES TUYO|" + a.name() + ". Entrás desde CASA → DEPARTAMENTOS → IR.");
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) if (t != p) Fx.toast(t, Fx.RED, "DEPARTAMENTOS", p.getGameProfile().getName() + " compró " + a.name());
+                send(p);
+            }
+            case "aptGo" -> {
+                ServerLevel city = s.getLevel(Plots.WORLD);
+                if (city == null) return;
+                if (id == -1) {
+                    String fo = d.cfg.getOrDefault("flat1", "");
+                    if (!(fo.equals(p.getUUID().toString()) || fo.isEmpty() && p.hasPermissions(2))) return;
+                    Fx.travel(p);
+                    p.teleportTo(city, CityPlan.LIFT_X + 0.5, CityPlan.FLAT_Y + 1.02, CityPlan.LIFT_Z + 2.5, 180, 0);
+                    return;
+                }
+                if (id < 0 || id >= ALL.size()) return;
+                Apt a = ALL.get(id);
+                if (!owner(s, a).equals(p.getUUID().toString()) && !p.hasPermissions(2)) return;
+                Fx.travel(p);
+                p.teleportTo(city, (a.x0() + a.x1()) / 2 + 0.5, a.y() + 1.02, (a.z0() + a.z1()) / 2 + 0.5, 0, 0);
+                p.fallDistance = 0;
+            }
+            default -> { }
+        }
+    }
+
     static final Map<UUID, Integer> ON = new HashMap<>();
     static final Set<UUID> ARRIVED = new HashSet<>();   // just came out of the lift: it does not take them again until they step off
 
