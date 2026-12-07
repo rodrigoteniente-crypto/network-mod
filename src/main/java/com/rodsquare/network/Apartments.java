@@ -22,7 +22,8 @@ public final class Apartments {
     /** One for sale: a whole floor (k: the floor, every 9 blocks) of one of the four towers around the square; its inside (x, z), its floor's height, its price. */
     record Apt(int id, int tower, int k, int x0, int z0, int x1, int z1, int y, int price) {
         String name() { return "TORRE " + "ABCD".charAt(tower) + " · PISO " + k; }
-        boolean in(net.minecraft.core.BlockPos p) { return p.getX() >= x0 && p.getX() <= x1 && p.getZ() >= z0 && p.getZ() <= z1 && p.getY() > y && p.getY() <= y + 8; }
+        /** Its owner breaks and builds anything from the windows in (x0-2..x1+2 is the glass), but not the floor (y) nor the ceiling (y + 7). */
+        boolean in(net.minecraft.core.BlockPos p) { return p.getX() >= x0 - 2 && p.getX() <= x1 + 2 && p.getZ() >= z0 - 2 && p.getZ() <= z1 + 2 && p.getY() > y && p.getY() <= y + 6; }
     }
     static final int[] TOWER = {0, 2, 4, 6};   // which of CityPlan.MASSES
     /** Per tower, which floors: all above the lower block beside it, so every window looks out over the city, not at a wall. */

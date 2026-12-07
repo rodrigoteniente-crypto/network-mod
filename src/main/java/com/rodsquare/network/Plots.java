@@ -967,7 +967,10 @@ public final class Plots extends SavedData {
         if (l.dimension() != WORLD) return Access.OWNER;
         if (pos.getY() < GROUND - 8) return Access.NONE;   // under the dirt is the city's bedrock layer
         Apartments.Apt apt = Apartments.at(pos);
-        if (apt != null) return Apartments.owner(l.getServer(), apt).equals(pl.getUUID().toString()) ? Access.OWNER : Access.NONE;   // a flat in the towers: its owner's
+        boolean boss = "RodSquare_".equalsIgnoreCase(pl.getGameProfile().getName());
+        if (apt != null) return boss || Apartments.owner(l.getServer(), apt).equals(pl.getUUID().toString()) ? Access.OWNER : Access.NONE;   // a flat in the towers: its owner's
+        int fx = pos.getX() - CityPlan.CX, fz = pos.getZ() - CityPlan.CZ;   // the top flat, with its balcony: the server's owner's (not its floor nor its ceiling)
+        if (fx >= 4 && fx <= 67 && fz >= -68 && fz <= -25 && pos.getY() > CityPlan.FLAT_Y && pos.getY() <= CityPlan.FLAT_Y + 5) return boss ? Access.OWNER : Access.NONE;
         Plots d = get(l.getServer());
         Optional<UUID> h = d.hostAt(pos);
         Long lot = lotAt(pos);
