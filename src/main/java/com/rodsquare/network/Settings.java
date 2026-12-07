@@ -24,7 +24,7 @@ public final class Settings {
             compass = Boolean.parseBoolean(p.getProperty("compass", "true"));
             sway = Boolean.parseBoolean(p.getProperty("sway", "true"));
             body = p.getProperty("body2") != null && Boolean.parseBoolean(p.getProperty("body", "false"));   // off unless chosen again since it went off for everyone
-            sgTuned = Boolean.parseBoolean(p.getProperty("sgTuned", "false"));
+            sgTuned = Boolean.parseBoolean(p.getProperty("sgTuned2", "false"));
             langSet = Boolean.parseBoolean(p.getProperty("langSet", "false"));
             asUser = Boolean.parseBoolean(p.getProperty("asUser", "false"));
             keys = 0xFF000000 | Integer.parseInt(p.getProperty("keys", "FF1F3D"), 16);
@@ -41,7 +41,7 @@ public final class Settings {
         p.setProperty("sway", Boolean.toString(sway));
         p.setProperty("body", Boolean.toString(body));
         p.setProperty("body2", "1");
-        p.setProperty("sgTuned", Boolean.toString(sgTuned));
+        p.setProperty("sgTuned2", Boolean.toString(sgTuned));
         p.setProperty("langSet", Boolean.toString(langSet));
         p.setProperty("asUser", Boolean.toString(asUser));
         p.setProperty("keys", Integer.toHexString(keys & 0xFFFFFF));

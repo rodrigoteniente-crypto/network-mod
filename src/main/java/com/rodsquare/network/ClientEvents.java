@@ -695,7 +695,7 @@ if (t.contains("network_owner")) e.getToolTip().add(1, vt("CRAFTEADO POR " + t.g
             try {
                 Object cfg = spatial();
                 if (cfg == null) return;
-                cfg.getClass().getField("firstPersonScreenDistance").setDouble(cfg, 1.85);
+                cfg.getClass().getField("firstPersonScreenDistance").setDouble(cfg, 1.65);
                 spatialSet(spatialOn());   // (saves)
             } catch (Throwable ignored) { }
             Settings.sgTuned = true; Settings.save();

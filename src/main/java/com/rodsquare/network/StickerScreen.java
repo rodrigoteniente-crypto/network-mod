@@ -456,6 +456,14 @@ public class StickerScreen extends DeckScreen {
             PoseStack ps = g.pose();
             ps.pushPose();
             pose(ps);
+            CompoundTag tee = target >= 0 ? sticker(target) : new CompoundTag();
+            Images.Img ti = tee.getInt("t") == 3 ? Images.get(tee.getString("k")) : null;
+            if (ti != null) {   // a shirt is looked at on you
+                ps.popPose(); ps.pushPose();
+                Uniform.preview = Images.texture(ti, 0, 0, 1, 1);
+                try { net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, VX + vw() / 2f, VY + vh() - 16, 95, new Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(yaw), null, minecraft.player); }
+                finally { Uniform.preview = null; }
+            } else
             if (target == NB) Laptop.show(ps, g.bufferSource(), 0xF000F0, nb);
             else if (target == BAG) Backpack.show(ps, g.bufferSource(), 0xF000F0, nb);
             else minecraft.getItemRenderer().renderStatic(st, st.is(Items.TRIDENT) ? ItemDisplayContext.GUI : ItemDisplayContext.NONE, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), minecraft.level, 0);

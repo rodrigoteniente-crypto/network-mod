@@ -30,6 +30,8 @@ final class TeeMaker {
 
     static final List<Layer> layers = new ArrayList<>();
     static int colour, sleeves = 1, face, sel = -1;
+    /** The next picture added covers the whole shirt, repeating, instead of going on one face. */
+    static boolean general;
     static boolean dirty = true;
     static DynamicTexture tex;
     static final int[] atlas = new int[AW * AH];
@@ -38,7 +40,8 @@ final class TeeMaker {
         try {
             Images.Decoded d = Images.decodeRaw(java.nio.file.Files.readAllBytes(p));
             Layer l = new Layer();
-            l.px = d.frames()[0]; l.w = d.w(); l.h = d.h(); l.face = face;
+            l.px = d.frames()[0]; l.w = d.w(); l.h = d.h(); l.face = general ? 2 : face;
+            if (general) { l.cx = 0; l.cy = 0; l.size = 1; }
             layers.add(l);
             sel = layers.size() - 1;
             dirty = true;
@@ -56,7 +59,17 @@ final class TeeMaker {
         rect(24 * S, 4 * S, 40 * S, (4 + rows) * S, base);                        // the sleeves, as far down as they go
         if (rows > 0) rect(28 * S, 0, 32 * S, 4 * S, base);                       // the shoulder
         if (rows == 12) rect(32 * S, 0, 36 * S, 4 * S, base);                     // the cuff's end
+        for (Layer l : layers) if (l.face == 2) {   // a texture for all of it: front, back, sides and sleeves, wherever there is cloth; its size is how often it repeats
+            float step = l.w / (l.size * 8 * S);
+            for (int y = 0; y < AH; y++) for (int x = 0; x < AW; x++) {
+                if (atlas[y * AW + x] == 0) continue;
+                int s = l.px[Math.floorMod((int) (y * step + l.cy * l.h), l.h) * l.w + Math.floorMod((int) (x * step + l.cx * l.w), l.w)], al = s >>> 24, d = atlas[y * AW + x];
+                int r = ((s >> 16 & 255) * al + (d >> 16 & 255) * (255 - al)) / 255, g = ((s >> 8 & 255) * al + (d >> 8 & 255) * (255 - al)) / 255, b = ((s & 255) * al + (d & 255) * (255 - al)) / 255;
+                atlas[y * AW + x] = 0xFF000000 | r << 16 | g << 8 | b;
+            }
+        }
         for (Layer l : layers) {
+            if (l.face == 2) continue;
             int fx = (l.face == 0 ? 4 : 16) * S, fy = 4 * S, fw = 8 * S, fh = 12 * S;
             float w = l.size * fw, h = w * l.h / l.w, x0 = fx + l.cx * fw - w / 2, y0 = fy + l.cy * fh - h / 2;
             for (int y = Math.max(fy, (int) y0); y < Math.min(fy + fh, (int) Math.ceil(y0 + h)); y++) for (int x = Math.max(fx, (int) x0); x < Math.min(fx + fw, (int) Math.ceil(x0 + w)); x++) {
@@ -80,7 +93,9 @@ final class TeeMaker {
         s.btn("CARA: " + (face == 0 ? "FRENTE" : "ESPALDA"), x, y + st, 160, () -> { face = 1 - face; sel = -1; s.rebuild(); });
         s.btn("COLOR: " + COLOUR[colour], x, y + st * 2, 160, () -> { colour = (colour + 1) % COLOURS.length; dirty = true; s.rebuild(); }).accent(0xFF000000 | COLOURS[colour]);
         s.btn("MANGAS: " + SLEEVE[sleeves], x, y + st * 3, 160, () -> { sleeves = (sleeves + 1) % 3; dirty = true; s.rebuild(); });
-        s.btn("BORRAR LA IMAGEN ELEGIDA", x, y + st * 4, 160, () -> { if (sel >= 0 && sel < layers.size()) { layers.remove(sel); sel = -1; dirty = true; } });
+        s.btn("BORRAR LA ÚLTIMA", x, y + st * 4, 78, () -> { if (!layers.isEmpty()) { layers.remove(sel >= 0 && sel < layers.size() ? sel : layers.size() - 1); sel = -1; dirty = true; } });   // the chosen one, or the last put on
+        s.btn("REINICIAR", x + 82, y + st * 4, 78, () -> { layers.clear(); sel = -1; colour = 0; sleeves = 1; face = 0; dirty = true; s.rebuild(); });
+        s.btn(general ? "LA PRÓXIMA: TEXTURA DE TODA LA REMERA" : "LA PRÓXIMA: UNA IMAGEN EN ESTA CARA", x - 20, y + st * 9 + 14, 200, () -> { general = !general; s.rebuild(); });
         s.btn("RAREZA: " + StickerScreen.RAR_NAME[StickerScreen.Maker.rar], x, y + st * 5, 160, () -> { StickerScreen.Maker.rar = (StickerScreen.Maker.rar + 1) % 4; s.rebuild(); }).accent(StickerScreen.RAR[StickerScreen.Maker.rar]);
         EditBox name = s.addRenderableWidget(new EditBox(Minecraft.getInstance().font, x, y + st * 6 + 2, 160, 16, Component.literal("nombre")));
         name.setMaxLength(24); name.setValue(StickerScreen.Maker.name); name.setHint(Component.literal("nombre de la remera")); name.setResponder(v -> StickerScreen.Maker.name = v);
@@ -95,10 +110,11 @@ final class TeeMaker {
 
     static void down(double mx, double my) {
         sel = -1;
-        for (int i = layers.size() - 1; i >= 0; i--) { Layer l = layers.get(i); float[] b = box(l); if (l.face == face && mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3]) { sel = i; return; } }
+        for (int i = layers.size() - 1; i >= 0; i--) { Layer l = layers.get(i); float[] b = box(l); if (l.face == 2 && sel < 0) sel = i;   // (a texture of the whole shirt is under everything: taken when nothing else is there)
+            if (l.face == face && mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3]) { sel = i; return; } }
     }
 
-    static void drag(double dx, double dy) { if (sel >= 0 && sel < layers.size()) { Layer l = layers.get(sel); l.cx += (float) dx / CW; l.cy += (float) dy / CH; dirty = true; } }
+    static void drag(double dx, double dy) { if (sel >= 0 && sel < layers.size()) { Layer l = layers.get(sel); float k = l.face == 2 ? -0.4f : 1; l.cx += (float) dx / CW * k; l.cy += (float) dy / CH * k; dirty = true; } }
     static void wheel(double sy) { if (sel >= 0 && sel < layers.size()) { Layer l = layers.get(sel); l.size = Math.max(0.1f, Math.min(1.6f, l.size * (sy > 0 ? 1.08f : 1 / 1.08f))); dirty = true; } }
 
     static void draw(GuiGraphics g, StickerScreen s, float a) {

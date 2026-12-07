@@ -77,7 +77,7 @@ public class RoomScreen extends DeckScreen {
         ItemStack st = slot == NB ? ItemStack.EMPTY : minecraft.player.getInventory().getItem(slot);
         var d = StickerScreen.data(st);
         if (d.contains(Stickers.CAPSULE)) opts.add(new Object[]{"ABRIR", (Runnable) () -> NetClient.send("stOpenCap", Map.of("slot", slot))});
-        else if (d.getCompound(Stickers.STICKER).getInt("t") == 3) opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("stWear", Map.of("from", slot))});
+        else if (d.getCompound(Stickers.STICKER).getInt("t") == 3) { opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("stWear", Map.of("from", slot))}); opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(slot)}); }
         else if (d.contains(Stickers.STICKER)) opts.add(d.getCompound(Stickers.STICKER).getInt("t") == 0 ? new Object[]{"PEGAR ESTE STICKER", (Runnable) () -> stickers(slot, -1)} : new Object[]{"PONERLO EN LA MOCHILA", (Runnable) () -> stickers(slot, BAG)});
         else {
             if (slot >= 0 && slot < 36) opts.add(new Object[]{st.getItem() instanceof ArmorItem || st.getItem() instanceof net.minecraft.world.item.ElytraItem ? "EQUIPAR" : "LLEVAR EN LA MANO", (Runnable) () -> NetClient.send("stEquip", Map.of("slot", slot))});

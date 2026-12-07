@@ -59,8 +59,8 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
 
     // where patches go: the back of its top and of its body (the model's units, y down; both face away from the wearer)
     static final StickerFx.Surf SURF = new StickerFx.Surf(
-        new float[][]{{-3.5f / 16, 1f / 16, 5f / 16}, {-4f / 16, 6f / 16, 5f / 16}, {4f / 16, 6f / 16, 5f / 16}, {-4f / 16, 6f / 16, 2f / 16}},
-        new float[][]{{7f / 16, 0, 0}, {8f / 16, 0, 0}, {0, 0, -3f / 16}, {0, 0, 3f / 16}},
+        new float[][]{{3.5f / 16, 1f / 16, 5f / 16}, {4f / 16, 6f / 16, 5f / 16}, {4f / 16, 6f / 16, 2f / 16}, {-4f / 16, 6f / 16, 5f / 16}},   // (each from the corner that is on your left as you look at that face: the other way round they came out mirrored)
+        new float[][]{{-7f / 16, 0, 0}, {-8f / 16, 0, 0}, {0, 0, 3f / 16}, {0, 0, -3f / 16}},
         new float[][]{{0, 5f / 16, 0}, {0, 5f / 16, 0}, {0, 5f / 16, 0}, {0, 5f / 16, 0}},
         new float[][]{{0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}}, StickerFx.FULL, 3.6f / 16, false);   // top, body, and the body's two sides (charms hang there too)
     /** Each wearer's charms swinging: {angle back, its speed, angle sideways, its speed, last forward speed, last side speed, when}. */
@@ -95,7 +95,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
                 var vc = buf.getBuffer(rt);
                 float h = 3.4f / 16;
                 for (float[] q : new float[][]{{-h / 2, len, 0, 0}, {-h / 2, len + h, 0, 1}, {h / 2, len + h, 1, 1}, {h / 2, len, 1, 0}})
-                    StickerFx.vert(vc, pose, q[0], q[1], 0, 1 - q[2], q[3], light, new float[]{0, 0, 1});
+                    StickerFx.vert(vc, pose, q[0], q[1], 0, nn[0] != 0 ? q[2] : 1 - q[2], q[3], light, new float[]{0, 0, 1});
                 ps.popPose();
             }
         }
