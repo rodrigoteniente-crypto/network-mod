@@ -64,7 +64,10 @@ public class StickerScreen extends DeckScreen {
     @Override public void removed() { wonAt = 0; super.removed(); }
     /** While something bought is opening nothing gets you out: not ESC, not a key; only its two buttons, when they come. */
     @Override public boolean shouldCloseOnEsc() { return wonAt <= 0; }
-    @Override public boolean keyPressed(int key, int scan, int mods) { return wonAt > 0 || super.keyPressed(key, scan, mods); }
+    @Override public boolean keyPressed(int key, int scan, int mods) {
+        if (tab == CREAR && Maker.kind == 3 && (mods & 2) != 0 && (key == 90 || key == 89)) { if (key == 90 && (mods & 1) == 0) TeeMaker.undo(); else TeeMaker.redo(); rebuildWidgets(); return true; }   // ctrl+z, ctrl+y / ctrl+shift+z
+        return wonAt > 0 || super.keyPressed(key, scan, mods);
+    }
 
     static void onState(JsonObject o) {
         state = o; stamp++;
@@ -326,13 +329,14 @@ public class StickerScreen extends DeckScreen {
             }
             if (overView(mx, my)) return true;
         }
-        if (tab == CREAR && Maker.kind == 3 && TeeMaker.over(mx, my)) { TeeMaker.down(mx, my); return true; }
+        if (tab == CREAR && Maker.kind == 3 && TeeMaker.over(mx, my)) { TeeMaker.down(mx, my); rebuildWidgets(); return true; }
         if (tab == CREAR && Maker.kind != 3 && Maker.over(mx, my) && Maker.src != null) { Maker.touch(mx, my, b); return true; }
         return super.down(mx, my, b);
     }
 
     @Override
     boolean up(double mx, double my, int b) {
+        if (tab == CREAR && Maker.kind == 3) { boolean r = super.up(mx, my, b); TeeMaker.commit(); rebuildWidgets(); return r; }   // one finished change: one step back
         if (tab == PEGAR && b == 0 && !moved && !inspect && overView(mx, my)) {   // a click, not a turn: it goes there
             float[] h = hit(mx, my);
             if (h != null && from >= 0 && !sticker(from).isEmpty()) NetClient.send("stPut", Map.of("from", from, "to", dest(), "f", (int) h[0], "x", h[1], "y", h[2], "r", rot));
@@ -359,7 +363,7 @@ public class StickerScreen extends DeckScreen {
 
     @Override
     boolean wheeled(double mx, double my, double sx, double sy) {
-        if (tab == CREAR && Maker.kind == 3) { TeeMaker.wheel(sy); return true; }
+        if (tab == CREAR && Maker.kind == 3) { TeeMaker.wheel(sy); TeeMaker.commit(); rebuildWidgets(); return true; }
         if (tab == CREAR && Maker.over(mx, my)) { Maker.zoom = Math.max(0.3f, Math.min(8, Maker.zoom * (sy > 0 ? 1.1f : 1 / 1.1f))); Maker.dirtyBase = true; return true; }
         if (tab == PEGAR) { rot = (rot + (sy > 0 ? 15 : -15)) % 360; return true; }   // the wheel only turns it: every sticker is the same size
         return super.wheeled(mx, my, sx, sy);

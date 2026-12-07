@@ -237,7 +237,7 @@ public final class ShotRunner {
             StickerScreen.inspect = false; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.kind = 3; TeeMaker.add(picture("remera", 0xF4F4F2, 0x00E5FF));
             Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4i2_remera_manga", 30, (s, p) -> client(() -> { TeeMaker.face = 3; TeeMaker.sleeves = 2; TeeMaker.preset(2); TeeMaker.body = 2; TeeMaker.preset(2); if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
-        new Shot("18g4i3_remera_sin_blanco", 30, (s, p) -> client(() -> { TeeMaker.face = 0; TeeMaker.sleeves = 1; TeeMaker.body = 2; TeeMaker.preset(0); TeeMaker.Layer l = TeeMaker.cur(); if (l != null) { l.keyW = 25; l.keyB = 25; } TeeMaker.dirty = true; if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
+        new Shot("18g4i3_remera_sin_blanco", 30, (s, p) -> client(() -> { TeeMaker.face = 0; TeeMaker.sleeves = 1; TeeMaker.body = 2; TeeMaker.preset(0); TeeMaker.Layer l = TeeMaker.cur(); if (l != null) { l.keyW = 25; l.keyB = 25; l.rot = -15; l.sat = 0.4f; } TeeMaker.dirty = true; if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
         new Shot("18g4j_remera_fin", 20, (s, p) -> client(() -> StickerScreen.Maker.kind = 0)),
         new Shot("18g5_sticker_compras", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.COMPRAS; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6_sticker_catalogo", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CATALOGO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
