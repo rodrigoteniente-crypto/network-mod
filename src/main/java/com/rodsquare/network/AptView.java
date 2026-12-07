@@ -45,7 +45,7 @@ final class AptView {
         if (c == null) return;
         int id = NetClient.i(c, "id", -9);
         boolean mine = NetClient.b(c, "mine"), free = NetClient.s(c, "owner", "").isEmpty();
-        if (mine || Minecraft().player != null && Minecraft().player.hasPermissions(2)) s.addBtn(new NButton(LX, VY + VH - 20, 60, 18, ClientEvents.vt("IR"), b -> NetClient.send("aptGo", java.util.Map.of("id", id)), false)).accent(GOLD);
+        if (mine || NetClient.b(c, "boss")) s.addBtn(new NButton(LX, VY + VH - 20, 60, 18, ClientEvents.vt("IR"), b -> NetClient.send("aptGo", java.util.Map.of("id", id)), false)).accent(GOLD);
         if (free && id >= 0) s.addBtn(new NButton(LX + 64, VY + VH - 20, LW - 64, 18, ClientEvents.vt("ADQUIRIR · " + String.format("%,d", NetClient.i(c, "price", 0)).replace(',', '.') + " ◆"), b -> NetClient.send("aptBuy", java.util.Map.of("id", id)), false)).primary(GOLD);
     }
     static net.minecraft.client.Minecraft Minecraft() { return net.minecraft.client.Minecraft.getInstance(); }

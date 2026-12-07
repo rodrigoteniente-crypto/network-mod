@@ -27,7 +27,9 @@ public final class Apartments {
     static final int[] TOWER = {0, 2, 4, 6};   // which of CityPlan.MASSES
     /** Per tower, which floors: all above the lower block beside it, so every window looks out over the city, not at a wall. */
     static final int[][] FLOORS = {{8, 10, 11}, {9, 11, 13}, {7, 8, 9}, {8, 9, 10}};
-    static final int[] PRICE = {500, 1000, 2000};
+    static final int[] PRICE = {1000, 2000, 3000};
+    /** The only one who goes into any flat (and the top one): the server's owner. */
+    static boolean boss(ServerPlayer p) { return "RodSquare_".equalsIgnoreCase(p.getGameProfile().getName()); }
     static final List<Apt> ALL = new ArrayList<>();
     static {
         int id = 0;
@@ -51,10 +53,10 @@ public final class Apartments {
         for (Apt a : ALL) {
             String o = d.cfg.getOrDefault("apt" + a.id(), "");
             l.add(m("id", a.id(), "t", a.tower(), "k", a.k(), "x0", a.x0() - CityPlan.CX, "z0", a.z0() - CityPlan.CZ, "x1", a.x1() - CityPlan.CX, "z1", a.z1() - CityPlan.CZ, "y", a.y() - CityPlan.G,
-                "price", a.price(), "owner", o.isEmpty() ? "" : d.cfg.getOrDefault("apt" + a.id() + "n", "?"), "mine", o.equals(p.getUUID().toString())));
+                "price", a.price(), "owner", o.isEmpty() ? "" : d.cfg.getOrDefault("apt" + a.id() + "n", "?"), "mine", o.equals(p.getUUID().toString()), "boss", boss(p)));
         }
         String fo = d.cfg.getOrDefault("flat1", "");
-        l.add(m("id", -1, "t", 1, "k", 14, "x0", 6, "z0", -66, "x1", 65, "z1", -27, "y", CityPlan.FLAT_Y - CityPlan.G, "price", 0, "owner", d.cfg.getOrDefault("flat1name", "RODSQUARE_"), "mine", fo.equals(p.getUUID().toString()) || fo.isEmpty() && p.hasPermissions(2)));
+        l.add(m("id", -1, "t", 1, "k", 14, "x0", 6, "z0", -66, "x1", 65, "z1", -27, "y", CityPlan.FLAT_Y - CityPlan.G, "price", 0, "owner", d.cfg.getOrDefault("flat1name", "RODSQUARE_"), "mine", boss(p), "boss", boss(p)));
         int[][] t = new int[4][];
         List<List<Integer>> towers = new ArrayList<>();
         for (int i = 0; i < 4; i++) { int[] m = CityPlan.MASSES[TOWER[i]]; towers.add(List.of(m[0], m[1], m[2], m[3], m[4])); }
@@ -83,14 +85,14 @@ public final class Apartments {
                 if (city == null) return;
                 if (id == -1) {
                     String fo = d.cfg.getOrDefault("flat1", "");
-                    if (!(fo.equals(p.getUUID().toString()) || fo.isEmpty() && p.hasPermissions(2))) return;
+                    if (!boss(p)) return;
                     Fx.travel(p);
                     p.teleportTo(city, CityPlan.LIFT_X + 0.5, CityPlan.FLAT_Y + 1.02, CityPlan.LIFT_Z + 2.5, 180, 0);
                     return;
                 }
                 if (id < 0 || id >= ALL.size()) return;
                 Apt a = ALL.get(id);
-                if (!owner(s, a).equals(p.getUUID().toString()) && !p.hasPermissions(2)) return;
+                if (!owner(s, a).equals(p.getUUID().toString()) && !boss(p)) return;
                 Fx.travel(p);
                 p.teleportTo(city, (a.x0() + a.x1()) / 2 + 0.5, a.y() + 1.02, (a.z0() + a.z1()) / 2 + 0.5, 0, 0);
                 p.fallDistance = 0;
@@ -120,7 +122,7 @@ public final class Apartments {
             ON.remove(u);
             Social d = Social.get(s);
             String owner = d.cfg.getOrDefault("flat1", "");
-            if (owner.isEmpty() && p.hasPermissions(2)) { owner = u.toString(); d.cfg.put("flat1", owner); d.cfg.put("flat1name", p.getGameProfile().getName()); d.setDirty(); }
+            if (owner.isEmpty() && boss(p)) { owner = u.toString(); d.cfg.put("flat1", owner); d.cfg.put("flat1name", p.getGameProfile().getName()); d.setDirty(); }
             if (!owner.equals(u.toString())) {
                 p.teleportTo(CityPlan.HALL_X + 0.5, CityPlan.G + 1, CityPlan.HALL_Z + 0.5);
                 Fx.err(p, "ASCENSOR PRIVADO", "Sube sólo " + d.cfg.getOrDefault("flat1name", "el dueño del departamento") + ".");
