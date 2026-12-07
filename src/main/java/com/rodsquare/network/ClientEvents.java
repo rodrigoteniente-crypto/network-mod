@@ -413,6 +413,24 @@ public final class ClientEvents {
         static void logout(ClientPlayerNetworkEvent.LoggingOut e) { RadioClient.stop(); RadioClient.teardownSoon = true; }
 
         static boolean nbSent, acSent;
+
+        /** The voice chat comes with its own keys on N and M (turn it all off, mute the microphone): those are the notebook and the map here.
+         *  Once per game, any key of another mod's on N or M is left free (its own menu, V, still has it all). */
+        static void freeKeys(Minecraft mc) {
+            try {
+                java.nio.file.Path done = mc.gameDirectory.toPath().resolve("config/network-keys");
+                if (java.nio.file.Files.exists(done)) return;
+                boolean changed = false;
+                for (KeyMapping k : mc.options.keyMappings) {
+                    if (k == MAP || k == MENU || k.getName().startsWith("key.network")) continue;
+                    int code = k.getKey().getValue();
+                    if (k.getKey().getType() == InputConstants.Type.KEYSYM && (code == GLFW.GLFW_KEY_N || code == GLFW.GLFW_KEY_M) && !java.util.Set.of("key.categories.movement", "key.categories.gameplay", "key.categories.inventory", "key.categories.creative", "key.categories.multiplayer", "key.categories.ui", "key.categories.misc").contains(k.getCategory())) { k.setKey(InputConstants.UNKNOWN); changed = true; }
+                }
+                if (changed) { KeyMapping.resetMapping(); mc.options.save(); }
+                java.nio.file.Files.createDirectories(done.getParent());
+                java.nio.file.Files.writeString(done, "");
+            } catch (Exception ignored) { }
+        }
         static int nbTicks;
 
         /** Whoever has the notebook open holds it: on the left arm, raised; the Laptop layer puts it there. */
@@ -471,6 +489,7 @@ public final class ClientEvents {
             boolean nb = nmc.player != null && nmc.screen instanceof DeckScreen ds && ds.mode() != DeckScreen.FLAT;
             if (!acSent && nmc.getConnection() != null && nmc.player != null) {   // once, on coming in: what this game runs (see AntiCheat)
                 acSent = true;
+                freeKeys(nmc);
                 NetClient.send("acHello", java.util.Map.of("m", net.neoforged.fml.ModList.get().getMods().stream().map(m -> m.getModId() + "@" + m.getVersion()).collect(java.util.stream.Collectors.joining(",")), "p", String.join(",", nmc.getResourcePackRepository().getSelectedIds())));
             }
             if (nb == nbSent) nbTicks = 0;
