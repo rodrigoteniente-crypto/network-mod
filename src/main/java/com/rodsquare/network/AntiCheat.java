@@ -127,13 +127,16 @@ public final class AntiCheat {
         if (!p.hasPermissions(2)) p.connection.disconnect(Component.literal("NETWORK · JUEGO LIMPIO\n\n" + say));
     }
 
+    /** 0.58.1 -> 0.58: a fix that only touches the players' side (the third number) does not need the server restarted to let them in. */
+    static String minor(String v) { int a = v.indexOf('.'), b = a < 0 ? -1 : v.indexOf('.', a + 1); return b < 0 ? v : v.substring(0, b); }
+
     /** What the player's game says it runs: {"m": "mod,mod,...", "p": "pack,pack,..."}. */
     static void hello(ServerPlayer p, JsonObject o) {
         if (WAITING.remove(p.getUUID()) == null) return;
         String mine = net.neoforged.fml.ModList.get().getModContainerById("network").map(c -> c.getModInfo().getVersion().toString()).orElse("?");
         String theirs = "";
         for (String m : Net.s(o, "m", "").split(",")) if (m.trim().startsWith("network@")) theirs = m.trim().substring(8);
-        if (!mine.equals(theirs)) { out(p, "tiene el modpack " + (theirs.isEmpty() ? "viejo" : theirs) + " y el servidor " + mine, "Tu modpack es " + (theirs.isEmpty() ? "viejo" : "el " + theirs) + ". Bajá el " + mine + " de rodsquare.online/network y volvé a entrar."); return; }
+        if (!minor(mine).equals(minor(theirs))) { out(p, "tiene el modpack " + (theirs.isEmpty() ? "viejo" : theirs) + " y el servidor " + mine, "Tu modpack es " + (theirs.isEmpty() ? "viejo" : "el " + theirs) + ". Bajá el " + mine + " de rodsquare.online/network y volvé a entrar."); return; }
         Set<String> has = new TreeSet<>();
         for (String m : Net.s(o, "m", "").split(",")) if (!m.isBlank()) has.add("m:" + m.trim());
         for (String m : Net.s(o, "p", "").split(",")) if (!m.isBlank()) has.add("p:" + m.trim());

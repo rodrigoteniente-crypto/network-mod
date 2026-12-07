@@ -88,7 +88,10 @@ final class RadioClient {
         for (St s : out) if (s.logo) want("r:" + s.id + "|logo");
     }
 
-    static St st() { String id = playId(); for (St s : stations) if (s.id.equals(id)) return s; return null; }
+    /** The station chosen on your radio (the screen shows it, on or off). */
+    static St st() { for (St s : stations) if (s.id.equals(current)) return s; return null; }
+    /** What sounds: yours if it is on, else the one you hear from someone near. */
+    static St playing() { String id = playId(); for (St s : stations) if (s.id.equals(id)) return s; return null; }
 
     // ---------------------------------------------------------------- other people's radios, in EL POZO
 
@@ -254,7 +257,7 @@ final class RadioClient {
         float[][] echo = new float[2][1];
         int echoAt = 0, lastRate = 0, forced = -1;   // forced: the track that follows, so a track that ends goes straight into the next
         while (gen == g) {
-            St s = st();
+            St s = playing();
             if (s == null || s.total <= 0) { status = "SIN SEÑAL"; sleep(300); continue; }
             long t = Math.floorMod(clock(), s.total), acc = 0;
             int idx = 0;
