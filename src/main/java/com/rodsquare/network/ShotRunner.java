@@ -146,6 +146,19 @@ public final class ShotRunner {
         }),
         new Shot("10b_editar_carteles", 70, (s, p) -> { client(() -> LobbyFx.edit = true); tp(p, Plots.WORLD, CX + 0.5, G + 1.5, CZ + 22.5, 180, -30); }),
         new Shot("10c_editor_cartel", 60, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new BillboardScreen(0)))),
+        new Shot("10c2_cartel_recorte", 50, (s, p) -> client(() -> {   // a part of the image chosen, and it runs up the screen
+            var sp = CityPlan.Spec.parse(NetClient.screens.get("0"));
+            if (sp.keys().isEmpty()) return;
+            NetClient.send("adminScreenOpt", java.util.Map.of("idx", 0, "k", "crop", "media", sp.keys().get(0), "cx", 0.3, "cy", 0.5, "z", 1.8));
+            for (int i = 0; i < 13; i++) NetClient.send("adminScreenOpt", java.util.Map.of("idx", 0, "k", "fx"));
+        })),
+        new Shot("10c3_cartel_sube", 60, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); tp(p, Plots.WORLD, CX + 0.5, G + 1.5, CZ + 22.5, 180, -30); }),
+        new Shot("10c4_cartel_sube_2", 30, (s, p) -> client(() -> {
+            var sp = CityPlan.Spec.parse(NetClient.screens.get("0"));
+            for (int i = 0; i < 2; i++) NetClient.send("adminScreenOpt", java.util.Map.of("idx", 0, "k", "fx"));
+            if (!sp.keys().isEmpty()) NetClient.send("adminScreenOpt", java.util.Map.of("idx", 0, "k", "crop", "media", sp.keys().get(0), "reset", 1));
+            Minecraft.getInstance().setScreen(new BillboardScreen(0));
+        })),
         new Shot("10d_banco", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new BillboardScreen(-1)))),
         new Shot("10e_carteles_calle", 80, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); tp(p, Plots.WORLD, CX + 6.5, G + 1.5, CZ - 6.5, 180, -6); }),
         // right against the walls, looking along them: where two layers on one plane used to flicker in stripes
@@ -374,7 +387,7 @@ public final class ShotRunner {
         if (i + 1 < SHOTS.length) run(s, i + 1);
     }
 
-    static final java.util.Set<String> FB = java.util.Set.of("44k_pestana_deptos", "45c_clan_sin", "45d_clan_con", "18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4h_inspeccionar", "18e1c_tienda", "18g4i_remera", "18g4i2_remera_manga", "18g4i3_remera_sin_blanco", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
+    static final java.util.Set<String> FB = java.util.Set.of("44k_pestana_deptos", "45c_clan_sin", "45d_clan_con", "18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4h_inspeccionar", "18e1c_tienda", "18g4i_remera", "18g4i2_remera_manga", "18g4i3_remera_sin_blanco", "10c2_cartel_recorte", "10c4_cartel_sube_2", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
 
     /** Buys a capsule and opens it as INVENTARIO does. */
     static void capsule(ServerPlayer p) {

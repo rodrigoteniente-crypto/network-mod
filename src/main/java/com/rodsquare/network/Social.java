@@ -280,10 +280,18 @@ public final class Social extends SavedData {
                 int idx = Net.i(o, "idx", -1);
                 CityPlan.Spec sp = CityPlan.Spec.parse(d.screens.get(idx));
                 switch (Net.s(o, "k", "")) {
-                    case "fx" -> sp = new CityPlan.Spec(sp.keys(), (sp.fx() + 1) % CityPlan.FX.length, sp.chat(), sp.rand());
-                    case "chat" -> sp = new CityPlan.Spec(sp.keys(), sp.fx(), !sp.chat(), sp.rand());
-                    case "rand" -> sp = new CityPlan.Spec(sp.keys(), sp.fx(), sp.chat(), !sp.rand());
+                    case "fx" -> sp = sp.with((sp.fx() + 1) % CityPlan.FX.length, sp.chat(), sp.rand());
+                    case "chat" -> sp = sp.with(sp.fx(), !sp.chat(), sp.rand());
+                    case "rand" -> sp = sp.with(sp.fx(), sp.chat(), !sp.rand());
                     case "del" -> sp.keys().remove(Net.s(o, "media", ""));
+                    case "fit" -> sp = sp.fit(1 - sp.fit());
+                    case "crop" -> {   // which part of that image this screen shows
+                        String key = Net.s(o, "media", "");
+                        if (!sp.keys().contains(key)) return;
+                        if (Net.i(o, "reset", 0) == 1) sp.crop().remove(key);
+                        else { float cx = Float.parseFloat(Net.s(o, "cx", "0.5")), cy = Float.parseFloat(Net.s(o, "cy", "0.5")), z = Float.parseFloat(Net.s(o, "z", "1"));
+                            if (Float.isFinite(cx) && Float.isFinite(cy) && Float.isFinite(z)) sp.crop().put(key, new float[]{Math.max(0, Math.min(1, cx)), Math.max(0, Math.min(1, cy)), Math.max(1, Math.min(8, z))}); }
+                    }
                     default -> { }
                 }
                 if (sp.empty()) d.screens.remove(idx); else d.screens.put(idx, sp.str());

@@ -76,7 +76,7 @@ public final class LobbyFx {
             net.minecraft.resources.ResourceLocation rl = Images.texture(img, img.frame(Util.getMillis()), 0, 1, 1);
             VertexConsumer iv = buf.getBuffer(RenderType.entityTranslucentEmissive(rl));
             CityPlan.Spec sp = spec(i);
-            image(iv, s, img.w / (float) img.h, sp == null ? 0 : sp.fx(), t + i * 1.7f);
+            image(iv, s, img.w / (float) img.h, sp == null ? 0 : sp.fx(), t + i * 1.7f, sp == null ? 0 : sp.fit(), sp == null ? null : sp.crop().get(key));
             buf.endBatch(RenderType.entityTranslucentEmissive(rl));
         }
         // the lamp cones and halos last: the light batch writes depth, and drawn earlier its cones cut the signs behind them
@@ -539,11 +539,24 @@ public final class LobbyFx {
     }
 
     /** An uploaded image or GIF frame, fit inside the screen and lit like a display, moving with the effect the admin chose. */
-    static void image(VertexConsumer v, CityPlan.Screen s, float aspect, int fx, float t) {
+    static void image(VertexConsumer v, CityPlan.Screen s, float aspect, int fx, float t) { image(v, s, aspect, fx, t, 0, null); }
+    /** fit 1 or a crop: the image fills the screen and what does not fit is cut ({centre x, centre y, zoom} of the part shown).
+     *  SUBE / BAJA: as wide as the screen, running up or down through it without end, like a digital sign. */
+    static void image(VertexConsumer v, CityPlan.Screen s, float aspect, int fx, float t, int fit, float[] crop) {
         float w = s.w() - 0.4f, h = w / aspect;
         if (h > s.h() - 0.4f) { h = s.h() - 0.4f; w = h * aspect; }
+        float bu0 = 0, bu1 = 1, bv0 = 0, bv1 = 1;   // the part of the image in use
+        int scroll = fx == 13 ? 1 : fx == 14 ? -1 : 0;
+        float wh = 1;
+        if (scroll != 0) { w = s.w() - 0.4f; h = s.h() - 0.4f; wh = h * aspect / w; }
+        else if (fit == 1 || crop != null) {
+            w = s.w() - 0.4f; h = s.h() - 0.4f;
+            float sa = w / h, z = crop == null ? 1 : crop[2], ww = Math.min(1, sa / aspect) / z, hh = Math.min(1, aspect / sa) / z;
+            float ccx = crop == null ? 0.5f : Math.max(ww / 2, Math.min(1 - ww / 2, crop[0])), ccy = crop == null ? 0.5f : Math.max(hh / 2, Math.min(1 - hh / 2, crop[1]));
+            bu0 = ccx - ww / 2; bu1 = ccx + ww / 2; bv0 = ccy - hh / 2; bv1 = ccy + hh / 2;
+        }
         float cx = s.w() / 2f, cy = s.h() / 2f, sx = 1, sy = 1, tilt = 0, ua = 0, ub = 1, va = 0, vb = 1, alpha = 1;
-        int strips = 1;
+        int strips = scroll != 0 ? 48 : 1;
         switch (fx) {
             case 1 -> { float z = 0.16f + 0.1f * Mth.sin(t * 0.4f); ua = z * (0.5f + 0.5f * Mth.sin(t * 0.23f)); ub = ua + 1 - z; va = z * (0.5f + 0.5f * Mth.cos(t * 0.19f)); vb = va + 1 - z; }   // slow zoom and pan
             case 2 -> sx = sy = 1 + 0.05f * Math.max(0, Mth.sin(t * 5));   // heartbeat
@@ -555,6 +568,8 @@ public final class LobbyFx {
             case 12 -> sx = Mth.cos(t * 1.1f);   // turns like a coin
             default -> { }
         }
+        ua = bu0 + ua * (bu1 - bu0); ub = bu0 + ub * (bu1 - bu0); va = bv0 + va * (bv1 - bv0); vb = bv0 + vb * (bv1 - bv0);
+        float run = scroll * t * 0.18f * wh;
         for (int k = 0; k < strips; k++) {
             float f0 = k / (float) strips, f1 = (k + 1) / (float) strips, dx = 0, bright = 1, a = alpha;
             int rgb = 0xFFFFFF;
@@ -569,6 +584,11 @@ public final class LobbyFx {
             float y0 = (f0 - 0.5f) * h * sy, y1 = (f1 - 0.5f) * h * sy, x0 = (-w / 2 + dx) * sx, x1 = (w / 2 + dx) * sx;
             float[][] c = {pt(s, cx, cy, x0, y0, tilt), pt(s, cx, cy, x1, y0, tilt), pt(s, cx, cy, x1, y1, tilt), pt(s, cx, cy, x0, y1, tilt)};
             float t0 = vb - (vb - va) * f0, t1 = vb - (vb - va) * f1;
+            if (scroll != 0) {   // the window runs through the image and comes round again: each slice its own piece of it
+                t0 = (float) Math.floorMod((long) ((run + (1 - f0) * wh) * 100000), 100000L) / 100000f;
+                t1 = t0 - wh / strips;
+                if (t1 < 0) { t1 = 0; }
+            }
             float[][] uv = {{ua, t0}, {ub, t0}, {ub, t1}, {ua, t1}};
             int r = (int) ((rgb >> 16 & 255) * bright), gr = (int) ((rgb >> 8 & 255) * bright), b = (int) ((rgb & 255) * bright);
             for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) {

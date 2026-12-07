@@ -528,23 +528,35 @@ public final class CityPlan {
     }
 
     /** What an admin put on a screen: images that take turns, an effect, the chat as one more turn, and whether it draws from the shared pool. */
-    public record Spec(List<String> keys, int fx, boolean chat, boolean rand) {
+    /** What a screen shows: its images (taking turns), effect, chat, shared pool; fit 0 = whole image, 1 = fills the screen
+     *  (cut to it); crop: per image, which part the admin chose {centre x, centre y, zoom}, which also fills. */
+    public record Spec(List<String> keys, int fx, boolean chat, boolean rand, int fit, java.util.Map<String, float[]> crop) {
+        public Spec(List<String> keys, int fx, boolean chat, boolean rand) { this(keys, fx, chat, rand, 0, new java.util.HashMap<>()); }
+        public Spec with(int fx, boolean chat, boolean rand) { return new Spec(keys, fx, chat, rand, fit, crop); }
+        public Spec fit(int f) { return new Spec(keys, fx, chat, rand, f, crop); }
         public static Spec parse(String raw) {
             List<String> k = new ArrayList<>();
-            int fx = 0;
+            int fx = 0, fit = 0;
             boolean chat = false, rand = false;
+            java.util.Map<String, float[]> crop = new java.util.HashMap<>();
             if (raw != null) for (String part : raw.split(";")) {
                 if (part.startsWith("fx=")) { try { fx = Integer.parseInt(part.substring(3)); } catch (Exception ignored) { } }
                 else if (part.equals("chat=1")) chat = true;
                 else if (part.equals("rand=1")) rand = true;
+                else if (part.equals("fit=1")) fit = 1;
+                else if (part.startsWith("c=")) { String[] v = part.substring(2).split(":"); try { if (v.length == 4) crop.put(v[0], new float[]{Float.parseFloat(v[1]), Float.parseFloat(v[2]), Float.parseFloat(v[3])}); } catch (Exception ignored) { } }
                 else if (!part.contains("=")) for (String key : part.split(",")) if (!key.isBlank()) k.add(key);
             }
-            return new Spec(k, Math.max(0, Math.min(FX.length - 1, fx)), chat, rand);
+            return new Spec(k, Math.max(0, Math.min(FX.length - 1, fx)), chat, rand, fit, crop);
         }
-        public String str() { return String.join(",", keys) + ";fx=" + fx + (chat ? ";chat=1" : "") + (rand ? ";rand=1" : ""); }
+        public String str() {
+            StringBuilder b = new StringBuilder(String.join(",", keys) + ";fx=" + fx + (chat ? ";chat=1" : "") + (rand ? ";rand=1" : "") + (fit == 1 ? ";fit=1" : ""));
+            crop.forEach((key, c) -> { if (keys.contains(key)) b.append(";c=").append(key).append(':').append(c[0]).append(':').append(c[1]).append(':').append(c[2]); });
+            return b.toString();
+        }
         public boolean empty() { return keys.isEmpty() && !chat && !rand; }
     }
-    public static final String[] FX = {"FIJO", "ZOOM", "LATIDO", "BALANCEO", "REBOTE", "GLITCH", "ESCÁNER", "COLORES", "PARPADEO", "PERSIANA", "FLOTAR", "ONDA", "GIRO"};
+    public static final String[] FX = {"FIJO", "ZOOM", "LATIDO", "BALANCEO", "REBOTE", "GLITCH", "ESCÁNER", "COLORES", "PARPADEO", "PERSIANA", "FLOTAR", "ONDA", "GIRO", "SUBE", "BAJA"};
 
     // ------------------------------------------------------------------ the alley
 
