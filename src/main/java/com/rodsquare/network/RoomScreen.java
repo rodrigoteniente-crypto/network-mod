@@ -93,6 +93,7 @@ public class RoomScreen extends DeckScreen {
 
     @Override
     boolean down(double mx, double my, int b) {
+        if (tab == INICIO && b == 0 && mx >= 16 && mx < 186 && my >= 46 && my < 184) { click(); minecraft.setScreen(new SkinScreen()); return true; }   // your figure, up close
         if (tab == INVENTARIO && b == 0 && menuSlot != -1 && minecraft.player != null) {   // the little menu is on top of everything
             List<Object[]> o = menu();
             int[] at = menuAt();
@@ -422,6 +423,7 @@ public class RoomScreen extends DeckScreen {
         ring(g, px + pw / 2, py + ph - 22, 58, 9, alpha(RED, 0.75f * a));
         ring(g, px + pw / 2, py + ph - 22, 40, 6, alpha(RED, 0.35f * a));
         if (a > 0.5f) avatar(g, px + pw / 2, py + ph - 22, 56, now);
+        label(g, "CLICK: VER DE CERCA", px + 6, py + 5, 0.7f, alpha(MUTED, a));
 
         label(g, "RODSQUARE", 204, 48, 0.9f, alpha(MUTED, a));
         int w0 = width("RODSQUARE", 0.9f), w1 = width(".ONLINE", 0.9f);

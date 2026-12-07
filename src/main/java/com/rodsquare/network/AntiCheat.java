@@ -148,6 +148,7 @@ public final class AntiCheat {
             String low = h.toLowerCase(java.util.Locale.ROOT);
             for (String b : BAD) if (low.contains(b)) { out(p, "usa " + h, "No se puede entrar con: " + h.substring(2)); return; }
         }
+        for (String h : has) if (h.startsWith("p:file/")) { out(p, "usa el paquete de recursos " + h.substring(7), "No se pueden usar paquetes de texturas (evita el x-ray). Sacá " + h.substring(7) + " en Opciones → Paquetes de recursos."); return; }   // any texture pack of one's own: out, whatever the list says
         if (allowed == null) return;
         for (String h : has) if (!allowed.contains(h) && !(h.startsWith("m:network@"))) { out(p, "tiene " + h + ", que no es del modpack", (h.startsWith("p:") ? "Sacá este paquete de recursos: " : "Sacá este mod, no es del modpack NETWORK: ") + h.substring(2)); return; }
     }

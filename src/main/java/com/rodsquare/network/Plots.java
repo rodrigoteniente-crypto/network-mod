@@ -1018,7 +1018,7 @@ public final class Plots extends SavedData {
     @SubscribeEvent
     public static void onPlace(BlockEvent.EntityPlaceEvent e) {
         if (!(e.getEntity() instanceof Player pl)) return;
-        if (access(pl, e.getLevel(), e.getPos()) != Access.OWNER) { e.setCanceled(true); return; }
+        if (access(pl, e.getLevel(), e.getPos()) != Access.OWNER) { e.setCanceled(true); resync(pl, e.getPos()); return; }
         if (pl instanceof ServerPlayer sp && sp.level().dimension() == WORLD && e.getPlacedBlock().hasBlockEntity()) {   // a chest (anything that keeps things) is of whoever put it: on a shared parcel the others do not open it
             BlockPos at = e.getPos().immutable();
             sp.server.tell(new net.minecraft.server.TickTask(sp.server.getTickCount() + 1, () -> {
@@ -1041,7 +1041,37 @@ public final class Plots extends SavedData {
         if (a == Access.OWNER) return;
         BlockState st = e.getLevel().getBlockState(e.getPos());
         boolean social = st.getBlock() instanceof StairBlock || st.getBlock() instanceof DoorBlock || st.getBlock() instanceof ButtonBlock || st.getBlock() instanceof ComputerBlock;
-        if (a == Access.NONE || !social) e.setCanceled(true);
+        if (a != Access.NONE && social) return;
+        if (e.getItemStack().getItem() instanceof net.minecraft.world.item.BlockItem && e.getHitVec() != null
+            && access(e.getEntity(), e.getLevel(), e.getPos().relative(e.getHitVec().getDirection())) == Access.OWNER) {   // a block against the street, onto your own lot: it goes in, the street is not used
+            e.setUseBlock(net.neoforged.neoforge.common.util.TriState.FALSE);
+            return;
+        }
+        e.setCanceled(true);
+        resync(e.getEntity(), e.getPos().relative(e.getHitVec() == null ? net.minecraft.core.Direction.UP : e.getHitVec().getDirection()));
+    }
+
+    /** A piston on a lot moves only what is on that lot, above the ground: it never pushes into or pulls out the street or a neighbour. */
+    @SubscribeEvent
+    public static void piston(net.neoforged.neoforge.event.level.PistonEvent.Pre e) {
+        if (!(e.getLevel() instanceof ServerLevel l) || l.dimension() != WORLD) return;
+        Long home = lotAt(e.getPos());
+        var h = e.getStructureHelper();
+        if (home == null || h == null || !h.resolve()) { if (home == null) e.setCanceled(true); return; }
+        java.util.List<BlockPos> all = new java.util.ArrayList<>(h.getToDestroy());
+        for (BlockPos bp : h.getToPush()) { all.add(bp); all.add(bp.relative(h.getPushDirection())); }
+        all.add(e.getFaceOffsetPos());
+        for (BlockPos bp : all) if (!home.equals(lotAt(bp)) || bp.getY() <= GROUND) { e.setCanceled(true); return; }
+    }
+
+    /** A refused use or placement: the player's game had already put the block and taken it from the hand; both come back. */
+    static void resync(Player pl, BlockPos at) {
+        if (!(pl instanceof ServerPlayer sp)) return;
+        sp.server.tell(new net.minecraft.server.TickTask(sp.server.getTickCount() + 1, () -> {
+            sp.inventoryMenu.sendAllDataToRemote();
+            sp.containerMenu.sendAllDataToRemote();
+            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(sp.level(), at));
+        }));
     }
 
     /** A bucket (lava, water, anything) is poured where you look, not on a block you touch: in the city and the rooms only on what is yours. */
