@@ -38,6 +38,8 @@ public final class Apartments {
         }
     }
 
+    static Map<String, Object> m(Object... kv) { Map<String, Object> r = new java.util.LinkedHashMap<>(); for (int i = 0; i < kv.length; i += 2) r.put((String) kv[i], kv[i + 1]); return r; }
+
     static Apt at(net.minecraft.core.BlockPos p) { for (Apt a : ALL) if (a.in(p)) return a; return null; }
     static String owner(net.minecraft.server.MinecraftServer s, Apt a) { return Social.get(s).cfg.getOrDefault("apt" + a.id(), ""); }
 
@@ -47,11 +49,11 @@ public final class Apartments {
         List<Map<String, Object>> l = new ArrayList<>();
         for (Apt a : ALL) {
             String o = d.cfg.getOrDefault("apt" + a.id(), "");
-            l.add(Map.of("id", a.id(), "t", a.tower(), "k", a.k(), "x0", a.x0() - CityPlan.CX, "z0", a.z0() - CityPlan.CZ, "x1", a.x1() - CityPlan.CX, "z1", a.z1() - CityPlan.CZ, "y", a.y() - CityPlan.G,
+            l.add(m("id", a.id(), "t", a.tower(), "k", a.k(), "x0", a.x0() - CityPlan.CX, "z0", a.z0() - CityPlan.CZ, "x1", a.x1() - CityPlan.CX, "z1", a.z1() - CityPlan.CZ, "y", a.y() - CityPlan.G,
                 "price", a.price(), "owner", o.isEmpty() ? "" : d.cfg.getOrDefault("apt" + a.id() + "n", "?"), "mine", o.equals(p.getUUID().toString())));
         }
         String fo = d.cfg.getOrDefault("flat1", "");
-        l.add(Map.of("id", -1, "t", 1, "k", 14, "x0", 6, "z0", -66, "x1", 65, "z1", -27, "y", CityPlan.FLAT_Y - CityPlan.G, "price", 0, "owner", d.cfg.getOrDefault("flat1name", "RODSQUARE_"), "mine", fo.equals(p.getUUID().toString()) || fo.isEmpty() && p.hasPermissions(2)));
+        l.add(m("id", -1, "t", 1, "k", 14, "x0", 6, "z0", -66, "x1", 65, "z1", -27, "y", CityPlan.FLAT_Y - CityPlan.G, "price", 0, "owner", d.cfg.getOrDefault("flat1name", "RODSQUARE_"), "mine", fo.equals(p.getUUID().toString()) || fo.isEmpty() && p.hasPermissions(2)));
         int[][] t = new int[4][];
         List<List<Integer>> towers = new ArrayList<>();
         for (int i = 0; i < 4; i++) { int[] m = CityPlan.MASSES[TOWER[i]]; towers.add(List.of(m[0], m[1], m[2], m[3], m[4])); }
