@@ -63,6 +63,8 @@ public class CityMapScreen extends DeckScreen {
         if (!NetClient.s(NetClient.cityMap, "clanName", "").isEmpty())
             addRenderableWidget(new NButton(x, height - 46, w, 18, ClientEvents.vt(forClan ? "COMPRO PARA MI CLAN: SÍ" : "COMPRO PARA MI CLAN: NO"), b -> { forClan = !forClan; rebuildWidgets(); }, forClan).accent(0xFF000000 | NetClient.i(NetClient.cityMap, "clanColor", 0xFFD23F)));
         if (inCity && !centred && Math.abs(minecraft.player.getZ() - Plots.OZ) < 700) { centred = true; camX = minecraft.player.getX(); camZ = minecraft.player.getZ(); }   // always opens on you
+        int nm = WorldMap.marksHere().size();
+        if (nm > 0) addRenderableWidget(new NButton(x, height - 86, w, 18, ClientEvents.vt("SACAR " + (nm == 1 ? "LA MARCA" : "LAS " + nm + " MARCAS")), b -> { WorldMap.clearMarks(); rebuildWidgets(); }, false).accent(MUTED));   // the pins of the world map, here too
         addRenderableWidget(new NButton(x, height - 26, w / 2 - 2, 18, ClientEvents.vt("CÓMO ES"), b -> minecraft.setScreen(new TutorialScreen()), false));
         addRenderableWidget(new NButton(x + w / 2 + 2, height - 26, w / 2 - 2, 18, ClientEvents.vt("EL MUNDO"), b -> minecraft.setScreen(new MapScreen()), false));
         NHud.menuOpened(MenuScreen.MAPA);

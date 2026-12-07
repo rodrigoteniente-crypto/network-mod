@@ -444,6 +444,7 @@ public final class Stickers extends SavedData {
                 int fromInv = Math.min(cost, p.getInventory().countItem(coin));
                 p.getInventory().clearOrCountMatchingItems(st -> st.is(coin), fromInv, p.inventoryMenu.getCraftSlots());
                 if (cost > fromInv) Loot.takeChests(p, cost - fromInv);
+                if (coin == net.minecraft.world.item.Items.DIAMOND) Loot.spent(p, cost);
                 int n = d.nextBuy++;
                 CompoundTag c = new CompoundTag();
                 c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", 0); c.putInt("price", cost); c.putString("coin", d.coins[sort]); c.putLong("at", System.currentTimeMillis());

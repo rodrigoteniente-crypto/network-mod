@@ -153,6 +153,7 @@ public class MenuScreen extends DeckScreen {
                     }
                     addRenderableWidget(new NButton(452, 37, 66, 16, ClientEvents.vt("RAYOS X"), b -> { HouseView.xray = !HouseView.xray; rebuildWidgets(); }, HouseView.xray).accent(RED));
                     addRenderableWidget(new NButton(522, 37, 62, 16, ClientEvents.vt("ACTUALIZAR"), b -> HouseView.ask(HouseView.lot, true), false).accent(BONE));
+                    if (minecraft.level != null && minecraft.level.dimension() == Plots.WORLD) addRenderableWidget(new NButton(452, 57, 132, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).primary(YELLOW));   // only in the city: from the pozo you come back by a terminal
                 } else {
                 int next = NetClient.i(NetClient.me, "next", 0);
                 if (has && next > 0) primary("AGRANDAR · " + next + " DIAMANTES", x, 204, w / 2 - 3, b -> NetClient.send("houseUp", null));
@@ -303,9 +304,10 @@ public class MenuScreen extends DeckScreen {
         }
         int col = 0xFF000000 | NetClient.i(c, "color", 0xF4F4F2), n = NetClient.arr(c, "members").size(), cap = NetClient.i(c, "cap", 5), pool = NetClient.i(c, "pool", 0), grow = Math.max(1, NetClient.i(c, "grow", 100));
         title(g, "LUGARES", x, 70, 1f, SOFT, a);
+        text(g, "cuántas personas entran en el clan", x + 54, 71, MUTED, a);
         for (int i = 0; i < cap && i < 30; i++) { int sx = x + (i % 15) * 18, sy = 82 + (i / 15) * 12; g.fill(sx, sy, sx + 14, sy + 8, i < n ? alpha(col, a) : alpha(0xFF1C1C1C, a)); g.renderOutline(sx, sy, 14, 8, alpha(LINE, a)); }
         text(g, n + " de " + cap, x + w - 44, 70, TEXT, a);
-        title(g, "PARA 5 LUGARES MÁS · " + pool + " DE " + grow + " ◆", x, 108, 1f, SOFT, a);
+        title(g, "PARA 5 PERSONAS MÁS · " + pool + " DE " + grow + " ◆", x, 108, 1f, SOFT, a);
         g.fill(x, 120, x + w, 126, alpha(0xFF1C1C1C, a));
         g.fill(x, 120, x + Math.round(w * Math.min(1f, pool / (float) grow)), 126, alpha(CYAN, a));
         text(g, "Los diamantes salen de lo que llevás encima.", x, 156, MUTED, a);
@@ -758,13 +760,13 @@ public class MenuScreen extends DeckScreen {
             return;
         }
         long now = Util.getMillis();
-        String[] keys = {"diamonds", "deaths", "level", "trips"}, names = {"DIAMANTES", "MUERTES", "CASAS", "VIAJES"}, what = {"guardados en casa", "en el pozo", "bloques de casa", "completos"};
-        int[] cols = {CYAN, RED, YELLOW, BONE};
-        Item[] icons = {Items.DIAMOND, Items.SKELETON_SKULL, Items.OAK_DOOR, Items.CHEST};
+        String[] keys = {"diamonds", "spent", "deaths", "level", "trips"}, names = {"DIAMANTES", "GASTADOS", "MUERTES", "CASAS", "VIAJES"}, what = {"encima y en cofres", "en total", "en el pozo", "bloques de casa", "completos"};
+        int[] cols = {CYAN, 0xFFB06CFF, RED, YELLOW, BONE};
+        Item[] icons = {Items.DIAMOND, Items.EMERALD, Items.SKELETON_SKULL, Items.OAK_DOOR, Items.CHEST};
         List<JsonObject> all = new ArrayList<>();
         for (var e : NetClient.rank) all.add(e.getAsJsonObject());
-        int gap = 6, cw = (VW - 32 - 3 * gap) / 4, top = 62, ch = VH - top - 12;
-        for (int c = 0; c < 4; c++) {
+        int gap = 6, cw = (VW - 32 - 4 * gap) / 5, top = 62, ch = VH - top - 12;
+        for (int c = 0; c < 5; c++) {
             String key = keys[c];
             int cx = 16 + c * (cw + gap), col = cols[c];
             float ca = a * easeOut((now - sectionAt - 80 * c) / 400f);
@@ -788,7 +790,7 @@ public class MenuScreen extends DeckScreen {
                 if (me) g.fill(cx + 2, ry - 3, cx + cw - 2, ry + 17, alpha(ACTIVE, ca));
                 title(g, v == 0 ? "--" : String.format("%02d", pos[idx]), cx + 6, ry, 1f, v > 0 && pos[idx] == 1 ? col : MUTED, ca);
                 String nm = NetClient.s(r, "name", "?").toUpperCase();
-                title(g, nm.length() > 12 ? nm.substring(0, 11) + "…" : nm, cx + 24, ry, 1f, me ? YELLOW : TEXT, ca);
+                title(g, nm.length() > 10 ? nm.substring(0, 9) + "…" : nm, cx + 24, ry, 1f, me ? YELLOW : TEXT, ca);
                 String vs = String.valueOf(v);
                 title(g, vs, cx + cw - 6 - width(vs, 1f), ry, 1f, col, ca);
                 float grow = easeOut((now - sectionAt - 200 - 60 * i - 80 * c) / 600f);

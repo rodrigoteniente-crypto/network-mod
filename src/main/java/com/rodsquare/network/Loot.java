@@ -58,8 +58,8 @@ public final class Loot extends SavedData {
     }
 
     int[] of(UUID u) {
-        int[] a = progress.computeIfAbsent(u, k -> new int[5]);
-        if (a.length < 5) { a = java.util.Arrays.copyOf(a, 5); progress.put(u, a); }   // older saves had three counters
+        int[] a = progress.computeIfAbsent(u, k -> new int[7]);
+        if (a.length < 7) { a = java.util.Arrays.copyOf(a, 7); progress.put(u, a); }   // older saves had fewer counters; 5: diamonds in all (last seen), 6: diamonds spent
         return a;
     }
 
@@ -307,7 +307,13 @@ public final class Loot extends SavedData {
     /** Every 5 s: how many diamonds your chests hold, for the count on screen. */
     @SubscribeEvent
     public static void chestSync(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post e) {
-        if (e.getEntity() instanceof ServerPlayer p && p.tickCount % 100 == 0) Net.send(p, "chestDia", java.util.Map.of("n", chestDiamonds(p, false)));
+        if (e.getEntity() instanceof ServerPlayer p && p.tickCount % 100 == 0) {
+            int c = chestDiamonds(p, false);
+            Net.send(p, "chestDia", java.util.Map.of("n", c));
+            Loot d = get(p.server);
+            int[] a = d.of(p.getUUID()), t = {p.getInventory().countItem(Items.DIAMOND) + c};
+            if (a[5] != t[0]) { a[5] = t[0]; d.setDirty(); }   // diamonds in all, for the ranking (kept for when they are offline)
+        }
     }
 
     /** Takes up to n diamonds out of your chests; how many it took. */
@@ -327,10 +333,14 @@ public final class Loot extends SavedData {
         return n - left[0];
     }
 
+    /** Diamonds spent (lots, sizes, shop, capsules, flats, the clan): for the ranking. */
+    static void spent(ServerPlayer p, int n) { if (n <= 0) return; Loot d = get(p.server); d.of(p.getUUID())[6] += n; d.setDirty(); }
+
     /** Pays n saved diamonds: what you carry first, then from the chests on your lots. */
     static boolean paySafe(ServerPlayer p, int n) {
         int inv = invSafe(p);
         if (inv + chestDiamonds(p, true) < n) return false;
+        spent(p, n);
         int fromInv = Math.min(inv, n);
         if (fromInv > 0) p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.DIAMOND) && !has(s, RISK), fromInv, p.inventoryMenu.getCraftSlots());
         if (n > fromInv) takeChests(p, n - fromInv);

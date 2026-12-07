@@ -288,7 +288,7 @@ public class MapScreen extends DeckScreen {
                 String hint = MapData.selected != null ? "ARRASTRÁ: MOVER  ·  ESQUINAS: ESTIRAR  ·  CLICK + RUEDA: TAMAÑO  ·  R: GIRAR  ·  SUPR: BORRAR"
                     : tool == PENCIL ? "CLICK: PINTAR  ·  CLICK DERECHO: BORRAR  ·  RUEDA: ZOOM"
                     : tool == ERASER ? "ARRASTRÁ PARA BORRAR LA TINTA  ·  RUEDA: ZOOM"
-                    : "CLICK: MARCA  ·  ARRASTRÁ: MOVER EL MAPA  ·  RUEDA: ZOOM";
+                    : "CLICK: PONER O SACAR UNA MARCA  ·  ARRASTRÁ: MOVER EL MAPA  ·  RUEDA: ZOOM";
                 g.fill(bx + 4, by + 4, bx + 10 + width(hint, 1), by + 15, 0xC0070707);
                 label(g, hint, bx + 7, by + 6, 1f, MUTED);
                 dropZone(g, now, bx, by, bw, bh);

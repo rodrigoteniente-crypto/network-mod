@@ -386,6 +386,7 @@ public final class Plots extends SavedData {
     static boolean pay(ServerPlayer p, int n) {
         int inv = p.getInventory().countItem(Items.DIAMOND);
         if (inv + Loot.chestDiamonds(p, true) < n) return false;
+        Loot.spent(p, n);
         int fromInv = Math.min(inv, n);
         if (fromInv > 0) p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), fromInv, p.inventoryMenu.getCraftSlots());
         if (n > fromInv) Loot.takeChests(p, n - fromInv);
