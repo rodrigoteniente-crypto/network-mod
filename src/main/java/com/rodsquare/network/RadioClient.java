@@ -97,7 +97,9 @@ final class RadioClient {
 
     /** Who has a radio on and which station (the server tells everybody). */
     static final Map<java.util.UUID, String> OTHERS = new HashMap<>();
-    static final double NEAR = 24;   // blocks
+    static final double NEAR = 16;   // blocks; it is loud only right beside them
+    /** Where the radio you hear is (it sounds from there, in 3D). */
+    static volatile double hx, hy, hz;
     /** The station you hear from someone near you (your own off), and how loud by the distance. */
     static volatile String heard = "";
     static float heardGain;
@@ -120,10 +122,10 @@ final class RadioClient {
                 boolean known = false;
                 for (St s : stations) if (s.id.equals(id)) known = true;
                 double d = p.distanceTo(mc.player);
-                if (known && d < best) { best = d; want = id; }
+                if (known && d < best) { best = d; want = id; hx = p.getX(); hy = p.getEyeY() - 0.4; hz = p.getZ(); }
             }
             float k = (float) (1 - best / NEAR);
-            g = want.isEmpty() ? 0 : k * k;
+            g = want.isEmpty() ? 0 : k * k * k;
         }
         heardGain += (g - heardGain) * 0.2f;
         if (!want.equals(heard)) {
@@ -309,6 +311,7 @@ final class RadioClient {
 
     /** Tunes one slice (radio band up to 80%, an echo by place) and hands it to the player. */
     static int push(int g, short[] in, int ch, int rate, Biquad[][] hp, Biquad[][] lp, float[][] echo, int at) {
+        if (!on) return pushHeard(g, in, ch, rate, hp, lp, at);
         float wet = vol <= 80 ? 1 : Math.max(0, 1 - (vol - 80) / 10f);
         int e = env, delay = e == 2 ? (int) (0.23 * rate) : e == 1 ? (int) (0.09 * rate) : 0;
         float fb = e == 2 ? 0.5f : 0.25f, mix = e == 2 ? 0.38f : 0.2f;
@@ -335,6 +338,27 @@ final class RadioClient {
         }
         float rms = (float) Math.sqrt(sum / Math.max(1, in.length));
         try { while (gen == g && !Q.offer(new Chunk(out, ch, rate, Math.min(1, rms * 2.2f), (float) Math.min(1, Math.sqrt(sumLo / Math.max(1, frames)) * 5), (float) Math.min(1, Math.sqrt(sumHi / Math.max(1, frames)) * 9)), 100, TimeUnit.MILLISECONDS)) { } } catch (InterruptedException ignored) { }
+        return at;
+    }
+
+    /** Someone else's radio: one small speaker over there. Mono (so it can come from where they are), the band of a cheap
+     *  radio twice over, a little overdriven, with a hiss under it. */
+    static int pushHeard(int g, short[] in, int ch, int rate, Biquad[][] hp, Biquad[][] lp, int at) {
+        int frames = in.length / ch;
+        short[] out = new short[frames];
+        double sum = 0;
+        java.util.concurrent.ThreadLocalRandom rnd = java.util.concurrent.ThreadLocalRandom.current();
+        for (int f = 0; f < frames; f++) {
+            float x = 0;
+            for (int c = 0; c < ch; c++) x += in[f * ch + c] / 32768f;
+            x /= ch;
+            float y = lp[1][0].p(hp[1][0].p(lp[0][0].p(hp[0][0].p(x)))) * 2.4f;
+            y = (float) (Math.tanh(y * 2.4) / Math.tanh(2.4)) * 0.8f + (float) (rnd.nextGaussian() * 0.012);
+            sum += y * y;
+            out[f] = (short) Math.max(-32768, Math.min(32767, y * 32767));
+        }
+        float rms = (float) Math.sqrt(sum / Math.max(1, frames));
+        try { while (gen == g && !Q.offer(new Chunk(out, 1, rate, Math.min(1, rms * 2.2f), 0, 0), 100, TimeUnit.MILLISECONDS)) { } } catch (InterruptedException ignored) { }
         return at;
     }
 
@@ -381,6 +405,12 @@ final class RadioClient {
             float v = vol / 100f, master = mc.options.getSoundSourceVolume(SoundSource.RECORDS);   // (the game's master volume already acts on everything that sounds)
             float gain = on ? v * v * (vol <= 80 ? 0.85f : 1f) * master : 0.7f * heardGain * master;   // someone else's: as loud as how near they are
             AL10.alSourcef(src, AL10.AL_GAIN, gain);
+            if (on) { AL10.alSourcei(src, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE); AL10.alSource3f(src, AL10.AL_POSITION, 0, 0, 0); }
+            else {   // from where that player is: left, right, behind (the distance is our own curve, so OpenAL only places it)
+                AL10.alSourcei(src, AL10.AL_SOURCE_RELATIVE, AL10.AL_FALSE);
+                AL10.alSourcef(src, AL10.AL_ROLLOFF_FACTOR, 0);
+                AL10.alSource3f(src, AL10.AL_POSITION, (float) hx, (float) hy, (float) hz);
+            }
             if (AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING && AL10.alGetSourcei(src, AL10.AL_BUFFERS_QUEUED) > 0) AL10.alSourcePlay(src);
             level += (shown * Math.max(0.15f, v) - level) * 0.4f;
             bass += (shownBass * Math.max(0.3f, v) - bass) * 0.5f;
