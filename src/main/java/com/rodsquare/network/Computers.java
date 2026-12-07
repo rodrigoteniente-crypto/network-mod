@@ -155,7 +155,8 @@ public final class Computers extends SavedData {
         ChunkPos cp = e.getChunk().getPos();
         Pc pc = at(Math.floorDiv(cp.getMinBlockX(), REGION), Math.floorDiv(cp.getMinBlockZ(), REGION));
         if (pc.x() >> 4 != cp.x || pc.z() >> 4 != cp.z) return;
-        l.getServer().execute(() -> build(l, pc));
+        var s = l.getServer();   // later, on a tick of its own: execute() runs it right away inside the chunk's loading, and its blocks then wait on chunks that wait on it (the server froze)
+        s.tell(new net.minecraft.server.TickTask(s.getTickCount() + 1, () -> build(l, pc)));
     }
 
     static void build(ServerLevel l, Pc pc) {
