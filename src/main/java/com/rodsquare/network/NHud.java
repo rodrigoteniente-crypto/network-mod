@@ -601,7 +601,7 @@ public final class NHud {
     /** Right column: diamonds, what's at risk, your house and clan. Returns its bottom edge. */
     static float stats() {
         float pw = p(268), x = g.guiWidth() - p(24) - pw, y = p(24), pad = p(14);
-        int hand = mc.player.getInventory().countItem(Items.DIAMOND);
+        int hand = mc.player.getInventory().countItem(Items.DIAMOND) + NetClient.chestDia;
         shownHand += (hand - shownHand) * 0.2;
         int risk = risk();
         boolean live = NetworkMod.clientLive;
@@ -612,7 +612,7 @@ public final class NHud {
         item(Items.DIAMOND, x + pad, cy + p(4), p(26));
         String n1 = Long.toString(Math.round(shownHand));
         t(n1, x + pad + p(32), cy, 34, CYAN);
-        t("EN MANO", x + pad + p(32) + w(n1, 34) + p(10), cy + p(12), 18, SOFT);
+        t(NetClient.chestDia > 0 ? "CON COFRES" : "EN MANO", x + pad + p(32) + w(n1, 34) + p(10), cy + p(12), 18, SOFT);
         if (live) {
             String b = "■ EN VIVO";
             fill(x + pw - pad - w(b, 18) - p(16), cy + p(6), w(b, 18) + p(16), p(20), GREEN);

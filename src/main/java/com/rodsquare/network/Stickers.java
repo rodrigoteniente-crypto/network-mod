@@ -438,10 +438,12 @@ public final class Stickers extends SavedData {
                 int sort = Math.max(0, Math.min(3, Net.i(o, "kind", 0)));
                 if (d.defs.values().stream().noneMatch(f -> f.on && f.kind == sort)) { say(p, false, "Todavía no hay " + (sort == 0 ? "stickers" : sort == 1 ? "parches" : sort == 2 ? "colgantes" : "remeras") + " para que salgan."); return; }
                 var coin = d.coin(sort);
-                int cost = d.prices[sort], have = p.getInventory().countItem(coin);
+                int cost = d.prices[sort], have = p.getInventory().countItem(coin) + (coin == net.minecraft.world.item.Items.DIAMOND ? Loot.chestDiamonds(p, true) : 0);
                 if (p.getInventory().getFreeSlot() < 0) { say(p, false, "Tenés el inventario lleno: hacé lugar y volvé a comprar (no se te cobró nada)."); return; }
-                if (have < cost) { say(p, false, "Cuesta " + cost + " de " + coin.getDescription().getString() + " y llevás " + have + " encima (lo de tu casa no cuenta)."); return; }
-                p.getInventory().clearOrCountMatchingItems(st -> st.is(coin), cost, p.inventoryMenu.getCraftSlots());
+                if (have < cost) { say(p, false, "Cuesta " + cost + " de " + coin.getDescription().getString() + " y tenés " + have + (coin == net.minecraft.world.item.Items.DIAMOND ? " (encima y en los cofres de tu parcela)." : " encima.")); return; }
+                int fromInv = Math.min(cost, p.getInventory().countItem(coin));
+                p.getInventory().clearOrCountMatchingItems(st -> st.is(coin), fromInv, p.inventoryMenu.getCraftSlots());
+                if (cost > fromInv) Loot.takeChests(p, cost - fromInv);
                 int n = d.nextBuy++;
                 CompoundTag c = new CompoundTag();
                 c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", 0); c.putInt("price", cost); c.putString("coin", d.coins[sort]); c.putLong("at", System.currentTimeMillis());

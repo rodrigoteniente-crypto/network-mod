@@ -89,14 +89,14 @@ public final class PlotHolo {
         int kind = lot[0], house = lot[1], area = lot[2];
         String casa = house > 0 ? "CASA " + String.format("%02d", house) : null;
         var me = NetClient.me;
-        int risk = NHud.risk(), have = mc.player.getInventory().countItem(Items.DIAMOND);
+        int risk = NHud.risk(), have = mc.player.getInventory().countItem(Items.DIAMOND) + NetClient.chestDia;
         if (kind == 0) {   // yours (or your clan's): this lot's own size, its next one, and what selling it gives back
             boolean clan = lot[7] == 1;
             int lvl = Math.max(1, lot[8]), next = lvl >= Plots.LOT_MAX ? 0 : Plots.upCost(lvl), nextArea = Plots.areaOf(lvl + 1), li = lot[3], lj = lot[4];
             head = clan ? "LOTE DEL CLAN" : "TU LOTE"; title = area + "×" + area; accent = Ui.YELLOW;
             info.add(next > 0 ? "PUEDE CRECER A " + nextArea + "×" + nextArea : "LOTE COMPLETO");
             info.add(risk > 0 ? risk + " SIN GUARDAR" : "TODO GUARDADO");
-            if (risk > 0) opts.add(new Opt("GUARDAR LO QUE TRAJE", "GRATIS", Ui.RED, true, () -> NetClient.send("secure", null)));
+            if (risk > 0) opts.add(new Opt("GUARDAR LO QUE TRAJE", "", Ui.RED, true, () -> NetClient.send("secure", null)));
             if (next > 0) opts.add(new Opt("AGRANDAR " + nextArea + "×" + nextArea, String.valueOf(next), Ui.YELLOW, true, () -> NetClient.send("houseUp", java.util.Map.of("clan", clan, "i", li, "j", lj))));
             opts.add(new Opt("MAPA Y MÁS", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
             opts.add(new Opt("VENDER LOTE", "+" + Plots.sellValue(lvl), Ui.SOFT, true, () -> NetClient.send("sellLot", java.util.Map.of("clan", clan, "i", li, "j", lj))));
@@ -109,7 +109,7 @@ public final class PlotHolo {
             boolean first = pi.myLots() == 0;
             int li = lot[3], lj = lot[4];
             head = "EN VENTA"; title = casa != null ? casa : first ? "LOTE LIBRE" : "LOTE VECINO"; accent = Ui.YELLOW;
-            info.add(fromStreet ? "8×8 EN EL MEDIO DEL LOTE" : "8×8 DONDE ESTÁS PARADO");
+            info.add("16×16 · CONSTRUÍ YA");
             info.add("TENÉS " + have + " ◆");
             opts.add(new Opt(first ? "COMPRAR" + (fromStreet ? "" : " ACÁ") : "SUMAR LOTE", String.valueOf(Plots.LOT_PRICE), Ui.YELLOW, true,
                 fromStreet ? () -> NetClient.send("buyLot", java.util.Map.of("i", li, "j", lj, "x", 8, "z", 8, "clan", false)) : () -> act(NetworkMod.BUY_LOT)));

@@ -216,7 +216,7 @@ public final class Loot extends SavedData {
             if (!p.getInventory().add(out)) p.drop(out, false);
             back++;
         }
-        if (back > 0) Fx.err(p, "SIN GUARDAR", "Lo que traés del pozo no entra en cofres hasta que lo guardes: en tu casa, GUARDAR (gratis).");
+        if (back > 0) Fx.err(p, "SIN GUARDAR", "Lo que traés del pozo no entra en cofres hasta que lo guardes: en tu casa, GUARDAR.");
     }
 
     @SubscribeEvent
@@ -251,15 +251,89 @@ public final class Loot extends SavedData {
     }
 
     /** Diamonds you can spend on upgrades: secured ones only. */
-    static int safeDiamonds(ServerPlayer p) {
+    /** Saved diamonds: the ones you carry that are not from the pozo, and (0.60) the ones in the chests on your lots. */
+    static int safeDiamonds(ServerPlayer p) { return invSafe(p) + chestDiamonds(p, false); }
+    static int invSafe(ServerPlayer p) {
         int n = 0;
         for (ItemStack s : p.getInventory().items) if (s.is(Items.DIAMOND) && !has(s, RISK)) n += s.getCount();
         return n;
     }
 
+    /** Last count of each player's chest diamonds, for when the chunks of a lot are not loaded. */
+    static final java.util.Map<java.util.UUID, java.util.Map<Long, Integer>> CHESTS = new java.util.HashMap<>();
+
+    /** The containers on your lots (your clan's too, the ones that are yours there), with what to do with each. */
+    static void eachChest(ServerPlayer p, boolean load, java.util.function.BiConsumer<Long, net.minecraft.world.Container> f) {
+        var s = p.server;
+        var l = s.getLevel(Plots.WORLD);
+        if (l == null) return;
+        Plots d = Plots.get(s);
+        java.util.UUID me = p.getUUID(), clan = Plots.clanOf(s, me);
+        for (var en : d.lots.entrySet()) {
+            boolean mine = me.equals(en.getValue());
+            if (!mine && (clan == null || !clan.equals(en.getValue()))) continue;
+            long k = en.getKey();
+            int x0 = Plots.lotX(Plots.ki(k)), z0 = Plots.lotZ(Plots.kj(k));
+            for (int cx = x0 >> 4; cx <= (x0 + Plots.LOT - 1) >> 4; cx++) for (int cz = z0 >> 4; cz <= (z0 + Plots.LOT - 1) >> 4; cz++) {
+                net.minecraft.world.level.chunk.LevelChunk ch = load ? l.getChunk(cx, cz) : l.getChunkSource().getChunkNow(cx, cz);
+                if (ch == null) { f.accept(k, null); continue; }   // not loaded: the last count stands
+                for (var be : ch.getBlockEntities().values()) {
+                    var bp = be.getBlockPos();
+                    if (bp.getX() < x0 || bp.getX() >= x0 + Plots.LOT || bp.getZ() < z0 || bp.getZ() >= z0 + Plots.LOT || !(be instanceof net.minecraft.world.Container c)) continue;
+                    var pd = be.getPersistentData();
+                    boolean own = pd.hasUUID(Plots.CHEST) ? pd.getUUID(Plots.CHEST).equals(me) : mine;
+                    if (own) f.accept(k, c);
+                }
+            }
+        }
+    }
+
+    static int chestDiamonds(ServerPlayer p, boolean load) {
+        java.util.Map<Long, Integer> now = new java.util.HashMap<>(), last = CHESTS.getOrDefault(p.getUUID(), java.util.Map.of());
+        java.util.Set<Long> unknown = new java.util.HashSet<>();
+        eachChest(p, load, (k, c) -> {
+            if (c == null) { unknown.add(k); return; }
+            int n = 0;
+            for (int i = 0; i < c.getContainerSize(); i++) { ItemStack st = c.getItem(i); if (st.is(Items.DIAMOND) && !has(st, RISK)) n += st.getCount(); }
+            now.merge(k, n, Integer::sum);
+        });
+        for (Long k : unknown) if (!now.containsKey(k)) now.put(k, last.getOrDefault(k, 0));
+        CHESTS.put(p.getUUID(), now);
+        int t = 0;
+        for (int v : now.values()) t += v;
+        return t;
+    }
+
+    /** Every 5 s: how many diamonds your chests hold, for the count on screen. */
+    @SubscribeEvent
+    public static void chestSync(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post e) {
+        if (e.getEntity() instanceof ServerPlayer p && p.tickCount % 100 == 0) Net.send(p, "chestDia", java.util.Map.of("n", chestDiamonds(p, false)));
+    }
+
+    /** Takes up to n diamonds out of your chests; how many it took. */
+    static int takeChests(ServerPlayer p, int n) {
+        int[] left = {n};
+        eachChest(p, true, (k, c) -> {
+            if (c == null || left[0] <= 0) return;
+            for (int i = 0; i < c.getContainerSize() && left[0] > 0; i++) {
+                ItemStack st = c.getItem(i);
+                if (!st.is(Items.DIAMOND) || has(st, RISK)) continue;
+                int t = Math.min(left[0], st.getCount());
+                st.shrink(t); left[0] -= t;
+                c.setChanged();
+            }
+        });
+        chestDiamonds(p, false);
+        return n - left[0];
+    }
+
+    /** Pays n saved diamonds: what you carry first, then from the chests on your lots. */
     static boolean paySafe(ServerPlayer p, int n) {
-        if (safeDiamonds(p) < n) return false;
-        p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.DIAMOND) && !has(s, RISK), n, p.inventoryMenu.getCraftSlots());
+        int inv = invSafe(p);
+        if (inv + chestDiamonds(p, true) < n) return false;
+        int fromInv = Math.min(inv, n);
+        if (fromInv > 0) p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.DIAMOND) && !has(s, RISK), fromInv, p.inventoryMenu.getCraftSlots());
+        if (n > fromInv) takeChests(p, n - fromInv);
         return true;
     }
 }

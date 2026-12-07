@@ -34,6 +34,8 @@ public final class NetClient {
     /** What everybody is doing, newest last: the ticker around the square. */
     static final java.util.ArrayDeque<JsonObject> feed = new java.util.ArrayDeque<>();
     static int feedVer;
+    /** Diamonds in the chests on your lots (the server counts them every 5 s): they count as yours to spend. */
+    static int chestDia;
     static void say(String name, String text) { chat.addLast(new String[]{name, text}); while (chat.size() > 30) chat.removeFirst(); }
     static volatile boolean cityDirty;
     static String arriveKind = "city";
@@ -115,6 +117,7 @@ public final class NetClient {
             case "lift" -> { liftState = i(o, "state", 0); liftUntil = now + i(o, "ms", 0); }
             case "bank" -> { bank.clear(); e.getAsJsonArray().forEach(x -> bank.add(x.getAsString())); }
             case "kickChat" -> say(s(o, "user", ""), s(o, "text", ""));
+            case "chestDia" -> chestDia = i(o, "n", 0);
             case "feed" -> { if (b(o, "all")) feed.clear(); arr(o, "l").forEach(x -> { if (x.isJsonObject()) feed.addLast(x.getAsJsonObject()); }); while (feed.size() > 40) feed.removeFirst(); feedVer++; }
             case "liftCall" -> { liftCallAt = now; liftLeaves = now + i(o, "ms", 5000); }
             case "liftUp" -> liftUpAt = now;

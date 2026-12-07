@@ -107,9 +107,9 @@ public final class Plots extends SavedData {
     }
 
     /** A lot just bought: an 8×8 square around the chosen spot, one block clear of the lot's edge, so two unfinished lots never touch. */
-    void start(long k, int sx, int sz) {
-        lotLevel.put(k, 1);
-        lotBox.put(k, Math.max(1, Math.min(LOT - 9, sx - 4)) * 16 + Math.max(1, Math.min(LOT - 9, sz - 4)));
+    void start(long k, int sx, int sz) {   // 0.60: the whole lot, to build on straight away (no more growing it)
+        lotLevel.put(k, LOT_MAX);
+        lotBox.remove(k);
     }
 
     /** The lot's next size: the bigger square holds the one it grows from, and keeps clear of the edge whenever it can. */
@@ -212,6 +212,7 @@ public final class Plots extends SavedData {
             d.guests.put(UUID.fromString(k), s);
         }
         if (d.rules < 2) d.upgradeRules();
+        if (d.rules < 3) { for (Long k2 : d.lots.keySet()) d.lotLevel.put(k2, LOT_MAX); d.lotBox.clear(); d.rules = 3; d.setDirty(); }   // 0.60: a lot is whole as soon as it is yours
         return d;
     }
 
@@ -380,9 +381,13 @@ public final class Plots extends SavedData {
         Lobby.intro(p);
     }
 
+    /** Any diamonds you carry first, then (0.60) the ones in the chests on your lots. */
     static boolean pay(ServerPlayer p, int n) {
-        if (p.getInventory().countItem(Items.DIAMOND) < n) return false;
-        p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), n, p.inventoryMenu.getCraftSlots());
+        int inv = p.getInventory().countItem(Items.DIAMOND);
+        if (inv + Loot.chestDiamonds(p, true) < n) return false;
+        int fromInv = Math.min(inv, n);
+        if (fromInv > 0) p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), fromInv, p.inventoryMenu.getCraftSlots());
+        if (n > fromInv) Loot.takeChests(p, n - fromInv);
         return true;
     }
 
@@ -445,14 +450,14 @@ public final class Plots extends SavedData {
         d.ensureBuilt(l, k);
         if (!home) {   // the first lot: any free one, it becomes the house
             if (owner != null) { no(p, "Ese lote ya tiene dueño. Elegí uno libre en el mapa [M]."); return; }
-            if (!(!forClan && Rooms.takeParcel(p)) && !pay(p, HOME_PRICE)) { no(p, "Tu parcela cuesta " + HOME_PRICE + " diamantes. Tenés " + p.getInventory().countItem(Items.DIAMOND) + ": te faltan " + (HOME_PRICE - p.getInventory().countItem(Items.DIAMOND)) + ". Salen de EL POZO."); return; }
+            if (!(!forClan && Rooms.takeParcel(p)) && !pay(p, HOME_PRICE)) { no(p, "Tu parcela cuesta " + HOME_PRICE + " diamantes. Tenés " + (p.getInventory().countItem(Items.DIAMOND) + Loot.chestDiamonds(p, false)) + ": te faltan " + (HOME_PRICE - p.getInventory().countItem(Items.DIAMOND)) + ". Salen de EL POZO."); return; }
             d.lots.put(k, buyer); d.homes.put(buyer, k);
             d.start(k, sx, sz);
             if (forClan) d.clanOwners.put(buyer, Social.get(s).memberOf.get(p.getUUID()));
             d.setDirty();
             floor(l, k, true);
             Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 1.1f);
-            msg(p, forClan ? "¡Parcela del clan! Todos los del clan construyen adentro del cuadrado." : "¡Es tuya! Construí adentro del cuadrado amarillo; agrandalo a 12×12 por " + upCost(1) + " diamantes guardados.");
+            msg(p, forClan ? "¡Parcela del clan! Todos los del clan construyen en todo el lote." : "¡Es tuya! Ya podés construir en todo el lote.");
             Net.send(p, "claimed", Map.of("house", 0, "i", ki(k), "j", kj(k)));
             if (forClan) {
                 Social.Clan c = Social.get(s).clanOf(p.getUUID());
@@ -464,7 +469,7 @@ public final class Plots extends SavedData {
         if (owner != null && owns(s, p.getUUID(), owner)) { no(p, "Ese lote ya es tuyo."); return; }
         if (!d.touches(buyer, k)) { no(p, "Para crecer, el lote tiene que estar pegado a tu parcela."); return; }
         if (CITY.equals(owner) || owner != null && d.clanOwners.containsKey(owner)) { no(p, "Ese lote no se vende."); return; }
-        if (!pay(p, LOT_PRICE)) { no(p, "Sumar un lote cuesta " + LOT_PRICE + " diamantes. Tenés " + p.getInventory().countItem(Items.DIAMOND) + "."); return; }   // as many lots as you can pay for
+        if (!pay(p, LOT_PRICE)) { no(p, "Sumar un lote cuesta " + LOT_PRICE + " diamantes. Tenés " + (p.getInventory().countItem(Items.DIAMOND) + Loot.chestDiamonds(p, false)) + "."); return; }   // as many lots as you can pay for
         if (owner != null) {   // a neighbour: their whole build moves to a free lot nearby
             d.relocate(l, k, owner);
             ServerPlayer o = s.getPlayerList().getPlayer(owner);
@@ -476,7 +481,7 @@ public final class Plots extends SavedData {
         d.setDirty();
         floor(l, k, true);
         Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 1.1f);
-        msg(p, "Ya tenés " + d.lotsOf(buyer) + " lotes. Este arranca en 8×8: cuando dos lotes vecinos están completos (16×16), quedan unidos.");
+        msg(p, "Ya tenés " + d.lotsOf(buyer) + " lotes. Es entero (16×16) y queda unido a tus lotes vecinos.");
         refreshAll(s);
     }
 

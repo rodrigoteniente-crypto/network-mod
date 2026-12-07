@@ -34,9 +34,9 @@ import static com.rodsquare.network.Ui.*;
  * stickers from a picture, what the capsule costs and gives, and what people bought, with refunds.
  */
 public class StickerScreen extends DeckScreen {
-    static final int PEGAR = 0, CAPSULA = 1, CREAR = 2, CATALOGO = 3, COMPRAS = 4, ITEMS = 5, NB = -2, BAG = -3;
+    static final int PEGAR = 0, CAPSULA = 1, CREAR = 2, CATALOGO = 3, COMPRAS = 4, ITEMS = 5, EXPO = 6, NB = -2, BAG = -3;
     static final String[] KIND = {"STICKER", "PARCHE", "COLGANTE", "REMERA"};
-    static final String[] TABS = {"PEGAR", "CÁPSULA", "CREAR STICKER", "AJUSTES DE LA CÁPSULA", "COMPRAS", "ITEMS"};
+    static final String[] TABS = {"PEGAR", "CÁPSULA", "CREAR STICKER", "AJUSTES DE LA CÁPSULA", "COMPRAS", "ITEMS", "EXPOSITOR"};
     static final int[] RAR = {0xFF9A9A96, 0xFF3B82F6, 0xFF9B4DFF, 0xFFFF8A1F};
     static final String[] RAR_NAME = {"COMÚN", "RARO", "ÉPICO", "LEGENDARIO"};
     static final int VX = 16, VY = 62, VS = 200;   // the 3D view
@@ -159,7 +159,7 @@ public class StickerScreen extends DeckScreen {
         if (tab > CAPSULA && tab != ITEMS && !op()) tab = PEGAR;
         int x = 16;
         opTabX = 0;
-        for (int i : new int[]{PEGAR, ITEMS, CREAR, CATALOGO, COMPRAS}) {
+        for (int i : new int[]{PEGAR, ITEMS, CREAR, CATALOGO, COMPRAS, EXPO}) {
             int idx = i;
             if (tab == CAPSULA || i >= CREAR && i != ITEMS && !op()) continue;
             if (i == CREAR) { x += 26; opTabX = x; }   // the admin's pages stand apart, under the word OP
@@ -203,6 +203,7 @@ public class StickerScreen extends DeckScreen {
                 name.setMaxLength(24); name.setValue(Maker.name); name.setHint(Component.literal("nombre del sticker")); name.setResponder(v -> Maker.name = v);
                 addRenderableWidget(new NButton(226, y + s * 11 + 4, 160, 20, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> Maker.approve(), false).primary(RED)).active = Maker.src != null;
             }
+            case EXPO -> pager(NetClient.arr(state, "defs").size(), 12, 16, 296);
             case CATALOGO -> {
                 JsonArray defs = NetClient.arr(state, "defs");
                 for (int i = page * 8; i < Math.min(defs.size(), page * 8 + 8); i++) {
@@ -300,7 +301,9 @@ public class StickerScreen extends DeckScreen {
     }
 
     /** The two ways out of an opening: back to the shop, or to the inventory where it went. */
-    static final int[][] OUT = {{176, 306, 120, 20}, {304, 306, 120, 20}};
+    static final int[][] OUT = {{112, 306, 120, 20}, {240, 306, 120, 20}, {368, 306, 120, 20}};
+    /** How long the capsule shakes and cracks before the cards run. */
+    static final int INTRO = 1500;
 
     void leave(int to) {
         wonAt = 0;
@@ -311,10 +314,18 @@ public class StickerScreen extends DeckScreen {
     @Override
     boolean down(double mx, double my, int b) {
         if (wonAt > 0) {   // while it opens, only its two buttons
-            if (Util.getMillis() - wonAt > 5000) for (int i = 0; i < 2; i++) if (mx >= OUT[i][0] && mx < OUT[i][0] + OUT[i][2] && my >= OUT[i][1] && my < OUT[i][1] + OUT[i][3]) { click(); leave(i == 0 ? RoomScreen.TIENDA : RoomScreen.INVENTARIO); }
+            if (Util.getMillis() - wonAt > 5000 + INTRO) for (int i = 0; i < 3; i++) if (mx >= OUT[i][0] && mx < OUT[i][0] + OUT[i][2] && my >= OUT[i][1] && my < OUT[i][1] + OUT[i][3]) {
+                click();
+                if (i == 1) { int slot = capsuleSlot(); if (slot >= 0) NetClient.send("stOpenCap", Map.of("slot", slot)); else leave(RoomScreen.TIENDA); }   // another one, or to the shop for one
+                else leave(i == 0 ? RoomScreen.TIENDA : RoomScreen.INVENTARIO);
+            }
             return true;
         }
         downX = mx; downY = my; moved = false;
+        if (tab == EXPO) {   // the admin's showcase: pick one to see it up close
+            int n = NetClient.arr(state, "defs").size();
+            for (int i = 0; i < 12; i++) { int x = 16 + (i % 4) * 78, y = 66 + (i / 4) * 76, id = page * 12 + i; if (id < n && mx >= x && mx < x + 72 && my >= y && my < y + 70) { expoSel = id; click(); return true; } }
+        }
         if (tab == PEGAR && b == 0) {
             int n = 0;
             for (int i = 0; i < 41 && !inspect; i++) {   // the ones you carry that go on this
@@ -396,6 +407,7 @@ public class StickerScreen extends DeckScreen {
             case CATALOGO -> catalog(g, a);
             case COMPRAS -> purchases(g, a);
             case ITEMS -> items(g, a);
+            case EXPO -> expo(g, a, now, mx, my);
             default -> { }
         }
         if (now - saidAt < 7000 && !said.isEmpty()) {   // what the server answered
@@ -522,6 +534,10 @@ public class StickerScreen extends DeckScreen {
         card(g, 16, 62, 220, 222, a);
         float bob = (float) Math.sin(now / 600.0) * 2;
         int cx = 126, cy = Math.round(112 + bob);
+        for (int i = 0; i < 10; i++) {   // light turning behind it
+            double ang = i * Math.PI / 5 + now / 2200.0;
+            line(g, cx + (int) (Math.cos(ang) * 40), cy + (int) (Math.sin(ang) * 26), cx + (int) (Math.cos(ang) * 92), cy + (int) (Math.sin(ang) * 46), alpha(RAR[i % 4], 0.35f * a));
+        }
         g.fill(cx - 46, cy - 30, cx + 46, cy + 30, alpha(0xFF1C1C1C, a)); g.renderOutline(cx - 46, cy - 30, 92, 60, alpha(TEXT, a));
         for (int r = 0; r < 4; r++) g.fill(cx - 46 + r * 23, cy + 24, cx - 23 + r * 23, cy + 30, alpha(RAR[r], a));
         g.fill(cx - 7, cy - 9, cx + 7, cy + 5, alpha(TEXT, a)); g.fill(cx - 2, cy - 4, cx + 2, cy, alpha(RED, a));
@@ -536,18 +552,7 @@ public class StickerScreen extends DeckScreen {
             String pc = total == 0 ? "—" : String.format("%.1f%%", odds.get(r).getAsInt() * 100f / total);
             label(g, pc, 216 - width(pc, 1f), y, 1f, alpha(SOFT, a));
         }
-        label(g, "ADENTRO", 248, 64, 1f, alpha(TEXT, a));
-        int i = 0;
-        for (var e : NetClient.arr(state, "defs")) {
-            JsonObject f = e.getAsJsonObject();
-            if (!NetClient.b(f, "on")) continue;
-            int x = 248 + (i % 7) * 48, y = 78 + (i / 7) * 48;
-            g.fill(x, y, x + 44, y + 44, 0xFF0C0C0C);
-            thumb(g, NetClient.s(f, "key", ""), x + 4, y + 2, 36);
-            g.fill(x, y + 41, x + 44, y + 44, alpha(RAR[NetClient.i(f, "rar", 0)], a));
-            if (++i >= 28) break;
-        }
-        if (i == 0) body(g, "Todavía no hay stickers.", 248, 84, alpha(MUTED, a));
+        marquee(g, a, now);
         body(g, "La cápsula queda en tu inventario: tocala en INVENTARIO y elegí ABRIR. Te da un sticker al azar.", 16, 296, alpha(MUTED, a));
     }
 
@@ -574,8 +579,9 @@ public class StickerScreen extends DeckScreen {
         if (won == null) return;
         for (var e : NetClient.arr(state, "defs")) if (NetClient.b(e.getAsJsonObject(), "on") && NetClient.i(e.getAsJsonObject(), "kind", 0) == NetClient.i(won, "kind", 0)) pool.add(e.getAsJsonObject());
         if (pool.isEmpty()) pool.add(won);
-        long t = now - wonAt;
+        long t = now - wonAt - INTRO;
         int rar = RAR[Math.max(0, Math.min(3, NetClient.i(won, "rar", 0)))];
+        if (t < 0) { intro(g, now, t + INTRO); return; }
         java.util.Random rnd = new java.util.Random(wonAt);
         float pop = (t - 4300) / 1000f;   // seconds since it stopped
         g.pose().pushPose();
@@ -616,19 +622,150 @@ public class StickerScreen extends DeckScreen {
             if (pop > 0.25f) label(g, n, 300 - Math.round(width(n, ns) / 2f), 250, ns, TEXT);
             if (pop > 0.5f) { int w = width(rn, 1.3f) + 12; g.fill(300 - w / 2, 274, 300 + w / 2, 290, rar); label(g, rn, 300 - w / 2 + 6, 277, 1.3f, INK); }
             if (pop > 0.7f) {
-                String[] w = {"VOLVER", "IR AL INVENTARIO"};
+                int more = capsules();
+                String[] w = {"VOLVER", more > 0 ? "ABRIR DE NUEVO (" + more + ")" : "COMPRAR OTRA", "IR AL INVENTARIO"};
                 float in = easeOut((pop - 0.7f) * 3);
-                for (int i = 0; i < 2; i++) {
+                for (int i = 0; i < 3; i++) {
                     int[] r = OUT[i];
                     boolean over = mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3];
-                    g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(i == 1 ? (over ? TEXT : RED) : over ? TEXT : 0xFF1C1C1C, in));
-                    g.renderOutline(r[0], r[1], r[2], r[3], alpha(i == 1 ? RED : LINE, in));
-                    label(g, w[i], r[0] + (r[2] - width(w[i], 1.1f)) / 2, r[1] + 6, 1.1f, alpha(i == 1 || over ? INK : TEXT, in));
+                    boolean main = i == 1;
+                    g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(main ? (over ? TEXT : RED) : over ? TEXT : 0xFF1C1C1C, in));
+                    g.renderOutline(r[0], r[1], r[2], r[3], alpha(main ? RED : LINE, in));
+                    float ls = Math.min(1.1f, (r[2] - 8) / (float) Math.max(1, width(w[i], 1f)));
+                    label(g, w[i], r[0] + (r[2] - width(w[i], ls)) / 2, r[1] + 6, ls, alpha(main || over ? INK : TEXT, in));
                 }
             }
             if (pop < 0.25f) g.fill(-10, 30, VW + 10, VH + 10, alpha(TEXT, 0.8f * (1 - pop / 0.25f)));   // the flash
         }
         g.pose().popPose();
+    }
+
+    /** Capsules you carry, and the first one's slot. */
+    static int capsules() { var p = net.minecraft.client.Minecraft.getInstance().player; int n = 0; if (p != null) for (int i = 0; i < 36; i++) if (Stickers.data(p.getInventory().getItem(i)).contains(Stickers.CAPSULE)) n += p.getInventory().getItem(i).getCount(); return n; }
+    static int capsuleSlot() { var p = net.minecraft.client.Minecraft.getInstance().player; if (p != null) for (int i = 0; i < 36; i++) if (Stickers.data(p.getInventory().getItem(i)).contains(Stickers.CAPSULE)) return i; return -1; }
+
+    /** Before the cards: the capsule shakes harder and harder, light comes out of its cracks, and it bursts. */
+    void intro(GuiGraphics g, long now, long t) {
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 500);
+        g.fill(-10, 36, VW + 10, VH + 10, 0xF4070707);
+        float k = t / (float) INTRO, shake = k * k * 7;
+        int cx = 300 + Math.round((float) Math.sin(now * 0.07) * shake), cy = 160 + Math.round((float) Math.cos(now * 0.09) * shake * 0.6f);
+        for (int i = 0; i < 18; i++) {   // light out of it, more and longer
+            double ang = i * Math.PI * 2 / 18 + now / 900.0;
+            float r1 = 50 + 120 * k * k + (float) Math.sin(now / 90.0 + i) * 8;
+            line(g, cx + (int) (Math.cos(ang) * 40), cy + (int) (Math.sin(ang) * 28), cx + (int) (Math.cos(ang) * r1), cy + (int) (Math.sin(ang) * r1 * 0.7f), alpha(RAR[i % 4], 0.25f + 0.5f * k));
+        }
+        g.pose().pushPose();
+        g.pose().translate(cx, cy, 0);
+        g.pose().scale(1.6f + 0.25f * k, 1.6f + 0.25f * k, 1);
+        g.fill(-46, -30, 46, 30, 0xFF1C1C1C); g.renderOutline(-46, -30, 92, 60, TEXT);
+        for (int r = 0; r < 4; r++) g.fill(-46 + r * 23, 24, -23 + r * 23, 30, RAR[r]);
+        g.fill(-7, -9, 7, 5, TEXT); g.fill(-2, -4, 2, 0, RED);
+        int cracks = (int) (k * 7);
+        java.util.Random rc = new java.util.Random(wonAt);
+        for (int i = 0; i < cracks; i++) { int x0 = rc.nextInt(80) - 40, y0 = rc.nextInt(50) - 25; line(g, x0, y0, x0 + rc.nextInt(30) - 15, y0 + rc.nextInt(24) - 12, 0xFFFFF3C4); }
+        g.pose().popPose();
+        label(g, "ABRIENDO…", 300 - width("ABRIENDO…", 1.4f) / 2, 236, 1.4f, alpha(TEXT, 0.5f + 0.5f * (float) Math.abs(Math.sin(now / 180.0))));
+        if (t % 180 < 20 && t / 180 != tickAt) { tickAt = (int) (t / 180); minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_CHAIN.value(), 0.7f + k, 0.4f)); }
+        if (k > 0.85f) g.fill(-10, 30, VW + 10, VH + 10, alpha(TEXT, (k - 0.85f) / 0.15f));   // into the flash
+        g.pose().popPose();
+    }
+
+    /** What can come out: some of it, at random each time you look, in two rows running past, with cards still to come. */
+    void marquee(GuiGraphics g, float a, long now) {
+        List<JsonObject> all = new ArrayList<>();
+        for (var e : NetClient.arr(state, "defs")) if (NetClient.b(e.getAsJsonObject(), "on")) all.add(e.getAsJsonObject());
+        label(g, "PUEDE SALIRTE", 256, 64, 1.1f, alpha(TEXT, a));
+        body(g, "stickers · parches · colgantes · remeras", 256 + width("PUEDE SALIRTE", 1.1f) + 8, 66, alpha(MUTED, a));
+        java.util.Random rnd = new java.util.Random(openedAt);
+        java.util.Collections.shuffle(all, rnd);
+        for (int row = 0; row < 2; row++) {
+            List<JsonObject> line = new ArrayList<>();
+            int take = Math.min(7, all.size());
+            for (int i = 0; i < take; i++) line.add(all.get((i + row * take) % Math.max(1, all.size())));
+            for (int i = 2; i <= line.size(); i += 3) line.add(i, null);   // a card still to come, every few
+            if (line.size() < 6) while (line.size() < 6) line.add(null);
+            int n = line.size(), gap = 70, y = 128 + row * 92, dir = row == 0 ? 1 : -1;
+            float off = (float) Math.floorMod((long) (now * 0.028 * dir), (long) n * gap);
+            for (int i = 0; i < n; i++) {
+                float x = 256 + Math.floorMod((long) (i * gap + off), (long) n * gap) - gap / 2f;
+                if (x < 240 || x > 600) continue;
+                JsonObject f = line.get(i);
+                float sway = (float) Math.sin(now / 520.0 + i * 1.9 + row) * 3;
+                if (f == null) mystery(g, x, y + sway, 0.78f, now + i * 400L);
+                else {
+                    prize(g, f, x, y + sway, 0.78f, (float) Math.sin(now / 700.0 + i) * 3);
+                    int kd = Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)));
+                    label(g, KIND[kd], Math.round(x - width(KIND[kd], 0.6f) / 2f), Math.round(y + sway + 30), 0.6f, alpha(MUTED, a));
+                    float gl = (float) ((now / 1600.0 + i * 0.37 + row * 0.5) % 2.2);   // a glint crossing it now and then
+                    if (gl < 1) { int gx = Math.round(x - 25 + gl * 50); g.fill(gx, Math.round(y + sway - 26), gx + 3, Math.round(y + sway + 24), alpha(TEXT, 0.35f * (1 - Math.abs(gl - 0.5f) * 2))); }
+                }
+            }
+        }
+        for (int c = 0; c < 18; c++) {   // the rows come out of the dark at both ends
+            float f = 1 - c / 18f;
+            g.fill(240 + c, 76, 241 + c, 290, alpha(0xFF070707, f));
+            g.fill(VW - 17 - c, 76, VW - 16 - c, 290, alpha(0xFF070707, f));
+        }
+        g.fill(236, 76, 240, 290, 0xFF070707); g.fill(VW - 16, 76, VW, 290, 0xFF070707);
+        String more = "+ MUCHOS MÁS EN CAMINO";
+        label(g, more, 420 - width(more, 1f) / 2, 280, 1f, alpha(0xFFFFD23F, (0.55f + 0.45f * (float) Math.sin(now / 400.0)) * a));
+    }
+
+    /** A card not out yet: dark, a question mark, a shimmer. */
+    void mystery(GuiGraphics g, float cx, float cy, float sc, long t) {
+        g.pose().pushPose();
+        g.pose().translate(cx, cy, 0);
+        g.pose().scale(sc, sc, 1);
+        g.fill(-32, -34, 32, 34, 0xFF0E0E0E);
+        float sh = 0.5f + 0.5f * (float) Math.sin(t / 500.0);
+        g.renderOutline(-32, -34, 64, 68, alpha(0xFF5A5A58, 0.6f + 0.4f * sh));
+        label(g, "?", -width("?", 3f) / 2, -16, 3f, alpha(0xFF3A3A38, 0.7f + 0.3f * sh));
+        label(g, "PRÓXIMAMENTE", -width("PRÓXIMAMENTE", 0.6f) / 2, 22, 0.6f, 0xFF7A7A76);
+        g.pose().popPose();
+    }
+
+    static int expoSel;
+
+    /** The admin's showcase: everything made, in a grid, and the chosen one big, turning in the light. */
+    void expo(GuiGraphics g, float a, long now, int mx, int my) {
+        JsonArray defs = NetClient.arr(state, "defs");
+        if (defs.isEmpty()) { body(g, "Todavía no hiciste nada: CREAR STICKER.", 16, 70, alpha(MUTED, a)); return; }
+        expoSel = Math.max(0, Math.min(defs.size() - 1, expoSel));
+        for (int i = 0; i < 12; i++) {
+            int id = page * 12 + i;
+            if (id >= defs.size()) break;
+            JsonObject f = defs.get(id).getAsJsonObject();
+            int x = 16 + (i % 4) * 78, y = 66 + (i / 4) * 76, rar = RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
+            boolean hot = mx >= x && mx < x + 72 && my >= y && my < y + 70;
+            g.fill(x, y, x + 72, y + 70, alpha(id == expoSel ? 0xFF1C1C1C : 0xFF111111, a));
+            g.renderOutline(x, y, 72, 70, alpha(id == expoSel ? TEXT : hot ? SOFT : LINE, a));
+            thumb(g, NetClient.s(f, "key", ""), x + 12, y + 4, 48);
+            g.fill(x, y + 66, x + 72, y + 70, alpha(rar, a));
+            label(g, KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))], x + 4, y + 56, 0.6f, alpha(MUTED, a));
+        }
+        JsonObject f = defs.get(expoSel).getAsJsonObject();
+        int rar = RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))], cx = 470, cy = 150;
+        for (int i = 0; i < 16; i++) {   // the light behind it
+            double ang = i * Math.PI / 8 + now / 1800.0;
+            line(g, cx + (int) (Math.cos(ang) * 60), cy + (int) (Math.sin(ang) * 60), cx + (int) (Math.cos(ang) * 112), cy + (int) (Math.sin(ang) * 100), alpha(rar, 0.3f * a));
+        }
+        float bob = (float) Math.sin(now / 700.0) * 4, tilt = (float) Math.sin(now / 1100.0) * 6;
+        g.pose().pushPose();
+        g.pose().translate(cx, cy + bob, 0);
+        g.pose().mulPose(Axis.ZP.rotationDegrees(tilt));
+        g.pose().scale((float) Math.cos(now / 1500.0) * 0.12f + 0.95f, 1, 1);
+        g.fill(-76, -76, 76, 76, 0xFF121212);
+        g.renderOutline(-77, -77, 154, 154, rar);
+        thumb(g, NetClient.s(f, "key", ""), -70, -70, 140);
+        float gl = (float) ((now / 1300.0) % 1.8);   // the shine passing over
+        if (gl < 1) for (int w = 0; w < 10; w++) { int gx = Math.round(-76 + gl * 152) + w - 5; g.fill(gx, -76, gx + 1, 76, alpha(TEXT, 0.25f * (1 - Math.abs(w - 5) / 5f))); }
+        g.pose().popPose();
+        String name = NetClient.s(f, "name", ""), info = KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))] + " · " + RAR_NAME[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))] + " · " + (NetClient.b(f, "on") ? "SALE" : "NO SALE");
+        label(g, name, cx - width(name, 1.6f) / 2, 244, 1.6f, alpha(TEXT, a));
+        label(g, info, cx - width(info, 1f) / 2, 266, 1f, alpha(rar, a));
+        body(g, (expoSel + 1) + " de " + defs.size(), 16, 300, alpha(MUTED, a));
     }
 
     void catalog(GuiGraphics g, float a) {

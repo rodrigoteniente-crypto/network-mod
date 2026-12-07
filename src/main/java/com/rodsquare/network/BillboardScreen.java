@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
  * delete it from the bank). New files go into the bank with the button or by dropping them on the window.
  */
 final class BillboardScreen extends Screen {
-    static final int PW = 296, TW = 42, TH = 30, COLS = 6, OWN = 26, PV = 84;
+    static final int PW = 296, TW = 42, TH = 30, COLS = 6, OWN = 26, PV = 70;
     final int idx;
     float k = 1;
     int page, seen;
@@ -31,8 +31,8 @@ final class BillboardScreen extends Screen {
     static String cut(String s, int n) { return s.length() > n ? s.substring(0, n - 1) + "…" : s; }
     CityPlan.Spec spec() { return CityPlan.Spec.parse(NetClient.screens.get(Integer.toString(idx))); }
     int px() { return width - PW - 12; }
-    int rows() { return idx >= 0 ? 2 : 4; }
-    int bankY() { return idx >= 0 ? 228 : 76; }
+    int rows() { return idx >= 0 ? 1 : 4; }
+    int bankY() { return idx >= 0 ? 240 : 76; }
     /** The bank's second page: the images that every screen of the city shows at random while it is on. */
     static boolean azar;
     static List<String> chosen() { String v = NetClient.cfg.getOrDefault("randKeys", ""); return v.isEmpty() ? new java.util.ArrayList<>() : new java.util.ArrayList<>(List.of(v.split(","))); }

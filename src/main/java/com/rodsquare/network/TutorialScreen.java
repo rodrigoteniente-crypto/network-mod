@@ -139,7 +139,7 @@ public class TutorialScreen extends Screen {
         label(g, what, cx + 150, cy - 30, 1.6f, YELLOW);
         label(g, cost, cx + 150, cy - 8, 2.2f, TEXT);
         ClientEvents.icon(g, Items.DIAMOND, cx + 154 + width(cost, 2.2f), cy - 10, 1.5f);
-        body(g, step == 3 ? "todos los lotes que quieras" : "cada lote crece por su cuenta", cx + 150, cy + 18, MUTED);
+        body(g, step == 3 ? "todos los lotes que quieras" : "lote entero, construí ya", cx + 150, cy + 18, MUTED);
     }
 
     /** The city filling up: everybody's houses, yours in yellow getting bigger. */

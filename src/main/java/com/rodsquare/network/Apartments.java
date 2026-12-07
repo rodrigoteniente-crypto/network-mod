@@ -74,7 +74,7 @@ public final class Apartments {
                 Apt a = ALL.get(id);
                 if (!owner(s, a).isEmpty()) { Fx.err(p, "DEPARTAMENTO", "Ya tiene dueño."); return; }
                 for (Apt b : ALL) if (owner(s, b).equals(p.getUUID().toString())) { Fx.err(p, "DEPARTAMENTO", "Ya tenés uno: " + b.name() + "."); return; }
-                if (!Loot.paySafe(p, a.price())) { Fx.err(p, "DEPARTAMENTO", "Cuesta " + a.price() + " diamantes y tienen que estar en tu inventario (no de El Pozo)."); return; }
+                if (!Loot.paySafe(p, a.price())) { Fx.err(p, "DEPARTAMENTO", "Cuesta " + a.price() + " diamantes guardados (en tu inventario o en los cofres de tu parcela). Tenés " + Loot.safeDiamonds(p) + "."); return; }
                 d.cfg.put("apt" + id, p.getUUID().toString()); d.cfg.put("apt" + id + "n", p.getGameProfile().getName()); d.setDirty();
                 Fx.toast(p, Fx.RED, "DEPARTAMENTO", "ES TUYO|" + a.name() + ". Entrás desde CASA → DEPARTAMENTOS → IR.");
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) if (t != p) Fx.toast(t, Fx.RED, "DEPARTAMENTOS", p.getGameProfile().getName() + " compró " + a.name());

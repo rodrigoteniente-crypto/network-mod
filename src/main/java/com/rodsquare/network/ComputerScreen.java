@@ -27,7 +27,7 @@ public class ComputerScreen extends Screen {
             fresh ? "> terminal nueva: guardada como spawnpoint" : "> spawnpoint registrado",
             "> terminales descubiertas: " + found,
             "> lo que llevás sigue SIN GUARDAR",
-            "> guardalo en tu casa: es gratis",
+            "> guardalo en tu casa",
             "> listo_"};
     }
 
