@@ -103,6 +103,20 @@ public final class AntiCheat {
         }
     }
 
+    /** Typed commands: players get only private messages (and the voice chat's groups); the rest is for operators. */
+    static final Set<String> FREE = Set.of("msg", "tell", "w", "voicechat");
+
+    @SubscribeEvent
+    public static void command(net.neoforged.neoforge.event.CommandEvent e) {
+        var src = e.getParseResults().getContext().getSource();
+        if (!(src.getEntity() instanceof ServerPlayer p) || p.hasPermissions(2)) return;
+        String root = e.getParseResults().getReader().getString().trim().replaceFirst("^/", "").split(" ")[0].toLowerCase(java.util.Locale.ROOT);
+        if (root.contains(":")) root = root.substring(root.indexOf(':') + 1);
+        if (FREE.contains(root)) return;
+        e.setCanceled(true);
+        Fx.err(p, "COMANDOS", "En NETWORK los comandos son sólo del admin. Podés usar /msg.");
+    }
+
     static void out(ServerPlayer p, String why, String say) {
         NetworkMod.LOG.warn("juego limpio: {} afuera: {}", p.getGameProfile().getName(), why);
         for (ServerPlayer t : p.server.getPlayerList().getPlayers()) if (t != p && t.hasPermissions(2)) Fx.toast(t, Fx.RED, "JUEGO LIMPIO", p.getGameProfile().getName() + " afuera|" + why);
@@ -112,18 +126,22 @@ public final class AntiCheat {
     /** What the player's game says it runs: {"m": "mod,mod,...", "p": "pack,pack,..."}. */
     static void hello(ServerPlayer p, JsonObject o) {
         if (WAITING.remove(p.getUUID()) == null) return;
+        String mine = net.neoforged.fml.ModList.get().getModContainerById("network").map(c -> c.getModInfo().getVersion().toString()).orElse("?");
+        String theirs = "";
+        for (String m : Net.s(o, "m", "").split(",")) if (m.trim().startsWith("network@")) theirs = m.trim().substring(8);
+        if (!mine.equals(theirs)) { out(p, "tiene el modpack " + (theirs.isEmpty() ? "viejo" : theirs) + " y el servidor " + mine, "Tu modpack es " + (theirs.isEmpty() ? "viejo" : "el " + theirs) + ". Bajá el " + mine + " de rodsquare.online/network y volvé a entrar."); return; }
         Set<String> has = new TreeSet<>();
         for (String m : Net.s(o, "m", "").split(",")) if (!m.isBlank()) has.add("m:" + m.trim());
         for (String m : Net.s(o, "p", "").split(",")) if (!m.isBlank()) has.add("p:" + m.trim());
         try {
-            if (allowed == null && Files.exists(FILE)) allowed = new TreeSet<>(Files.readAllLines(FILE));
-            if (allowed == null && p.hasPermissions(2) && has.size() > 3) { allowed = has; Files.write(FILE, has); NetworkMod.LOG.info("juego limpio: lista aprendida de {} ({} entradas)", p.getGameProfile().getName(), has.size()); }
+            if (allowed == null && Files.exists(FILE)) { allowed = new TreeSet<>(Files.readAllLines(FILE)); if (allowed.stream().noneMatch(a -> a.startsWith("m:network@"))) allowed = null; }   // a list from before versions were sent: learnt again
+            if (allowed == null && p.hasPermissions(2) && has.size() > 3) { allowed = new TreeSet<>(has); Files.write(FILE, has); NetworkMod.LOG.info("juego limpio: lista aprendida de {} ({} entradas)", p.getGameProfile().getName(), has.size()); }
         } catch (Exception x) { NetworkMod.LOG.warn("juego limpio: {}", x.toString()); }
         for (String h : has) {
             String low = h.toLowerCase(java.util.Locale.ROOT);
             for (String b : BAD) if (low.contains(b)) { out(p, "usa " + h, "No se puede entrar con: " + h.substring(2)); return; }
         }
         if (allowed == null) return;
-        for (String h : has) if (!allowed.contains(h)) { out(p, "tiene " + h + ", que no es del modpack", (h.startsWith("p:") ? "Sacá este paquete de recursos: " : "Sacá este mod, no es del modpack NETWORK: ") + h.substring(2)); return; }
+        for (String h : has) if (!allowed.contains(h) && !(h.startsWith("m:network@"))) { out(p, "tiene " + h + ", que no es del modpack", (h.startsWith("p:") ? "Sacá este paquete de recursos: " : "Sacá este mod, no es del modpack NETWORK: ") + h.substring(2)); return; }
     }
 }

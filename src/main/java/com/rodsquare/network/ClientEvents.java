@@ -470,7 +470,7 @@ public final class ClientEvents {
             boolean nb = nmc.player != null && nmc.screen instanceof DeckScreen ds && ds.mode() != DeckScreen.FLAT;
             if (!acSent && nmc.getConnection() != null && nmc.player != null) {   // once, on coming in: what this game runs (see AntiCheat)
                 acSent = true;
-                NetClient.send("acHello", java.util.Map.of("m", net.neoforged.fml.ModList.get().getMods().stream().map(m -> m.getModId()).collect(java.util.stream.Collectors.joining(",")), "p", String.join(",", nmc.getResourcePackRepository().getSelectedIds())));
+                NetClient.send("acHello", java.util.Map.of("m", net.neoforged.fml.ModList.get().getMods().stream().map(m -> m.getModId() + "@" + m.getVersion()).collect(java.util.stream.Collectors.joining(",")), "p", String.join(",", nmc.getResourcePackRepository().getSelectedIds())));
             }
             if (nb == nbSent) nbTicks = 0;
             else if (++nbTicks > 3) { nbSent = nb; nbTicks = 0; if (nmc.getConnection() != null) NetClient.send("nb", java.util.Map.of("on", nb ? 1 : 0)); }
