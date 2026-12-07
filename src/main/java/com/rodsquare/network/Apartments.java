@@ -25,14 +25,15 @@ public final class Apartments {
         boolean in(net.minecraft.core.BlockPos p) { return p.getX() >= x0 && p.getX() <= x1 && p.getZ() >= z0 && p.getZ() <= z1 && p.getY() > y && p.getY() <= y + 8; }
     }
     static final int[] TOWER = {0, 2, 4, 6};   // which of CityPlan.MASSES
-    static final int[] FLOORS = {3, 6, 9};
+    /** Per tower, which floors: all above the lower block beside it, so every window looks out over the city, not at a wall. */
+    static final int[][] FLOORS = {{8, 10, 11}, {9, 11, 13}, {7, 8, 9}, {8, 9, 10}};
     static final int[] PRICE = {500, 1000, 2000};
     static final List<Apt> ALL = new ArrayList<>();
     static {
         int id = 0;
-        for (int t = 0; t < 4; t++) for (int f = 0; f < FLOORS.length; f++) {
+        for (int t = 0; t < 4; t++) for (int f = 0; f < 3; f++) {
             int[] m = CityPlan.MASSES[TOWER[t]];
-            int k = FLOORS[f];
+            int k = FLOORS[t][f];
             if (9 * k + 9 > m[4] - 4) continue;
             ALL.add(new Apt(id++, t, k, CityPlan.CX + m[0] + 2, CityPlan.CZ + m[1] + 2, CityPlan.CX + m[2] - 2, CityPlan.CZ + m[3] - 2, CityPlan.G + 9 * k, PRICE[f]));
         }

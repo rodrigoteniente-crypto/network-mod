@@ -88,14 +88,12 @@ final class AptView {
         quads.sort((p, q) -> Float.compare(q.d(), p.d()));
         Matrix4f m = g.pose().last().pose();
         var vc = g.bufferSource().getBuffer(RenderType.gui());
-        g.enableScissor(VX + 1, VY + 1, VX + VW - 1, VY + VH - 1);
         RenderSystem.enableBlend();
         for (Quad q : quads) {
             int c = alpha(q.c(), a);
             for (int i = 0; i < 4; i++) vc.addVertex(m, q.p()[i * 2], q.p()[i * 2 + 1], 0).setColor(c);
         }
         g.flush();
-        g.disableScissor();
         s.text(g, "C O L E C C I Ó N   P R I V A D A", VX + 12, VY + 10, GOLD, a);
         s.title(g, "DEPARTAMENTOS", VX + 12, VY + 22, 1.6f, GOLD_HI, a);
         float sh = (now % 3200) / 3200f;   // a glint running along the gold line
