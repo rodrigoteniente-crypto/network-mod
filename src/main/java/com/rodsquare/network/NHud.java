@@ -668,6 +668,8 @@ public final class NHud {
             fill(sx, y, s, s, a(INK, 0.45f));
             if (i == sel) frame(sx, y, s, s, 2, TEXT); else frame(sx, y, s, s, 1, a(TEXT, 0.35f));
             ItemStack st = mc.player.getInventory().getItem(i);
+            int tn = StickerScreen.tint(st);
+            if (tn != 0) fill(sx + 2, y + 2, s - 4, s - 4, tn);
             if (!st.isEmpty()) {
                 int ix = Math.round(sx + s / 2 - 8), iy = Math.round(y + s / 2 - 8);
                 g.renderItem(st, ix, iy);

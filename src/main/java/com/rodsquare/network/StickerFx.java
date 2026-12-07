@@ -325,7 +325,7 @@ public final class StickerFx extends RenderType {
 
         @SubscribeEvent
         static void render(RenderLevelStageEvent e) {
-            if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || WORLD.isEmpty()) return;
+            if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || WORLD.isEmpty()) return;   // (before anything see-through: lamps' light and glass go over them, as over the block)
             Minecraft mc = Minecraft.getInstance();
             if (mc.level == null) return;
             var cam = e.getCamera().getPosition();

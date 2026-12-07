@@ -45,6 +45,11 @@ public final class Stickers extends SavedData {
     final Map<String, Map<Long, ListTag>> world = new HashMap<>();                   // diamonds to hand back to someone who was away
     int price = 1, nextId = 1, nextBuy = 1;
     int[] odds = {80, 16, 3, 1};
+    /** What each kind costs (sticker, patch, charm, shirt), and in what: the admin sets both. */
+    int[] prices = {1, 1, 1, 1};
+    String[] coins = {"minecraft:diamond", "minecraft:diamond", "minecraft:diamond", "minecraft:diamond"};
+
+    net.minecraft.world.item.Item coin(int kind) { return BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(coins[kind])); }
 
     static Stickers get(MinecraftServer s) {
         return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Stickers::new, Stickers::load, null), "network_stickers");
@@ -54,6 +59,8 @@ public final class Stickers extends SavedData {
         Stickers d = new Stickers();
         d.price = Math.max(0, t.getInt("price")); d.nextId = Math.max(1, t.getInt("nextId")); d.nextBuy = Math.max(1, t.getInt("nextBuy"));
         if (t.getIntArray("odds").length == 4) d.odds = t.getIntArray("odds");
+        if (t.getIntArray("prices").length == 4) d.prices = t.getIntArray("prices"); else java.util.Arrays.fill(d.prices, d.price);
+        for (int i = 0; i < 4; i++) if (!t.getString("coin" + i).isEmpty()) d.coins[i] = t.getString("coin" + i);
         for (var e : t.getList("defs", 10)) { CompoundTag c = (CompoundTag) e; d.defs.put(c.getInt("id"), new Def(c.getInt("id"), c.getString("name"), c.getString("key"), c.getInt("rar"), c.getBoolean("on"), c.getBoolean("holo"), c.getInt("kind"))); }
         CompoundTag o = t.getCompound("owned");
         for (String k : o.getAllKeys()) { int[] a = o.getIntArray(k); List<int[]> l = new ArrayList<>(); for (int i = 0; i + 1 < a.length; i += 2) l.add(new int[]{a[i], a[i + 1]}); d.owned.put(UUID.fromString(k), l); }
@@ -70,7 +77,8 @@ public final class Stickers extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag t, HolderLookup.Provider pr) {
-        t.putInt("price", price); t.putInt("nextId", nextId); t.putInt("nextBuy", nextBuy); t.putIntArray("odds", odds);
+        t.putInt("price", price); t.putInt("nextId", nextId); t.putInt("nextBuy", nextBuy); t.putIntArray("odds", odds); t.putIntArray("prices", prices);
+        for (int i = 0; i < 4; i++) t.putString("coin" + i, coins[i]);
         ListTag dl = new ListTag();
         for (Def f : defs.values()) { CompoundTag c = new CompoundTag(); c.putInt("id", f.id); c.putString("name", f.name); c.putString("key", f.key); c.putInt("rar", f.rar); c.putBoolean("on", f.on); c.putBoolean("holo", f.holo); c.putInt("kind", f.kind); dl.add(c); }
         t.put("defs", dl);
@@ -256,6 +264,28 @@ public final class Stickers extends SavedData {
         p.server.execute(() -> p.serverLevel().destroyBlock(pos, false));
     }
 
+    /** The paintings mod's things are bought in the shop only: their recipes go. shortcut: on start only, a /reload brings them back until the next start. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void started(net.neoforged.neoforge.event.server.ServerStartedEvent e) {
+        var rm = e.getServer().getRecipeManager();
+        var keep = rm.getRecipes().stream().filter(h -> !BuiltInRegistries.ITEM.getKey(h.value().getResultItem(e.getServer().registryAccess()).getItem()).getNamespace().equals("immersive_paintings")).toList();
+        if (keep.size() != rm.getRecipes().size()) rm.replaceRecipes(keep);
+    }
+
+    /** From the notebook's inventory: armour goes on (what was on comes back to that slot); anything else comes to your hand. */
+    static void equip(ServerPlayer p, int slot) {
+        var inv = p.getInventory();
+        if (slot < 0 || slot >= 36) return;
+        ItemStack st = inv.getItem(slot);
+        if (st.isEmpty()) return;
+        var es = p.getEquipmentSlotForItem(st);
+        if (es.isArmor()) { ItemStack was = p.getItemBySlot(es); p.setItemSlot(es, st); inv.setItem(slot, was); }
+        else if (slot < 9) inv.selected = slot;
+        else { ItemStack was = inv.getItem(inv.selected); inv.setItem(inv.selected, st); inv.setItem(slot, was); }
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(inv.selected));
+        p.inventoryMenu.broadcastChanges();
+    }
+
     static void hand(ServerPlayer p, ItemStack st) { if (!p.getInventory().add(st)) p.drop(st, false); }
 
     /** What you craft comes out with the stickers you chose for that kind of thing. */
@@ -280,7 +310,7 @@ public final class Stickers extends SavedData {
         List<Object> dl = new ArrayList<>();
         for (Def f : d.defs.values()) dl.add(Map.of("id", f.id, "name", f.name, "key", f.key, "rar", f.rar, "on", f.on, "holo", f.holo, "kind", f.kind));
         m.put("defs", dl);
-        m.put("price", d.price); m.put("odds", d.odds); m.put("revoked", d.revoked);
+        m.put("price", d.price); m.put("prices", d.prices); m.put("coins", d.coins); m.put("odds", d.odds); m.put("revoked", d.revoked);
         ListTag nb = d.design(p.getUUID(), NOTEBOOK);
         d.strip(nb);
         m.put("nb", plain(nb));
@@ -396,13 +426,17 @@ public final class Stickers extends SavedData {
         int size = p.getInventory().getContainerSize();
         switch (kind) {
             case "stGet" -> send(p);
+            case "stEquip" -> equip(p, Net.i(o, "slot", -1));
             case "stBuy" -> {
                 int sort = Math.max(0, Math.min(3, Net.i(o, "kind", 0)));
                 if (d.defs.values().stream().noneMatch(f -> f.on && f.kind == sort)) { say(p, false, "Todavía no hay " + (sort == 0 ? "stickers" : sort == 1 ? "parches" : sort == 2 ? "colgantes" : "remeras") + " para que salgan."); return; }
-                if (!Plots.pay(p, d.price)) { say(p, false, "Cuesta " + d.price + " y llevás " + p.getInventory().countItem(Items.DIAMOND) + " diamantes encima (los de tu casa no cuentan)."); return; }
+                var coin = d.coin(sort);
+                int cost = d.prices[sort], have = p.getInventory().countItem(coin);
+                if (have < cost) { say(p, false, "Cuesta " + cost + " de " + coin.getDescription().getString() + " y llevás " + have + " encima (lo de tu casa no cuenta)."); return; }
+                p.getInventory().clearOrCountMatchingItems(st -> st.is(coin), cost, p.inventoryMenu.getCraftSlots());
                 int n = d.nextBuy++;
                 CompoundTag c = new CompoundTag();
-                c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", 0); c.putInt("price", d.price); c.putLong("at", System.currentTimeMillis());
+                c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", 0); c.putInt("price", cost); c.putString("coin", d.coins[sort]); c.putLong("at", System.currentTimeMillis());
                 d.log.add(c);
                 d.open(p, n, sort, true);
             }
@@ -474,7 +508,10 @@ public final class Stickers extends SavedData {
                 if (to >= size || to < -2) return;
                 ListTag l = d.listOf(p, to);
                 if (i < 0 || i >= l.size()) return;
+                CompoundTag off = l.getCompound(i);
+                Def kept = off.getInt("t") == 2 ? d.defs.get(off.getInt("i")) : null;   // a charm unhooks whole; a sticker or a patch is lost
                 l.remove(i);
+                if (kept != null) hand(p, sticker(kept, off.getInt("p")));
                 d.store(p, to, l);
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, 0.7f, 1.3f);
                 send(p);
@@ -497,7 +534,10 @@ public final class Stickers extends SavedData {
             }
             case "stCfg" -> {
                 if (!op) return;
-                d.price = Math.max(0, Math.min(640, Net.i(o, "price", d.price)));
+                int k = Math.max(0, Math.min(3, Net.i(o, "k", 0)));
+                d.prices[k] = Math.max(0, Math.min(640, Net.i(o, "price", d.prices[k])));
+                String coin = Net.s(o, "coin", "");
+                if (!coin.isEmpty() && net.minecraft.resources.ResourceLocation.tryParse(coin) != null && BuiltInRegistries.ITEM.containsKey(net.minecraft.resources.ResourceLocation.parse(coin))) d.coins[k] = coin;
                 for (int i = 0; i < 4; i++) d.odds[i] = Math.max(0, Math.min(1000, Net.i(o, "o" + i, d.odds[i])));
                 d.setDirty();
                 all(s);
@@ -524,8 +564,10 @@ public final class Stickers extends SavedData {
                     }
                     UUID buyer = c.getUUID("u");
                     ServerPlayer b = s.getPlayerList().getPlayer(buyer);
-                    if (b != null) { give(b, c.getInt("price")); Fx.toast(b, Fx.CYAN, "STICKERS", "REEMBOLSO|Te devolvieron " + c.getInt("price") + " diamantes."); }
-                    else d.owed.merge(buyer, c.getInt("price"), Integer::sum);
+                    var paid = c.getString("coin").isEmpty() ? Items.DIAMOND : BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(c.getString("coin")));
+                    if (b != null && paid != Items.DIAMOND) { for (int left = c.getInt("price"); left > 0; left -= 64) hand(b, new ItemStack(paid, Math.min(64, left))); Fx.toast(b, Fx.CYAN, "TIENDA", "REEMBOLSO|Te devolvieron lo que pagaste."); }
+                    else if (b != null) { give(b, c.getInt("price")); Fx.toast(b, Fx.CYAN, "STICKERS", "REEMBOLSO|Te devolvieron " + c.getInt("price") + " diamantes."); }
+                    else d.owed.merge(buyer, c.getInt("price"), Integer::sum);   // shortcut: someone away gets it back in diamonds whatever they paid in; keep the coin when shops sell in many
                     d.setDirty();
                     for (ServerPlayer t : s.getPlayerList().getPlayers()) for (ServerPlayer w : s.getPlayerList().getPlayers()) tellNotebook(t, w);
                     all(s);

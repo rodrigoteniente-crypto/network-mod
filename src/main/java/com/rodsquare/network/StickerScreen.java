@@ -42,6 +42,9 @@ public class StickerScreen extends DeckScreen {
     static final int VX = 16, VY = 62, VS = 200;   // the 3D view
 
     static JsonObject state = new JsonObject();
+    /** What the admin is pricing, and what things can be paid in. */
+    static int cfgKind;
+    static final String[] COINS = {"minecraft:diamond", "minecraft:iron_ingot", "minecraft:gold_ingot", "minecraft:emerald", "minecraft:copper_ingot", "minecraft:netherite_ingot", "minecraft:coal", "minecraft:redstone", "minecraft:lapis_lazuli"};
     static int tab, stamp, page, wonId;
     /** The slot of the sticker you are placing, and of the thing it goes on (NB: your notebook; -1: none yet). */
     static int from = -1, target = -1;
@@ -139,6 +142,9 @@ public class StickerScreen extends DeckScreen {
     /** Whether what you hold can go on what you look at. */
     boolean fits() { return target == BAG ? kind() != 0 : kind() == 0; }
 
+    void rebuild() { rebuildWidgets(); }
+    @Override int tabIndex() { return tab == CAPSULA ? RoomScreen.TIENDA : RoomScreen.INVENTARIO; }
+
     NButton btn(String s, int x, int y, int w, Runnable r) { return addRenderableWidget(new NButton(x, y, w, 16, ClientEvents.vt(s), b -> r.run(), false)); }
 
     @Override
@@ -160,18 +166,20 @@ public class StickerScreen extends DeckScreen {
                 if (from >= 0 && kind() != 0 && target != BAG) { target = BAG; yaw = 0.5f + (float) Math.PI; pitch = 0.3f; }   // a patch or a charm: the backpack comes up by itself
                 if (from >= 0 && !fits()) from = -1;
                 if (inspect) {
-                    btn("◀ VOLVER", 16, 268, 80, () -> { RoomScreen.tab = RoomScreen.INVENTARIO; RoomScreen.warm = true; NetClient.send("roomPc", null); });
-                    if (target < 0 || takes(inv(target))) btn(target == BAG ? "APLICAR PARCHES Y COLGANTES" : "APLICAR STICKERS", 226, 250, 158, () -> { inspect = false; rebuildWidgets(); }).accent(RED);
+                    btn("◀ VOLVER", 16, 304, 80, () -> { RoomScreen.tab = RoomScreen.INVENTARIO; RoomScreen.warm = true; NetClient.send("roomPc", null); });
+                    if (target < 0 || takes(inv(target))) btn(target == BAG ? "APLICAR PARCHES Y COLGANTES" : "APLICAR STICKERS", 424, 304, 160, () -> { inspect = false; rebuildWidgets(); }).accent(RED);
                 } else {
                 if (target >= 0 && inv(target).isEmpty()) target = -1;   // (a thing that takes no stickers can still be looked at)
+                btn("◀ VOLVER", 16, 304, 80, () -> { RoomScreen.tab = RoomScreen.INVENTARIO; RoomScreen.warm = true; NetClient.send("roomPc", null); });
                 addRenderableWidget(new NButton(396, 78, 88, 16, ClientEvents.vt("TU NOTEBOOK"), b -> { target = NB; yaw = 0.5f; pitch = 0.35f; rebuildWidgets(); }, target == NB));
                 addRenderableWidget(new NButton(488, 78, 88, 16, ClientEvents.vt("TU MOCHILA"), b -> { target = BAG; yaw = 0.5f + (float) Math.PI; pitch = 0.3f; rebuildWidgets(); }, target == BAG));
                 }
                 Object[][] st = target == -1 ? new Object[0][] : stuck();
-                for (int i = 0; i < st.length; i++) { int idx = i; btn(target == BAG && (Integer) st[i][6] == 2 ? "SACAR" : "DESPEGAR", 322, 190 + i * 20, 58, () -> NetClient.send("stPeel", Map.of("to", dest(), "i", idx))); }
+                for (int i = 0; i < st.length && !inspect; i++) { int idx = i; btn(target == BAG && (Integer) st[i][6] == 2 ? "SACAR" : "DESPEGAR", 322, 190 + i * 20, 58, () -> NetClient.send("stPeel", Map.of("to", dest(), "i", idx))); }
             }
             case CAPSULA -> { }   // (only the opening: it is bought in TIENDA)
             case CREAR -> {
+                if (Maker.kind == 3) { TeeMaker.build(this); break; }   // a shirt has its own bench
                 String[] shapes = {"CUADRADO", "REDONDO", "BORDES REDONDOS", "SILUETA"}, brushes = {"NINGUNO", "RELIEVE", "HOLO", "BRILLO", "BORRAR"};
                 int y = 62, s = 19;
                 btn("ELEGIR IMAGEN (O SOLTALA ACÁ)", 226, y, 160, () -> { java.nio.file.Path p = Pick.file(); if (p != null) Maker.open(p); });
@@ -199,9 +207,13 @@ public class StickerScreen extends DeckScreen {
                     addRenderableWidget(new NButton(254, y + 4, 126, 16, ClientEvents.vt(on ? "SALE: SÍ" : "SALE: NO"), b -> NetClient.send("stDef", Map.of("id", id, "on", !on)), on));
                 }
                 pager(defs.size(), 8, 16, 296);
-                int price = NetClient.i(state, "price", 1);
+                int price = RoomScreen.priceOf(cfgKind);
                 int[] steps = {-10, -1, 1, 10};
-                for (int k = 0; k < 4; k++) { int d = steps[k]; btn((d > 0 ? "+" : "") + d, 468 + k * 29, 80, 27, () -> cfg("price", price + d)); }
+                for (int k = 0; k < 4; k++) { int d = steps[k]; btn((d > 0 ? "+" : "") + d, 468 + k * 29, 80, 27, () -> NetClient.send("stCfg", Map.of("k", cfgKind, "price", Math.max(0, price + d)))); }
+                btn("PRECIO DE: " + KIND[cfgKind], 396, 62, 180, () -> { cfgKind = (cfgKind + 1) % 4; rebuildWidgets(); });
+                String cur = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(RoomScreen.coinOf(cfgKind)).toString();
+                int ci = Math.max(0, java.util.Arrays.asList(COINS).indexOf(cur));
+                btn("SE PAGA CON: " + RoomScreen.coinOf(cfgKind).getDescription().getString().toUpperCase(), 396, 224, 180, () -> NetClient.send("stCfg", Map.of("k", cfgKind, "coin", COINS[(ci + 1) % COINS.length])));
                 JsonArray odds = NetClient.arr(state, "odds");
                 for (int r = 0; r < 4 && r < odds.size(); r++) for (int k = 0; k < 4; k++) { int d = steps[k], rr = r, v = odds.get(r).getAsInt(); btn((d > 0 ? "+" : "") + d, 468 + k * 29, 124 + r * 22, 27, () -> cfg("o" + rr, v + d)); }
             }
@@ -237,11 +249,14 @@ public class StickerScreen extends DeckScreen {
 
     // ------------------------------------------------------------------ the 3D view
 
-    boolean overView(double mx, double my) { return mx >= VX && mx < VX + VS && my >= VY && my < VY + VS; }
+    int vw() { return inspect ? 568 : VS; }
+    int vh() { return inspect ? 236 : VS; }
+    boolean overView(double mx, double my) { return mx >= VX && mx < VX + vw() && my >= VY && my < VY + vh(); }
 
     /** Turned as the mouse left it: the thing's own space (or the notebook's cover's) to the screen's. */
     void pose(PoseStack ps) {
-        ps.translate(VX + VS / 2f, VY + VS / 2f, 400);
+        ps.translate(VX + vw() / 2f, VY + vh() / 2f, 400);
+        if (inspect) ps.scale(1.15f, 1.15f, 1.15f);
         if (target == BAG) { ps.scale(215, 215, -215); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, -3.5f / 16); return; }
         if (target == NB) ps.scale(175, 175, -175); else { StickerFx.Surf sf = surf(inv(target)); float s = sf == null || sf.flat() ? 150 : sf == StickerFx.SHIELD ? 95 : 105; ps.scale(s, -s, s); }
         ps.mulPose(Axis.XP.rotation(target == NB ? -pitch : pitch));
@@ -308,7 +323,8 @@ public class StickerScreen extends DeckScreen {
             }
             if (overView(mx, my)) return true;
         }
-        if (tab == CREAR && Maker.over(mx, my) && Maker.src != null) { Maker.touch(mx, my, b); return true; }
+        if (tab == CREAR && Maker.kind == 3 && TeeMaker.over(mx, my)) { TeeMaker.down(mx, my); return true; }
+        if (tab == CREAR && Maker.kind != 3 && Maker.over(mx, my) && Maker.src != null) { Maker.touch(mx, my, b); return true; }
         return super.down(mx, my, b);
     }
 
@@ -330,6 +346,7 @@ public class StickerScreen extends DeckScreen {
             if (moved) { yaw += (float) dx * 0.02f; pitch = Math.max(-1.5f, Math.min(1.5f, pitch + (float) dy * 0.02f)); }
             return true;
         }
+        if (tab == CREAR && Maker.kind == 3) { if (TeeMaker.over(downX, downY)) { TeeMaker.drag(dx, dy); return true; } return super.dragged(mx, my, b, dx, dy); }
         if (tab == CREAR && Maker.over(mx, my) && Maker.src != null) {
             if (b == 1) { float k = Math.min(Maker.sw, Maker.sh) / Maker.zoom / 200f; Maker.ox -= (float) dx * k; Maker.oy -= (float) dy * k; Maker.dirtyBase = true; } else Maker.touch(mx, my, b);
             return true;
@@ -339,12 +356,13 @@ public class StickerScreen extends DeckScreen {
 
     @Override
     boolean wheeled(double mx, double my, double sx, double sy) {
+        if (tab == CREAR && Maker.kind == 3) { TeeMaker.wheel(sy); return true; }
         if (tab == CREAR && Maker.over(mx, my)) { Maker.zoom = Math.max(0.3f, Math.min(8, Maker.zoom * (sy > 0 ? 1.1f : 1 / 1.1f))); Maker.dirtyBase = true; return true; }
         if (tab == PEGAR) { rot = (rot + (sy > 0 ? 15 : -15)) % 360; return true; }   // the wheel only turns it: every sticker is the same size
         return super.wheeled(mx, my, sx, sy);
     }
 
-    @Override public void onFilesDrop(List<java.nio.file.Path> files) { if (op() && !files.isEmpty()) { tab = CREAR; Maker.open(files.get(0)); rebuildWidgets(); } }
+    @Override public void onFilesDrop(List<java.nio.file.Path> files) { if (op() && !files.isEmpty()) { tab = CREAR; if (Maker.kind == 3) TeeMaker.add(files.get(0)); else Maker.open(files.get(0)); rebuildWidgets(); } }
 
     static void thumb(GuiGraphics g, String key, int x, int y, int s) {
         StickerFx.type(key);   // (smoothed here too)
@@ -365,7 +383,7 @@ public class StickerScreen extends DeckScreen {
         switch (tab) {
             case PEGAR -> stick(g, mx, my, a);
             case CAPSULA -> capsule(g, a, now);
-            case CREAR -> Maker.draw(g, this, a);
+            case CREAR -> { if (Maker.kind == 3) TeeMaker.draw(g, this, a); else Maker.draw(g, this, a); }
             case CATALOGO -> catalog(g, a);
             case COMPRAS -> purchases(g, a);
             default -> { }
@@ -400,14 +418,25 @@ public class StickerScreen extends DeckScreen {
         }
         int tn = target >= 0 ? tint(inv(target)) : 0;
         float sc = width(name, 1.8f) > 350 ? 350f / width(name, 1f) : 1.8f;
-        label(g, name, 226, 64, sc, alpha(tn != 0 ? 0xFF000000 | tn : TEXT, a));
-        if (!sub.isEmpty()) label(g, sub, 226, 86, 1f, alpha(BONE, a));
-        for (int i = 0; i < lines.size(); i++) body(g, lines.get(i), 226, 104 + i * 12, alpha(SOFT, a));
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 600);
+        label(g, name, 24, 68, sc, alpha(tn != 0 ? 0xFF000000 | tn : TEXT, a));
+        if (!sub.isEmpty()) label(g, sub, 24, 90, 1f, alpha(BONE, a));
+        for (int i = 0; i < lines.size(); i++) body(g, lines.get(i), 24, 106 + i * 12, alpha(SOFT, a));
+        Object[][] on = target == -1 ? new Object[0][] : stuck();
+        for (int i = 0; i < on.length; i++) {   // what it carries, down its right side
+            JsonObject f = def((Integer) on[i][4]);
+            int y = 68 + i * 22;
+            thumb(g, (String) on[i][0], 558, y, 18);
+            String n = f == null ? "" : NetClient.s(f, "name", "");
+            label(g, n, 552 - width(n, 1f), y + 5, 1f, alpha(f == null ? TEXT : RAR[NetClient.i(f, "rar", 0)], a));
+        }
+        g.pose().popPose();
     }
 
     void stick(GuiGraphics g, int mx, int my, float a) {
-        g.fill(VX, VY, VX + VS, VY + VS, 0xFF0C0C0C);
-        g.renderOutline(VX - 1, VY - 1, VS + 2, VS + 2, alpha(LINE, a));
+        g.fill(VX, VY, VX + vw(), VY + vh(), 0xFF0C0C0C);
+        g.renderOutline(VX - 1, VY - 1, vw() + 2, vh() + 2, alpha(LINE, a));
         CompoundTag sk = sticker(from);
         if (target == -1) { body(g, "Elegí a la derecha qué", VX + 34, VY + 88, alpha(MUTED, a)); body(g, "querés personalizar.", VX + 40, VY + 100, alpha(MUTED, a)); }
         else {
@@ -420,7 +449,7 @@ public class StickerScreen extends DeckScreen {
             if (from >= 0 && !fits()) body(g, target == BAG ? "En la mochila van parches y colgantes." : "Este va en la mochila.", VX + 6, VY + 6, alpha(RED, a));
             if (h != null && target >= 0) { StickerFx.ghostOn = st; StickerFx.ghost = new Object[]{sk.getString("k"), (int) h[0], h[1], h[2], rot}; }
             g.flush();
-            scissor(g, VX, VY, VX + VS, VY + VS);
+            scissor(g, VX, VY, VX + vw(), VY + vh());
             PoseStack ps = g.pose();
             ps.pushPose();
             pose(ps);
@@ -431,8 +460,8 @@ public class StickerScreen extends DeckScreen {
             ps.popPose();
             unscissor(g);
             StickerFx.ghostOn = null;
-            if (target < 0 || takes(st)) label(g, "PEGADOS  " + on.length + "/" + Stickers.MAX, 226, 178, 1f, alpha(TEXT, a));
-            for (int i = 0; i < on.length; i++) {
+            if (!inspect && (target < 0 || takes(st))) label(g, "PEGADOS  " + on.length + "/" + Stickers.MAX, 226, 178, 1f, alpha(TEXT, a));
+            for (int i = 0; i < on.length && !inspect; i++) {
                 int y = 190 + i * 20;
                 thumb(g, (String) on[i][0], 226, y, 16);
                 JsonObject f = def((Integer) on[i][4]);
@@ -595,10 +624,9 @@ public class StickerScreen extends DeckScreen {
             label(g, KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))], 46, y + 13, 0.8f, alpha(MUTED, a));
         }
         if (defs.isEmpty()) body(g, "Todavía no aprobaste ninguno: hacelos en CREAR STICKER.", 16, 84, alpha(MUTED, a));
-        card(g, 388, 60, 196, 160, a);
-        label(g, "PRECIO DE CADA UNO", 396, 66, 1f, alpha(TEXT, a));
-        label(g, String.valueOf(NetClient.i(state, "price", 1)), 414, 82, 1.3f, alpha(CYAN, a));
-        if (a > 0.5f) ClientEvents.icon(g, Items.DIAMOND, 396, 80, 0.9f);
+        card(g, 388, 58, 196, 188, a);
+        label(g, String.valueOf(RoomScreen.priceOf(cfgKind)), 414, 82, 1.3f, alpha(CYAN, a));
+        if (a > 0.5f) ClientEvents.icon(g, RoomScreen.coinOf(cfgKind), 396, 80, 0.9f);
         label(g, "PROBABILIDAD (PESO DE CADA RAREZA)", 396, 108, 0.8f, alpha(MUTED, a));
         JsonArray odds = NetClient.arr(state, "odds");
         for (int r = 0; r < 4 && r < odds.size(); r++) { label(g, RAR_NAME[r], 396, 128 + r * 22, 0.8f, alpha(RAR[r], a)); label(g, odds.get(r).getAsString(), 444, 127 + r * 22, 1f, alpha(TEXT, a)); }
@@ -763,7 +791,7 @@ public class StickerScreen extends DeckScreen {
             if (!key.equals(pendingKey)) return;
             pendingKey = "";
             boolean holo = false;
-            for (byte b : mask) if (b == 2) { holo = true; break; }
+            for (byte b : mask) if (b == 2 && kind != 3) { holo = true; break; }
             NetClient.send("stAdd", Map.of("key", key, "name", name, "rar", rar, "holo", holo, "kind", kind));
         }
     }

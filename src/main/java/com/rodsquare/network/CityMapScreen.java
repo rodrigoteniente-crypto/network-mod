@@ -491,6 +491,8 @@ public class CityMapScreen extends DeckScreen {
         return true;
     }
 
+    @Override int tabIndex() { return RoomScreen.CIUDAD; }
+
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         if (ClientEvents.MAP.matches(key, scan)) { onClose(); return true; }

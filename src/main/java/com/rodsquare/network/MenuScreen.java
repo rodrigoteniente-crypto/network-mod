@@ -69,6 +69,7 @@ public class MenuScreen extends DeckScreen {
     int cx() { return flat() ? 158 : 16; }
     int right() { return width - 18; }
     int cw() { return flat() ? Math.min(300, right() - cx()) : 340; }
+    @Override int tabIndex() { return flat() ? -1 : selected == CASA ? RoomScreen.CASA : selected == RANKING ? RoomScreen.RANKING : selected == AMIGOS ? RoomScreen.AMIGOS : -1; }
     boolean realOp() { return minecraft.player != null && minecraft.player.hasPermissions(2); }
     boolean op() { return realOp() && !NetClient.asUser; }
     int count() { return op() ? SECTIONS.length : SECTIONS.length - 1; }
@@ -135,7 +136,7 @@ public class MenuScreen extends DeckScreen {
                     addRenderableWidget(new NButton(108, 37, 62, 16, ClientEvents.vt("VISTA 3D"), b -> { casaTab = 0; rebuildWidgets(); }, casaTab == 0).accent(YELLOW));
                     addRenderableWidget(new NButton(173, 37, 116, 16, ClientEvents.vt("LOTES E INVITADOS"), b -> { casaTab = 1; rebuildWidgets(); }, casaTab == 1).accent(YELLOW));
                 }
-                addRenderableWidget(new NButton(has ? 292 : 108, 37, 62, 16, ClientEvents.vt("CUADROS"), b -> { casaTab = 2; rebuildWidgets(); }, casaTab == 2).accent(YELLOW));
+                if (casaTab == 2) casaTab = 0;   // (the pictures page is gone: they are bought in the shop and hung where you build)
                 if (casaTab == 2) {   // the pictures you bought: change their image, or buy another
                     JsonArray fr = NetClient.arr(NetClient.roomState, "frames");
                     for (int i = 0; i < Math.min(6, fr.size()); i++) { int idx = i; btn("CAMBIAR IMAGEN", 16 + (i % 3) * 192, 64 + (i / 3) * 118 + 96, 180, b -> { stayAt = Util.getMillis(); RoomScreen.pick(idx); }); }

@@ -300,7 +300,7 @@ public class MapScreen extends DeckScreen {
             int pw = width(place, 2f);
             g.fill(0, 0, pw + 20, 28, 0xE6070707);
             g.fill(0, 0, 4, 28, RED);
-            label(g, place, editing ? 12 : 22 + width("◀ VOLVER", 1.5f), 6, 2f, TEXT);   // (beside VOLVER, not under it)
+            label(g, place, 12, editing ? 6 : 28, editing ? 2f : 1.5f, TEXT);   // (under VOLVER, smaller)
             if (minecraft.player != null) {
                 String c = (int) Math.floor(minecraft.player.getX()) + ", " + (int) Math.floor(minecraft.player.getZ());
                 int cw = width(c, 2f);
@@ -620,6 +620,8 @@ public class MapScreen extends DeckScreen {
 
     @Override
     void pointed(double mx, double my) { mouseX = mx; mouseY = my; super.pointed(mx, my); }
+
+    @Override int tabIndex() { return editing ? -1 : RoomScreen.MAPA; }
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {

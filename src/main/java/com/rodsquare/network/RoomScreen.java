@@ -46,10 +46,14 @@ public class RoomScreen extends DeckScreen {
     /** The slot of INVENTARIO you touched (its little menu is up); NB: the notebook; -1: none. */
     static int menuSlot = -1;
     static final int NB = StickerScreen.NB, BAG = StickerScreen.BAG, FX = 300, FY = 56, FS = 36;   // your backpack and notebook: drawn as two more things, at FX.., FY
+    @Override int tabIndex() { return tab; }
+    @Override void goTab(int idx) { go(idx); }
     void look(int target) { open(-1, target, true); }
     void stickers(int from, int target) { open(from, target, false); }
     void open(int from, int target, boolean look) { menuSlot = -1; StickerScreen.inspect = look; StickerScreen.from = from; StickerScreen.target = target; StickerScreen.yaw = 0.5f; StickerScreen.pitch = 0.35f; StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }
 
+    /** Where INICIO's bar is, and how big: its nine slots can be clicked to take that thing in hand. */
+    float barX, barY, barS = 1;
     static final int MW = 150;
     int[] menuAt() {
         if (menuSlot == BAG || menuSlot == NB) return new int[]{menuSlot == BAG ? FX : FX + FS + 6, FY + FS + 2};
@@ -76,6 +80,7 @@ public class RoomScreen extends DeckScreen {
         else if (d.getCompound(Stickers.STICKER).getInt("t") == 3) opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("stWear", Map.of("from", slot))});
         else if (d.contains(Stickers.STICKER)) opts.add(d.getCompound(Stickers.STICKER).getInt("t") == 0 ? new Object[]{"PEGAR ESTE STICKER", (Runnable) () -> stickers(slot, -1)} : new Object[]{"PONERLO EN LA MOCHILA", (Runnable) () -> stickers(slot, BAG)});
         else {
+            if (slot >= 0 && slot < 36) opts.add(new Object[]{st.getItem() instanceof ArmorItem || st.getItem() instanceof net.minecraft.world.item.ElytraItem ? "EQUIPAR" : "LLEVAR EN LA MANO", (Runnable) () -> NetClient.send("stEquip", Map.of("slot", slot))});
             opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(slot)});
             if (slot == NB || Stickers.allowed(st) && StickerFx.surf(st, StickerFx.model(st)) != null) opts.add(new Object[]{"APLICAR STICKER", (Runnable) () -> {
                 int from = -1;
@@ -94,6 +99,10 @@ public class RoomScreen extends DeckScreen {
             for (int i = 0; i < o.size(); i++) if (mx >= at[0] && mx < at[0] + MW && my >= at[1] + i * 17 && my < at[1] + i * 17 + 16) { click(); menuSlot = -1; ((Runnable) o.get(i)[1]).run(); return true; }
         }
         if (super.down(mx, my, b)) return true;
+        if (tab == INICIO && b == 0 && minecraft.player != null) for (int i = 0; i < 9; i++) {
+            float sx = barX + i * 20 * barS, sy = barY + 12 * barS;
+            if (mx >= sx && mx < sx + 19 * barS && my >= sy && my < sy + 19 * barS) { minecraft.player.getInventory().selected = i; click(); return true; }
+        }
         if (tab != INVENTARIO || b != 0 || minecraft.player == null) return false;
         if (mx >= 140 && mx < 162 && my >= 258 && my < 280) { Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID()); if (sh != null && sh.length > 0) { click(); NetClient.send("stUnwear", null); return true; } }
         int was = menuSlot;
@@ -113,7 +122,7 @@ public class RoomScreen extends DeckScreen {
     static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9;
     /** Ten tabs fit at this size. CASA shows once you have a house; neither of the last two on the entry menu. */
     static final float TAB = 1f;
-    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA && !NetClient.entryOn; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
+    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
 
     /** The tabs that are screens of their own: CIUDAD (the lots: buy, grow), MAPA (the place you are in), RANKING, AMIGOS. */
     static final int[] PAGES = {INICIO, INVENTARIO, TIENDA, RADIO};   // the ones Q and E walk
@@ -194,10 +203,10 @@ public class RoomScreen extends DeckScreen {
                 }).hover(), 500);
             }
             case TIENDA -> {
-                int price = NetClient.i(StickerScreen.state, "price", 1);
                 for (int k = 0; k < SELL.length; k++) {   // bought here, opened at once
                     int kind = SELL[k];
-                    if (kind >= 0 && sells(kind)) add(new NButton(SX[k % 4] + 6, (k < 4 ? 58 : 164) + 60, 68, 16, ClientEvents.vt(String.valueOf(price)), w -> NetClient.send("stBuy", Map.of("kind", kind)), false).primary(RED).icon(Items.DIAMOND), 200 + k * 40);
+                    if (kind >= 0 && sells(kind)) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(priceOf(kind))), w -> NetClient.send("stBuy", Map.of("kind", kind)), false).primary(RED).icon(coinOf(kind)), 200 + k * 40);
+                    if (kind == -2) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE))), w -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(RED).icon(Items.DIAMOND), 200 + k * 40);
                 }
             }
             case INVENTARIO -> {
@@ -456,10 +465,11 @@ public class RoomScreen extends DeckScreen {
         boolean big = !entry && !NetClient.b(NetClient.roomPc, "inRoom") && NetClient.i(me(), "house", -1) >= 0 && minecraft.level != null && minecraft.level.dimension() == Plots.WORLD;
         if (big) {   // nothing to press here: your life, your hunger and what you carry in hand, large
             g.pose().pushPose();
-            g.pose().translate(204, 184, 0); g.pose().scale(1.9f, 1.9f, 1);
+            g.pose().translate(204, 202, 0); g.pose().scale(1.9f, 1.9f, 1);
             bar(g, 0, 0, a5);
             g.pose().popPose();
-        } else bar(g, 204, 180, a5);
+            barX = 204; barY = 202; barS = 1.9f;
+        } else { bar(g, 204, 180, a5); barX = 204; barY = 180; barS = 1; }
         JsonArray stock = NetClient.arr(NetClient.roomPc, "chest");   // what is in your house, sliding past over the bar
         if (!stock.isEmpty() && a5 > 0.5f) {
             int sx0 = 392, sx1 = 584, step = 20, span = Math.max(stock.size() * step, sx1 - sx0 + step);
@@ -680,7 +690,11 @@ public class RoomScreen extends DeckScreen {
         List<String> lines = new ArrayList<>();
         if (st.getItem() instanceof ArmorItem ar) lines.add("armadura +" + ar.getDefense());
         if (st.isEnchanted()) lines.add("encantado");
-        if (st.getCount() > 1) lines.add("llevás " + st.getCount());
+        if (st.is(Items.DIAMOND) && minecraft.player != null) {   // all your diamonds, wherever they are
+            int carried = minecraft.player.getInventory().countItem(Items.DIAMOND), home = 0;
+            for (var e : NetClient.arr(NetClient.roomPc, "chest")) if (e.getAsJsonArray().get(0).getAsString().equals("minecraft:diamond")) home += e.getAsJsonArray().get(1).getAsInt();
+            lines.add("llevás " + carried); lines.add("en tu casa: " + home); lines.add("total: " + (carried + home));
+        } else if (st.getCount() > 1) lines.add("llevás " + st.getCount());
         var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
 // (no "SIN GUARDAR" line: asked)
         int nst = StickerScreen.count(st);
@@ -702,7 +716,10 @@ public class RoomScreen extends DeckScreen {
     // ------------------------------------------------------------------ TIENDA
 
     // the shop's windows: where each stands, and which kind each sells (-1: nothing yet)
-    static final int[] SX = {16, 102, 188, 274}, SELL = {1, 0, 2, -1, -1, 3, -1, -1};
+    static final int[] TX = {16, 102, 188, 274, 360, 16, 102, 188, 274}, TY = {58, 58, 58, 58, 58, 164, 164, 164, 164}, SELL = {1, 0, 2, -1, -2, -1, 3, -1, -1};   // (-2: the picture, the one thing with a fixed price)
+
+    static int priceOf(int kind) { var a = NetClient.arr(StickerScreen.state, "prices"); return kind < a.size() ? a.get(kind).getAsInt() : NetClient.i(StickerScreen.state, "price", 1); }
+    static Item coinOf(int kind) { var a = NetClient.arr(StickerScreen.state, "coins"); return kind < a.size() ? net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(a.get(kind).getAsString())) : Items.DIAMOND; }
 
     static List<JsonObject> onSale(int kind) {
         List<JsonObject> l = new ArrayList<>();
@@ -718,19 +735,19 @@ public class RoomScreen extends DeckScreen {
         label(g, have, VW - 34 - width(have, 1.2f), 43, 1.2f, alpha(SOFT, a));
         if (a > 0.5f) ClientEvents.icon(g, Items.DIAMOND, VW - 30, 39, 1f);
         Object[][] tiles = {
-            {"PARCHES", "para la mochila", null}, {"STICKERS", "armas y bloques", null}, {"COLGANTES", "para la mochila", null}, {"NOTEBOOKS", "colores y teclados", null},
+            {"PARCHES", "para la mochila", null}, {"STICKERS", "armas y bloques", null}, {"COLGANTES", "para la mochila", null}, {"NOTEBOOKS", "colores y teclados", null}, {"CUADROS", "con tu imagen", Items.PAINTING},
             {"CABEZA", "gorras", Items.LEATHER_HELMET}, {"TORSO", "remeras", Items.LEATHER_CHESTPLATE}, {"PIERNAS", "pantalones", Items.LEATHER_LEGGINGS}, {"PIES", "zapatillas", Items.LEATHER_BOOTS}};
         label(g, "ACCESORIOS", 16, 46, 1f, alpha(MUTED, a)); label(g, "ROPA", 16, 152, 1f, alpha(MUTED, a));
         for (int i = 0; i < tiles.length; i++) {
             float ra = t(now, 100 + i * 50, 260);
-            int x = SX[i % 4], y = i < 4 ? 58 : 164;
+            int x = TX[i], y = TY[i];
             List<JsonObject> sale = SELL[i] < 0 ? List.of() : onSale(SELL[i]);
-            boolean on = !sale.isEmpty();
+            boolean on = !sale.isEmpty() || SELL[i] == -2;
             String nm = (String) tiles[i][0], ds = (String) tiles[i][1];
             card(g, x, y, 80, 80, ra);
             g.fill(x, y, x + 80, y + 2, alpha(on ? RED : LINE, ra));
             label(g, nm, x + (80 - width(nm, 1.1f)) / 2, y + 7, 1.1f, alpha(on ? TEXT : MUTED, ra));
-            if (ra > 0.5f && on) {   // what it sells, going by
+            if (ra > 0.5f && !sale.isEmpty()) {   // what it sells, going by
                 int n = sale.size(), span = Math.max(n * 30, 90);
                 float off = (now / 45f) % span;
                 g.flush();
@@ -868,8 +885,6 @@ public class RoomScreen extends DeckScreen {
         if (entry && key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) { minecraft.setScreen(new net.minecraft.client.gui.screens.options.OptionsScreen(this, minecraft.options)); return true; }   // the options, and back here (the way out is the SALIR link)
         if (!entry && ClientEvents.MENU.matches(key, scan)) { onClose(); return true; }   // N opens and closes the PC; the menu is on ESC
         if (!entry && ClientEvents.MAP.matches(key, scan)) { minecraft.setScreen(new CityMapScreen()); return true; }
-        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_Q) { go(PAGES[(java.util.Arrays.binarySearch(PAGES, tab) + PAGES.length - 1) % PAGES.length]); return true; }   // Q and E walk the tabs (AMIGOS is another screen: by click)
-        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_E) { go(PAGES[(Math.max(0, java.util.Arrays.binarySearch(PAGES, tab)) + 1) % PAGES.length]); return true; }
         return super.keyPressed(key, scan, mods);
     }
 

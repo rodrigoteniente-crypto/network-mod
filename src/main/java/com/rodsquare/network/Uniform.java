@@ -31,7 +31,9 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
     /** The operators, as the server names them. */
     static final Set<UUID> OPS = new HashSet<>();
     static boolean ready, test;   // (test: the photo run looks at the uniform on its own operator)
-    final ModelPart body, rightArm, leftArm, rightLeg, leftLeg;
+    final ModelPart body, rightArm, leftArm, rightLeg, leftLeg, tBody, tRight, tLeft;
+    /** While a shirt is being made: your figure wears this picture. */
+    static ResourceLocation preview;
 
     Uniform(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
@@ -44,6 +46,13 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         r.addOrReplaceChild("rl", CubeListBuilder.create().texOffs(0, 16).addBox(-2f, 0f, -2f, 4f, 12f, 4f, d), PartPose.ZERO);
         r.addOrReplaceChild("ll", CubeListBuilder.create().texOffs(0, 16).addBox(-2f, 0f, -2f, 4f, 12f, 4f, d), PartPose.ZERO);
         ModelPart root = LayerDefinition.create(md, 64, 32).bakeRoot();
+        MeshDefinition tm = new MeshDefinition();   // a shirt: the torso and the arms, on a picture of its own (40 x 16: see TeeMaker)
+        CubeDeformation td = new CubeDeformation(0.3f);
+        tm.getRoot().addOrReplaceChild("body", CubeListBuilder.create().texOffs(0, 0).addBox(-4f, 0f, -2f, 8f, 12f, 4f, td), PartPose.ZERO);
+        tm.getRoot().addOrReplaceChild("ra", CubeListBuilder.create().texOffs(24, 0).addBox(-3f, -2f, -2f, 4f, 12f, 4f, td), PartPose.ZERO);
+        tm.getRoot().addOrReplaceChild("la", CubeListBuilder.create().texOffs(24, 0).mirror().addBox(-1f, -2f, -2f, 4f, 12f, 4f, td), PartPose.ZERO);
+        ModelPart tr = LayerDefinition.create(tm, 40, 16).bakeRoot();
+        tBody = tr.getChild("body"); tRight = tr.getChild("ra"); tLeft = tr.getChild("la");
         body = root.getChild("body"); rightArm = root.getChild("ra"); leftArm = root.getChild("la"); rightLeg = root.getChild("rl"); leftLeg = root.getChild("ll");
     }
 
@@ -52,21 +61,19 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         return !test && (p == mc.player ? mc.player.hasPermissions(2) && !NetClient.asUser : OPS.contains(p.getUUID()));
     }
 
-    // the chest, seen from the front: where a shirt's picture goes (the model's units, y down)
-    static final StickerFx.Surf CHEST = new StickerFx.Surf(new float[][]{{-4f / 16, 0.5f / 16, -2.3f / 16}}, new float[][]{{8f / 16, 0, 0}}, new float[][]{{0, 11f / 16, 0}}, new float[][]{{0, 0, -1}}, StickerFx.FULL, 7f / 16, false);
-
-    /** The shirt you bought: its picture on your chest. */
+    /** The shirt you wear (or the one being made): over your own skin; where it has no sleeve, your arm. */
     void print(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p) {
-        Object[][] sh = StickerFx.SHIRTS.get(p.getUUID());
-        if (sh == null || sh.length == 0) return;
-        RenderType rt = StickerFx.type((String) sh[0][0]);
-        if (rt == null) return;
-        ps.pushPose();
-        getParentModel().body.translateAndRotate(ps);
-        StickerFx.shine = StickerFx.holo((Integer) sh[0][4]);
-        StickerFx.face(ps.last(), buf.getBuffer(rt), light, CHEST.o()[0], CHEST.u()[0], CHEST.v()[0], CHEST.n()[0], CHEST, 0, 0.5f, 0.42f, CHEST.su(0), CHEST.sv(0), 0, 0.0005f, 0);
-        StickerFx.shine = false;
-        ps.popPose();
+        ResourceLocation rl = p == Minecraft.getInstance().player ? preview : null;
+        if (rl == null) {
+            Object[][] sh = StickerFx.SHIRTS.get(p.getUUID());
+            Images.Img img = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
+            if (img == null || img.w != TeeMaker.AW || img.h != TeeMaker.AH) return;   // (not a shirt's picture: nothing)
+            rl = Images.texture(img, 0, 0, 1, 1);
+        }
+        var m = getParentModel();
+        tBody.copyFrom(m.body); tRight.copyFrom(m.rightArm); tLeft.copyFrom(m.leftArm);
+        var vc = buf.getBuffer(RenderType.entityCutoutNoCull(rl));
+        for (ModelPart part : new ModelPart[]{tBody, tRight, tLeft}) part.render(ps, vc, light, OverlayTexture.NO_OVERLAY);
     }
 
     @Override

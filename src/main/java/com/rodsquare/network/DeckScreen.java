@@ -351,6 +351,31 @@ abstract class DeckScreen extends Screen {
         g.fill(16, 34, VW - 16, 35, Ui.alpha(Ui.TEXT, a));
     }
 
+    /** Which of TU PC's tabs this screen is (-1: none). */
+    int tabIndex() { return -1; }
+
+    void goTab(int idx) {
+        var j = RoomScreen.jump(idx);
+        if (j != null) { minecraft.setScreen(j); return; }
+        RoomScreen.tab = idx;
+        RoomScreen.warm = true;
+        NetClient.send("roomPc", null);
+    }
+
+    /** Q and E walk the tabs, in the order they stand, from any of their screens. */
+    @Override
+    public boolean keyPressed(int key, int scan, int mods) {
+        if (super.keyPressed(key, scan, mods)) return true;
+        int at = tabIndex();
+        boolean q = key == org.lwjgl.glfw.GLFW.GLFW_KEY_Q, e = key == org.lwjgl.glfw.GLFW.GLFW_KEY_E;
+        if (at < 0 || !q && !e || getFocused() instanceof net.minecraft.client.gui.components.EditBox) return false;
+        java.util.List<Integer> shown = new java.util.ArrayList<>();
+        for (int i : RoomScreen.ORDER) if (RoomScreen.shown(i)) shown.add(i);
+        int i = Math.max(0, shown.indexOf(at));
+        goTab(shown.get((i + (e ? 1 : shown.size() - 1)) % shown.size()));
+        return true;
+    }
+
     /** The tabs of TU PC on a screen that is not theirs (a map): choosing one goes back to them. */
     void tabs(int on) {
         int x = 112;
