@@ -53,8 +53,8 @@ final class AptView {
         List<JsonObject> l = list();
         if (data == null) { s.text(g, "Cargando…", VX + 8, VY + 8, MUTED, a); return; }
         // ---- the towers, through
-        double yaw = now / 9000.0, pitch = 0.55, sc = VH / 250.0;
-        float cx = VX + VW / 2f, cy = VY + VH - 28;
+        double yaw = now / 9000.0, pitch = 0.5, sc = VH / 330.0;
+        float cx = VX + VW / 2f, cy = VY + VH * 0.8f;
         List<Quad> quads = new ArrayList<>();
         for (var te : NetClient.arr(data, "towers")) {
             var t = te.getAsJsonArray();
@@ -89,7 +89,8 @@ final class AptView {
         g.disableScissor();
         s.title(g, "DEPARTAMENTOS", VX + 8, VY + 8, 1.2f, TEXT, a);
         s.text(g, "■ libre   ■ vendido   ■ tuyo", VX + 8, VY + VH - 14, MUTED, a);
-        g.fill(VX + 8, VY + VH - 14, VX + 14, VY + VH - 8, alpha(0xFF33DD77, a));
+        int lw = Minecraft().font.width("■ libre   ");
+        s.text(g, "■", VX + 8, VY + VH - 14, 0xFF33DD77, a); s.text(g, "■", VX + 8 + lw, VY + VH - 14, 0xFFFF1F3D, a); s.text(g, "■", VX + 8 + Minecraft().font.width("■ libre   ■ vendido   "), VY + VH - 14, 0xFF00E5FF, a);
         // ---- the list
         for (int i = 0; i < Math.min(ROWS, l.size() - scroll); i++) {
             JsonObject o = l.get(scroll + i);

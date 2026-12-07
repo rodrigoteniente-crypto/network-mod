@@ -320,7 +320,7 @@ public final class ShotRunner {
         new Shot("44h_depto_vista", 80, (s, p) -> tp(p, Plots.WORLD, CX + 12.5, CityPlan.FLAT_Y + 1, CZ - 25.5, 30, 35)),
         new Shot("44i_depto_venta", 100, (s, p) -> { var ap = Apartments.ALL.get(1); tp(p, Plots.WORLD, ap.x0() + 4.5, ap.y() + 1, ap.z0() + 15.5, -140, 10); }),
         new Shot("44j_depto_venta2", 60, (s, p) -> { var ap = Apartments.ALL.get(1); tp(p, Plots.WORLD, ap.x1() - 3.5, ap.y() + 1, ap.z1() - 4.5, 45, 8); }),
-        new Shot("44k_pestana_deptos", 60, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.sel = 1; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
+        new Shot("44k_pestana_deptos", 60, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.sel = 1; AptView.data = null; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
         new Shot("45c_clan_sin", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CLAN)))),
         new Shot("45d_clan_con", 60, (s, p) -> { com.google.gson.JsonObject o = new com.google.gson.JsonObject(); o.addProperty("name", "PRUEBA"); o.addProperty("color", 0); Social.msg(p, "clanCreate", o); com.google.gson.JsonObject f = new com.google.gson.JsonObject(); f.addProperty("n", 10); Social.msg(p, "clanFund", f); Social.sync(p); }),
         new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); MapScreen.editing = true; m.importPanel = true; Minecraft.getInstance().setScreen(m); })),
