@@ -240,8 +240,9 @@ public class MenuScreen extends DeckScreen {
             btn("NO", x + w - 36, y, 36, b -> NetClient.send("friendDeny", java.util.Map.of("uuid", u)));
             y += 20;
         }
-        int fy = friendsTop();
+        int fy = friendsTop(), skip = friendScroll = Math.max(0, Math.min(friendScroll, NetClient.arr(NetClient.social, "friends").size() - 1));
         for (var e : NetClient.arr(NetClient.social, "friends")) {
+            if (skip-- > 0) continue;   // (the wheel moves the list)
             if (fy > 264) break;
             JsonObject o = e.getAsJsonObject();
             String u = NetClient.s(o, "uuid", "");
@@ -474,8 +475,10 @@ public class MenuScreen extends DeckScreen {
         return super.dragged(mx, my, b, dx, dy);
     }
 
+    static int friendScroll;
     @Override
     boolean wheeled(double mx, double my, double sx, double sy) {
+        if (selected == AMIGOS && !clanPage && mx < 300) { int was = friendScroll; friendScroll = Math.max(0, Math.min(NetClient.arr(NetClient.social, "friends").size() - 1, friendScroll + (sy > 0 ? -1 : 1))); if (was != friendScroll) rebuildWidgets(); return true; }
         if (selected == CASA && casaTab == 0 && HouseView.wheel(mx, my, sy)) return true;
         return super.wheeled(mx, my, sx, sy);
     }
@@ -634,7 +637,10 @@ public class MenuScreen extends DeckScreen {
                 int ry = 88;
                 for (var e : NetClient.arr(NetClient.social, "requests")) { if (ry > 108) break; title(g, NetClient.s(e.getAsJsonObject(), "name", "?").toUpperCase() + " QUIERE SER TU AMIGO", FX, ry + 5, 1f, CYAN, a); ry += 20; }
                 int fy = friendsTop();
-                for (var e : friends) { if (fy > 264) break; person(g, e.getAsJsonObject(), FX, fy, a); fy += 24; }
+                int skip = friendScroll;
+                for (var e : friends) { if (skip-- > 0) continue; if (fy > 264) break; person(g, e.getAsJsonObject(), FX, fy, a); fy += 24; }
+                if (friendScroll > 0) text(g, "▲", FX + FW - 140, friendsTop() + 4, MUTED, a);
+                if (friends.size() - friendScroll > (264 - friendsTop()) / 24 + 1) text(g, "▼ rueda: más", FX + 100, height - 24, MUTED, a);
                 if (friends.isEmpty()) text(g, "Todavía no agregaste a nadie.", FX, friendsTop() + 4, MUTED, a);
                 boolean others = false;   // somebody online who is not a friend yet: the buttons to add them are at the bottom
                 for (var info : minecraft.getConnection().getOnlinePlayers()) {

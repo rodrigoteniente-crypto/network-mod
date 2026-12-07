@@ -187,7 +187,7 @@ public final class CityPlan {
     }
 
     /** The flat at the top of the tallest tower, and the hall at its foot with the private lift: where its floor is, and the lift's pad (x, z; both floors). */
-    public static final int FLAT_Y = G + 127, LIFT_X = CX + 25, LIFT_Z = CZ - 46, HALL_X = CX + 25, HALL_Z = CZ - 41;
+    public static final int FLAT_Y = G + 127, LIFT_X = CX + 25, LIFT_Z = CZ - 46, HALL_X = CX + 25, HALL_Z = CZ - 40;
 
     /**
      * The first flat: the whole top floor of the tallest tower, glass on its four sides, the city below; laid out and lit, for its
@@ -205,7 +205,7 @@ public final class CityPlan {
                 continue;
             }
             r(x, f, z, ring2 ? "polished_blackstone" : (Math.floorMod(x, 8) == 0 || Math.floorMod(z, 8) == 0) ? "polished_blackstone" : "polished_deepslate");
-            for (int y = f + 1; y <= G + top - 1; y++) r(x, y, z, ring2 && y > f + 6 ? "black_concrete" : "air");
+            for (int y = f + 1; y <= G + top - 1; y++) r(x, y, z, ring2 && y > f + 6 ? "black_concrete" : !ring2 && y == f + 7 ? (Math.floorMod(x, 4) == 1 && Math.floorMod(z, 4) == 1 ? "pearlescent_froglight" : "black_concrete") : "air");   // a ceiling at 6, lit every 4
             if (!ring2) r(x, G + top, z, Math.floorMod(x, 7) == 3 && Math.floorMod(z, 7) == 3 ? "pearlescent_froglight" : "black_concrete");
         }
         int y = f + 1;
@@ -251,16 +251,15 @@ public final class CityPlan {
             for (int h = G + 1; h < hc; h++) r(x, h, z, "air");
             r(x, hc, z, Math.floorMod(x, 4) == 0 && Math.floorMod(z, 4) == 1 ? "pearlescent_froglight" : "black_concrete");
         }
-        for (int x = 15; x <= 19; x++) for (int z = -28; z <= -27; z++) for (int h = G + 1; h <= G + 5; h++)   // the door: an opening framed in red
-            r(x, h, z, x == 15 || x == 19 || h == G + 5 ? "red_concrete" : "air");
-        fill(16, G + 1, -43, 18, G + 1, -29, "red_carpet");
-        fill(19, G + 1, -43, 24, G + 1, -43, "red_carpet");
+        for (int x = 23; x <= 27; x++) for (int z = -28; z <= -27; z++) for (int h = G + 1; h <= G + 5; h++)   // the door: an opening framed in red, in line with the lift (east of the posters on that wall)
+            r(x, h, z, x == 23 || x == 27 || h == G + 5 ? "red_concrete" : "air");
+        fill(24, G + 1, -43, 26, G + 1, -29, "red_carpet");
         fill(9, G + 1, -39, 13, G + 1, -39, "smooth_quartz");   // the desk
         fill(9, G + 2, -39, 13, G + 2, -39, "smooth_quartz_slab");
         r(9, G + 1, -41, "sea_lantern"); r(13, G + 1, -41, "sea_lantern");
-        for (int z = -36; z <= -31; z += 5) { fill(21, G + 1, z, 26, G + 1, z, "quartz_stairs[facing=" + (z == -36 ? "north" : "south") + "]"); }
-        fill(22, G + 1, -34, 25, G + 1, -33, "smooth_quartz_slab");
-        for (int[] g : new int[][]{{9, -30}, {27, -30}, {9, -46}, {21, -46}}) { r(g[0], G + 1, g[1], "polished_blackstone"); r(g[0], G + 2, g[1], "azalea_leaves[persistent=true]"); r(g[0], G + 3, g[1], "flowering_azalea_leaves[persistent=true]"); }
+        for (int z = -36; z <= -31; z += 5) { fill(14, G + 1, z, 19, G + 1, z, "quartz_stairs[facing=" + (z == -36 ? "north" : "south") + "]"); }
+        fill(15, G + 1, -34, 18, G + 1, -33, "smooth_quartz_slab");
+        for (int[] g : new int[][]{{9, -30}, {21, -30}, {9, -46}, {21, -46}}) { r(g[0], G + 1, g[1], "polished_blackstone"); r(g[0], G + 2, g[1], "azalea_leaves[persistent=true]"); r(g[0], G + 3, g[1], "flowering_azalea_leaves[persistent=true]"); }
         for (int x = 23; x <= 27; x++) for (int z = -47; z <= -44; z++) {   // the lift: white glass, light above, a lit pad
             boolean side = x == 23 || x == 27;
             if (z == -44) { if (side) for (int h = G + 1; h <= G + 5; h++) r(x, h, z, "smooth_quartz"); else r(x, G + 5, z, "smooth_quartz"); continue; }
