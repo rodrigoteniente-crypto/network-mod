@@ -329,7 +329,7 @@ public final class CityPlan {
             r(x, c, z, Math.floorMod(x - x0, 4) == 2 && Math.floorMod(z - z0, 4) == 2 ? "pearlescent_froglight" : "smooth_quartz");
         }
         int cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-        r(cx, f, cz, "sea_lantern");   // where you arrive
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) r(cx + dx, f, cz + dz, dx == 0 && dz == 0 ? "sea_lantern" : "red_concrete");   // where you arrive, and where you stand to go down
         // living room (near corner): an L of sofas, a low table, a rug, a screen
         int lx = x0 + 3, lz = z0 + 3;
         fill(lx + 2, y, lz + 2, lx + 11, y, lz + 9, "white_carpet");

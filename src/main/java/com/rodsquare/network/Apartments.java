@@ -26,7 +26,7 @@ public final class Apartments {
     }
     static final int[] TOWER = {0, 2, 4, 6};   // which of CityPlan.MASSES
     /** Per tower, which floors: all above the lower block beside it, so every window looks out over the city, not at a wall. */
-    static final int[][] FLOORS = {{8, 10, 11}, {9, 11, 13}, {7, 8, 9}, {8, 9, 10}};
+    static final int[][] FLOORS = {{4, 8, 11}, {4, 9, 13}, {4, 7, 9}, {4, 8, 10}};   // one low (the square and its screens right outside), two high
     static final int[] PRICE = {1000, 2000, 3000};
     /** The only one who goes into any flat (and the top one): the server's owner. */
     static boolean boss(ServerPlayer p) { return "RodSquare_".equalsIgnoreCase(p.getGameProfile().getName()); }
@@ -96,6 +96,8 @@ public final class Apartments {
                 Fx.travel(p);
                 p.teleportTo(city, (a.x0() + a.x1()) / 2 + 0.5, a.y() + 1.02, (a.z0() + a.z1()) / 2 + 0.5, 0, 0);
                 p.fallDistance = 0;
+                ARRIVED.add(p.getUUID());   // (it does not take you down again until you step off)
+                Fx.toast(p, Fx.BONE, a.name(), "Para bajar, parate un segundo en la luz del medio.");
             }
             default -> { }
         }
@@ -115,6 +117,16 @@ public final class Apartments {
         ServerLevel city = s.getLevel(Plots.WORLD);
         if (city == null) return;
         for (ServerPlayer p : city.players()) {
+            Apt in = null;   // on the lit block in the middle of a flat: a second there and you are taken down to the square
+            for (Apt a : ALL) if (Math.abs(p.getX() - ((a.x0() + a.x1()) / 2 + 0.5)) < 1.2 && Math.abs(p.getZ() - ((a.z0() + a.z1()) / 2 + 0.5)) < 1.2 && p.getY() > a.y() + 0.5 && p.getY() < a.y() + 2) in = a;
+            if (in != null) {
+                if (ARRIVED.contains(p.getUUID()) || ON.merge(p.getUUID(), 1, Integer::sum) < 4) continue;
+                ON.remove(p.getUUID());
+                Fx.travel(p);
+                p.teleportTo(city, CityPlan.HALL_X + 0.5, CityPlan.G + 1, CityPlan.CZ - 24.5, 180, 0);
+                ARRIVED.add(p.getUUID());
+                continue;
+            }
             boolean down = pad(p, CityPlan.G), up = pad(p, CityPlan.FLAT_Y);
             UUID u = p.getUUID();
             if (!down && !up) { ON.remove(u); ARRIVED.remove(u); continue; }
