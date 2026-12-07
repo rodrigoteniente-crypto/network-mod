@@ -409,6 +409,35 @@ public final class ClientEvents {
 
     @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
     public static final class Game {
+        /** Someone with a radio on: its station's picture beside their name (or a little speaker, if the station has none). */
+        @SubscribeEvent
+        static void radioTag(net.neoforged.neoforge.client.event.RenderNameTagEvent e) {
+            if (!(e.getEntity() instanceof net.minecraft.world.entity.player.Player p) || p.isInvisible()) return;
+            String id = RadioClient.OTHERS.get(p.getUUID());
+            if (id == null || id.isEmpty()) return;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null && p.distanceToSqr(mc.player) > 48 * 48) return;
+            ResourceLocation[] lg = RadioClient.LOGOS.get(id);
+            var ps = e.getPoseStack();
+            ps.pushPose();
+            net.minecraft.world.phys.Vec3 at = p.getAttachments().getNullable(net.minecraft.world.entity.EntityAttachment.NAME_TAG, 0, p.getViewYRot(e.getPartialTick()));
+            if (at == null) at = new net.minecraft.world.phys.Vec3(0, p.getBbHeight(), 0);
+            ps.translate(at.x, at.y + 0.5, at.z);
+            ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+            ps.scale(0.025f, -0.025f, 0.025f);
+            float w = mc.font.width(e.getContent()), x1 = -w / 2f - 2, x0 = x1 - 10, y0 = -1, y1 = 9;
+            var pose = ps.last().pose();
+            if (lg != null) {
+                var vc = e.getMultiBufferSource().getBuffer(net.minecraft.client.renderer.RenderType.text(lg[0]));
+                int light = 0xF000F0;
+                vc.addVertex(pose, x0, y0, 0).setColor(-1).setUv(0, 0).setLight(light);
+                vc.addVertex(pose, x0, y1, 0).setColor(-1).setUv(0, 1).setLight(light);
+                vc.addVertex(pose, x1, y1, 0).setColor(-1).setUv(1, 1).setLight(light);
+                vc.addVertex(pose, x1, y0, 0).setColor(-1).setUv(1, 0).setLight(light);
+            } else mc.font.drawInBatch("♫", x0 + 1, 0, 0xFFFF1F3D, false, pose, e.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0x40000000, 0xF000F0);
+            ps.popPose();
+        }
+
         @SubscribeEvent
         static void logout(ClientPlayerNetworkEvent.LoggingOut e) { RadioClient.stop(); RadioClient.teardownSoon = true; }
 
