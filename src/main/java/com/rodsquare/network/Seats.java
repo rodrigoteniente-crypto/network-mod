@@ -18,7 +18,9 @@ public final class Seats {
         var st = p.level().getBlockState(pos);
         if (!(st.getBlock() instanceof StairBlock) || st.getValue(StairBlock.HALF) != Half.BOTTOM || p.isPassenger()) return false;
         ArmorStand s = new ArmorStand(EntityType.ARMOR_STAND, p.level());
-        s.setPos(pos.getX() + 0.5, pos.getY() - 0.2, pos.getZ() + 0.5);
+        var t = new net.minecraft.nbt.CompoundTag(); t.putBoolean("Marker", true); t.putBoolean("Invisible", true); t.putBoolean("NoGravity", true);
+        s.readAdditionalSaveData(t);   // a marker has no height: you sit on the step, not on top of a whole armor stand (that left you floating a block up)
+        s.setPos(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
         s.setInvisible(true); s.setNoGravity(true); s.setInvulnerable(true); s.setSilent(true);
         s.addTag(TAG);
         ((ServerLevel) p.level()).addFreshEntity(s);

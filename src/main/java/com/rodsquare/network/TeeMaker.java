@@ -335,8 +335,8 @@ final class TeeMaker {
         int rx = 396, rw = 188, hw = 92;
         add(s, new Chip(rx + rw - 60, 58, 29, "↶", false, 0, () -> { undo(); s.rebuild(); })).active = at > 0;
         add(s, new Chip(rx + rw - 29, 58, 29, "↷", false, 0, () -> { redo(); s.rebuild(); })).active = at < hist.size() - 1;
-        slide(s, rx, 208, hw, "COSTURAS", 0, 100, seamK, v -> Math.round(v) + "%", v -> seamK = (int) Math.round(v));
-        slide(s, rx + hw + 4, 208, hw, "DESGASTE", 0, 100, wear, v -> Math.round(v) + "%", v -> wear = (int) Math.round(v));
+        slide(s, rx, 208, hw - 8, "COSTURAS", 0, 100, seamK, v -> Math.round(v) + "%", v -> seamK = (int) Math.round(v));
+        slide(s, rx + hw + 12, 208, hw - 8, "DESGASTE", 0, 100, wear, v -> Math.round(v) + "%", v -> wear = (int) Math.round(v));
         for (int k = 0; k < 3; k++) { int v = k; chip(s, rx + k * 47, 232, 46, RES[k], res == k, () -> res = v); }
         add(s, new Chip(rx + 141, 232, 47, RAR_SHORT[StickerScreen.Maker.rar], true, StickerScreen.RAR[StickerScreen.Maker.rar], () -> { StickerScreen.Maker.rar = (StickerScreen.Maker.rar + 1) % 4; s.rebuild(); }));
         EditBox name = s.addRenderableWidget(new EditBox(Minecraft.getInstance().font, rx, 250, rw, 16, Component.literal("nombre")));

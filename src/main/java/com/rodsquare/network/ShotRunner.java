@@ -133,6 +133,10 @@ public final class ShotRunner {
         new Shot("07_llegada_ciudad", 50, (s, p) -> { walk(p); }),
         new Shot("08_callejon", 140, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 47.5, 180, -6)),
         new Shot("09_plaza", 120, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1.5, CZ + 22.5, 180, -12)),
+        new Shot("09b_ticker", 60, (s, p) -> {   // the band of what everybody does, round the square
+            Feed.add(s, "FaMax_oi", "a", 3, "minecraft:diamond"); Feed.add(s, "SanTwo", "c", 1, "minecraft:iron_pickaxe"); Feed.add(s, "Elget0_", "d", 0, "");
+            Feed.add(s, "nNackozx", "l", 0, "Diamantes!"); Feed.add(s, "RodSquare_", "in", 0, ""); Feed.add(s, "SanTwo", "a", 64, "minecraft:cobblestone");
+            tp(p, Plots.WORLD, CX + 14.5, G + 1.5, CZ + 14.5, 135, -18); }),
         new Shot("10_pantalla_gif", 160, (s, p) -> {
             client(() -> {
                 java.nio.file.Path a = picture("pantalla", 0xB06CFF, 0xFF1F3D);

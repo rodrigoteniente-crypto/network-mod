@@ -150,5 +150,6 @@ public class NetworkMod {
         NeoForge.EVENT_BUS.register(Economy.class);
         NeoForge.EVENT_BUS.register(Lobby.class);
         NeoForge.EVENT_BUS.register(Seats.class);
+        NeoForge.EVENT_BUS.register(Feed.class);
     }
 }

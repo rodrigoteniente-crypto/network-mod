@@ -479,7 +479,13 @@ public final class LobbyFx {
     static String custom(int i) {
         if ("on".equals(NetClient.cfg.get("randAll"))) {   // the admin's AZAR TOTAL: every screen, one of the chosen images, changing every 8 s
             String[] ks = NetClient.cfg.getOrDefault("randKeys", "").split(",");
-            if (!ks[0].isEmpty()) return ks[Math.floorMod(CityPlan.hash((int) (System.currentTimeMillis() / 8000L), i, 11), ks.length)];
+            if (!ks[0].isEmpty()) {   // each screen on its own beat (5 to 14 s, out of step), and now and then another mode: its own animation or the chat
+                long per = 5000 + Math.floorMod(CityPlan.hash(i, 7, 13), 9000), t = System.currentTimeMillis() + Math.floorMod(CityPlan.hash(i, 3, 17), (int) per);
+                int slot = (int) (t / per), mode = Math.floorMod(CityPlan.hash(slot, i, 23), 20);
+                if (mode == 0) return null;
+                if (mode == 1) return "#chat";
+                return ks[Math.floorMod(CityPlan.hash(slot, i, 11), ks.length)];
+            }
         }
         CityPlan.Spec sp = spec(i);
         if (sp == null) return null;
@@ -746,6 +752,8 @@ public final class LobbyFx {
 
     /** Big text: DEST centered and steady, TEXT scrolling across the screen. */
     static void text(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s0, float t) {
+        int ring = s0.kind() == CityPlan.TEXT && s0.w() == 48 && s0.h() == 4 && s0.y0() == CityPlan.G + 11 ? "SENW".indexOf(s0.face()) : -1;
+        if (ring >= 0) { ticker(ps, buf, font, s0, t, ring); return; }
         // LED texts an admin rewrote (the two slogans), everything else as built
         String txt = s0.text().equals("RODSQUARE.ONLINE") ? NetClient.cfg.getOrDefault("led1", s0.text()) : s0.text().equals("NETWORK") && s0.kind() == CityPlan.TEXT ? NetClient.cfg.getOrDefault("led2", s0.text()) : s0.text();
         CityPlan.Screen s = txt.equals(s0.text()) ? s0 : new CityPlan.Screen(s0.x0(), s0.y0(), s0.z0(), s0.w(), s0.h(), s0.face(), s0.kind(), s0.rgb(), txt.toUpperCase());
@@ -771,6 +779,81 @@ public final class LobbyFx {
                 ps.popPose();
             }
             u += cw;
+        }
+    }
+
+    // ------------------------------------------------------------------ the ticker
+
+    static String tick = "";
+    static int[] tickCol = new int[0];
+    static float[] tickW = new float[0];
+    static float tickTotal;
+    static String tickOf = "";
+
+    static void piece(StringBuilder b, java.util.List<Integer> cols, String txt, int col) { for (int i = 0; i < txt.length(); i++) { b.append(txt.charAt(i)); cols.add(col); } }
+
+    /** The line that goes round the square: the newest things first, the two slogans between them. */
+    static void tickBuild(Font font) {
+        String led1 = NetClient.cfg.getOrDefault("led1", "RODSQUARE.ONLINE"), led2 = NetClient.cfg.getOrDefault("led2", "NETWORK"), of = NetClient.feedVer + led1 + led2;
+        if (of.equals(tickOf)) return;
+        tickOf = of;
+        StringBuilder b = new StringBuilder();
+        java.util.List<Integer> cols = new java.util.ArrayList<>();
+        String sep = "   ◆   ";
+        piece(b, cols, "● EN VIVO · " + led2.toUpperCase(), 0xFF1F3D);
+        java.util.List<com.google.gson.JsonObject> l = new java.util.ArrayList<>(NetClient.feed);
+        java.util.Collections.reverse(l);
+        if (l.isEmpty()) { piece(b, cols, sep, 0x5A5A58); piece(b, cols, "TODAVÍA NO PASÓ NADA: BAJÁ AL POZO", 0xD8C8A8); }
+        int n = 0;
+        for (com.google.gson.JsonObject e : l) {
+            piece(b, cols, sep, 0x5A5A58);
+            String name = NetClient.s(e, "n", "?").toUpperCase(), v = NetClient.s(e, "v", ""), id = NetClient.s(e, "i", "");
+            int q = NetClient.i(e, "q", 0);
+            String item = "";
+            if (v.equals("a") || v.equals("c")) {
+                var rl = net.minecraft.resources.ResourceLocation.tryParse(id);
+                item = rl == null ? id : net.minecraft.core.registries.BuiltInRegistries.ITEM.get(rl).getDescription().getString().toUpperCase();
+            }
+            piece(b, cols, name + " ", 0xFFD23F);
+            switch (v) {
+                case "a" -> { piece(b, cols, "+" + q + " ", 0x53FC18); piece(b, cols, item, 0xF4F4F2); }
+                case "c" -> { piece(b, cols, "FABRICÓ " + q + " ", 0x00E5FF); piece(b, cols, item, 0xF4F4F2); }
+                case "d" -> piece(b, cols, "MURIÓ", 0xFF1F3D);
+                case "l" -> { piece(b, cols, "LOGRO: ", 0xFFD23F); piece(b, cols, id.toUpperCase(), 0xF4F4F2); }
+                case "in" -> piece(b, cols, "ENTRÓ", 0x9A9A96);
+                default -> piece(b, cols, "SALIÓ", 0x9A9A96);
+            }
+            if (++n % 6 == 0) { piece(b, cols, sep, 0x5A5A58); piece(b, cols, led1.toUpperCase(), 0xF4F4F2); }
+        }
+        piece(b, cols, sep, 0x5A5A58);
+        tick = b.toString();
+        tickCol = cols.stream().mapToInt(Integer::intValue).toArray();
+        tickW = new float[tick.length()];
+        tickTotal = 0;
+        for (int i = 0; i < tick.length(); i++) { tickW[i] = font.width(ClientEvents.vt(String.valueOf(tick.charAt(i)))); tickTotal += tickW[i]; }
+    }
+
+    /** The four LED lines under the giant screens are one band: what leaves one on the left comes in on the next. */
+    static void ticker(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s, float t, int ring) {
+        tickBuild(font);
+        float scale = s.h() * 0.62f / 8f, W = Math.max(4 * s.w(), tickTotal * scale), vTop = s.h() / 2f + 4 * scale;
+        float start = s.w() - (float) Math.floorMod((long) ((t * 5f - ring * s.w()) * 100), (long) (W * 100)) / 100f;
+        for (float base = start - W; base < s.w(); base += W) {
+            float u = base;
+            for (int i = 0; i < tick.length(); i++) {
+                float cw = tickW[i] * scale;
+                if (u >= 0 && u + cw <= s.w() && tick.charAt(i) != ' ') {
+                    float[] p = at(s, u, vTop);
+                    ps.pushPose();
+                    ps.translate(p[0], p[1], p[2]);
+                    switch (s.face()) { case 'N' -> ps.mulPose(Axis.YP.rotationDegrees(180)); case 'E' -> ps.mulPose(Axis.YP.rotationDegrees(90)); case 'W' -> ps.mulPose(Axis.YP.rotationDegrees(270)); default -> { } }
+                    ps.scale(scale, -scale, scale);
+                    font.drawInBatch(ClientEvents.vt(String.valueOf(tick.charAt(i))), 0, 0, 0xFF000000 | tickCol[i], false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, 0xF000F0);
+                    ps.popPose();
+                }
+                u += cw;
+                if (u > s.w()) break;
+            }
         }
     }
 

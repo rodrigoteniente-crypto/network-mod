@@ -31,6 +31,9 @@ public final class NetClient {
     static final java.util.List<String> bank = new java.util.ArrayList<>();
     /** The last chat lines, for the screens that show the chat: {name, text}. */
     static final java.util.ArrayDeque<String[]> chat = new java.util.ArrayDeque<>();
+    /** What everybody is doing, newest last: the ticker around the square. */
+    static final java.util.ArrayDeque<JsonObject> feed = new java.util.ArrayDeque<>();
+    static int feedVer;
     static void say(String name, String text) { chat.addLast(new String[]{name, text}); while (chat.size() > 30) chat.removeFirst(); }
     static volatile boolean cityDirty;
     static String arriveKind = "city";
@@ -112,6 +115,7 @@ public final class NetClient {
             case "lift" -> { liftState = i(o, "state", 0); liftUntil = now + i(o, "ms", 0); }
             case "bank" -> { bank.clear(); e.getAsJsonArray().forEach(x -> bank.add(x.getAsString())); }
             case "kickChat" -> say(s(o, "user", ""), s(o, "text", ""));
+            case "feed" -> { if (b(o, "all")) feed.clear(); arr(o, "l").forEach(x -> { if (x.isJsonObject()) feed.addLast(x.getAsJsonObject()); }); while (feed.size() > 40) feed.removeFirst(); feedVer++; }
             case "liftCall" -> { liftCallAt = now; liftLeaves = now + i(o, "ms", 5000); }
             case "liftUp" -> liftUpAt = now;
             case "liftDown" -> { liftDownAt = now; if (mc.screen != null) mc.setScreen(null); }

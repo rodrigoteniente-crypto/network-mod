@@ -1,5 +1,5 @@
 plugins { id 'java-library'; id 'net.neoforged.moddev' version '2.0.+' }
-version = '0.59.6'
+version = '0.60.0'
 group = 'com.rodsquare.network'
 base { archivesName = 'network-client' }
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
