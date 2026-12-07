@@ -344,7 +344,7 @@ public final class Lobby extends SavedData {
         if (now % 20 == 0) for (ServerPlayer p : city.players()) {   // anyone left down the shaft (a restart, a fall, a lost packet) waits for the cabin like the rest
             UUID id = p.getUUID();
             if (p.isSpectator() || p.getY() > CityPlan.G - 3 || Math.abs(p.getX() - CityPlan.CX - 0.5) > 4 || Math.abs(p.getZ() - CityPlan.CZ - 0.5) > 4) continue;
-            if (WAITING.contains(id) || RISERS.contains(id) || DROP.containsKey(id)) continue;
+            if (WAITING.contains(id) || RISERS.contains(id) || DROP.containsKey(id) || ENTRY.contains(id)) continue;   // (on the entry menu you wait down there too: you go up only when you choose)
             p.setNoGravity(true);
             WAITING.add(id);
             ARRIVE.putIfAbsent(id, "city");
