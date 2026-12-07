@@ -51,9 +51,12 @@ public class MenuScreen extends DeckScreen {
     public MenuScreen() { super(Component.literal("NETWORK")); }
     /** CONFIGURACIÓN was pressed: the next pause menu is Minecraft's own, not this one. */
     static boolean vanilla;
+    /** AMIGOS shows your friends; with this, the clan's page (a tab of its own, beside it). */
+    static boolean clanPage;
 
     static MenuScreen open(int section) {
-        if (section == CLAN) { selected = AMIGOS; tab = 1; }
+        if (section == CLAN) { selected = AMIGOS; tab = 1; clanPage = true; }
+        else if (section == AMIGOS) { selected = AMIGOS; clanPage = false; }
         else if (section >= 0 && section < SECTIONS.length) selected = section;
         return new MenuScreen();
     }
@@ -69,7 +72,7 @@ public class MenuScreen extends DeckScreen {
     int cx() { return flat() ? 158 : 16; }
     int right() { return width - 18; }
     int cw() { return flat() ? Math.min(300, right() - cx()) : 340; }
-    @Override int tabIndex() { return flat() ? -1 : selected == CASA ? RoomScreen.CASA : selected == RANKING ? RoomScreen.RANKING : selected == AMIGOS ? RoomScreen.AMIGOS : -1; }
+    @Override int tabIndex() { return flat() ? -1 : selected == CASA ? RoomScreen.CASA : selected == RANKING ? RoomScreen.RANKING : selected == AMIGOS ? (clanPage ? RoomScreen.CLAN : RoomScreen.AMIGOS) : -1; }
     boolean realOp() { return minecraft.player != null && minecraft.player.hasPermissions(2); }
     boolean op() { return realOp() && !NetClient.asUser; }
     int count() { return op() ? SECTIONS.length : SECTIONS.length - 1; }
@@ -87,7 +90,7 @@ public class MenuScreen extends DeckScreen {
         NHud.menuOpened(selected);
         if (selected == ADMIN && !op()) selected = INICIO;
         if (selected == RANKING && (NetClient.rank.isEmpty() || Util.getMillis() - rankAt > 10000)) { rankAt = Util.getMillis(); NetClient.send("rank", null); }
-        if (flat()) list(); else tabs(selected == AMIGOS ? RoomScreen.AMIGOS : selected == RANKING ? RoomScreen.RANKING : -1);
+        if (flat()) list(); else tabs(selected == AMIGOS ? (clanPage ? RoomScreen.CLAN : RoomScreen.AMIGOS) : selected == RANKING ? RoomScreen.RANKING : -1);
         sections();
     }
 
@@ -170,7 +173,7 @@ public class MenuScreen extends DeckScreen {
                 for (String host : split(pi.invitedTo())) if (j < 3) btn("VISITAR A " + host, x + w / 2 + 3, 252 + 20 * j++, w / 2 - 3, b -> send(NetworkMod.VISIT, host));
                 }
             }
-            case AMIGOS -> { amigos(FX, FW); clan(KX, FW); }   // side by side on the notebook: your friends, your clan
+            case AMIGOS -> { if (clanPage) { clanInfo(FX, FW); clan(KX, FW); } else amigos(FX, FW); }   // two tabs: your friends, your clan
             case RANKING -> {
                 addRenderableWidget(new NButton(108, 37, 76, 16, ClientEvents.vt("LA CIUDAD"), b -> { rankTab = 0; sectionAt = Util.getMillis(); rebuildWidgets(); }, rankTab != 4).accent(YELLOW));
                 addRenderableWidget(new NButton(187, 37, 40, 16, ClientEvents.vt("VOS"), b -> { rankTab = 4; rebuildWidgets(); }, rankTab == 4).accent(YELLOW));
@@ -250,6 +253,59 @@ public class MenuScreen extends DeckScreen {
             n++;
         }
     }
+
+    /** The clan's page, left side: what a clan is; and with one, its places, the diamonds towards 5 more, and who may come into its parcel. */
+    void clanInfo(int x, int w) {
+        JsonObject c = NetClient.obj(NetClient.social, "clan");
+        if (c == null) return;
+        btn("APORTAR 10 ◆", x, 132, 96, b -> NetClient.send("clanFund", java.util.Map.of("n", 10)));
+        btn("APORTAR 1 ◆", x + 100, 132, 90, b -> NetClient.send("clanFund", java.util.Map.of("n", 1)));
+        if (NetClient.obj(NetClient.me, "clanHome") == null) return;
+        java.util.Set<String> in = new java.util.HashSet<>();
+        for (var e : NetClient.arr(c, "members")) in.add(NetClient.s(e.getAsJsonObject(), "name", "").toLowerCase());
+        int y = 196;
+        for (var e : NetClient.arr(c, "guests")) {
+            if (y > 236) break;
+            String nm = e.getAsString();
+            in.add(nm.toLowerCase());
+            btn("SACAR", x + w - 50, y, 50, b -> NetClient.send("clanUnguest", java.util.Map.of("name", nm)));
+            y += 20;
+        }
+        int n = 0;
+        for (var info : minecraft.getConnection().getOnlinePlayers()) {
+            String nm = info.getProfile().getName();
+            if (in.contains(nm.toLowerCase()) || n >= 3) continue;
+            btn("INVITAR " + nm, x + n * (w / 3), height - 28, w / 3 - 4, b -> NetClient.send("clanGuest", java.util.Map.of("name", nm)));
+            n++;
+        }
+    }
+
+    void clanInfoDraw(GuiGraphics g, float a) {
+        JsonObject c = NetClient.obj(NetClient.social, "clan");
+        int x = FX, w = FW;
+        title(g, "CLAN", x, 42, 1.6f, TEXT, a);
+        if (c == null) {
+            String[] l = {"Un clan es un grupo de hasta 5 personas.", "", "· UNA PARCELA PARA TODOS: la compra uno, por 10 ◆,", "  y es de todos. Todos construyen adentro.", "· Cada cofre es de quien lo puso.", "· Cualquiera del clan invita gente a la parcela.", "· Comparten el mapa: marcas, dibujos e imágenes.", "", "PARA SER MÁS DE 5: junten 100 ◆ entre todos", "y entran 5 personas más. Y así cada vez."};
+            for (int i = 0; i < l.length; i++) text(g, l[i], x, 70 + i * 13, l[i].startsWith("PARA") || l[i].startsWith("y entran") ? YELLOW : i == 0 ? TEXT : MUTED, a);
+            return;
+        }
+        int col = 0xFF000000 | NetClient.i(c, "color", 0xF4F4F2), n = NetClient.arr(c, "members").size(), cap = NetClient.i(c, "cap", 5), pool = NetClient.i(c, "pool", 0), grow = Math.max(1, NetClient.i(c, "grow", 100));
+        title(g, "LUGARES", x, 70, 1f, SOFT, a);
+        for (int i = 0; i < cap && i < 30; i++) { int sx = x + (i % 15) * 18, sy = 82 + (i / 15) * 12; g.fill(sx, sy, sx + 14, sy + 8, i < n ? alpha(col, a) : alpha(0xFF1C1C1C, a)); g.renderOutline(sx, sy, 14, 8, alpha(LINE, a)); }
+        text(g, n + " de " + cap, x + w - 44, 70, TEXT, a);
+        title(g, "PARA 5 LUGARES MÁS · " + pool + " DE " + grow + " ◆", x, 108, 1f, SOFT, a);
+        g.fill(x, 120, x + w, 126, alpha(0xFF1C1C1C, a));
+        g.fill(x, 120, x + Math.round(w * Math.min(1f, pool / (float) grow)), 126, alpha(CYAN, a));
+        text(g, "Los diamantes salen de lo que llevás encima.", x, 156, MUTED, a);
+        var ch = NetClient.obj(me(), "clanHome");
+        title(g, "INVITADOS A LA PARCELA DEL CLAN", x, 182, 1f, SOFT, a);
+        if (ch == null) { text(g, "El clan todavía no tiene parcela: cuesta 10 ◆,", x, 198, MUTED, a); text(g, "la compra cualquiera y es de todos.", x, 210, MUTED, a); return; }
+        int y = 200;
+        JsonArray gs = NetClient.arr(c, "guests");
+        for (var e : gs) { if (y > 240) break; text(g, e.getAsString(), x, y, TEXT, a); y += 20; }
+        if (gs.isEmpty()) text(g, "Nadie todavía. Cualquiera del clan puede invitar.", x, 200, MUTED, a);
+    }
+    static JsonObject me() { return NetClient.me; }
 
     void clan(int x, int w) {
         JsonObject c = NetClient.obj(NetClient.social, "clan");
@@ -565,6 +621,7 @@ public class MenuScreen extends DeckScreen {
                 }
             }
             case AMIGOS -> {
+                if (!clanPage) {
                 JsonArray friends = NetClient.arr(NetClient.social, "friends");
                 title(g, "AMIGOS · " + friends.size(), FX, 42, 1.6f, TEXT, a);
                 int ry = 88;
@@ -580,10 +637,13 @@ public class MenuScreen extends DeckScreen {
                     others |= !known;
                 }
                 if (others) title(g, "CONECTADOS AHORA", FX, height - 40, 0.75f, MUTED, a);
+                }
+                if (clanPage) {
                 g.fill(300, 44, 301, height - 10, alpha(LINE, a));
+                clanInfoDraw(g, a);
                 JsonObject c = NetClient.obj(NetClient.social, "clan");
                 if (c == null) {
-                    title(g, "CLAN", KX, 42, 1.6f, TEXT, a);
+                    title(g, "FUNDÁ EL TUYO", KX, 42, 1.6f, TEXT, a);
                     title(g, "COLOR", KX, 94, 1f, SOFT, a);
                     for (int i = 0; i < Social.CLAN_COLORS.length; i++) {
                         int sx = KX + 40 + i * 18;
@@ -599,9 +659,10 @@ public class MenuScreen extends DeckScreen {
                     g.fill(KX, 44, KX + 12, 56, col);
                     title(g, NetClient.s(c, "name", "CLAN"), KX + 18, 42, 1.6f, col, a);
                     var ch = NetClient.obj(me, "clanHome");
-                    text(g, NetClient.arr(c, "members").size() + " miembros · " + (ch != null ? "parcela de " + NetClient.i(ch, "size", 0) + " bloques" : "sin parcela todavía"), KX, 62, MUTED, a);
+                    text(g, NetClient.arr(c, "members").size() + " de " + NetClient.i(c, "cap", 5) + " miembros · " + (ch != null ? "parcela de " + NetClient.i(ch, "size", 0) + " bloques" : "sin parcela todavía"), KX, 62, MUTED, a);
                     int my2 = 78;
                     for (var e : NetClient.arr(c, "members")) { if (my2 > 258) break; person(g, e.getAsJsonObject(), KX, my2, a); my2 += 24; }
+                }
                 }
             }
             case RANKING -> ranking(g, x, w, a);
@@ -711,7 +772,7 @@ public class MenuScreen extends DeckScreen {
 
     @Override
     boolean down(double mx, double my, int button) {
-        if (selected == AMIGOS && NetClient.obj(NetClient.social, "clan") == null) {
+        if (selected == AMIGOS && clanPage && NetClient.obj(NetClient.social, "clan") == null) {
             for (int i = 0; i < Social.CLAN_COLORS.length; i++) {
                 int sx = KX + i * 18;
                 if (mx >= sx + 40 && mx < sx + 54 && my >= 90 && my < 104) { clanColor = i; click(); return true; }

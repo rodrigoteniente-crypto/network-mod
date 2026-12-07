@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  * (images and ink) and, for admins, the city's screens and lobby settings. One SavedData, synced as JSON.
  */
 public final class Social extends SavedData {
+    static final int GROW = 100;   // diamonds, among all, for 5 more places
     static final int[] CLAN_COLORS = {0xFF1F3D, 0xFFD23F, 0xD8C8A8, 0xF4F4F2, 0x00E5FF, 0xB06CFF, 0xFF8A3D, 0x53FC18};
 
     final Map<UUID, Set<UUID>> friends = new HashMap<>(), requests = new HashMap<>();
@@ -44,6 +45,8 @@ public final class Social extends SavedData {
 
     static final class Clan {
         String name; int color; UUID owner; final Set<UUID> members = new HashSet<>();
+        /** How many it holds (5; 5 more for every 100 diamonds put together), and the diamonds put in towards the next 5. */
+        int cap = 5, pool;
     }
 
     static Social get(MinecraftServer s) {
@@ -64,6 +67,7 @@ public final class Social extends SavedData {
             Clan cl = new Clan();
             cl.name = ct.getString("name"); cl.color = ct.getInt("color"); cl.owner = ct.getUUID("owner");
             cl.members.addAll(uuids(ct.getList("members", Tag.TAG_STRING)));
+            cl.cap = Math.max(5, ct.getInt("cap")); cl.pool = ct.getInt("pool");
             d.clans.put(k, cl);
             cl.members.forEach(m -> d.memberOf.put(m, k));
         }
@@ -81,7 +85,7 @@ public final class Social extends SavedData {
         requests.forEach((k, v) -> r.put(k.toString(), list(v)));
         clans.forEach((k, cl) -> {
             CompoundTag ct = new CompoundTag();
-            ct.putString("name", cl.name); ct.putInt("color", cl.color); ct.putUUID("owner", cl.owner); ct.put("members", list(cl.members));
+            ct.putString("name", cl.name); ct.putInt("color", cl.color); ct.putUUID("owner", cl.owner); ct.put("members", list(cl.members)); ct.putInt("cap", cl.cap); ct.putInt("pool", cl.pool);
             c.put(k, ct);
         });
         clanEls.forEach((k, m) -> { CompoundTag e = new CompoundTag(); m.forEach(e::putString); el.put(k, e); });
@@ -155,6 +159,7 @@ public final class Social extends SavedData {
                 ServerPlayer t = s.getPlayerList().getPlayerByName(Net.s(o, "name", ""));
                 if (c == null || t == null || t == p) return;
                 if (d.memberOf.containsKey(t.getUUID())) { Fx.err(p, "CLAN", "Ya está en un clan."); return; }
+                if (c.members.size() >= c.cap) { Fx.err(p, "CLAN", "El clan está lleno (" + c.cap + "). Junten " + GROW + " diamantes entre todos en N → CLAN para 5 lugares más."); return; }
                 d.invites.computeIfAbsent(t.getUUID(), k -> new HashSet<>()).add(d.memberOf.get(me));
                 Fx.toast(t, c.color, "CLAN · INVITACIÓN", c.name + "|" + p.getGameProfile().getName() + " te invitó. Aceptá en N → CLAN.");
                 Fx.toast(p, c.color, "CLAN", "Invitaste a " + t.getGameProfile().getName() + ".");
@@ -163,6 +168,7 @@ public final class Social extends SavedData {
                 String id = Net.s(o, "id", "");
                 Set<String> inv = d.invites.getOrDefault(me, Set.of());
                 if (!inv.contains(id) || !d.clans.containsKey(id) || d.memberOf.containsKey(me)) return;
+                if (d.clans.get(id).members.size() >= d.clans.get(id).cap) { Fx.err(p, "CLAN", "Ese clan está lleno."); return; }
                 d.invites.remove(me);
                 d.clans.get(id).members.add(me); d.memberOf.put(me, id); d.setDirty();
                 for (UUID m : d.clans.get(id).members) { ServerPlayer t = online(s, m); if (t != null) Fx.toast(t, d.clans.get(id).color, "CLAN", p.getGameProfile().getName() + " se unió."); }
@@ -177,6 +183,33 @@ public final class Social extends SavedData {
                 else if (c.owner.equals(me)) c.owner = c.members.iterator().next();
                 d.setDirty();
                 Net.send(p, "mapClan", Map.of("els", List.of(), "ink", List.of()));
+            }
+            case "clanFund" -> {   // diamonds from what you carry, towards 5 more places
+                Clan c = d.clanOf(me);
+                int n = Math.max(1, Math.min(GROW, Net.i(o, "n", 10)));
+                if (c == null) return;
+                n = Math.min(n, GROW - c.pool);
+                if (!Plots.pay(p, n)) { Fx.err(p, "CLAN", "No llevás " + n + " diamantes encima."); return; }
+                c.pool += n;
+                boolean grew = c.pool >= GROW;
+                if (grew) { c.pool -= GROW; c.cap += 5; }
+                d.setDirty();
+                for (UUID m : c.members) { ServerPlayer t = online(s, m); if (t != null) { Fx.toast(t, c.color, "CLAN", grew ? "EL CLAN CRECIÓ|Ahora entran " + c.cap + " personas." : p.getGameProfile().getName() + " puso " + n + " ◆|Van " + c.pool + " de " + GROW + " para 5 lugares más."); if (t != p) sync(t); } }
+            }
+            case "clanGuest", "clanUnguest" -> {   // who may come into the clan's parcel: any member says
+                UUID cu = Plots.clanOf(s, me);
+                Plots pd = Plots.get(s);
+                if (cu == null || !pd.homes.containsKey(cu)) { Fx.err(p, "CLAN", "El clan todavía no tiene parcela."); return; }
+                String nm = Net.s(o, "name", "");
+                if (kind.equals("clanUnguest")) pd.guestsOf(cu).removeIf(u -> name(s, u).equalsIgnoreCase(nm));
+                else {
+                    ServerPlayer t = s.getPlayerList().getPlayerByName(nm);
+                    if (t == null || d.clanOf(me).members.contains(t.getUUID())) return;
+                    if (pd.guestsOf(cu).size() >= 10) { Fx.err(p, "CLAN", "La parcela del clan ya tiene 10 invitados."); return; }
+                    pd.guestsOf(cu).add(t.getUUID());
+                    Fx.toast(t, d.clanOf(me).color, "CLAN " + d.clanOf(me).name, p.getGameProfile().getName() + " te invitó a la parcela del clan.");
+                }
+                pd.setDirty();
             }
             case "clanKick" -> {
                 Clan c = d.clanOf(me);
@@ -373,7 +406,10 @@ public final class Social extends SavedData {
         if (c != null) {
             List<Object> ml = new ArrayList<>();
             for (UUID u : c.members) ml.add(who(s, u));
-            out.put("clan", Map.of("id", d.memberOf.get(me), "name", c.name, "color", c.color, "owner", c.owner.toString(), "members", ml));
+            UUID cu = Plots.clanOf(s, me);
+            List<String> gl = new ArrayList<>();
+            for (UUID u : Plots.get(s).guestsOf(cu)) gl.add(name(s, u));
+            out.put("clan", Map.of("id", d.memberOf.get(me), "name", c.name, "color", c.color, "owner", c.owner.toString(), "members", ml, "cap", c.cap, "pool", c.pool, "grow", GROW, "guests", gl));
         }
         Net.send(p, "social", out);
     }

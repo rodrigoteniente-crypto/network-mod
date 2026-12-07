@@ -308,6 +308,8 @@ public final class ShotRunner {
         new Shot("45a_click_editar", 60, (s, p) -> client(() -> clickTest("EDITAR", () -> MapScreen.editing))),   // the same click on the small notebook at the side
         new Shot("45a2_al_costado", 40, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof MapScreen m) m.side(); })),
         new Shot("45b_mapa_editor", 80, (s, p) -> client(ShotRunner::mapDemo)),
+        new Shot("45c_clan_sin", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CLAN)))),
+        new Shot("45d_clan_con", 60, (s, p) -> { com.google.gson.JsonObject o = new com.google.gson.JsonObject(); o.addProperty("name", "PRUEBA"); o.addProperty("color", 0); Social.msg(p, "clanCreate", o); com.google.gson.JsonObject f = new com.google.gson.JsonObject(); f.addProperty("n", 10); Social.msg(p, "clanFund", f); Social.sync(p); }),
         new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); MapScreen.editing = true; m.importPanel = true; Minecraft.getInstance().setScreen(m); })),
     };
 
@@ -347,7 +349,7 @@ public final class ShotRunner {
         if (i + 1 < SHOTS.length) run(s, i + 1);
     }
 
-    static final java.util.Set<String> FB = java.util.Set.of("18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4h_inspeccionar", "18e1c_tienda", "18g4i_remera", "18g4i2_remera_manga", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
+    static final java.util.Set<String> FB = java.util.Set.of("45c_clan_sin", "45d_clan_con", "18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4h_inspeccionar", "18e1c_tienda", "18g4i_remera", "18g4i2_remera_manga", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
 
     /** Buys a capsule and opens it as INVENTARIO does. */
     static void capsule(ServerPlayer p) {

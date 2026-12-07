@@ -972,14 +972,35 @@ public final class Plots extends SavedData {
     }
 
     @SubscribeEvent
-    public static void onBreak(BlockEvent.BreakEvent e) { if (access(e.getPlayer(), e.getLevel(), e.getPos()) != Access.OWNER) e.setCanceled(true); }
+    public static void onBreak(BlockEvent.BreakEvent e) {
+        if (access(e.getPlayer(), e.getLevel(), e.getPos()) != Access.OWNER) { e.setCanceled(true); return; }
+        var be = e.getLevel().getBlockEntity(e.getPos());
+        if (be != null && be.getPersistentData().hasUUID(CHEST) && !be.getPersistentData().getUUID(CHEST).equals(e.getPlayer().getUUID()) && !e.getPlayer().isCreative()) { e.setCanceled(true); if (e.getPlayer() instanceof ServerPlayer sp) no(sp, "Ese cofre es de " + be.getPersistentData().getString(CHEST + "_name") + "."); }
+    }
 
     @SubscribeEvent
-    public static void onPlace(BlockEvent.EntityPlaceEvent e) { if (e.getEntity() instanceof Player pl && access(pl, e.getLevel(), e.getPos()) != Access.OWNER) e.setCanceled(true); }
+    public static void onPlace(BlockEvent.EntityPlaceEvent e) {
+        if (!(e.getEntity() instanceof Player pl)) return;
+        if (access(pl, e.getLevel(), e.getPos()) != Access.OWNER) { e.setCanceled(true); return; }
+        if (pl instanceof ServerPlayer sp && sp.level().dimension() == WORLD && e.getPlacedBlock().hasBlockEntity()) {   // a chest (anything that keeps things) is of whoever put it: on a shared parcel the others do not open it
+            BlockPos at = e.getPos().immutable();
+            sp.server.tell(new net.minecraft.server.TickTask(sp.server.getTickCount() + 1, () -> {
+                var be = sp.level().getBlockEntity(at);
+                if (be instanceof net.minecraft.world.Container) { be.getPersistentData().putUUID(CHEST, sp.getUUID()); be.getPersistentData().putString(CHEST + "_name", sp.getGameProfile().getName()); be.setChanged(); }
+            }));
+        }
+    }
+    static final String CHEST = "network_owner";
 
     @SubscribeEvent
     public static void onUse(PlayerInteractEvent.RightClickBlock e) {
         Access a = access(e.getEntity(), e.getLevel(), e.getPos());
+        var cbe = e.getLevel().dimension() == WORLD ? e.getLevel().getBlockEntity(e.getPos()) : null;
+        if (cbe != null && cbe.getPersistentData().hasUUID(CHEST) && !cbe.getPersistentData().getUUID(CHEST).equals(e.getEntity().getUUID()) && !e.getEntity().isCreative()) {
+            e.setCanceled(true);
+            if (e.getEntity() instanceof ServerPlayer sp && e.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND) no(sp, "Ese cofre es de " + cbe.getPersistentData().getString(CHEST + "_name") + ".");
+            return;
+        }
         if (a == Access.OWNER) return;
         BlockState st = e.getLevel().getBlockState(e.getPos());
         boolean social = st.getBlock() instanceof StairBlock || st.getBlock() instanceof DoorBlock || st.getBlock() instanceof ButtonBlock || st.getBlock() instanceof ComputerBlock;

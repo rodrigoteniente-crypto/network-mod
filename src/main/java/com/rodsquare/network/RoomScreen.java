@@ -117,17 +117,17 @@ public class RoomScreen extends DeckScreen {
     }
 
     /** The order the tabs stand in (CASA beside INVENTARIO). */
-    static final int[] ORDER = {0, 1, 9, 2, 3, 4, 5, 6, 7, 8};
-    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS", "PERSONALIZAR", "CASA"};
-    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9;
+    static final int[] ORDER = {0, 1, 9, 2, 3, 4, 5, 6, 7, 10, 8};
+    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS", "PERSONALIZAR", "CASA", "CLAN"};
+    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9, CLAN = 10;
     /** Ten tabs fit at this size. CASA shows once you have a house; neither of the last two on the entry menu. */
     static final float TAB = 1f;
-    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
+    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA || t == CLAN; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
 
     /** The tabs that are screens of their own: CIUDAD (the lots: buy, grow), MAPA (the place you are in), RANKING, AMIGOS. */
     static final int[] PAGES = {INICIO, INVENTARIO, TIENDA, RADIO};   // the ones Q and E walk
     static net.minecraft.client.gui.screens.Screen jump(int t) {
-        return t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : null;
+        return t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == CLAN ? MenuScreen.open(MenuScreen.CLAN) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : null;
     }
 
     RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA || tab == CIUDAD) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
