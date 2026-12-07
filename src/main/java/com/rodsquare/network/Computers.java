@@ -41,12 +41,34 @@ public final class Computers extends SavedData {
     static int[] start(BlockPos sp, int i) { double a = i * Math.PI * 2 / STARTS + 1.3; return new int[]{sp.getX() + (int) Math.round(Math.cos(a) * START_R), sp.getZ() + (int) Math.round(Math.sin(a) * START_R)}; }
 
     /** Inside or right around a lift's shaft (a start or a terminal's): nobody but the admin breaks or puts anything there. */
-    static boolean shaft(ServerLevel l, BlockPos p) {
-        if (l.dimension() != Level.OVERWORLD) return false;
+    static boolean shaft(ServerLevel l, BlockPos p) { return center(l, p, 3) != null; }
+
+    /** The middle of the shaft whose column (within r) this is, or null. */
+    static int[] center(ServerLevel l, BlockPos p, int r) {
+        if (l.dimension() != Level.OVERWORLD) return null;
         BlockPos sp = l.getSharedSpawnPos();
-        for (int i = 0; i < STARTS; i++) { int[] c = start(sp, i); if (Math.abs(p.getX() - c[0]) <= 3 && Math.abs(p.getZ() - c[1]) <= 3) return true; }
+        for (int i = 0; i < STARTS; i++) { int[] c = start(sp, i); if (Math.abs(p.getX() - c[0]) <= r && Math.abs(p.getZ() - c[1]) <= r) return c; }
         Pc pc = at(Math.floorDiv(p.getX(), REGION), Math.floorDiv(p.getZ(), REGION));
-        return Math.abs(p.getX() - pc.x()) <= 3 && Math.abs(p.getZ() - pc.z() - 5) <= 3;
+        return Math.abs(p.getX() - pc.x()) <= r && Math.abs(p.getZ() - pc.z() - 5) <= r ? new int[]{pc.x(), pc.z() + 5} : null;
+    }
+
+    /** Anyone down a shaft and not riding (the server restarted mid-ride, a lost packet): the lift takes them up from where they are. */
+    static void stranded(MinecraftServer s) {
+        ServerLevel ow = s.overworld();
+        for (ServerPlayer p : ow.players()) {
+            if (RISE.containsKey(p.getUUID()) || p.isSpectator()) continue;
+            int[] c = center(ow, p.blockPosition(), 1);
+            int top = c == null ? 0 : ow.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c[0] + 2, c[1]);   // the wall's top: the shaft's mouth
+            BlockState wall = c == null ? null : ow.getBlockState(new BlockPos(c[0] + 2, p.getBlockY(), c[1]));
+            boolean built = wall != null && (wall.is(Blocks.POLISHED_BLACKSTONE) || wall.is(Blocks.RED_CONCRETE) || wall.is(Blocks.BLACK_STAINED_GLASS));
+            if (built && p.getY() < top - 2) {
+                p.setNoGravity(true);
+                RISE.put(p.getUUID(), top);
+                RISE_B.put(p.getUUID(), new int[]{(int) Math.floor(p.getY()), c[0], c[1]});
+                RISE_T.remove(p.getUUID());
+                Net.send(p, "rise", Map.of("to", top));
+            } else if (p.isNoGravity() && !SUCKING.containsKey(p.getUUID())) p.setNoGravity(false);
+        }
     }
 
     static boolean guard(net.minecraft.world.entity.Entity e, net.minecraft.world.level.LevelAccessor l, BlockPos p) {
@@ -196,6 +218,7 @@ public final class Computers extends SavedData {
         MinecraftServer s = e.getServer();
         long now = s.getTickCount();
         rising(s);
+        if (now % 20 == 7) stranded(s);
         SUCKING.entrySet().removeIf(en -> {
             ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
             if (p == null) return true;
