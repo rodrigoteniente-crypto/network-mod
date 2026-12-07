@@ -204,7 +204,7 @@ public final class CityPlan {
                 for (int y = f + 1; y <= f + 6; y++) r(x, y, z, rib ? "polished_blackstone" : "glass");
                 continue;
             }
-            r(x, f, z, ring2 ? "polished_blackstone" : (Math.floorMod(x, 8) == 0 || Math.floorMod(z, 8) == 0) ? "polished_blackstone" : "polished_deepslate");
+            r(x, f, z, ring2 ? "polished_blackstone" : (Math.floorMod(x, 8) == 0 || Math.floorMod(z, 8) == 0) ? (Math.floorMod(x + z, 2) == 0 ? "sea_lantern" : "polished_blackstone") : "polished_deepslate");   // lines of light in the floor: the ceiling alone left it dim
             for (int y = f + 1; y <= G + top - 1; y++) r(x, y, z, ring2 && y > f + 6 ? "black_concrete" : !ring2 && y == f + 7 ? (Math.floorMod(x, 4) == 1 && Math.floorMod(z, 4) == 1 ? "pearlescent_froglight" : "black_concrete") : "air");   // a ceiling at 6, lit every 4
             if (!ring2) r(x, G + top, z, Math.floorMod(x, 7) == 3 && Math.floorMod(z, 7) == 3 ? "pearlescent_froglight" : "black_concrete");
         }
