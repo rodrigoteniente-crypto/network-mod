@@ -154,6 +154,7 @@ public final class Images {
         }
         int sw = keep.get(0).getWidth(), sh = keep.get(0).getHeight();
         float sc = Math.min(1f, MAX_SIDE / (float) Math.max(sw, sh));
+        if (sw * 16 == sh * 56 && sw % 56 == 0 && sw <= 896) sc = 1;   // a garment (see TeeMaker): its own size, whole
         int w = Math.max(1, Math.round(sw * sc)), h = Math.max(1, Math.round(sh * sc));
         int[][] out = new int[keep.size()][];
         for (int i = 0; i < keep.size(); i++) {

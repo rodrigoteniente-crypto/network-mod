@@ -212,7 +212,12 @@ public final class StickerFx extends RenderType {
 
     static void vert(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float s, float t, int light, float[] n) {
         int col = tint;
-        if (shine) { float h = s * 0.9f + t * 0.6f + (Util.getMillis() % 3500) / 3500f; col = 0xFF000000 | java.awt.Color.HSBtoRGB(h - (float) Math.floor(h), 0.45f, 1f) & 0xFFFFFF; }
+        if (shine) {   // holographic: the colours depend on where it is before your eyes and which way it faces, so they run as you or it move; and a white glint crosses it
+            org.joml.Vector3f v = pose.pose().transformPosition(x, y, z, new org.joml.Vector3f()), nn = pose.normal().transform(n[0], n[1], n[2], new org.joml.Vector3f());
+            float h = s * 0.9f + t * 0.6f + v.x * 0.9f + v.y * 0.7f + nn.x * 1.6f + nn.y * 1.1f + (Util.getMillis() % 9000) / 9000f;
+            float glint = Math.abs(((s + t) * 0.5f + nn.x * 1.3f + v.x * 0.4f + (Util.getMillis() % 2600) / 2600f) % 1f - 0.5f);
+            col = 0xFF000000 | java.awt.Color.HSBtoRGB(h - (float) Math.floor(h), glint < 0.06f ? 0.05f : 0.5f, 1f) & 0xFFFFFF;
+        }
         vc.addVertex(pose, x, y, z).setColor(col).setUv(s, t).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, n[0], n[1], n[2]);
     }
 

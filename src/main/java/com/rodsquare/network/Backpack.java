@@ -50,7 +50,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         if (ready) return;
         NativeImage img = new NativeImage(64, 32, true);
         for (int x = 0; x < 64; x++) for (int y = 0; y < 32; y++) {   // ABGR
-            int c = x >= 32 ? (y < 8 ? 0xFF3D1FFF : y < 16 ? 0xFF3FD2FF : 0xFFE0E0E0) : y < 16 ? 0xFF808080 : 0xFF404040;
+            int c = x >= 32 ? (y < 8 ? 0xFF3D1FFF : y < 16 ? 0xFF3FD2FF : 0xFFE0E0E0) : y < 16 ? 0xFF2E2E2E : 0xFF161616;
             img.setPixelRGBA(x, y, c);
         }
         Minecraft.getInstance().getTextureManager().register(TEX, new DynamicTexture(img));

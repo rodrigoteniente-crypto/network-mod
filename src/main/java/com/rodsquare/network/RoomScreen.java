@@ -215,7 +215,8 @@ public class RoomScreen extends DeckScreen {
                 add(new NButton(16, 286, 96, 16, ClientEvents.vt("COLOR DE PIEL: " + ((look & 7) + 1)), b -> NetClient.send("stLook", Map.of("v", look & 8 | ((look & 7) + 1) % 5)), false).accent(0xFF000000 | Uniform.TONES[Math.min(4, look & 7)]), 480);
                 Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID());
                 Images.Img si = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
-                if (si != null && (si.argb[0][0] >>> 24) != 0) add(new NButton(116, 286, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);
+                int[] gi = si == null ? null : Uniform.info(si);
+                if (gi != null && gi[2] == 1) add(new NButton(116, 286, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);
                 if (ClientEvents.fpCore() != null) add(new Toggle(16, 306, 360, "VER TUS PIES Y TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }), 520);
             }
             case MAPA -> {

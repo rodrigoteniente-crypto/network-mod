@@ -460,7 +460,7 @@ public class StickerScreen extends DeckScreen {
             Images.Img ti = tee.getInt("t") == 3 ? Images.get(tee.getString("k")) : null;
             if (ti != null) {   // a shirt is looked at on you
                 ps.popPose(); ps.pushPose();
-                Uniform.preview = Images.texture(ti, 0, 0, 1, 1); Uniform.previewHood = (ti.argb[0][0] >>> 24) != 0;
+                Uniform.preview = Images.texture(ti, 0, 0, 1, 1); Uniform.previewInfo = Uniform.info(ti);
                 try { net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, VX + vw() / 2f, VY + vh() - 16, 95, new Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(yaw), null, minecraft.player); }
                 finally { Uniform.preview = null; }
             } else
