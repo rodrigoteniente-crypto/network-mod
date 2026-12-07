@@ -81,8 +81,12 @@ public final class AntiCheat {
 
     /** A block changed: the ores beside it may be in sight now, so those who are near are told what they really are. */
     static void reveal(net.minecraft.world.level.LevelAccessor l, BlockPos p) {
-        if (!(l instanceof ServerLevel lv)) return;
-        for (Direction d : Direction.values()) { BlockPos n = p.relative(d); if (lv.isLoaded(n) && ore(lv.getBlockState(n))) lv.getChunkSource().blockChanged(n); }
+        if (!(l instanceof ServerLevel lv) || !lv.getServer().isSameThread()) return;   // only on the server's own thread: from another, asking for a chunk can lock the server up
+        for (Direction d : Direction.values()) {
+            BlockPos n = p.relative(d);
+            LevelChunk c = lv.getChunkSource().getChunkNow(n.getX() >> 4, n.getZ() >> 4);
+            if (c != null && ore(c.getBlockState(n))) lv.getChunkSource().blockChanged(n);
+        }
     }
     @SubscribeEvent public static void changed(BlockEvent.NeighborNotifyEvent e) { reveal(e.getLevel(), e.getPos()); }
     @SubscribeEvent public static void broken(BlockEvent.BreakEvent e) { reveal(e.getLevel(), e.getPos()); }

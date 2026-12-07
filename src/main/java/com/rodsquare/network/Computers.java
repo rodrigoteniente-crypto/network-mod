@@ -418,7 +418,7 @@ public final class Computers extends SavedData {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         syncList(p);
         ServerLevel l = p.serverLevel();   // left at the bottom of a shaft (the server restarted mid-ride): up you go
-        if (l == p.server.overworld() && p.getY() < l.getMinBuildHeight() + 8 && l.getBlockState(p.blockPosition().below()).is(Blocks.BLACK_CONCRETE) && l.getBlockState(p.blockPosition().above(3)).isAir()) {
+        if (l == p.server.overworld() && p.getY() < l.getMinBuildHeight() + 8 && l.getChunkSource().getChunkNow(p.getBlockX() >> 4, p.getBlockZ() >> 4) != null && l.getBlockState(p.blockPosition().below()).is(Blocks.BLACK_CONCRETE) && l.getBlockState(p.blockPosition().above(3)).isAir()) {
             int y = p.getBlockY() + 3, max = l.getMaxBuildHeight() - 2;
             while (y < max && (l.getBlockState(new BlockPos(p.getBlockX(), y, p.getBlockZ())).isAir() || l.getBlockState(new BlockPos(p.getBlockX(), y, p.getBlockZ())).is(Blocks.LIGHT))) y++;
             if (y < max) p.teleportTo(p.getX(), y + 1, p.getZ());
