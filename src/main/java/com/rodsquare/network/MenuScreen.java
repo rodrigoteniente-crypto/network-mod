@@ -240,6 +240,9 @@ public class MenuScreen extends DeckScreen {
             btn("NO", x + w - 36, y, 36, b -> NetClient.send("friendDeny", java.util.Map.of("uuid", u)));
             y += 20;
         }
+        JsonObject myClan = NetClient.obj(NetClient.social, "clan");
+        java.util.Set<String> clanMates = new java.util.HashSet<>();
+        if (myClan != null) for (var e : NetClient.arr(myClan, "members")) clanMates.add(NetClient.s(e.getAsJsonObject(), "uuid", ""));
         int fy = friendsTop(), skip = friendScroll = Math.max(0, Math.min(friendScroll, NetClient.arr(NetClient.social, "friends").size() - 1));
         for (var e : NetClient.arr(NetClient.social, "friends")) {
             if (skip-- > 0) continue;   // (the wheel moves the list)
@@ -249,6 +252,7 @@ public class MenuScreen extends DeckScreen {
             Button loc = btn("UBICACIÓN", x + w - 128, fy, 74, b -> NetClient.send("sendLoc", java.util.Map.of("uuid", u)));
             loc.active = NetClient.b(o, "online");
             btn("QUITAR", x + w - 50, fy, 50, b -> NetClient.send("friendRemove", java.util.Map.of("uuid", u)));
+            if (myClan != null && !clanMates.contains(u)) { String nm = NetClient.s(o, "name", ""); btn("AL CLAN", x + w - 186, fy, 54, b -> NetClient.send("clanInvite", java.util.Map.of("name", nm, "uuid", u))); }   // call a friend into your clan
             fy += 24;
         }
         java.util.Set<String> known = new java.util.HashSet<>();
@@ -335,7 +339,7 @@ public class MenuScreen extends DeckScreen {
         boolean owner = NetClient.s(c, "owner", "").equals(minecraft.player.getUUID().toString());
         int y = 78;
         for (var e : NetClient.arr(c, "members")) {
-            if (y > 258) break;
+            if (y > 226) break;
             JsonObject o = e.getAsJsonObject();
             String u = NetClient.s(o, "uuid", "");
             if (!u.equals(minecraft.player.getUUID().toString())) {
@@ -347,12 +351,19 @@ public class MenuScreen extends DeckScreen {
         }
         java.util.Set<String> members = new java.util.HashSet<>();
         for (var e : NetClient.arr(c, "members")) members.add(NetClient.s(e.getAsJsonObject(), "name", "").toLowerCase());
-        int n = 0;
-        for (var info : minecraft.getConnection().getOnlinePlayers()) {
-            String nm = info.getProfile().getName();
-            if (members.contains(nm.toLowerCase()) || n >= 3) continue;
-            btn("INVITAR " + nm, x + n * (w / 3), height - 52, w / 3 - 4, b -> NetClient.send("clanInvite", java.util.Map.of("name", nm)));
-            n++;
+        java.util.List<JsonObject> fr = new java.util.ArrayList<>();   // your friends, online first: the ones you can call in (no one else is suggested)
+        for (var e : NetClient.arr(NetClient.social, "friends")) { JsonObject o = e.getAsJsonObject(); if (!members.contains(NetClient.s(o, "name", "").toLowerCase())) fr.add(o); }
+        fr.sort((p1, p2) -> Boolean.compare(NetClient.b(p2, "online"), NetClient.b(p1, "online")));
+        clanInvAt = Math.max(0, Math.min(clanInvAt, Math.max(0, fr.size() - 6)));
+        int cw3 = (w - 40) / 3;
+        for (int n = 0; n < 6 && clanInvAt + n < fr.size(); n++) {
+            JsonObject o = fr.get(clanInvAt + n);
+            String nm = NetClient.s(o, "name", "?"), u = NetClient.s(o, "uuid", "");
+            btn("INVITAR " + nm, x + (n % 3) * (cw3 + 4), height - 76 + (n / 3) * 24, cw3, b -> NetClient.send("clanInvite", java.util.Map.of("name", nm, "uuid", u)));
+        }
+        if (fr.size() > 6) {
+            btn("◀", x + w - 34, height - 76, 16, b -> { clanInvAt = Math.max(0, clanInvAt - 3); rebuildWidgets(); });
+            btn("▶", x + w - 16, height - 76, 16, b -> { clanInvAt += 3; rebuildWidgets(); });
         }
         btn("SALIR DEL CLAN", x, height - 28, w / 3, b -> NetClient.send("clanLeave", null));
         var ch = NetClient.obj(NetClient.me, "clanHome");
@@ -678,7 +689,9 @@ public class MenuScreen extends DeckScreen {
                     var ch = NetClient.obj(me, "clanHome");
                     text(g, NetClient.arr(c, "members").size() + " de " + NetClient.i(c, "cap", 5) + " miembros · " + (ch != null ? "parcela de " + NetClient.i(ch, "size", 0) + " bloques" : "sin parcela todavía"), KX, 62, MUTED, a);
                     int my2 = 78;
-                    for (var e : NetClient.arr(c, "members")) { if (my2 > 258) break; person(g, e.getAsJsonObject(), KX, my2, a); my2 += 24; }
+                    for (var e : NetClient.arr(c, "members")) { if (my2 > 226) break; person(g, e.getAsJsonObject(), KX, my2, a); my2 += 24; }
+                    title(g, "INVITÁ A TUS AMIGOS", KX, height - 90, 1f, SOFT, a);
+                    if (NetClient.arr(NetClient.social, "friends").isEmpty()) text(g, "Agregá amigos en AMIGOS y aparecen acá para invitarlos.", KX, height - 74, MUTED, a);
                 }
                 }
             }
@@ -806,6 +819,7 @@ public class MenuScreen extends DeckScreen {
         return super.keyPressed(key, scan, mods);
     }
 
+    static int clanInvAt;
     /** Lists change while the menu is open (a friend logs in, a clan invite arrives): redraw the buttons. */
     int lastSocial;
 

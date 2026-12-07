@@ -34,7 +34,7 @@ public class RoomScreen extends DeckScreen {
     /** Coming from another page of the notebook (AMIGOS): it is already on, so no start-up line and no hum again. */
     static boolean warm;
     static long entryLeftAt;
-    final boolean wasWarm = warm || NetClient.entryOn && Util.getMillis() - entryLeftAt < 120_000;   // (back from the ESC options at the entry menu: no start-up again)
+    final boolean wasWarm = warm || NetClient.entryOn && Util.getMillis() - entryLeftAt < 120_000 || Util.getMillis() - DeckScreen.closedAt < 1500;   // (or just another page of the notebook: a tab, not opening it)   // (back from the ESC options at the entry menu: no start-up again)
     final long openedAt = Util.getMillis() - (wasWarm ? 3000 : 0);
     final List<AbstractWidget> anim = new ArrayList<>();
     final List<Long> animAt = new ArrayList<>();

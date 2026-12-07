@@ -157,12 +157,16 @@ public final class Social extends SavedData {
             case "clanInvite" -> {
                 Clan c = d.clanOf(me);
                 ServerPlayer t = s.getPlayerList().getPlayerByName(Net.s(o, "name", ""));
-                if (c == null || t == null || t == p) return;
-                if (d.memberOf.containsKey(t.getUUID())) { Fx.err(p, "CLAN", "Ya está en un clan."); return; }
+                UUID tu = t != null ? t.getUUID() : null;
+                try { if (tu == null && !Net.s(o, "uuid", "").isEmpty()) tu = UUID.fromString(Net.s(o, "uuid", "")); } catch (IllegalArgumentException ignored) { }
+                if (c == null || tu == null || tu.equals(me)) return;
+                if (t == null && !d.fr(me).contains(tu)) return;   // someone not online: only a friend of yours (the invite waits for them)
+                if (d.memberOf.containsKey(tu)) { Fx.err(p, "CLAN", "Ya está en un clan."); return; }
                 if (c.members.size() >= c.cap) { Fx.err(p, "CLAN", "El clan está lleno (" + c.cap + "). Junten " + GROW + " diamantes entre todos en N → CLAN para 5 lugares más."); return; }
-                d.invites.computeIfAbsent(t.getUUID(), k -> new HashSet<>()).add(d.memberOf.get(me));
-                Fx.toast(t, c.color, "CLAN · INVITACIÓN", c.name + "|" + p.getGameProfile().getName() + " te invitó. Aceptá en N → CLAN.");
-                Fx.toast(p, c.color, "CLAN", "Invitaste a " + t.getGameProfile().getName() + ".");
+                d.invites.computeIfAbsent(tu, k -> new HashSet<>()).add(d.memberOf.get(me));
+                d.setDirty();
+                if (t != null) { Fx.toast(t, c.color, "CLAN · INVITACIÓN", c.name + "|" + p.getGameProfile().getName() + " te invitó. Aceptá en N → CLAN."); sync(t); }
+                Fx.toast(p, c.color, "CLAN", "Invitaste a " + name(s, tu) + (t == null ? ". Lo ve cuando entre." : "."));
             }
             case "clanJoin" -> {
                 String id = Net.s(o, "id", "");
