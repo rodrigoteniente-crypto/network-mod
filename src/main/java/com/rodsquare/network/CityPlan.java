@@ -195,78 +195,103 @@ public final class CityPlan {
      */
     void flat() {
         if (!real) return;
-        int x0 = 6, z0 = -66, x1 = 65, z1 = -27, top = 136, f = FLAT_Y;
-        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+        int x0 = 6, z0 = -66, x1 = 65, z1 = -27, top = 136, f = FLAT_Y, y = f + 1;
+        String CU = "waxed_oxidized_cut_copper", WOOD = "stripped_spruce_wood";
+        // ---- the flat: light stone and wood, glass all round, a ceiling of light, a balcony with green around it
+        for (int x = x0 - 2; x <= x1 + 2; x++) for (int z = z0 - 2; z <= z1 + 2; z++) {
+            boolean out = x < x0 || x > x1 || z < z0 || z > z1;
+            if (out) {   // the balcony: two blocks out, a rail, planters that spill over
+                boolean rim = x == x0 - 2 || x == x1 + 2 || z == z0 - 2 || z == z1 + 2;
+                int along = (z < z0 || z > z1) ? x : z;
+                r(x, f, z, "smooth_quartz");
+                if (rim) {
+                    boolean planter = Math.floorMod(along, 6) < 2;
+                    r(x, y, z, planter ? "azalea_leaves[persistent=true]" : "iron_bars");
+                    if (planter) { r(x, f, z, "rooted_dirt"); r(x, f - 1, z, "flowering_azalea_leaves[persistent=true]"); if (Math.floorMod(along, 12) < 2) r(x, f - 2, z, "azalea_leaves[persistent=true]"); }
+                }
+                continue;
+            }
             boolean edgeX = x == x0 || x == x1, edgeZ = z == z0 || z == z1, edge = edgeX || edgeZ, ring2 = !edge && (x == x0 + 1 || x == x1 - 1 || z == z0 + 1 || z == z1 - 1);
             if (edge) {
                 int along = edgeZ ? x : z;
-                boolean rib = Math.floorMod(along, 6) == 0 || edgeX && edgeZ;
-                for (int y = f + 1; y <= f + 6; y++) r(x, y, z, rib ? "polished_blackstone" : "glass");
+                boolean rib = Math.floorMod(along, 6) == 0 || edgeX && edgeZ, door = !rib && Math.floorMod(along, 12) == 3;   // a way out to the balcony every 12
+                r(x, f, z, "smooth_quartz");
+                for (int h = y; h <= f + 5; h++) r(x, h, z, rib ? "smooth_quartz" : door && h <= y + 1 ? "air" : "glass");
+                r(x, f + 6, z, "smooth_quartz");
                 continue;
             }
-            r(x, f, z, ring2 ? "polished_blackstone" : (Math.floorMod(x, 8) == 0 || Math.floorMod(z, 8) == 0) ? (Math.floorMod(x + z, 2) == 0 ? "sea_lantern" : "polished_blackstone") : "polished_deepslate");   // lines of light in the floor: the ceiling alone left it dim
-            for (int y = f + 1; y <= G + top - 1; y++) r(x, y, z, ring2 && y > f + 6 ? "black_concrete" : !ring2 && y == f + 7 ? (Math.floorMod(x, 4) == 1 && Math.floorMod(z, 4) == 1 ? "pearlescent_froglight" : "black_concrete") : "air");   // a ceiling at 6, lit every 4
-            if (!ring2) r(x, G + top, z, Math.floorMod(x, 7) == 3 && Math.floorMod(z, 7) == 3 ? "pearlescent_froglight" : "black_concrete");
+            boolean wood = x >= 9 && x <= 24 && z >= -42 && z <= -30 || x >= 50 && z <= -50;   // the living room and the bedroom: wood underfoot
+            r(x, f, z, wood ? "spruce_planks" : Math.floorMod(x + z, 2) == 0 ? "smooth_stone" : "polished_andesite");
+            for (int h = y; h <= G + top - 1; h++) r(x, h, z, h < f + 6 ? "air" : h == f + 6 ? (!ring2 && Math.floorMod(x, 3) == 1 && Math.floorMod(z, 3) == 1 ? "pearlescent_froglight" : "smooth_quartz") : "black_concrete");
         }
-        int y = f + 1;
-        // the lift's landing: a glass box open to the south
+        // the lift's landing: a copper frame, white light
         for (int x = 23; x <= 27; x++) for (int z = -48; z <= -44; z++) {
-            boolean wall = x == 23 || x == 27 || z == -48 || z == -44;
-            r(x, f, z, wall ? "polished_blackstone" : x == 25 && z == -46 ? "sea_lantern" : "smooth_quartz");
-            if (wall && !(z == -44 && x >= 24 && x <= 26)) for (int h = 0; h < 4; h++) r(x, y + h, z, "white_stained_glass");
+            boolean wall = x == 23 || x == 27 || z == -48 || z == -44, post = (x == 23 || x == 27) && (z == -48 || z == -44);
+            r(x, f, z, wall ? CU : x == 25 && z == -46 ? "sea_lantern" : "smooth_quartz");
+            if (wall && !(z == -44 && x >= 24 && x <= 26)) for (int h = 0; h < 5; h++) r(x, y + h, z, post || h == 4 ? CU : "white_stained_glass");
+            else if (wall) r(x, y + 4, z, CU);
         }
         // living room, by the windows over the square
-        fill(10, y, -40, 21, y, -31, "white_carpet");
+        fill(10, y, -40, 21, y, -32, "white_carpet");
         for (int x = 11; x <= 19; x++) r(x, y, -41, "quartz_stairs[facing=north]");
         for (int z = -40; z <= -37; z++) r(10, y, z, "quartz_stairs[facing=west]");
-        r(10, y, -41, "quartz_block");
-        fill(13, y, -36, 17, y, -35, "smooth_quartz_slab");
-        fill(12, y, -30, 18, y + 3, -30, "black_concrete");   // the screen wall (one block in from the glass)
-        fill(13, y + 1, -31, 17, y + 2, -31, "air");
-        // kitchen
-        fill(9, y, -64, 22, y, -64, "smooth_quartz");
-        r(12, y, -64, "smoker[facing=south]"); r(13, y, -64, "blast_furnace[facing=south]"); r(16, y, -64, "cauldron"); r(19, y, -64, "barrel[facing=up]");
-        fill(11, y, -60, 18, y, -59, "polished_blackstone");
+        r(10, y, -41, "quartz_block"); r(20, y, -41, WOOD); r(20, y + 1, -41, "sea_lantern");
+        fill(13, y, -37, 17, y, -36, "spruce_slab[type=top]");
+        // kitchen: wood below, white above
+        fill(9, y, -64, 22, y, -64, WOOD);
+        fill(9, y + 1, -64, 22, y + 1, -64, "smooth_quartz_slab");
+        r(12, y, -64, "smoker[facing=south]"); r(13, y, -64, "blast_furnace[facing=south]"); r(16, y, -64, "cauldron"); r(19, y, -64, "barrel[facing=south]");
+        fill(11, y, -60, 18, y, -59, WOOD);
         fill(11, y + 1, -60, 18, y + 1, -59, "smooth_quartz_slab");
-        for (int x = 11; x <= 18; x += 2) r(x, y, -57, "dark_oak_stairs[facing=north]");
+        for (int x = 11; x <= 18; x += 2) r(x, y, -57, "spruce_stairs[facing=north]");
         // bedroom: glass walls, a wide bed, a rug
-        for (int h = 0; h < 5; h++) { for (int z = -64; z <= -49; z++) if (!(z >= -57 && z <= -56 && h < 3)) r(48, y + h, z, "white_stained_glass"); for (int x = 48; x <= 63; x++) r(x, y + h, -49, "white_stained_glass"); }
-        fill(51, y, -62, 61, y, -52, "gray_carpet");
+        for (int h = 0; h < 5; h++) { for (int z = -64; z <= -49; z++) if (!(z >= -57 && z <= -56 && h < 3)) r(48, y + h, z, h == 4 ? CU : "white_stained_glass"); for (int x = 48; x <= 63; x++) r(x, y + h, -49, h == 4 ? CU : "white_stained_glass"); }
+        fill(52, y, -61, 60, y, -53, "white_carpet");
         for (int z = -58; z <= -56; z++) { r(59, y, z, "white_bed[facing=east,part=foot]"); r(60, y, z, "white_bed[facing=east,part=head]"); }
-        fill(61, y, -59, 61, y + 1, -55, "dark_oak_planks");
+        fill(61, y, -59, 61, y + 2, -55, WOOD);
         r(61, y, -60, "sea_lantern"); r(61, y, -54, "sea_lantern");
         // a pool with the city behind it
         fill(47, y, -42, 61, y, -31, "smooth_quartz");
         fill(48, y, -41, 60, y, -32, "water");
         fill(47, f, -42, 61, f, -31, "sea_lantern");
-        // green
-        for (int[] g : new int[][]{{9, -30}, {22, -30}, {9, -47}, {45, -30}, {62, -47}, {30, -64}, {40, -64}}) { r(g[0], y, g[1], "polished_blackstone"); r(g[0], y + 1, g[1], "azalea_leaves[persistent=true]"); r(g[0], y + 2, g[1], "flowering_azalea_leaves[persistent=true]"); }
+        // green inside
+        for (int[] g : new int[][]{{9, -30}, {22, -30}, {9, -47}, {45, -30}, {62, -47}, {30, -64}, {40, -64}, {30, -30}, {36, -30}}) { r(g[0], y, g[1], "decorated_pot"); r(g[0], y + 1, g[1], "azalea_leaves[persistent=true]"); r(g[0], y + 2, g[1], "flowering_azalea_leaves[persistent=true]"); r(g[0], y + 3, g[1], "azalea_leaves[persistent=true]"); }
 
-        // ---- the hall, at the foot
-        int hx0 = 8, hx1 = 28, hz0 = -47, hz1 = -29, hc = G + 8;
+        // ---- the hall, at the foot: a glass front in copper frames, white inside, wood and green
+        int hx0 = 8, hx1 = 28, hz0 = -47, hz1 = -29, hc = G + 7;
         for (int x = hx0; x <= hx1 + 1; x++) for (int z = hz0 - 1; z <= hz1; z++) {
             boolean wall = x == hx1 + 1 || z == hz0 - 1;
-            if (wall) { for (int h = G + 1; h <= hc; h++) r(x, h, z, h == G + 4 && Math.floorMod(x + z, 3) == 0 ? "pearlescent_froglight" : "polished_blackstone"); continue; }
-            r(x, G, z, Math.floorMod(x + z, 2) == 0 ? "polished_deepslate" : "polished_blackstone");
+            if (wall) { for (int h = G + 1; h <= hc; h++) r(x, h, z, h <= G + 2 ? WOOD : "smooth_quartz"); continue; }
+            r(x, G, z, x == 25 ? "yellow_terracotta" : (x == 24 || x == 26) && z > -33 ? "polished_blackstone" : Math.floorMod(x + z, 2) == 0 ? "smooth_stone" : "polished_andesite");   // a yellow line from the door to the lift
             for (int h = G + 1; h < hc; h++) r(x, h, z, "air");
-            r(x, hc, z, Math.floorMod(x, 4) == 0 && Math.floorMod(z, 4) == 1 ? "pearlescent_froglight" : "black_concrete");
+            r(x, hc, z, Math.floorMod(x, 3) == 1 && Math.floorMod(z, 3) == 1 ? "pearlescent_froglight" : "smooth_quartz");
         }
-        for (int x = 23; x <= 27; x++) for (int z = -28; z <= -27; z++) for (int h = G + 1; h <= G + 5; h++)   // the door: an opening framed in red, in line with the lift (east of the posters on that wall)
-            r(x, h, z, x == 23 || x == 27 || h == G + 5 ? "red_concrete" : "air");
-        fill(24, G + 1, -43, 26, G + 1, -29, "red_carpet");
-        fill(9, G + 1, -39, 13, G + 1, -39, "smooth_quartz");   // the desk
-        fill(9, G + 2, -39, 13, G + 2, -39, "smooth_quartz_slab");
-        r(9, G + 1, -41, "sea_lantern"); r(13, G + 1, -41, "sea_lantern");
-        for (int z = -36; z <= -31; z += 5) { fill(14, G + 1, z, 19, G + 1, z, "quartz_stairs[facing=" + (z == -36 ? "north" : "south") + "]"); }
-        fill(15, G + 1, -34, 18, G + 1, -33, "smooth_quartz_slab");
-        for (int[] g : new int[][]{{9, -30}, {21, -30}, {9, -46}, {21, -46}}) { r(g[0], G + 1, g[1], "polished_blackstone"); r(g[0], G + 2, g[1], "azalea_leaves[persistent=true]"); r(g[0], G + 3, g[1], "flowering_azalea_leaves[persistent=true]"); }
-        for (int x = 23; x <= 27; x++) for (int z = -47; z <= -44; z++) {   // the lift: white glass, light above, a lit pad
+        for (int x = 8; x <= 28; x++) {   // the front: frames every 5, a beam, coloured glass over it, the doorway in line with the lift
+            boolean post = x == 8 || x == 28 || x == 13 || x == 18 || x == 23 || x == 27, doorway = x >= 24 && x <= 26;
+            for (int h = G + 1; h <= G + 6; h++) {
+                r(x, h, -28, "air");
+                r(x, h, -27, post || h == G + 4 || h == G + 6 ? CU : h == G + 5 ? (Math.floorMod(x, 5) < 2 ? "red_stained_glass" : Math.floorMod(x, 5) < 4 ? "white_stained_glass" : "light_gray_stained_glass") : doorway ? "air" : "glass");
+            }
+            r(x, G, -27, x == 25 ? "yellow_terracotta" : "polished_blackstone"); r(x, G, -28, x == 25 ? "yellow_terracotta" : "polished_blackstone");
+            for (int z = -26; z <= -25; z++) r(x, G + 7, z, z == -26 && Math.floorMod(x, 4) == 0 ? "pearlescent_froglight" : CU);   // the canopy, lit from under
+        }
+        fill(10, G + 1, -30, 21, G + 1, -30, "spruce_slab[type=top]");   // a long wooden counter along the glass
+        for (int x = 11; x <= 20; x += 3) r(x, G + 1, -31, "spruce_stairs[facing=south]");
+        fill(9, G + 1, -40, 14, G + 1, -40, WOOD);   // the desk
+        fill(9, G + 2, -40, 14, G + 2, -40, "smooth_quartz_slab");
+        r(9, G + 1, -42, "sea_lantern"); r(14, G + 1, -42, "sea_lantern");
+        for (int z = -37; z <= -33; z += 4) fill(15, G + 1, z, 20, G + 1, z, "quartz_stairs[facing=" + (z == -37 ? "north" : "south") + "]");
+        fill(16, G + 1, -35, 19, G + 1, -35, "spruce_slab[type=top]");
+        for (int[] g : new int[][]{{9, -32}, {22, -30}, {9, -46}, {21, -46}, {28, -32}, {28, -42}}) { r(g[0], G + 1, g[1], "decorated_pot"); r(g[0], G + 2, g[1], "azalea_leaves[persistent=true]"); r(g[0], G + 3, g[1], "flowering_azalea_leaves[persistent=true]"); r(g[0], G + 4, g[1], "azalea_leaves[persistent=true]"); }
+        for (int x = 23; x <= 27; x++) for (int z = -47; z <= -44; z++) {   // the lift: a copper portal, white light inside, a lit pad
             boolean side = x == 23 || x == 27;
-            if (z == -44) { if (side) for (int h = G + 1; h <= G + 5; h++) r(x, h, z, "smooth_quartz"); else r(x, G + 5, z, "smooth_quartz"); continue; }
+            if (z == -44) { if (side) for (int h = G + 1; h <= G + 5; h++) r(x, h, z, CU); else r(x, G + 5, z, CU); continue; }
             if (side) { for (int h = G + 1; h <= G + 5; h++) r(x, h, z, "white_stained_glass"); continue; }
             r(x, G, z, x == 25 && z == -46 ? "sea_lantern" : "smooth_quartz");
             r(x, G + 5, z, "sea_lantern");
+            if (z == -47) for (int h = G + 1; h <= G + 4; h++) r(x, h, hz0 - 1, "sea_lantern");   // the back of the cab: a wall of light
         }
+        for (int x = 20; x <= 30; x++) for (int z = -26; z <= -22; z++) for (int h = G + 1; h <= G + 3; h++) r(x, h, z, "air");   // nothing left standing in front of the door
     }
 
     void towers() {
@@ -424,12 +449,12 @@ public final class CityPlan {
                 STRINGS.add(new float[]{CX + c[0] + 0.5f, G + 7.6f, CZ + c[1] + 0.5f, CX + d[0] + 0.5f, G + 7.6f, CZ + d[1] + 0.5f});
             }
             for (int i = 0; i < 6; i++) {
-                DECALS.add(new Decal(CX + 6 + i * 2.5f, G + 1.6f, CZ - 26f, 2f, 3f, 'S', "poster", (hash(i, 5, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
+                // (no posters on the north side's east half: that is the hall's glass front now)
                 DECALS.add(new Decal(CX - 23 + i * 2.5f, G + 1.6f, CZ + 26f, 2f, 3f, 'N', "poster", (hash(i, 6, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
                 DECALS.add(new Decal(CZ + 8 + i * 2.5f, G + 1.6f, CX - 26f, 2f, 3f, 'E', "poster", (hash(i, 7, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
                 DECALS.add(new Decal(CZ - 23 + i * 2.5f, G + 1.6f, CX + 26f, 2f, 3f, 'W', "poster", (hash(i, 8, 2) % 7 - 3) * 1.5f, 0xFFFFFF));
             }
-            DECALS.add(new Decal(CX + 8, G + 5.4f, CZ - 26f, 10f, 1.95f, 'S', "logo", -2f, 0xFF1F3D));
+            DECALS.add(new Decal(CX + 8, G + 8.6f, CZ - 26f, 10f, 1.95f, 'S', "logo", -2f, 0xFF1F3D));   // (over the hall's canopy)
             DECALS.add(new Decal(CX - 22, G + 5.4f, CZ + 26f, 10f, 1.95f, 'N', "logo", 3f, 0xD8C8A8));
             DECALS.add(new Decal(CZ + 9, G + 5.4f, CX - 26f, 10f, 1.95f, 'E', "logo", 2f, 0xFFD23F));
             DECALS.add(new Decal(CZ - 22, G + 5.4f, CX + 26f, 10f, 1.95f, 'W', "logo", -3f, 0xF4F4F2));
