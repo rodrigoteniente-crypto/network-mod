@@ -684,13 +684,14 @@ public class StickerScreen extends DeckScreen {
             List<JsonObject> line = new ArrayList<>();
             int take = Math.min(7, all.size());
             for (int i = 0; i < take; i++) line.add(all.get((i + row * take) % Math.max(1, all.size())));
-            for (int i = 2; i <= line.size(); i += 3) line.add(i, null);   // a card still to come, every few
-            if (line.size() < 6) while (line.size() < 6) line.add(null);
+            while (!all.isEmpty() && line.size() < 6) line.add(all.get(rnd.nextInt(all.size())));   // few made yet: they come round again
+            for (int i = 2; i <= line.size(); i += 4) line.add(i, null);   // a card still to come, every few
+            while (line.size() < 6) line.add(null);
             int n = line.size(), gap = 70, y = 128 + row * 92, dir = row == 0 ? 1 : -1;
             float off = (float) Math.floorMod((long) (now * 0.028 * dir), (long) n * gap);
             for (int i = 0; i < n; i++) {
                 float x = 256 + Math.floorMod((long) (i * gap + off), (long) n * gap) - gap / 2f;
-                if (x < 240 || x > 600) continue;
+                if (x < 262 || x > VW - 40) continue;
                 JsonObject f = line.get(i);
                 float sway = (float) Math.sin(now / 520.0 + i * 1.9 + row) * 3;
                 if (f == null) mystery(g, x, y + sway, 0.78f, now + i * 400L);
@@ -703,10 +704,10 @@ public class StickerScreen extends DeckScreen {
                 }
             }
         }
-        for (int c = 0; c < 18; c++) {   // the rows come out of the dark at both ends
-            float f = 1 - c / 18f;
-            g.fill(240 + c, 76, 241 + c, 290, alpha(0xFF070707, f));
-            g.fill(VW - 17 - c, 76, VW - 16 - c, 290, alpha(0xFF070707, f));
+        for (int c = 0; c < 30; c++) {   // the rows come out of the dark at both ends
+            float f = 1 - c / 30f;
+            g.fill(240 + c, 76, 241 + c, 276, alpha(0xFF070707, f));
+            g.fill(VW - 17 - c, 76, VW - 16 - c, 276, alpha(0xFF070707, f));
         }
         g.fill(236, 76, 240, 290, 0xFF070707); g.fill(VW - 16, 76, VW, 290, 0xFF070707);
         String more = "+ MUCHOS MÁS EN CAMINO";
