@@ -161,12 +161,19 @@ public class MenuScreen extends DeckScreen {
                 btn("EL MAPA", x + w / 2 + 3 + (has ? w / 4 : 0), 206, has ? w / 4 - 3 : w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
                 if (has) {
                     List<String> guests = split(pi.myGuests());
-                    int i = 0;
-                    for (var info : minecraft.getConnection().getOnlinePlayers()) {
-                        String n = info.getProfile().getName();
-                        if (n.equals(minecraft.player.getGameProfile().getName()) || i >= 3) continue;
+                    // a name to type, and under it: who is in already (to take out), then your friends, then whoever is on
+                    EditBox who = addRenderableWidget(new EditBox(font, x, 252, w / 2 - 72, 18, Component.literal("invitado")));
+                    who.setHint(ClientEvents.mono("nombre de usuario").withColor(MUTED));
+                    who.setMaxLength(16);
+                    btn("INVITAR", x + w / 2 - 68, 252, 65, b -> { if (!who.getValue().isBlank()) send(NetworkMod.INVITE, who.getValue().trim()); });
+                    List<String> sug = new ArrayList<>(guests);
+                    String meName = minecraft.player.getGameProfile().getName();
+                    for (var e : NetClient.arr(NetClient.social, "friends")) { String n = NetClient.s(e.getAsJsonObject(), "name", ""); if (NetClient.b(e.getAsJsonObject(), "online") && sug.stream().noneMatch(n::equalsIgnoreCase)) sug.add(n); }
+                    for (var info : minecraft.getConnection().getOnlinePlayers()) { String n = info.getProfile().getName(); if (!n.equals(meName) && sug.stream().noneMatch(n::equalsIgnoreCase)) sug.add(n); }
+                    for (int i = 0; i < Math.min(4, sug.size()); i++) {
+                        String n = sug.get(i);
                         boolean in = guests.stream().anyMatch(n::equalsIgnoreCase);
-                        btn((in ? "QUITAR A " : "INVITAR A ") + n, x, 252 + 20 * i++, w / 2 - 3, b -> send(in ? NetworkMod.UNINVITE : NetworkMod.INVITE, n));
+                        btn((in ? "QUITAR A " : "+ ") + n, x + (i % 2) * (w / 4), 274 + 20 * (i / 2), w / 4 - 3, b -> send(in ? NetworkMod.UNINVITE : NetworkMod.INVITE, n));
                     }
                 }
                 int j = 0;

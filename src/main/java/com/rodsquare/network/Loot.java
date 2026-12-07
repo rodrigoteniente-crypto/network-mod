@@ -63,6 +63,36 @@ public final class Loot extends SavedData {
         return a;
     }
 
+    // ------------------------------------------------------------------ a torch in the hand lights
+
+    /** Where each player's light is (an invisible light block at their head, moved as they move). */
+    static final Map<UUID, net.minecraft.core.GlobalPos> LIT = new HashMap<>();
+    static final java.util.Set<net.minecraft.world.item.Item> GLOW = java.util.Set.of(net.minecraft.world.item.Items.TORCH, net.minecraft.world.item.Items.SOUL_TORCH, net.minecraft.world.item.Items.LANTERN, net.minecraft.world.item.Items.SOUL_LANTERN,
+        net.minecraft.world.item.Items.GLOWSTONE, net.minecraft.world.item.Items.SEA_LANTERN, net.minecraft.world.item.Items.JACK_O_LANTERN, net.minecraft.world.item.Items.SHROOMLIGHT, net.minecraft.world.item.Items.LAVA_BUCKET, net.minecraft.world.item.Items.CAMPFIRE);
+
+    static void dark(net.minecraft.server.MinecraftServer s, UUID u) {
+        net.minecraft.core.GlobalPos g = LIT.remove(u);
+        if (g == null) return;
+        var l = s.getLevel(g.dimension());
+        if (l != null && l.isLoaded(g.pos()) && l.getBlockState(g.pos()).is(net.minecraft.world.level.block.Blocks.LIGHT)) l.setBlock(g.pos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+    }
+
+    static void torches(net.minecraft.server.MinecraftServer s) {
+        if (s.getTickCount() % 3 != 0) return;
+        for (ServerPlayer p : s.getPlayerList().getPlayers()) {
+            boolean glow = !p.isSpectator() && (GLOW.contains(p.getMainHandItem().getItem()) || GLOW.contains(p.getOffhandItem().getItem()));
+            net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(p.getX(), p.getEyeY(), p.getZ());
+            net.minecraft.core.GlobalPos had = LIT.get(p.getUUID());
+            if (glow && had != null && had.dimension() == p.level().dimension() && had.pos().equals(at)) continue;
+            dark(s, p.getUUID());
+            if (glow && p.level().getBlockState(at).isAir()) {
+                p.level().setBlock(at, net.minecraft.world.level.block.Blocks.LIGHT.defaultBlockState().setValue(net.minecraft.world.level.block.LightBlock.LEVEL, 13), 2);
+                LIT.put(p.getUUID(), net.minecraft.core.GlobalPos.of(p.level().dimension(), at));
+            }
+        }
+        LIT.keySet().removeIf(u -> { if (s.getPlayerList().getPlayer(u) != null) return false; var g = LIT.get(u); var l = s.getLevel(g.dimension()); if (l != null && l.isLoaded(g.pos()) && l.getBlockState(g.pos()).is(net.minecraft.world.level.block.Blocks.LIGHT)) l.setBlock(g.pos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2); return true; });
+    }
+
     // ------------------------------------------------------------------ tags
 
     static boolean has(ItemStack s, String k) {
@@ -92,6 +122,7 @@ public final class Loot extends SavedData {
     /** Once a second: what you hold in the pozo becomes at-risk unless it was secured; what you make at home is safe. */
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post e) {
+        torches(e.getServer());
         if (e.getServer().getTickCount() % 20 != 7) return;
         for (ServerPlayer p : e.getServer().getPlayerList().getPlayers()) {
             if (p.isCreative() || p.isSpectator()) continue;
