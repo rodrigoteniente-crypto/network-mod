@@ -59,7 +59,7 @@ public final class Plots extends SavedData {
     static final int HOME_PRICE = 10, LOT_PRICE = 10;
     static final int BASE_GUESTS = 5, MAX_GUESTS = 20, UPGRADE_STEP = 5, UPGRADE_PRICE = 16;
     /** City blocks drawn on the parcel map and built at start: -R..R around the centre. */
-    static final int R = 3;
+    static final int R = 5;   // 0.60.9: 11×11 blocks (was 7×7)
 
     final Map<Long, UUID> lots = new HashMap<>();
     final Map<UUID, Long> homes = new HashMap<>();
