@@ -309,7 +309,7 @@ public final class ShotRunner {
         new Shot("45a2_al_costado", 40, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof MapScreen m) m.side(); })),
         new Shot("45b_mapa_editor", 80, (s, p) -> client(ShotRunner::mapDemo)),
         new Shot("44a_hall_fuera", 100, (s, p) -> tp(p, Plots.WORLD, CX + 21.5, G + 1, CZ - 13.5, 180, -12)),
-        new Shot("44b_hall", 100, (s, p) -> tp(p, Plots.WORLD, CX + 30.5, G + 1, CZ - 24.5, 140, -4)),
+        new Shot("44b_hall", 100, (s, p) -> tp(p, Plots.WORLD, CX + 21.5, G + 1, CZ - 25.5, 180, -6)),
         new Shot("44c_hall_ascensor", 80, (s, p) -> tp(p, Plots.WORLD, CX + 21.5, G + 1, CZ - 33.5, 180, -4)),
         new Shot("44c2_hall_cascada", 80, (s, p) -> tp(p, Plots.WORLD, CX + 33.5, G + 1, CZ - 32.5, 125, -2)),
         new Shot("44d_depto_llegada", 120, (s, p) -> tp(p, Plots.WORLD, CX + 21.5, CityPlan.FLAT_Y + 1, CZ - 38.5, 180, 0)),

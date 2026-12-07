@@ -101,8 +101,8 @@ public final class CityPlan {
         pozo();
         alley();
         square();
-        flat();
         extras();
+        flat();   // after the street things, so nothing of theirs stands in the hall's door
         if (!real) shaft();   // only its glow list: the shaft itself is built in the lobby dimension
     }
 
@@ -228,8 +228,8 @@ public final class CityPlan {
         for (int x = 19; x <= 23; x++) for (int z = -48; z <= -44; z++) {
             boolean wall = x == 19 || x == 23 || z == -48 || z == -44, open = z == -44 && x >= 20 && x <= 22;
             r(x, f, z, x == 21 && z == -46 ? "sea_lantern" : "polished_blackstone");
-            if (wall && !open) for (int h = 0; h < 6; h++) r(x, y + h, z, h == 5 ? "waxed_cut_copper" : z == -48 && x > 19 && x < 23 ? "shroomlight" : x == 19 || x == 23 ? "waxed_cut_copper" : "polished_blackstone");
-            else if (open) r(x, y + 5, z, "waxed_cut_copper");
+            if (wall && !open) for (int h = 0; h < 6; h++) r(x, y + h, z, h == 5 ? "polished_deepslate" : z == -48 && x > 19 && x < 23 ? "pearlescent_froglight" : x == 19 || x == 23 ? "polished_deepslate" : "polished_blackstone");
+            else if (open) r(x, y + 5, z, "polished_deepslate");
         }
         // living room, by the windows over the square
         fill(10, y, -40, 21, y, -32, "white_carpet");
@@ -261,18 +261,18 @@ public final class CityPlan {
         // under them (an arcade), and a planter runs along the top with green hanging over. Inside: warm, not white: a light
         // stone floor, dark walls with wooden slats and warm light between them, brass, a waterfall each side of the lift.
         int hx0 = 8, hx1 = 34, hz0 = -47, hzF = -31, hc = G + 8;
-        String BR = "waxed_cut_copper", SLAT = "stripped_dark_oak_wood", WARM = "shroomlight";
+        String BR = "polished_deepslate", SLAT = "stripped_dark_oak_wood", WARM = "ochre_froglight";
         for (int x = hx0; x <= hx1 + 1; x++) for (int z = hz0 - 1; z <= hzF; z++) {
             boolean wall = x == hx1 + 1 || x == hx0 - 0 && false || z == hz0 - 1;
             if (wall) {   // dark, with a slat every 2 and warm light in the gaps
                 int along = z == hz0 - 1 ? x : z;
-                for (int h = G + 1; h <= hc; h++) r(x, h, z, h == hc ? "polished_blackstone" : Math.floorMod(along, 2) == 0 ? SLAT : h == G + 2 || h == G + 6 ? WARM : "polished_blackstone");
+                for (int h = G + 1; h <= hc; h++) r(x, h, z, h == hc || h == G + 1 ? "polished_blackstone" : Math.floorMod(along, 2) == 0 ? SLAT : "polished_blackstone");   // dark, with wooden slats
                 continue;
             }
             boolean aisle = x >= 20 && x <= 22;
             r(x, G, z, aisle ? "polished_blackstone" : Math.floorMod(x, 4) == 0 || Math.floorMod(z, 4) == 0 ? "polished_deepslate" : "calcite");   // light stone, a dark grid, a dark way to the lift
             for (int h = G + 1; h < hc; h++) r(x, h, z, "air");
-            r(x, hc, z, Math.floorMod(x, 4) == 2 && Math.floorMod(z, 4) == 2 ? WARM : "dark_oak_planks");   // a wooden ceiling with warm light set in it
+            r(x, hc, z, Math.floorMod(x, 3) == 0 && Math.floorMod(z, 3) == 0 ? WARM : "dark_oak_planks");   // a wooden ceiling with warm light set in it
         }
         // the arcade: columns on the tower's ribs, the ceiling over it, the planter on top
         for (int x = hx0; x <= hx1; x++) for (int z = -30; z <= -27; z++) {
@@ -319,7 +319,7 @@ public final class CityPlan {
             if (side) { if (z >= -46) for (int h = G + 1; h <= G + 6; h++) r(x, h, z, BR); r(x, G, z, "polished_blackstone"); continue; }
             if (cab) {
                 r(x, G, z, x == 21 && z == -46 ? "sea_lantern" : "polished_blackstone");
-                for (int h = G + 1; h <= G + 5; h++) r(x, h, z, z == -47 ? WARM : "air");
+                for (int h = G + 1; h <= G + 5; h++) r(x, h, z, z == -47 ? "pearlescent_froglight" : "air");
                 r(x, G + 6, z, BR);
             }
         }
