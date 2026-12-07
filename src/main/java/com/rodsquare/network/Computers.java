@@ -37,7 +37,28 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Computers extends SavedData {
     static final int REGION = 640;
     /** The start of EL POZO: five lifts, this far from the centre. */
-    static final int STARTS = 5, START_R = 220;
+    static final int STARTS = 5, START_R = 260;
+    static int[] start(BlockPos sp, int i) { double a = i * Math.PI * 2 / STARTS + 1.3; return new int[]{sp.getX() + (int) Math.round(Math.cos(a) * START_R), sp.getZ() + (int) Math.round(Math.sin(a) * START_R)}; }
+
+    /** Inside or right around a lift's shaft (a start or a terminal's): nobody but the admin breaks or puts anything there. */
+    static boolean shaft(ServerLevel l, BlockPos p) {
+        if (l.dimension() != Level.OVERWORLD) return false;
+        BlockPos sp = l.getSharedSpawnPos();
+        for (int i = 0; i < STARTS; i++) { int[] c = start(sp, i); if (Math.abs(p.getX() - c[0]) <= 3 && Math.abs(p.getZ() - c[1]) <= 3) return true; }
+        Pc pc = at(Math.floorDiv(p.getX(), REGION), Math.floorDiv(p.getZ(), REGION));
+        return Math.abs(p.getX() - pc.x()) <= 3 && Math.abs(p.getZ() - pc.z() - 5) <= 3;
+    }
+
+    static boolean guard(net.minecraft.world.entity.Entity e, net.minecraft.world.level.LevelAccessor l, BlockPos p) {
+        if (!(l instanceof ServerLevel sl) || !shaft(sl, p) || e instanceof ServerPlayer sp && sp.hasPermissions(2)) return false;
+        if (e instanceof ServerPlayer sp && sp.tickCount % 10 == 0) Fx.err(sp, "ASCENSOR", "El hueco del ascensor no se toca.");
+        return true;
+    }
+    @SubscribeEvent public static void noBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) { if (guard(e.getPlayer(), e.getLevel(), e.getPos())) e.setCanceled(true); }
+    @SubscribeEvent public static void noPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) { if (guard(e.getEntity(), e.getLevel(), e.getPos())) e.setCanceled(true); }
+    @SubscribeEvent public static void noPour(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        if (e.getItemStack().getItem() instanceof net.minecraft.world.item.BucketItem && guard(e.getEntity(), e.getLevel(), e.getPos().relative(e.getFace() == null ? Direction.UP : e.getFace()))) e.setCanceled(true);
+    }
     final Set<Long> placed = new HashSet<>();
     /** Height of each built terminal's block (older ones are found by scanning their column once). */
     final Map<Long, Integer> ys = new HashMap<>();
@@ -318,9 +339,8 @@ public final class Computers extends SavedData {
         Lobby.DROP.remove(p.getUUID()); p.setNoGravity(false);
         if (start) {   // the start: one of five lifts in a ring around the centre, so not everybody comes up in the same place
             BlockPos sp = ow.getSharedSpawnPos();
-            int i = p.getRandom().nextInt(STARTS);
-            double a = i * Math.PI * 2 / STARTS + 0.4;
-            rise(p, ow, sp.getX() + (int) Math.round(Math.cos(a) * START_R), sp.getZ() + (int) Math.round(Math.sin(a) * START_R));
+            int[] c = start(sp, p.getRandom().nextInt(STARTS));
+            rise(p, ow, c[0], c[1]);
             return;
         }
         if (!any && !get(p.server).foundBy(p.getUUID()).contains(k)) { Fx.err(p, "TERMINAL", "No descubriste esa terminal."); return; }
@@ -341,7 +361,7 @@ public final class Computers extends SavedData {
         boolean fresh = SHAFTS.add(((long) cx << 32) | (cz & 0xFFFFFFFFL));
         for (int y = bottom - 1; y < top; y++) for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
             boolean edge = Math.abs(dx) == 2 || Math.abs(dz) == 2;
-            if (!fresh && (edge || y < top - 1)) continue;   // built before: only open the grate at the top
+            if (!fresh && edge) continue;   // built before: the inside is emptied again (whatever fell or was poured in), the walls stay
             BlockPos bp = new BlockPos(cx + dx, y, cz + dz);
             BlockState was = l.getBlockState(bp), st;
             if (y == bottom - 1) st = Blocks.BLACK_CONCRETE.defaultBlockState();
@@ -417,6 +437,14 @@ public final class Computers extends SavedData {
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         syncList(p);
+        if (Lobby.inCage(p) || p.level().dimension() == Plots.WORLD && p.getY() < CityPlan.G - 2 && Lobby.overPozo(p.getX(), p.getZ())) {   // came back inside the lift (it could be leaving): on the square, beside it
+            p.teleportTo(CityPlan.CX + 0.5, CityPlan.G + 1, CityPlan.CZ + CityPlan.POZO_R + 3.5);
+            p.setNoGravity(false); p.fallDistance = 0;
+        }
+        if (p.level() == p.server.overworld() && p.level().getBlockState(BlockPos.containing(p.getEyePosition())).isSuffocating(p.level(), BlockPos.containing(p.getEyePosition()))) {   // the world under them changed: up to the open air
+            p.teleportTo(p.getX(), surface(p.serverLevel(), p.getBlockX(), p.getBlockZ()) + 1, p.getZ());
+            p.fallDistance = 0;
+        }
         ServerLevel l = p.serverLevel();   // left at the bottom of a shaft (the server restarted mid-ride): up you go
         if (l == p.server.overworld() && p.getY() < l.getMinBuildHeight() + 8 && l.getChunkSource().getChunkNow(p.getBlockX() >> 4, p.getBlockZ() >> 4) != null && l.getBlockState(p.blockPosition().below()).is(Blocks.BLACK_CONCRETE) && l.getBlockState(p.blockPosition().above(3)).isAir()) {
             int y = p.getBlockY() + 3, max = l.getMaxBuildHeight() - 2;
