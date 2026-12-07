@@ -321,6 +321,9 @@ public final class Stickers extends SavedData {
         d.strip(shirt);
         m.put("shirt", plain(shirt));
         m.put("look", d.look(p.getUUID()));
+        Map<String, String> items = new LinkedHashMap<>();   // what you gave stickers to, by kind of thing: the next ones you make come out like that
+        d.designs.getOrDefault(p.getUUID(), Map.of()).forEach((k, l) -> { if (k.contains(":") && !l.isEmpty()) items.put(k, l.toString()); });
+        m.put("items", items);
         if (p.hasPermissions(2)) {
             List<Object> lg = new ArrayList<>();
             for (int i = d.log.size() - 1; i >= 0 && lg.size() < 80; i--) { CompoundTag c = d.log.get(i); lg.add(Map.of("n", c.getInt("n"), "who", c.getString("who"), "id", c.getInt("id"), "price", c.getInt("price"), "at", c.getLong("at"), "back", c.getBoolean("back"))); }

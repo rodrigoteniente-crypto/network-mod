@@ -27,7 +27,11 @@ final class BillboardScreen extends Screen {
     static String cut(String s, int n) { return s.length() > n ? s.substring(0, n - 1) + "…" : s; }
     CityPlan.Spec spec() { return CityPlan.Spec.parse(NetClient.screens.get(Integer.toString(idx))); }
     int px() { return width - PW - 12; }
-    int bankY() { return idx >= 0 ? 146 : 52; }
+    int bankY() { return idx >= 0 ? 146 : 76; }
+    /** The bank's second page: the images that every screen of the city shows at random while it is on. */
+    static boolean azar;
+    static List<String> chosen() { String v = NetClient.cfg.getOrDefault("randKeys", ""); return v.isEmpty() ? new java.util.ArrayList<>() : new java.util.ArrayList<>(List.of(v.split(","))); }
+    static boolean azarOn() { return "on".equals(NetClient.cfg.get("randAll")); }
 
     @Override
     protected void init() {
@@ -43,6 +47,11 @@ final class BillboardScreen extends Screen {
             NButton clear = addRenderableWidget(new NButton(x + 10, 120, 74, 18, ClientEvents.vt("VACIAR"), b -> NetClient.send("adminScreen", Map.of("idx", idx, "media", "")), false).accent(MUTED));
             clear.active = NetClient.screens.containsKey(Integer.toString(idx));
             addRenderableWidget(new NButton(x + 88, 120, 96, 18, ClientEvents.vt("IR AL CARTEL"), b -> { NetClient.send("adminGo", Map.of("idx", idx)); onClose(); }, false).accent(MUTED));
+        }
+        if (idx < 0) {
+            addRenderableWidget(new NButton(x + 10, 50, 60, 18, ClientEvents.vt("BANCO"), b -> { azar = false; rebuildWidgets(); }, !azar));
+            addRenderableWidget(new NButton(x + 74, 50, 86, 18, ClientEvents.vt("AZAR TOTAL"), b -> { azar = true; rebuildWidgets(); }, azar));
+            if (azar) addRenderableWidget(new NButton(x + PW - 96, 50, 86, 18, ClientEvents.vt(azarOn() ? "ENCENDIDO" : "APAGADO"), b -> NetClient.send("adminCfg", Map.of("k", "randAll", "v", azarOn() ? "off" : "on")), azarOn()).accent(RED));
         }
         int by = bankY() + 16 + ROWS * (TH + 4) + 2;
         addRenderableWidget(new NButton(x + 10, by, 120, 18, ClientEvents.vt("SUBIR AL BANCO"), b -> upload(), false).primary(RED));
@@ -93,7 +102,8 @@ final class BillboardScreen extends Screen {
             List<String> keys = spec().keys();
             body(g, keys.isEmpty() ? "Sin imágenes: muestra su animación." : "Se turnan cada 8 s. Click: quitar.", x + 10, 46, alpha(MUTED, a));
             for (int i = 0; i < keys.size(); i++) thumb(g, keys.get(i), x + 10 + i * (OWN + 3), 60, OWN, OWN, mx, my, a);
-        } else body(g, "Subí acá y elegí después en cada cartel.", x + 10, 40, alpha(MUTED, a));
+        } else body(g, azar ? "Click: elegir. Encendido, TODOS los carteles muestran estas al azar." : "Subí acá y elegí después en cada cartel.", x + 10, 40, alpha(MUTED, a));
+        List<String> pick = idx < 0 && azar ? chosen() : List.of();
         int y = bankY();
         label(g, "BANCO · " + NetClient.bank.size(), x + 10, y, 1f, alpha(SOFT, a));
         body(g, idx >= 0 ? "click: al cartel · derecho: borrar" : "click derecho: borrar", x + 70, y + 1, alpha(MUTED, a));
@@ -102,6 +112,7 @@ final class BillboardScreen extends Screen {
             int n = page * COLS * ROWS + i;
             if (n >= NetClient.bank.size()) break;
             thumb(g, NetClient.bank.get(n), x + 10 + (i % COLS) * (TW + 4), y + 16 + (i / COLS) * (TH + 4), TW, TH, mx, my, a);
+            if (pick.contains(NetClient.bank.get(n))) { int tx = x + 10 + (i % COLS) * (TW + 4), ty = y + 16 + (i / COLS) * (TH + 4); g.renderOutline(tx - 1, ty - 1, TW + 2, TH + 2, alpha(RED, a)); g.fill(tx, ty + TH - 3, tx + TW, ty + TH, alpha(RED, a)); }
         }
         super.render(g, mx, my, pt);
         g.pose().popPose();
@@ -140,7 +151,8 @@ final class BillboardScreen extends Screen {
         int h = hit(mx, my);
         if (h >= 100) {
             String key = NetClient.bank.get(h - 100);
-            if (b == 1) NetClient.send("adminBank", Map.of("media", key, "del", 1));
+            if (b == 0 && idx < 0 && azar) { List<String> c = chosen(); if (!c.remove(key)) c.add(key); NetClient.send("adminCfg", Map.of("k", "randKeys", "v", String.join(",", c))); }
+            else if (b == 1) NetClient.send("adminBank", Map.of("media", key, "del", 1));
             else if (idx >= 0) NetClient.send("adminScreen", Map.of("idx", idx, "media", key));
             click();
             return true;
@@ -155,7 +167,7 @@ final class BillboardScreen extends Screen {
     /** The screen or the bank changed on the server: show it. */
     @Override
     public void tick() {
-        int h = NetClient.screens.hashCode() * 31 + NetClient.bank.hashCode();
+        int h = (NetClient.screens.hashCode() * 31 + NetClient.bank.hashCode()) * 31 + NetClient.cfg.hashCode();
         if (seen != 0 && h != seen) rebuildWidgets();
         seen = h;
     }

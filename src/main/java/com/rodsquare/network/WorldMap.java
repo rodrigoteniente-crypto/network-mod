@@ -21,7 +21,7 @@ import net.minecraft.world.level.material.MapColor;
 
 /** Our own map: samples loaded chunks into a 512x512 texture around the player; waypoints feed the compass. Client only. */
 public final class WorldMap {
-    static final int SIZE = 1024, R = 10;
+    static final int SIZE = 1024, R = 3;   // walking uncovers little: finding a terminal is what opens the map
     static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath("network", "worldmap");
     static final int[] MARK_COLORS = {0xFFFFD23F, 0xFF00E5FF, 0xFFFF1F3D, 0xFF53FC18, 0xFFD8C8A8};
     static DynamicTexture tex;
@@ -98,6 +98,13 @@ public final class WorldMap {
             sample(mc, ccx + k % side - R, ccz + k / side - R);
         }
         if (dirty && --uploadIn <= 0) { tex.upload(); dirty = false; uploadIn = 10; }
+    }
+
+    /** A terminal found: everything around it that this game has loaded goes on the map at once. */
+    static void reveal(Minecraft mc) {
+        if (mc.player == null || !usable(mc) || tex == null) return;
+        int cx = mc.player.getBlockX() >> 4, cz = mc.player.getBlockZ() >> 4;
+        for (int dz = -16; dz <= 16; dz++) for (int dx = -16; dx <= 16; dx++) sample(mc, cx + dx, cz + dz);
     }
 
     static void sample(Minecraft mc, int cx, int cz) {

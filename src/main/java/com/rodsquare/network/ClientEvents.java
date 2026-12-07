@@ -266,6 +266,23 @@ public final class ClientEvents {
             centered(g, mc, vt("SUBIENDO A LA CIUDAD"), ay + ah + 12, Math.max(1.6f, W / 320f), alpha(TEXT, in));
             if (u > 2700) g.fill(0, 0, W, H, alpha(0xFF050505, smooth((u - 2700) / 500f)));
         }
+        {
+        long u2 = now - NetClient.liftDownAt;
+        if (NetClient.liftDownAt > 0 && u2 < 3200) {   // back from the pozo by its terminal: the same lift, going down
+            float in = smooth(u2 / 400f);
+            g.fill(0, 0, W, H, alpha(0xFF14000A, in));
+            g.fillGradient(0, 0, W, H, alpha(0xFFB00018, 0.55f * in), alpha(0xFF300008, 0.55f * in));
+            for (int i = 0; i < 8; i++) {
+                float y = (1 - (u2 / 1000f * 1.1f + i / 8f) % 1f) * H;
+                g.fill(0, Math.round(y), W, Math.round(y) + Math.max(2, H / 60), alpha(0xFFFF1F3D, 0.35f * in));
+            }
+            int ah = Math.round(H * 0.5f), ay = Math.round(H * 0.25f - (float) Math.sin(u2 / 180.0) * 2);
+            if (mc.player != null && in > 0.5f) net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, W / 2 - ah / 2, ay, W / 2 + ah / 2, ay + ah, Math.round(ah * 0.42f), 0.0625f, W / 2f, ay - 40, mc.player);
+            g.fill(W / 2 - ah / 3, ay + ah, W / 2 + ah / 3, ay + ah + 2, alpha(TEXT, in));
+            centered(g, mc, vt("BAJANDO · VOLVÉS A NETWORK"), ay + ah + 12, Math.max(1.6f, W / 320f), alpha(TEXT, in));
+            if (u2 > 2700) g.fill(0, 0, W, H, alpha(0xFF050505, smooth((u2 - 2700) / 500f)));
+        }
+        }
         if (rising(now)) {   // coming up from the bottom of the world
             float t = (now - NetClient.riseAt) / 1000f, a = smooth(t / 0.8f);
             g.fillGradient(0, 0, W, H / 3, alpha(0xFF050505, 0.6f), 0);

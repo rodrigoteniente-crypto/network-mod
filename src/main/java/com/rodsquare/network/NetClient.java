@@ -20,7 +20,7 @@ public final class NetClient {
     static final Gson G = new Gson();
 
     static JsonObject social = new JsonObject(), me = new JsonObject(), roomState = new JsonObject(), roomPc = new JsonObject(), cityMap = new JsonObject();
-    static long cityMapAt, arriveAt, pozoAt, liftCallAt, liftLeaves, liftUpAt, riseAt;
+    static long cityMapAt, arriveAt, pozoAt, liftCallAt, liftLeaves, liftUpAt, liftDownAt, riseAt;
     static int riseTo, pozoMode, liftState;
     static long liftUntil;
     /** You are on the entry menu: the city from the air behind it, nothing of the game's HUD. */
@@ -112,6 +112,7 @@ public final class NetClient {
             case "kickChat" -> say(s(o, "user", ""), s(o, "text", ""));
             case "liftCall" -> { liftCallAt = now; liftLeaves = now + i(o, "ms", 5000); }
             case "liftUp" -> liftUpAt = now;
+            case "liftDown" -> { liftDownAt = now; if (mc.screen != null) mc.setScreen(null); }
             case "rise" -> { riseAt = now; riseTo = i(o, "to", 64); }
             case "riseEnd" -> riseAt = 0;
             case "fresh" -> {   // the admin started over as a new player: the tutorials and the room's first look come back

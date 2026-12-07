@@ -477,6 +477,10 @@ public final class LobbyFx {
     /** What screen i shows right now: a media key, "#chat", or null for its own animation. Every 8 seconds the next one,
      *  on the wall clock so everybody sees the same. Screens set to AZAR draw from the images of all the AZAR screens. */
     static String custom(int i) {
+        if ("on".equals(NetClient.cfg.get("randAll"))) {   // the admin's AZAR TOTAL: every screen, one of the chosen images, changing every 8 s
+            String[] ks = NetClient.cfg.getOrDefault("randKeys", "").split(",");
+            if (!ks[0].isEmpty()) return ks[Math.floorMod(CityPlan.hash((int) (System.currentTimeMillis() / 8000L), i, 11), ks.length)];
+        }
         CityPlan.Spec sp = spec(i);
         if (sp == null) return null;
         java.util.List<String> from = sp.keys();
@@ -609,7 +613,7 @@ public final class LobbyFx {
         }
     }
 
-    /** Neon tubes on every tower: corners and roof line, palette colors, breathing and the odd flicker. */
+    /** Neon tubes on every tower: the roof line and over the shop fronts (none up the corners: they crossed the billboards), palette colors, breathing and the odd flicker. */
     static void neon(Vec3 cam, float t) {
         int[] cols = {0xFF1F3D, 0xD8C8A8, 0xFF1F3D, 0x8A1020, 0xFF1F3D};
         for (int[] tw : CityPlan.TOWERS) {
@@ -620,10 +624,6 @@ public final class LobbyFx {
             float a = 0.35f + 0.2f * Mth.sin(t * 1.3f + h % 7);
             if (Mth.sin(t * 17 + h) > 0.993f) a = 0.15f;
             float w = 0.18f, g = CityPlan.G + 1;
-            for (float[] c : new float[][]{{x0, z0}, {x1, z0}, {x0, z1}, {x1, z1}}) {   // vertical corner tubes
-                quad(new float[]{c[0] - w, g, c[1], c[0] + w, g, c[1], c[0] + w, top, c[1], c[0] - w, top, c[1]}, rgb, a);
-                quad(new float[]{c[0], g, c[1] - w, c[0], g, c[1] + w, c[0], top, c[1] + w, c[0], top, c[1] - w}, rgb, a);
-            }
             for (float y : new float[]{top, CityPlan.G + 5.2f}) {   // roof line and a band over the shop fronts
                 quad(new float[]{x0, y - w, z0, x1, y - w, z0, x1, y + w, z0, x0, y + w, z0}, rgb, a);
                 quad(new float[]{x0, y - w, z1, x1, y - w, z1, x1, y + w, z1, x0, y + w, z1}, rgb, a);

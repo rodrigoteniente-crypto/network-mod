@@ -34,9 +34,9 @@ import static com.rodsquare.network.Ui.*;
  * stickers from a picture, what the capsule costs and gives, and what people bought, with refunds.
  */
 public class StickerScreen extends DeckScreen {
-    static final int PEGAR = 0, CAPSULA = 1, CREAR = 2, CATALOGO = 3, COMPRAS = 4, NB = -2, BAG = -3;
+    static final int PEGAR = 0, CAPSULA = 1, CREAR = 2, CATALOGO = 3, COMPRAS = 4, ITEMS = 5, NB = -2, BAG = -3;
     static final String[] KIND = {"STICKER", "PARCHE", "COLGANTE", "REMERA"};
-    static final String[] TABS = {"PEGAR", "CÁPSULA", "CREAR STICKER", "AJUSTES DE LA CÁPSULA", "COMPRAS"};
+    static final String[] TABS = {"PEGAR", "CÁPSULA", "CREAR STICKER", "AJUSTES DE LA CÁPSULA", "COMPRAS", "ITEMS"};
     static final int[] RAR = {0xFF9A9A96, 0xFF3B82F6, 0xFF9B4DFF, 0xFFFF8A1F};
     static final String[] RAR_NAME = {"COMÚN", "RARO", "ÉPICO", "LEGENDARIO"};
     static final int VX = 16, VY = 62, VS = 200;   // the 3D view
@@ -153,12 +153,12 @@ public class StickerScreen extends DeckScreen {
     @Override
     void build() {
         tabs(tab == CAPSULA ? RoomScreen.TIENDA : RoomScreen.INVENTARIO);   // (the capsule is the shop's: it has no tab here)
-        if (tab > CAPSULA && !op()) tab = PEGAR;
+        if (tab > CAPSULA && tab != ITEMS && !op()) tab = PEGAR;
         int x = 16;
         opTabX = 0;
-        for (int i = 0; tab != CAPSULA && i < (op() ? TABS.length : 1); i++) {
+        for (int i : new int[]{PEGAR, ITEMS, CREAR, CATALOGO, COMPRAS}) {
             int idx = i;
-            if (i == CAPSULA) continue;
+            if (tab == CAPSULA || i >= CREAR && i != ITEMS && !op()) continue;
             if (i == CREAR) { x += 26; opTabX = x; }   // the admin's pages stand apart, under the word OP
             Tab t = addRenderableWidget(new Tab(x, 41, TABS[i], 1.1f, i == tab, b -> { tab = idx; page = 0; rebuildWidgets(); }));
             x += t.getWidth() + 2;
@@ -389,6 +389,7 @@ public class StickerScreen extends DeckScreen {
             case CREAR -> { if (Maker.kind == 3) TeeMaker.draw(g, this, a); else Maker.draw(g, this, a); }
             case CATALOGO -> catalog(g, a);
             case COMPRAS -> purchases(g, a);
+            case ITEMS -> items(g, a);
             default -> { }
         }
         if (now - saidAt < 7000 && !said.isEmpty()) {   // what the server answered
@@ -641,6 +642,32 @@ public class StickerScreen extends DeckScreen {
         label(g, "PROBABILIDAD (PESO DE CADA RAREZA)", 396, 108, 0.8f, alpha(MUTED, a));
         JsonArray odds = NetClient.arr(state, "odds");
         for (int r = 0; r < 4 && r < odds.size(); r++) { label(g, RAR_NAME[r], 396, 128 + r * 22, 0.8f, alpha(RAR[r], a)); label(g, odds.get(r).getAsString(), 444, 127 + r * 22, 1f, alpha(TEXT, a)); }
+    }
+
+    /** Every kind of thing you gave stickers to, as the next one you make will come out. */
+    void items(GuiGraphics g, float a) {
+        JsonObject it = NetClient.obj(state, "items");
+        if (it == null || it.size() == 0) { body(g, "Todavía nada. Pegale un sticker a una herramienta o un arma: las próximas que hagas van a salir iguales.", 16, 66, alpha(MUTED, a)); return; }
+        int n = 0;
+        for (var en : it.entrySet()) {
+            if (n >= 10) break;
+            int x = 16 + (n % 2) * 290, y = 64 + (n / 2) * 50;
+            try {
+                ItemStack st = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(en.getKey())));
+                Stickers.write(st, net.minecraft.nbt.TagParser.parseTag("{l:" + en.getValue().getAsString() + "}").getList("l", 10));
+                g.fill(x, y, x + 44, y + 44, alpha(0xFF101010, a));
+                g.renderOutline(x, y, 44, 44, alpha(LINE, a));
+                g.pose().pushPose();
+                g.pose().translate(x + 6, y + 6, 0);
+                g.pose().scale(2f, 2f, 1);
+                g.renderItem(st, 0, 0);
+                g.pose().popPose();
+                String name = st.getItem().getDescription().getString().toUpperCase(java.util.Locale.ROOT);
+                label(g, name, x + 52, y + 8, 1f, alpha(TEXT, a));
+                body(g, "Cada una que hagas se verá así.", x + 52, y + 24, alpha(MUTED, a));
+            } catch (Exception ex) { }
+            n++;
+        }
     }
 
     void purchases(GuiGraphics g, float a) {

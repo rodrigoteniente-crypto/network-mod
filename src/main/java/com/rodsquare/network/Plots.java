@@ -936,9 +936,11 @@ public final class Plots extends SavedData {
         out.put("have", p.getInventory().countItem(Items.DIAMOND)); out.put("safe", Loot.safeDiamonds(p));
         out.put("lots", d.lotsOf(me)); out.put("size", d.size(me)); out.put("exp", Loot.get(s).of(me)[0]);
         out.put("op", p.hasPermissions(2));
-        List<Object> others = new ArrayList<>();   // everyone in the city, for the map
+        List<Object> others = new ArrayList<>();   // your friends and your clan in the city, for the map (nobody else is shown)
         ServerLevel city = s.getLevel(WORLD);
-        if (city != null) for (ServerPlayer t : city.players()) if (t != p) others.add(List.of(t.getGameProfile().getName(), t.getBlockX(), t.getBlockZ()));
+        Social sd = Social.get(s);
+        Social.Clan mine = sd.clanOf(me);
+        if (city != null) for (ServerPlayer t : city.players()) if (t != p && (sd.friends.getOrDefault(me, java.util.Set.of()).contains(t.getUUID()) || mine != null && mine.members.contains(t.getUUID()))) others.add(List.of(t.getGameProfile().getName(), t.getBlockX(), t.getBlockZ()));
         if (FAKES) for (int i = 0; i < 8; i++) {   // the admin's pretend players, walking in circles around the centre
             double a = s.getTickCount() * 0.004 * (i % 2 == 0 ? 1 : -1) + i * 0.8, r = 30 + i * 22;
             others.add(List.of("Bot" + (i + 1), (int) (CityPlan.CX + Math.cos(a) * r), (int) (CityPlan.CZ + Math.sin(a) * r)));

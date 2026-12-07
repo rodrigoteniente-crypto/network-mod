@@ -30,12 +30,12 @@ import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * Terminals: one numbered computer per 320x320 region of EL POZO, at a position derived from the region
+ * Terminals: one numbered computer per 640x640 region of EL POZO, at a position derived from the region
  * (so the server knows it before the chunk exists). They beep faster as you get close, become your
  * spawnpoints once found, and suck you back to NETWORK when you extract through them.
  */
 public final class Computers extends SavedData {
-    static final int REGION = 320;
+    static final int REGION = 640;
     final Set<Long> placed = new HashSet<>();
     /** Height of each built terminal's block (older ones are found by scanning their column once). */
     final Map<Long, Integer> ys = new HashMap<>();
@@ -272,8 +272,8 @@ public final class Computers extends SavedData {
         if (p.distanceToSqr(pc.x() + 0.5, p.getY(), pc.z() + 0.5) > 64) { Fx.err(p, "TERMINAL", "Alejaste demasiado de la terminal."); return; }
         long sec = sec(p.server);
         if (!on(k, sec)) { Fx.err(p, "TERMINAL APAGADA", "Se prende en " + mmss(left(k, sec)) + ". Buscá otra prendida en el mapa."); return; }
-        SUCKING.put(p.getUUID(), (long) p.server.getTickCount() + 34);
-        Net.send(p, "suck", java.util.Map.of("x", pc.x() + 0.5, "z", pc.z() + 0.5, "y", p.getEyeY()));
+        SUCKING.put(p.getUUID(), (long) p.server.getTickCount() + 64);
+        Net.send(p, "liftDown", java.util.Map.of());   // back the way you came: down the lift
         Fx.sound(p, SoundEvents.PORTAL_TRIGGER, 0.5f, 1.8f);
     }
 
