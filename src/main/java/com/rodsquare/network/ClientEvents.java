@@ -429,6 +429,7 @@ public final class ClientEvents {
             nbSent = false; acSent = false; nbTicks = 0; Laptop.OPEN.clear();
             joinedAt = Util.getMillis();
             RadioClient.stop();   // the radio does not come along from the last session
+            RadioClient.OTHERS.clear();
             fpSet(Settings.body);
             NetworkMod.toasts.clear();
             toastAt = 0;

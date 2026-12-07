@@ -73,6 +73,7 @@ public final class NetClient {
             case "social" -> { social = o; MapData.track(o); }
             case "me" -> me = o;
             case "radio" -> RadioClient.onList(o);
+            case "radioNear" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); String st = s(o, "s", ""); if (st.isEmpty()) RadioClient.OTHERS.remove(u); else RadioClient.OTHERS.put(u, st); }
             case "houseView" -> HouseView.onData(o);
             case "st" -> StickerScreen.onState(o);
             case "stWon" -> { StickerScreen.tab = StickerScreen.CAPSULA; mc.setScreen(new StickerScreen()); StickerScreen.wonId = i(o, "id", 0); StickerScreen.wonAt = now; }   // (after: the screen it leaves clears an old one)

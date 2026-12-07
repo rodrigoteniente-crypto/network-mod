@@ -88,7 +88,48 @@ final class RadioClient {
         for (St s : out) if (s.logo) want("r:" + s.id + "|logo");
     }
 
-    static St st() { for (St s : stations) if (s.id.equals(current)) return s; return null; }
+    static St st() { String id = playId(); for (St s : stations) if (s.id.equals(id)) return s; return null; }
+
+    // ---------------------------------------------------------------- other people's radios, in EL POZO
+
+    /** Who has a radio on and which station (the server tells everybody). */
+    static final Map<java.util.UUID, String> OTHERS = new HashMap<>();
+    static final double NEAR = 24;   // blocks
+    /** The station you hear from someone near you (your own off), and how loud by the distance. */
+    static volatile String heard = "";
+    static float heardGain;
+    static String playId() { return on ? current : heard; }
+
+    static void tell() {
+        try { if (Minecraft.getInstance().getConnection() != null) NetClient.send("radioOn", Map.of("s", on ? current : "")); } catch (Exception ignored) { }
+    }
+
+    /** Your own radio off and you in EL POZO: the nearest player playing one, within NEAR, is what you hear. Your own on: only yours. In the city, only yours. */
+    static void listen(Minecraft mc) {
+        String want = "";
+        float g = 0;
+        if (!on && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            double best = NEAR;
+            for (var p : mc.level.players()) {
+                if (p == mc.player) continue;
+                String id = OTHERS.get(p.getUUID());
+                if (id == null || id.isEmpty()) continue;
+                boolean known = false;
+                for (St s : stations) if (s.id.equals(id)) known = true;
+                double d = p.distanceTo(mc.player);
+                if (known && d < best) { best = d; want = id; }
+            }
+            float k = (float) (1 - best / NEAR);
+            g = want.isEmpty() ? 0 : k * k;
+        }
+        heardGain += (g - heardGain) * 0.2f;
+        if (!want.equals(heard)) {
+            boolean was = !heard.isEmpty();
+            heard = want;
+            if (!want.isEmpty()) restart();
+            else if (was && !on) { gen++; Q.clear(); level = 0; }
+        }
+    }
 
     static final Map<String, byte[]> FILES = new LinkedHashMap<>(4, 0.75f, true);   // the last few tracks, in memory
     static final Map<String, ByteArrayOutputStream> PART = new HashMap<>();
@@ -158,7 +199,7 @@ final class RadioClient {
 
     static void toggle() { if (on) stop(); else start(); }
 
-    static void select(String id) { current = id; savePrefs(); if (on) restart(); }
+    static void select(String id) { current = id; savePrefs(); if (on) { restart(); tell(); } }
 
     static void step(int d) {
         var l = stations;
@@ -178,7 +219,9 @@ final class RadioClient {
     static void start() {
         if (st() == null) return;
         on = true;
+        heard = "";
         restart();
+        tell();
     }
 
     static void restart() {
@@ -191,7 +234,7 @@ final class RadioClient {
         t.start();
     }
 
-    static void stop() { on = false; gen++; Q.clear(); status = ""; level = 0; }
+    static void stop() { boolean was = on; on = false; gen++; Q.clear(); status = ""; level = 0; heard = ""; if (was) tell(); }
 
     static final class Biquad {
         float b0, b1, b2, a1, a2, z1, z2;
@@ -304,7 +347,8 @@ final class RadioClient {
     static float shown;
 
     static void tick(Minecraft mc) {
-        if (!on) { if (src != 0) teardown(); level *= 0.9f; bass *= 0.8f; treble *= 0.8f; return; }
+        if (mc.level != null && mc.player != null) listen(mc);
+        if (!on && heard.isEmpty()) { if (src != 0) teardown(); level *= 0.9f; bass *= 0.8f; treble *= 0.8f; return; }
         if (mc.level == null || mc.player == null) { if (src != 0) teardown(); return; }
         try {
             if (src == 0) {
@@ -332,7 +376,7 @@ final class RadioClient {
                 shown = c.level(); shownBass = c.bass(); shownTreble = c.treble();
             }
             float v = vol / 100f, master = mc.options.getSoundSourceVolume(SoundSource.RECORDS);   // (the game's master volume already acts on everything that sounds)
-            float gain = v * v * (vol <= 80 ? 0.85f : 1f) * master;
+            float gain = on ? v * v * (vol <= 80 ? 0.85f : 1f) * master : 0.7f * heardGain * master;   // someone else's: as loud as how near they are
             AL10.alSourcef(src, AL10.AL_GAIN, gain);
             if (AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE) != AL10.AL_PLAYING && AL10.alGetSourcei(src, AL10.AL_BUFFERS_QUEUED) > 0) AL10.alSourcePlay(src);
             level += (shown * Math.max(0.15f, v) - level) * 0.4f;

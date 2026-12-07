@@ -39,6 +39,7 @@ public final class Net {
                 case "acHello" -> AntiCheat.hello(p, o);
                 case "secure" -> Loot.secure(p);
                 case "radioGet" -> Radio.send(p);
+                case "radioOn" -> Radio.on(p, s(o, "s", ""));
                 case "spawnGo" -> Computers.go(p, l(o, "key", 0), o.has("start") && o.get("start").getAsBoolean());
                 case "spawnCancel" -> Computers.cancel(p);
                 case "pcExtract" -> Computers.extract(p);

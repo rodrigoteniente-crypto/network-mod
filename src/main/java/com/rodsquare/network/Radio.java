@@ -118,8 +118,26 @@ final class Radio {
         } catch (Exception e) { NetworkMod.LOG.warn("radio send failed: {}", e.toString()); }
     }
 
+    /** Whose radio is on, and which station: everybody is told, so the ones near hear it (only in EL POZO; that is decided on their side). */
+    static final Map<java.util.UUID, String> ON = new HashMap<>();
+
+    static void on(ServerPlayer p, String st) {
+        st = st == null || st.length() > 80 || !ST.containsKey(st) ? "" : st;
+        if (st.equals(ON.getOrDefault(p.getUUID(), ""))) return;
+        if (st.isEmpty()) ON.remove(p.getUUID()); else ON.put(p.getUUID(), st);
+        for (ServerPlayer t : p.server.getPlayerList().getPlayers()) Net.send(t, "radioNear", Map.of("u", p.getUUID().toString(), "s", st));
+    }
+
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) send(p);
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        send(p);
+        ON.forEach((u, st) -> Net.send(p, "radioNear", Map.of("u", u.toString(), "s", st)));
+    }
+
+    @SubscribeEvent
+    public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && ON.remove(p.getUUID()) != null)
+            for (ServerPlayer t : p.server.getPlayerList().getPlayers()) Net.send(t, "radioNear", Map.of("u", p.getUUID().toString(), "s", ""));
     }
 }
