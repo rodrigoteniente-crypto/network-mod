@@ -308,10 +308,10 @@ public final class ShotRunner {
         new Shot("45a_click_editar", 60, (s, p) -> client(() -> clickTest("EDITAR", () -> MapScreen.editing))),   // the same click on the small notebook at the side
         new Shot("45a2_al_costado", 40, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof MapScreen m) m.side(); })),
         new Shot("45b_mapa_editor", 80, (s, p) -> client(ShotRunner::mapDemo)),
-        new Shot("44a_hall_fuera", 100, (s, p) -> tp(p, Plots.WORLD, CX + 21.5, G + 1, CZ - 13.5, 180, -14)),
+        new Shot("44a_hall_fuera", 100, (s, p) -> tp(p, Plots.WORLD, CX + 21.5, G + 1, CZ - 12.5, 180, -8)),
         new Shot("44b_hall", 100, (s, p) -> tp(p, Plots.WORLD, CX + 21.5, G + 1, CZ - 29.5, 180, -12)),
-        new Shot("44c_hall_ascensor", 80, (s, p) -> tp(p, Plots.WORLD, CX + 9.5, G + 1, CZ - 30.5, -140, -12)),
-        new Shot("44c2_hall_cascada", 80, (s, p) -> tp(p, Plots.WORLD, CX + 21.5, G + 1, CZ - 38.5, 115, -8)),
+        new Shot("44c_hall_ascensor", 80, (s, p) -> tp(p, Plots.WORLD, CX + 9.5, G + 1, CZ - 33.5, -115, -6)),
+        new Shot("44c2_hall_cascada", 80, (s, p) -> tp(p, Plots.WORLD, CX + 33.5, G + 1, CZ - 34.5, 115, -6)),
         new Shot("44d_depto_llegada", 120, (s, p) -> tp(p, Plots.WORLD, CX + 21.5, CityPlan.FLAT_Y + 1, CZ - 38.5, 180, 0)),
         new Shot("44e_depto_living", 80, (s, p) -> tp(p, Plots.WORLD, CX + 30.5, CityPlan.FLAT_Y + 1, CZ - 50.5, 50, 12)),
         new Shot("44f_depto_pileta", 80, (s, p) -> tp(p, Plots.WORLD, CX + 36.5, CityPlan.FLAT_Y + 1, CZ - 48.5, -55, 12)),

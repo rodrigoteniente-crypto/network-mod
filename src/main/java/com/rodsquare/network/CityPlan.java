@@ -258,27 +258,19 @@ public final class CityPlan {
         for (int[] g : new int[][]{{9, -30}, {22, -30}, {9, -47}, {45, -30}, {62, -47}, {30, -64}, {40, -64}, {30, -30}, {36, -30}}) { r(g[0], y, g[1], "decorated_pot"); r(g[0], y + 1, g[1], "azalea_leaves[persistent=true]"); r(g[0], y + 2, g[1], "flowering_azalea_leaves[persistent=true]"); r(g[0], y + 3, g[1], "azalea_leaves[persistent=true]"); }
 
         // ---- the hall, at the foot: the tower's own stone and red, opened into a tall room of water, green and light
-        int hx0 = 8, hx1 = 34, hz0 = -47, hz1 = -29, hc = G + 15;
+        int hx0 = 8, hx1 = 34, hz0 = -47, hz1 = -29, hc = G + 10;   // (simpler: lower, no hanging things, the water only at the back)
         for (int x = hx0; x <= hx1 + 1; x++) for (int z = hz0 - 1; z <= hz1; z++) {
             boolean wall = x == hx1 + 1 || z == hz0 - 1;
             if (wall) {
-                for (int h = G + 1; h <= hc; h++) r(x, h, z, h == G + 13 ? "red_concrete" : z == hz0 - 1 && Math.floorMod(x, 3) == 0 || x == hx1 + 1 && (h == G + 4 || h == G + 9) && Math.floorMod(z, 2) == 0 ? "pearlescent_froglight" : "black_concrete");
+                for (int h = G + 1; h <= hc; h++) r(x, h, z, h == G + 8 ? "red_concrete" : z == hz0 - 1 && Math.floorMod(x, 3) == 0 ? "pearlescent_froglight" : "black_concrete");
                 continue;
             }
-            boolean walk = x >= 19 && x <= 23, pool = !walk && (x >= 10 && x <= 17 || x >= 25 && x <= 32) && z <= -33, fall = !walk && x >= 9 && x <= 33 && z == hz0;
+            boolean walk = x >= 19 && x <= 23, pool = !walk && (x >= 10 && x <= 17 || x >= 25 && x <= 32) && z <= -40, fall = !walk && x >= 9 && x <= 33 && z == hz0;
             if (walk) { r(x, G, z, "gray_stained_glass"); r(x, G - 1, z, Math.floorMod(z, 2) == 0 ? "pearlescent_froglight" : "red_concrete"); }   // the way in: glass over light
             else if (pool || fall) { r(x, G, z, "water"); r(x, G - 1, z, hash(x, 9, z) % 4 == 0 ? "sea_lantern" : "black_concrete"); }   // pools lit from below
             else r(x, G, z, Math.floorMod(x + z, 2) == 0 ? "polished_blackstone" : "black_concrete");
-            for (int h = G + 1; h < hc; h++) r(x, h, z, fall ? (h == G + 14 ? "polished_blackstone" : h == G + 13 ? "water" : "water[level=8]") : "air");   // the back wall: water coming down in front of light
+            for (int h = G + 1; h < hc; h++) r(x, h, z, fall ? (h == G + 9 ? "polished_blackstone" : h == G + 8 ? "water" : "water[level=8]") : "air");   // the back wall: water coming down in front of light
             r(x, hc, z, Math.floorMod(x - 21, 4) == 0 && Math.floorMod(z, 2) == 0 ? "pearlescent_froglight" : "black_concrete");
-            if (pool && Math.floorMod(x, 2) == 0 && hash(x, 4, z) % 3 == 0) {   // glow berries hanging over the water
-                int len = 2 + hash(z, 6, x) % 6;
-                for (int k = 0; k < len; k++) r(x, hc - 1 - k, z, k == len - 1 ? "cave_vines[berries=true,age=25]" : "cave_vines_plant[berries=" + (hash(x, k, z) % 2 == 0) + "]");
-            }
-            if (walk && x != 20 && x != 22 && z < -30 && z > -44 && Math.floorMod(z, 2) == 0) {   // rods of light over the way in, each its own length
-                int len = 2 + hash(x, 2, z) % 5;
-                for (int k = 0; k < len; k++) r(x, hc - 1 - k, z, "end_rod[facing=down]");
-            }
         }
         for (int x = hx0; x <= hx1; x++) {   // the front: the tower's ribs kept, dark glass between them, its red line over it; the doorway between two ribs
             boolean rib = Math.floorMod(x, 6) == 0, doorway = x >= 19 && x <= 23;
@@ -293,8 +285,7 @@ public final class CityPlan {
         for (int h = G + 1; h <= G + 8; h++) { r(18, h, -26, "red_concrete"); r(24, h, -26, "red_concrete"); }   // a red portal, a step out from the wall
         for (int x = 18; x <= 24; x++) r(x, G + 8, -26, "red_concrete");
         for (int x : new int[]{15, 16, 26, 27}) { r(x, G + 1, -26, "polished_blackstone"); r(x, G + 2, -26, "flowering_azalea_leaves[persistent=true]"); r(x, G + 3, -26, "azalea_leaves[persistent=true]"); }
-        for (int x = 10; x <= 32; x++) if (x <= 17 || x >= 25) { r(x, G + 1, -32, "polished_blackstone"); r(x, G + 2, -32, Math.floorMod(x, 3) == 0 ? "flowering_azalea_leaves[persistent=true]" : "azalea_leaves[persistent=true]"); if (Math.floorMod(x, 4) == 1) r(x, G + 3, -32, "azalea_leaves[persistent=true]"); }   // green along the pools
-        for (int[] m : new int[][]{{13, -40}, {14, -40}, {13, -39}, {15, -44}, {28, -38}, {29, -38}, {29, -37}, {27, -43}}) { r(m[0], G, m[1], "moss_block"); r(m[0], G + 1, m[1], hash(m[0], 1, m[1]) % 2 == 0 ? "flowering_azalea" : "big_dripleaf"); }   // islands
+        for (int[] g : new int[][]{{10, -39}, {17, -39}, {25, -39}, {32, -39}}) { r(g[0], G + 1, g[1], "polished_blackstone"); r(g[0], G + 2, g[1], "azalea_leaves[persistent=true]"); r(g[0], G + 3, g[1], "flowering_azalea_leaves[persistent=true]"); }   // four plants, at the pools' corners
         fill(27, G + 1, -30, 32, G + 1, -30, "polished_blackstone");   // the desk
         fill(27, G + 2, -30, 32, G + 2, -30, "smooth_quartz_slab");
         r(26, G + 1, -30, "sea_lantern"); r(33, G + 1, -30, "sea_lantern");
@@ -302,7 +293,7 @@ public final class CityPlan {
         // the lift: a dark portal with a red line, a wall of light inside, and over it a tube of glass and light up to the ceiling
         for (int x = 19; x <= 23; x++) for (int z = -47; z <= -45; z++) {
             boolean side = x == 19 || x == 23;
-            for (int h = G + 8; h < hc; h++) r(x, h, z, side || z != -46 || x == 20 || x == 22 ? "white_stained_glass" : "end_rod[facing=up]");
+            for (int h = G + 8; h < hc; h++) r(x, h, z, side || z != -46 || x == 20 || x == 22 ? "white_stained_glass" : "sea_lantern");
             if (side) { r(x, G, z, "polished_blackstone"); for (int h = G + 1; h <= G + 7; h++) r(x, h, z, h == G + 7 ? "red_concrete" : "polished_blackstone"); continue; }
             r(x, G, z, x == 21 && z == -46 ? "sea_lantern" : "red_concrete");
             r(x, G - 1, z, "black_concrete");
