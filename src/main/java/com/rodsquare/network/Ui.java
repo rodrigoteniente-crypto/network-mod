@@ -110,11 +110,11 @@ public final class Ui {
             }
             if (ts != 1 && primary) {   // a big word in the middle of a big button
                 g.pose().pushPose();
-                g.pose().translate(x + (width - font.width(getMessage()) * ts) / 2f + (icon.isEmpty() ? 0 : 6), y + height / 2f - 4 * ts + 1, 0);
+                g.pose().translate(x + (width - font.width(getMessage()) * ts) / 2f + (icon.isEmpty() ? 0 : 6), y + height / 2f - 4.5f * ts, 0);
                 g.pose().scale(ts, ts, 1);
                 g.drawString(font, getMessage(), 0, 0, alpha(color, A), false);
                 g.pose().popPose();
-            } else g.drawString(font, getMessage(), tx, y + (height - 8) / 2 + 1, alpha(color, A), false);
+            } else g.drawString(font, getMessage(), tx, y + (height - 8) / 2, alpha(color, A), false);   // (this font sits low: a pixel up puts it in the middle)
         }
     }
 

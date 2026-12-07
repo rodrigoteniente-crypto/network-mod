@@ -453,7 +453,13 @@ public class RoomScreen extends DeckScreen {
         else label(g, "SIN MAPA AQUÍ", mx + 8, my + ms / 2 - 4, 0.8f, alpha(MUTED, a5));
         g.renderOutline(mx - 2, my - 2, ms + 4, ms + 4, alpha(LINE, a5));
         g.fill(mx + ms / 2 - 1, my + ms / 2 - 1, mx + ms / 2 + 2, my + ms / 2 + 2, alpha(RED, a5));
-        bar(g, 204, 180, a5);
+        boolean big = !entry && !NetClient.b(NetClient.roomPc, "inRoom") && NetClient.i(me(), "house", -1) >= 0 && minecraft.level != null && minecraft.level.dimension() == Plots.WORLD;
+        if (big) {   // nothing to press here: your life, your hunger and what you carry in hand, large
+            g.pose().pushPose();
+            g.pose().translate(204, 184, 0); g.pose().scale(1.9f, 1.9f, 1);
+            bar(g, 0, 0, a5);
+            g.pose().popPose();
+        } else bar(g, 204, 180, a5);
         JsonArray stock = NetClient.arr(NetClient.roomPc, "chest");   // what is in your house, sliding past over the bar
         if (!stock.isEmpty() && a5 > 0.5f) {
             int sx0 = 392, sx1 = 584, step = 20, span = Math.max(stock.size() * step, sx1 - sx0 + step);
@@ -673,7 +679,6 @@ public class RoomScreen extends DeckScreen {
     void tip(GuiGraphics g, ItemStack st, int x, int y) {
         List<String> lines = new ArrayList<>();
         if (st.getItem() instanceof ArmorItem ar) lines.add("armadura +" + ar.getDefense());
-        if (st.isDamageableItem()) lines.add("le quedan " + (st.getMaxDamage() - st.getDamageValue()) + " de " + st.getMaxDamage() + " usos");
         if (st.isEnchanted()) lines.add("encantado");
         if (st.getCount() > 1) lines.add("llevás " + st.getCount());
         var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);

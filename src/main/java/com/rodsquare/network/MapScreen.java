@@ -300,7 +300,7 @@ public class MapScreen extends DeckScreen {
             int pw = width(place, 2f);
             g.fill(0, 0, pw + 20, 28, 0xE6070707);
             g.fill(0, 0, 4, 28, RED);
-            label(g, place, 12, 6, 2f, TEXT);
+            label(g, place, editing ? 12 : 22 + width("◀ VOLVER", 1.5f), 6, 2f, TEXT);   // (beside VOLVER, not under it)
             if (minecraft.player != null) {
                 String c = (int) Math.floor(minecraft.player.getX()) + ", " + (int) Math.floor(minecraft.player.getZ());
                 int cw = width(c, 2f);

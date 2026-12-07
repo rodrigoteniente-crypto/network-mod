@@ -109,7 +109,7 @@ public class StickerScreen extends DeckScreen {
     }
     static int rarOf(int id) { JsonObject f = def(id); return f == null ? 0 : Math.max(0, Math.min(3, NetClient.i(f, "rar", 0))); }
 
-    boolean op() { return minecraft.player != null && minecraft.player.hasPermissions(2); }
+    boolean op() { return minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser; }
     ItemStack inv(int slot) { return minecraft.player == null || slot < 0 || slot >= minecraft.player.getInventory().getContainerSize() ? ItemStack.EMPTY : minecraft.player.getInventory().getItem(slot); }
     ItemStack held() { return minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem(); }
     static CompoundTag data(ItemStack st) { var cd = st.get(DataComponents.CUSTOM_DATA); return cd == null ? new CompoundTag() : cd.getUnsafe(); }   // (read only: copying it for every slot of every frame was slow)
@@ -160,6 +160,7 @@ public class StickerScreen extends DeckScreen {
                 if (from >= 0 && kind() != 0 && target != BAG) { target = BAG; yaw = 0.5f + (float) Math.PI; pitch = 0.3f; }   // a patch or a charm: the backpack comes up by itself
                 if (from >= 0 && !fits()) from = -1;
                 if (inspect) {
+                    btn("◀ VOLVER", 16, 268, 80, () -> { RoomScreen.tab = RoomScreen.INVENTARIO; RoomScreen.warm = true; NetClient.send("roomPc", null); });
                     if (target < 0 || takes(inv(target))) btn(target == BAG ? "APLICAR PARCHES Y COLGANTES" : "APLICAR STICKERS", 226, 250, 158, () -> { inspect = false; rebuildWidgets(); }).accent(RED);
                 } else {
                 if (target >= 0 && inv(target).isEmpty()) target = -1;   // (a thing that takes no stickers can still be looked at)
@@ -394,22 +395,14 @@ public class StickerScreen extends DeckScreen {
             String ow = data(st).getString("network_owner");
             if (!ow.isEmpty()) sub = "CRAFTEADO POR " + ow.toUpperCase();
             if (st.getItem() instanceof net.minecraft.world.item.ArmorItem ar) lines.add("armadura +" + ar.getDefense());
-            if (st.isDamageableItem()) lines.add("le quedan " + (st.getMaxDamage() - st.getDamageValue()) + " de " + st.getMaxDamage() + " usos");
             if (st.isEnchanted()) lines.add("encantado");
             if (st.getCount() > 1) lines.add("llevás " + st.getCount());
-            if (!takes(st)) lines.add("no lleva stickers");
         }
         int tn = target >= 0 ? tint(inv(target)) : 0;
         float sc = width(name, 1.8f) > 350 ? 350f / width(name, 1f) : 1.8f;
         label(g, name, 226, 64, sc, alpha(tn != 0 ? 0xFF000000 | tn : TEXT, a));
         if (!sub.isEmpty()) label(g, sub, 226, 86, 1f, alpha(BONE, a));
         for (int i = 0; i < lines.size(); i++) body(g, lines.get(i), 226, 104 + i * 12, alpha(SOFT, a));
-        if (target >= 0 && inv(target).isDamageableItem()) {   // how worn, as a bar
-            ItemStack st = inv(target);
-            float left = 1 - st.getDamageValue() / (float) st.getMaxDamage();
-            g.fill(226, 158, 426, 162, alpha(LINE, a)); g.fill(226, 158, 226 + Math.round(200 * left), 162, alpha(left > 0.5f ? GREEN : left > 0.2f ? YELLOW : RED, a));
-        }
-        body(g, "Arrastrá para girarlo.", 16, 272, alpha(MUTED, a));
     }
 
     void stick(GuiGraphics g, int mx, int my, float a) {
@@ -419,7 +412,6 @@ public class StickerScreen extends DeckScreen {
         if (target == -1) { body(g, "Elegí a la derecha qué", VX + 34, VY + 88, alpha(MUTED, a)); body(g, "querés personalizar.", VX + 40, VY + 100, alpha(MUTED, a)); }
         else {
             float[] h = sk.isEmpty() ? null : hit(mx, my);
-            if (target >= 0 && !takes(inv(target))) body(g, "Esto solo se mira: no lleva stickers.", VX + 6, VY + VS - 14, alpha(MUTED, a));
             Object[][] on = stuck();
             ItemStack st = inv(target);
             StickerFx.ghostOn = null;
@@ -439,7 +431,7 @@ public class StickerScreen extends DeckScreen {
             ps.popPose();
             unscissor(g);
             StickerFx.ghostOn = null;
-            label(g, "PEGADOS  " + on.length + "/" + Stickers.MAX, 226, 178, 1f, alpha(TEXT, a));
+            if (target < 0 || takes(st)) label(g, "PEGADOS  " + on.length + "/" + Stickers.MAX, 226, 178, 1f, alpha(TEXT, a));
             for (int i = 0; i < on.length; i++) {
                 int y = 190 + i * 20;
                 thumb(g, (String) on[i][0], 226, y, 16);

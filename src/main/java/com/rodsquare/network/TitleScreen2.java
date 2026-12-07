@@ -32,13 +32,29 @@ public class TitleScreen2 extends Screen {
     int logoW() { return Math.max(140, Math.min(Math.min(380, width - 60), Math.round((height - 120) * Brand.NW / (float) Brand.NH))); }
     int logoY() { return Math.max(10, (height - (Math.round(logoW() * Brand.NH / (float) Brand.NW) + 96)) / 2); }
 
+    static boolean prepared;
+
+    /** Once per launch: no narrator (nor its hotkey); and, the first time ever, Spanish (Argentina). */
+    void prepare() {
+        if (prepared) return;
+        prepared = true;
+        minecraft.options.narrator().set(net.minecraft.client.NarratorStatus.OFF);
+        minecraft.options.narratorHotkey().set(false);
+        if (!Settings.langSet) {
+            Settings.langSet = true; Settings.save();
+            if (!"es_ar".equals(minecraft.options.languageCode)) { minecraft.options.languageCode = "es_ar"; minecraft.getLanguageManager().setSelected("es_ar"); minecraft.reloadResourcePacks(); }
+        }
+        minecraft.options.save();
+    }
+
     @Override
     protected void init() {
+        prepare();
         int lh = Math.round(logoW() * Brand.NH / (float) Brand.NW), cw = Math.min(260, width - 40), x = width / 2 - cw / 2, y = logoY() + lh + 22;
         addRenderableWidget(new NButton(x, y, cw, 26, ClientEvents.vt("ENTRAR"), b -> connect(), false).primary(RED));
         addRenderableWidget(new NButton(x, y + 32, cw / 2 - 2, 18, ClientEvents.vt("OPCIONES"), b -> minecraft.setScreen(new OptionsScreen(this, minecraft.options)), false));
         addRenderableWidget(new NButton(x + cw / 2 + 2, y + 32, cw / 2 - 2, 18, ClientEvents.vt("SALIR"), b -> minecraft.stop(), false));
-        addRenderableWidget(new NButton(width - 98, height - 22, 90, 14, ClientEvents.vt("MENÚ CLÁSICO"), b -> minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen()), false));
+        // (no way back to the game's own title, no address, no channel: asked)
     }
 
     @Override
@@ -66,9 +82,8 @@ public class TitleScreen2 extends Screen {
             g.pose().translate(0, (1 - b) * 8, 0);
             super.render(g, mx, my, pt);
             g.pose().popPose();
-            g.drawString(font, ClientEvents.vt("kick.com/rodsquare"), 8, height - 30, alpha(GREEN, b), false);
             String ver = net.neoforged.fml.ModList.get().getModContainerById("network").map(c -> c.getModInfo().getVersion().toString()).orElse("");
-            body(g, "NETWORK " + ver + "  ·  " + ADDRESS, 8, height - 18, alpha(MUTED, b));
+            body(g, "NETWORK " + ver, 8, height - 18, alpha(MUTED, b));
         }
     }
 

@@ -73,6 +73,7 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
     public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, float limb, float amount, float partial, float age, float yaw, float pitch) {
         if (p.isInvisible() || p.isSpectator()) return;
         print(ps, buf, light, p);
+        if (!test) return;   // (everyone comes in with their own skin now: the black set is only what a shirt goes over, later)
         if (exempt(p)) return;
         if (!ready) {
             NativeImage img = new NativeImage(64, 32, true);

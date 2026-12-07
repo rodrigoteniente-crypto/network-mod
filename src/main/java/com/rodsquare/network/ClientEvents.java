@@ -629,6 +629,11 @@ if (t.contains("network_owner")) e.getToolTip().add(1, vt("CRAFTEADO POR " + t.g
 
         /** Inventories and chests in the NETWORK look: dark panel, square slots, a red bar on top. */
         @SubscribeEvent
+        static void plain(net.neoforged.neoforge.client.event.ScreenEvent.BackgroundRendered e) {
+            if (Minecraft.getInstance().level == null && !(e.getScreen() instanceof TitleScreen2)) e.getGuiGraphics().fill(0, 0, e.getScreen().width, e.getScreen().height, 0xFF070707);   // options before entering: black, not the game's landscape
+        }
+
+        @SubscribeEvent
         static void containerBg(net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Background e) {
             var s = e.getContainerScreen();
             if (!(s instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen)) return;   // inventory and crafting use the recoloured textures

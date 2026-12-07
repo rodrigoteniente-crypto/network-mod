@@ -102,7 +102,8 @@ public class MenuScreen extends DeckScreen {
         giveUp.active = minecraft.level != null && minecraft.level.dimension() != Lobby.WORLD;
         addRenderableWidget(new Tab(lx, 70 + row++ * step, "TUTORIAL", ls, false, b -> minecraft.setScreen(new TutorialScreen())).hover().color(SOFT));
         if (op()) addRenderableWidget(new Tab(lx, 70 + row++ * step, "ADMIN", ls, selected == ADMIN, b -> { selected = selected == ADMIN ? INICIO : ADMIN; sectionAt = Util.getMillis(); rebuildWidgets(); }).hover().color(SOFT));
-        if (realOp()) addRenderableWidget(new Tab(lx, 70 + row++ * step, NetClient.asUser ? "VERME COMO JUGADOR: SÍ" : "VERME COMO JUGADOR: NO", ls, NetClient.asUser, b -> { NetClient.asUser = !NetClient.asUser; rebuildWidgets(); }).hover().color(SOFT));   // only the operator has this
+        // only the operator; and once it is on, nothing shows it: open this menu holding SHIFT to get the switch back
+        if (realOp() && (!NetClient.asUser || hasShiftDown())) addRenderableWidget(new Tab(lx, 70 + row++ * step, NetClient.asUser ? "VERME COMO JUGADOR: SÍ" : "VERME COMO JUGADOR: NO", ls, NetClient.asUser, b -> { NetClient.asUser = Settings.asUser = !NetClient.asUser; Settings.save(); rebuildWidgets(); }).hover().color(SOFT));
         addRenderableWidget(new Tab(lx + 10, height - 30, "kick.com/rodsquare", 1.3f, false, b -> minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmLinkScreen(
             ok -> { if (ok) Util.getPlatform().openUri("https://kick.com/rodsquare"); minecraft.setScreen(this); }, "https://kick.com/rodsquare", true))).color(GREEN));
     }

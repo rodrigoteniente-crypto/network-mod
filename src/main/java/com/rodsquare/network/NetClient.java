@@ -26,7 +26,7 @@ public final class NetClient {
     /** You are on the entry menu: the city from the air behind it, nothing of the game's HUD. */
     static boolean entryOn;
     /** The operator looking at everything as a player who is not one (the screens and the uniform; the server still knows). */
-    static boolean asUser;
+    static boolean asUser = Settings.asUser;
     /** The admin's image bank (media keys). */
     static final java.util.List<String> bank = new java.util.ArrayList<>();
     /** The last chat lines, for the screens that show the chat: {name, text}. */
