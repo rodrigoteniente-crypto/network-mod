@@ -293,7 +293,7 @@ public final class Lobby extends SavedData {
         ServerLevel city = p.server.getLevel(Plots.WORLD);
         if (city == null) return;
         p.setNoGravity(true);
-        p.teleportTo(city, CityPlan.CX + 0.5, CityPlan.G - 70, CityPlan.CZ + 0.5, 0, 0);
+        p.teleportTo(city, CityPlan.CX + 0.5, CityPlan.G + 1 - 0.5 * RIDE_UP, CityPlan.CZ + 0.5, 0, 0);   // where the cabin starts up from: no jump when it picks you up (a long one and the game puts you back, again and again)
         p.setDeltaMovement(0, 0, 0);
         p.hurtMarked = true;
         WAITING.add(p.getUUID());
