@@ -284,6 +284,8 @@ public final class Lobby extends SavedData {
             platform.setPos(x, top - 0.19, z);
             l.addFreshEntity(platform);
         } else platform.setPos(x, top - 0.19, z);
+        if (l.getGameTime() % 20 == 0)   // only one: copies left from before (saved with the world, or made again) are taken away
+            for (Entity e : l.getEntities(net.minecraft.world.entity.EntityType.BLOCK_DISPLAY, new net.minecraft.world.phys.AABB(x - 8, l.getMinBuildHeight(), z - 8, x + 8, l.getMaxBuildHeight(), z + 8), e -> e.getTags().contains("network_lift") && e != platform)) e.discard();
     }
 
     /** Someone is coming into the city: they wait deep in the shaft, the cabin picks them up on its way back. */

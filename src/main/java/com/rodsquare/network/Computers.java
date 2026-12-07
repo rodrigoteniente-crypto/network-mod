@@ -354,25 +354,37 @@ public final class Computers extends SavedData {
         p.setNoGravity(true);
         p.teleportTo(l, cx + 0.5, bottom, cz + 0.5, p.getYRot(), 0);
         RISE.put(p.getUUID(), top);
+        RISE_B.put(p.getUUID(), new int[]{bottom, cx, cz});
+        RISE_T.remove(p.getUUID());
         Net.send(p, "rise", Map.of("to", top));
         Fx.sound(p, net.minecraft.sounds.SoundEvents.PISTON_EXTEND, 0.8f, 0.5f);
     }
 
     static final Map<java.util.UUID, Integer> RISE_T = new java.util.HashMap<>();
+    /** Where each ride started: {bottom, shaft x, shaft z}. */
+    static final Map<java.util.UUID, int[]> RISE_B = new java.util.HashMap<>();
+    static final double SPEED = 0.9;   // blocks a tick
     static void rising(MinecraftServer s) {
         RISE.entrySet().removeIf(en -> {
             ServerPlayer p = s.getPlayerList().getPlayer(en.getKey());
-            if (p == null) { RISE_T.remove(en.getKey()); return true; }
+            if (p == null) { RISE_T.remove(en.getKey()); RISE_B.remove(en.getKey()); return true; }
             int top = en.getValue(), t = RISE_T.merge(en.getKey(), 1, Integer::sum);
+            int[] b = RISE_B.getOrDefault(en.getKey(), new int[]{top, p.getBlockX(), p.getBlockZ()});
             p.fallDistance = 0;
-            if (p.level() == s.overworld() && p.getY() < top - 0.05 && t < 400) { p.setDeltaMovement(0, Math.min(1.3, (top - p.getY()) * 0.25 + 0.08), 0); p.hurtMarked = true; return false; }
-            RISE_T.remove(en.getKey());
+            double want = Math.min(top, b[0] + t * SPEED);   // where the lift is now: the server says, not the player's game
+            if (p.level() == s.overworld() && want < top - 0.05) {
+                p.setDeltaMovement(0, SPEED, 0); p.hurtMarked = true;
+                if (Math.abs(p.getY() - want) > 2.5 || Math.abs(p.getX() - b[1] - 0.5) > 1.6 || Math.abs(p.getZ() - b[2] - 0.5) > 1.6) p.teleportTo(b[1] + 0.5 + Math.max(-1.2, Math.min(1.2, p.getX() - b[1] - 0.5)), want, b[2] + 0.5 + Math.max(-1.2, Math.min(1.2, p.getZ() - b[2] - 0.5)));   // left behind (several riding, a slow connection): brought up to it
+                return false;
+            }
+            RISE_T.remove(en.getKey()); RISE_B.remove(en.getKey());
             p.setNoGravity(false);
             Net.send(p, "riseEnd", Map.of());   // whatever happened, the ride is over: the player moves again
             if (p.level() != s.overworld()) return true;
             p.teleportTo(p.getX(), top, p.getZ());
-            BlockPos c = p.blockPosition();
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)   // the grate closes under your feet
+            BlockPos c = new BlockPos(b[1], top, b[2]);
+            boolean others = RISE.keySet().stream().anyMatch(o -> !o.equals(en.getKey()) && java.util.Arrays.equals(RISE_B.get(o) == null ? null : new int[]{RISE_B.get(o)[1], RISE_B.get(o)[2]}, new int[]{b[1], b[2]}));
+            if (!others) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)   // the grate closes under your feet
                 p.serverLevel().setBlock(new BlockPos(c.getX() + dx, top - 1, c.getZ() + dz), Blocks.IRON_TRAPDOOR.defaultBlockState().setValue(net.minecraft.world.level.block.TrapDoorBlock.HALF, net.minecraft.world.level.block.state.properties.Half.TOP), 3);
             Fx.sound(p, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, 1f, 0.7f);
             return true;
@@ -399,6 +411,15 @@ public final class Computers extends SavedData {
 
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) syncList(p);
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        syncList(p);
+        ServerLevel l = p.serverLevel();   // left at the bottom of a shaft (the server restarted mid-ride): up you go
+        if (l == p.server.overworld() && p.getY() < l.getMinBuildHeight() + 8 && l.getBlockState(p.blockPosition().below()).is(Blocks.BLACK_CONCRETE) && l.getBlockState(p.blockPosition().above(3)).isAir()) {
+            int y = p.getBlockY() + 3, max = l.getMaxBuildHeight() - 2;
+            while (y < max && (l.getBlockState(new BlockPos(p.getBlockX(), y, p.getBlockZ())).isAir() || l.getBlockState(new BlockPos(p.getBlockX(), y, p.getBlockZ())).is(Blocks.LIGHT))) y++;
+            if (y < max) p.teleportTo(p.getX(), y + 1, p.getZ());
+            else { BlockPos sp = l.getSharedSpawnPos(); p.teleportTo(sp.getX() + 0.5, surface(l, sp.getX(), sp.getZ()) + 1, sp.getZ() + 0.5); }
+            p.setNoGravity(false); p.fallDistance = 0;
+        }
     }
 }
