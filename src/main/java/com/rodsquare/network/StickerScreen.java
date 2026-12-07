@@ -368,6 +368,8 @@ public class StickerScreen extends DeckScreen {
     @Override public void onFilesDrop(List<java.nio.file.Path> files) { if (op() && !files.isEmpty()) { tab = CREAR; if (Maker.kind == 3) TeeMaker.add(files.get(0)); else Maker.open(files.get(0)); rebuildWidgets(); } }
 
     static void thumb(GuiGraphics g, String key, int x, int y, int s) {
+        var tee = StickerFx.tee(key);
+        if (tee != null) { int n = StickerFx.TEE_SIZE.get(key); com.mojang.blaze3d.systems.RenderSystem.enableBlend(); g.blit(tee, x, y, s, s, 0, 0, n, n, n, n); return; }   // a shirt: as a shirt, from the front
         StickerFx.type(key);   // (smoothed here too)
         g.pose().pushPose();
         g.pose().translate(x, y, 0);

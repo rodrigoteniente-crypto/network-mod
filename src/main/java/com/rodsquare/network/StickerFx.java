@@ -132,6 +132,46 @@ public final class StickerFx extends RenderType {
         return HD.apply(rl);
     }
 
+    static final Map<String, ResourceLocation> TEES = new HashMap<>();
+    static final Map<String, Integer> TEE_SIZE = new HashMap<>();
+
+    /**
+     * A garment's picture (the shirt unfolded, see TeeMaker) as a shirt seen from the front, on a square: the body's
+     * front in the middle, each sleeve's front beside it as long as the sleeve is (none on a sleeveless one). Null if the
+     * picture is not a garment.
+     */
+    static ResourceLocation tee(String key) {
+        ResourceLocation have = TEES.get(key);
+        if (have != null) return have;
+        Images.Img img = Images.get(key);
+        if (img == null) return null;
+        int[] inf = Uniform.info(img);
+        if (inf == null) return null;
+        boolean nw = inf[0] == 1;
+        int S = img.w / (nw ? 56 : 40);
+        if (S < 1) return null;
+        int[] px = img.argb[0];
+        int armR = 28 * S, armL = (nw ? 44 : 28) * S;
+        int rows = 0;   // how long the sleeves are: rows of the arm's front that have cloth
+        for (int r = 0; r < 12; r++) { int y = (4 + r) * S + S / 2; if (((px[y * img.w + armR + 2 * S] >>> 24) & 255) > 0) rows = r + 1; }
+        int N = 16 * S, top = 2 * S;
+        com.mojang.blaze3d.platform.NativeImage out = new com.mojang.blaze3d.platform.NativeImage(N, N, true);
+        for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) out.setPixelRGBA(x, y, 0);
+        java.util.function.IntBinaryOperator at = (x, y) -> px[y * img.w + x];
+        for (int y = 0; y < 12 * S; y++) for (int x = 0; x < 8 * S; x++) put(out, 4 * S + x, top + y, at.applyAsInt(4 * S + x, 4 * S + y));   // the body
+        for (int y = 0; y < rows * S; y++) for (int x = 0; x < 4 * S; x++) {
+            put(out, x, top + y, at.applyAsInt(armR + x, 4 * S + y));   // the right sleeve, on the left as you look at it
+            put(out, 12 * S + x, top + y, at.applyAsInt(nw ? armL + x : armL + 4 * S - 1 - x, 4 * S + y));   // the left one (in the old pictures both share one: mirrored)
+        }
+        var tex = new net.minecraft.client.renderer.texture.DynamicTexture(out);
+        ResourceLocation rl = ResourceLocation.fromNamespaceAndPath("network", "tee/" + Integer.toHexString(key.hashCode()));
+        Minecraft.getInstance().getTextureManager().register(rl, tex);
+        TEES.put(key, rl);
+        TEE_SIZE.put(key, N);
+        return rl;
+    }
+    static void put(com.mojang.blaze3d.platform.NativeImage out, int x, int y, int c) { out.setPixelRGBA(x, y, (c & 0xFF00FF00) | (c >> 16 & 0xFF) | (c & 0xFF) << 16); }
+
     static final ResourceLocation CAPSULE = ResourceLocation.fromNamespaceAndPath("network", "capsule_dyn");
     static boolean capsuleReady;
 
@@ -162,7 +202,9 @@ public final class StickerFx extends RenderType {
     public static boolean icon(ItemStack st, ItemDisplayContext ctx, boolean left, PoseStack ps, MultiBufferSource buf, int light, BakedModel model) {
         CustomData cd = st.get(DataComponents.CUSTOM_DATA);
         if (cd == null || !cd.contains(Stickers.STICKER) && !cd.contains(Stickers.CAPSULE)) return false;
-        RenderType rt = cd.contains(Stickers.CAPSULE) ? capsule() : type(cd.getUnsafe().getCompound(Stickers.STICKER).getString("k"));
+        String sk = cd.getUnsafe().getCompound(Stickers.STICKER).getString("k");
+        ResourceLocation teeRl = cd.contains(Stickers.CAPSULE) ? null : tee(sk);   // a shirt: drawn as a shirt
+        RenderType rt = cd.contains(Stickers.CAPSULE) ? capsule() : teeRl != null ? HD.apply(teeRl) : type(sk);
         if (rt == null) return false;   // (its picture is still coming: the paper, meanwhile)
         ps.pushPose();
         model.applyTransform(ctx, ps, left);
