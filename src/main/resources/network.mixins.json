@@ -4,6 +4,6 @@
   "package": "com.rodsquare.network.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["ChunkDataMixin", "InventoryMixin"],
-  "client": ["ItemRendererMixin", "PlayerModelMixin"],
+  "client": ["ItemRendererMixin", "PlayerModelMixin", "NoCapeMixin"],
   "injectors": { "defaultRequire": 1 }
 }
