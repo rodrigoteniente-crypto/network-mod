@@ -341,6 +341,28 @@ public final class Lobby extends SavedData {
 
     static void lift(MinecraftServer s, ServerLevel city, long now) {
         long t = now - liftT;
+        if (now % 20 == 0) for (ServerPlayer p : city.players()) {   // anyone left down the shaft (a restart, a fall, a lost packet) waits for the cabin like the rest
+            UUID id = p.getUUID();
+            if (p.isSpectator() || p.getY() > CityPlan.G - 3 || Math.abs(p.getX() - CityPlan.CX - 0.5) > 4 || Math.abs(p.getZ() - CityPlan.CZ - 0.5) > 4) continue;
+            if (WAITING.contains(id) || RISERS.contains(id) || DROP.containsKey(id)) continue;
+            p.setNoGravity(true);
+            WAITING.add(id);
+            ARRIVE.putIfAbsent(id, "city");
+        }
+        if (liftState == UP && !WAITING.isEmpty()) {   // the cabin is on its way up: whoever arrives now gets on it, nobody waits a whole trip
+            double top = CityPlan.G + 1 - 0.5 * (RIDE_UP - t);
+            int n = RISERS.size();
+            for (UUID id : List.copyOf(WAITING)) {
+                ServerPlayer p = s.getPlayerList().getPlayer(id);
+                WAITING.remove(id);
+                if (p == null || p.level() != city) { ARRIVE.remove(id); continue; }
+                p.setNoGravity(true);
+                p.teleportTo(city, CityPlan.CX + 0.5 + (n % 3 - 1) * 1.3, top, CityPlan.CZ + 0.5 + (n / 3 % 3 - 1) * 1.3, 0, 0);
+                n++;
+                RISERS.add(id);
+                Net.send(p, "pozoRise", Map.of("wait", false));
+            }
+        }
         switch (liftState) {
             case IDLE -> { if (!WAITING.isEmpty()) startUp(s, city, now); }
             case COUNT -> { if (now >= liftT) startDown(s, city, now); }
