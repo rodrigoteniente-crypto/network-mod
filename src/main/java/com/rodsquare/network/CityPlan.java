@@ -260,7 +260,7 @@ public final class CityPlan {
         // ---- the hall, at the foot. Outside: the tower's ribs come down to the street as columns, the front is set back
         // under them (an arcade), and a planter runs along the top with green hanging over. Inside: warm, not white: a light
         // stone floor, dark walls with wooden slats and warm light between them, brass, a waterfall each side of the lift.
-        int hx0 = 8, hx1 = 34, hz0 = -47, hzF = -31, hc = G + 8;
+        int hx0 = 8, hx1 = 34, hz0 = -47, hzF = -28, hc = G + 8;
         String BR = "polished_deepslate", SLAT = "stripped_dark_oak_wood", WARM = "ochre_froglight";
         for (int x = hx0; x <= hx1 + 1; x++) for (int z = hz0 - 1; z <= hzF; z++) {
             boolean wall = x == hx1 + 1 || x == hx0 - 0 && false || z == hz0 - 1;
@@ -274,26 +274,13 @@ public final class CityPlan {
             for (int h = G + 1; h < hc; h++) r(x, h, z, "air");
             r(x, hc, z, Math.floorMod(x, 3) == 0 && Math.floorMod(z, 3) == 0 ? WARM : "dark_oak_planks");   // a wooden ceiling with warm light set in it
         }
-        // the arcade: columns on the tower's ribs, the ceiling over it, the planter on top
-        for (int x = hx0; x <= hx1; x++) for (int z = -30; z <= -27; z++) {
-            boolean col = z == -27 && Math.floorMod(x, 6) == 0;
-            r(x, G, z, Math.floorMod(x + z, 2) == 0 ? "polished_andesite" : "calcite");
-            for (int h = G + 1; h <= G + 5; h++) r(x, h, z, col ? "polished_blackstone" : "air");
-            r(x, G + 6, z, z == -27 || z == -30 ? "polished_blackstone" : Math.floorMod(x, 3) == 0 ? WARM : "dark_oak_planks");
-        }
-        for (int x = hx0 - 1; x <= hx1 + 1; x++) {
-            r(x, G + 7, -26, "polished_blackstone"); r(x, G + 8, -26, "polished_blackstone_wall");
-            r(x, G + 7, -27, "rooted_dirt"); r(x, G + 8, -27, Math.floorMod(x, 5) == 0 ? "flowering_azalea" : "azalea_leaves[persistent=true]");
-            r(x, G + 6, -26, "azalea_leaves[persistent=true]");
-            if (hash(x, 3, 7) % 3 != 0) { r(x, G + 5, -26, "azalea_leaves[persistent=true]"); if (hash(x, 5, 1) % 2 == 0) r(x, G + 4, -26, "vine[north=true]"); }   // green spilling over the edge
-        }
-        for (int x = hx0; x <= hx1; x++) {   // the front, set back: dark glass in brass, the doors in the middle
-            boolean post = Math.floorMod(x, 6) == 0 || x == 19 || x == 23, door = x >= 20 && x <= 22;
-            for (int h = G + 1; h <= G + 5; h++) r(x, h, -31, post ? BR : door && h <= G + 4 ? "air" : h == G + 5 ? BR : "gray_stained_glass");
-            if (door) { r(x, G, -31, "polished_blackstone"); r(x, G, -30, "polished_blackstone"); r(x, G, -29, "polished_blackstone"); r(x, G, -28, "polished_blackstone"); r(x, G, -27, "polished_blackstone"); }
+        // the front: flush with the tower, its ribs and line kept; clear glass between them so the hall shows from the street; a plain doorway
+        for (int x = hx0; x <= hx1; x++) {
+            boolean rib = Math.floorMod(x, 6) == 0, door = x >= 20 && x <= 22, jamb = x == 19 || x == 23;
+            for (int h = G + 1; h <= hc; h++) r(x, h, -27, rib || h == hc ? "polished_blackstone" : jamb ? "polished_deepslate" : door ? (h <= G + 4 ? "air" : h == G + 5 ? "polished_deepslate" : "glass") : "glass");
+            if (door) for (int z = -28; z <= -27; z++) r(x, G, z, "polished_blackstone");
         }
         for (int x = 14; x <= 28; x++) for (int z = -26; z <= -21; z++) for (int h = G + 1; h <= G + 8; h++) r(x, h, z, "air");   // nothing standing in front of the door
-        for (int x : new int[]{17, 25}) { r(x, G + 1, -26, "decorated_pot"); r(x, G + 2, -26, "azalea_leaves[persistent=true]"); r(x, G + 3, -26, "flowering_azalea_leaves[persistent=true]"); }
         // inside: a desk to one side, a sofa corner to the other, a tree in the middle of each half
         fill(10, G + 1, -34, 15, G + 1, -34, SLAT);
         fill(10, G + 2, -34, 15, G + 2, -34, "smooth_quartz_slab");
