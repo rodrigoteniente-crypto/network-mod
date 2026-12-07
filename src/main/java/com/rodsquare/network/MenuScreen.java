@@ -137,7 +137,7 @@ public class MenuScreen extends DeckScreen {
                 HouseView.dragging = false;
                 addRenderableWidget(new NButton(108, 37, 62, 16, ClientEvents.vt("MI CASA"), b -> { casaTab = 0; rebuildWidgets(); }, casaTab == 0).accent(YELLOW));
                 if (has) addRenderableWidget(new NButton(173, 37, 116, 16, ClientEvents.vt("LOTES E INVITADOS"), b -> { casaTab = 1; rebuildWidgets(); }, casaTab == 1).accent(YELLOW));
-                addRenderableWidget(new NButton(has ? 292 : 173, 37, 110, 16, ClientEvents.vt("DEPARTAMENTOS"), b -> { casaTab = 3; rebuildWidgets(); }, casaTab == 3).accent(YELLOW));
+                addRenderableWidget(new NButton(has ? 292 : 173, 37, 120, 16, ClientEvents.vt("◆ DEPARTAMENTOS"), b -> { casaTab = 3; rebuildWidgets(); }, casaTab == 3).accent(AptView.GOLD));
                 if (casaTab == 2) casaTab = 0;   // (the pictures page is gone: they are bought in the shop and hung where you build)
                 if (casaTab == 3) AptView.build(this);
                 else if (casaTab == 2) {   // the pictures you bought: change their image, or buy another
