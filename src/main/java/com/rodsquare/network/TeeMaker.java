@@ -151,7 +151,6 @@ final class TeeMaker {
     }
     static int clamp(float v) { return Math.max(0, Math.min(255, Math.round(v))); }
     static Layer cur() { return layers.isEmpty() ? null : layers.get(sel >= 0 && sel < layers.size() ? sel : layers.size() - 1); }
-    static int next(int v) { for (int k : KEY) if (k > v) return k; return 0; }
 
     static void bake() {
         S = RES_S[res]; AW = UW * S; AH = UH * S;
