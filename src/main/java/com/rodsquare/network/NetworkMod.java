@@ -111,7 +111,9 @@ public class NetworkMod {
     public NetworkMod(IEventBus modBus) {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) try {   // new players: the voice chat starts set up, its English setup screen never cuts the arrival
             java.nio.file.Path vc = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("voicechat/voicechat-client.properties");
-            if (!java.nio.file.Files.exists(vc)) { java.nio.file.Files.createDirectories(vc.getParent()); java.nio.file.Files.writeString(vc, "onboarding_finished=true\n"); }
+            java.nio.file.Path once = vc.resolveSibling("network-voz");   // the microphone opens by itself when you speak: with the setup skipped it was left on a key nobody knew (done once; after that it is the player's choice)
+            if (!java.nio.file.Files.exists(vc)) { java.nio.file.Files.createDirectories(vc.getParent()); java.nio.file.Files.writeString(vc, "onboarding_finished=true\nmicrophone_activation_type=VOICE\n"); java.nio.file.Files.writeString(once, ""); }
+            else if (!java.nio.file.Files.exists(once)) { java.nio.file.Files.writeString(vc, java.nio.file.Files.readString(vc).replace("microphone_activation_type=PTT", "microphone_activation_type=VOICE")); java.nio.file.Files.writeString(once, ""); }
         } catch (Exception ignored) { }
         modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("9")
             .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> {
