@@ -31,7 +31,7 @@ public class TutorialScreen extends Screen {
 
     static final String[][] SLIDES = {
         {"ES MINECRAFT", "El de siempre: picás, construís y sobrevivís."},
-        {"PERO CASI NO HAY DIAMANTES", "Aparecen un 80% menos que en el juego normal."},
+        {"PERO CASI NO HAY DIAMANTES", "Aparecen la mitad que en el juego normal."},
         {"LOS DIAMANTES SON LA PLATA", "Con ellos comprás tu parcela y la hacés cada vez más grande."},
         {"UNA CIUDAD ENTRE TODOS", "Todas las casas juntas. La tuya puede ser la más grande."},
         {"ASÍ SE JUEGA", "Bajás en el ascensor, juntás, volvés por una terminal y guardás en tu casa."}};
