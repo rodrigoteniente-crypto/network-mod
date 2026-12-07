@@ -986,6 +986,16 @@ public final class Plots extends SavedData {
         if (a == Access.NONE || !social) e.setCanceled(true);
     }
 
+    /** A bucket (lava, water, anything) is poured where you look, not on a block you touch: in the city and the rooms only on what is yours. */
+    @SubscribeEvent
+    public static void onPour(PlayerInteractEvent.RightClickItem e) {
+        if (!(e.getItemStack().getItem() instanceof net.minecraft.world.item.BucketItem) || !(e.getEntity() instanceof ServerPlayer p) || p.isCreative()) return;
+        if (p.level().dimension() != WORLD && p.level().dimension() != Lobby.WORLD) return;
+        var hit = p.pick(p.blockInteractionRange(), 1f, true);
+        BlockPos at = hit instanceof net.minecraft.world.phys.BlockHitResult bh ? bh.getBlockPos().relative(bh.getDirection()) : p.blockPosition();
+        if (access(p, p.level(), at) != Access.OWNER) { e.setCanceled(true); no(p, "Acá no podés volcar nada."); }
+    }
+
     /** Private plots: strangers standing inside are moved to the road; HUD info refreshes every second. */
     @SubscribeEvent
     public static void onTick(PlayerTickEvent.Post e) {
