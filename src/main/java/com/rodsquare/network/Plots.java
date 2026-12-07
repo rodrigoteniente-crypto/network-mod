@@ -107,9 +107,9 @@ public final class Plots extends SavedData {
     }
 
     /** A lot just bought: an 8×8 square around the chosen spot, one block clear of the lot's edge, so two unfinished lots never touch. */
-    void start(long k, int sx, int sz) {   // 0.60: the whole lot, to build on straight away (no more growing it)
-        lotLevel.put(k, LOT_MAX);
-        lotBox.remove(k);
+    void start(long k, int sx, int sz) {
+        lotLevel.put(k, 1);
+        lotBox.put(k, Math.max(1, Math.min(LOT - 9, sx - 4)) * 16 + Math.max(1, Math.min(LOT - 9, sz - 4)));
     }
 
     /** The lot's next size: the bigger square holds the one it grows from, and keeps clear of the edge whenever it can. */
@@ -212,7 +212,8 @@ public final class Plots extends SavedData {
             d.guests.put(UUID.fromString(k), s);
         }
         if (d.rules < 2) d.upgradeRules();
-        if (d.rules < 3) { for (Long k2 : d.lots.keySet()) d.lotLevel.put(k2, LOT_MAX); d.lotBox.clear(); d.rules = 3; d.setDirty(); }   // 0.60: a lot is whole as soon as it is yours
+        if (d.rules < 4) { for (long bk : d.builtBlocks) RESTREET.add(bk); d.rules = 4; d.setDirty(); }
+        if (d.rules < 3) { for (Long k2 : d.lots.keySet()) d.lotLevel.put(k2, LOT_MAX); d.lotBox.clear(); d.rules = 3; d.setDirty(); }   // 0.60.3 made every lot then owned whole (kept: their old sizes were not kept); new ones start 8×8 again
         return d;
     }
 
@@ -457,7 +458,7 @@ public final class Plots extends SavedData {
             d.setDirty();
             floor(l, k, true);
             Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 1.1f);
-            msg(p, forClan ? "¡Parcela del clan! Todos los del clan construyen en todo el lote." : "¡Es tuya! Ya podés construir en todo el lote.");
+            msg(p, forClan ? "¡Parcela del clan! Todos los del clan construyen adentro del cuadrado." : "¡Es tuya! Construí adentro del cuadrado amarillo; agrandalo a 12×12 por " + upCost(1) + " diamantes guardados.");
             Net.send(p, "claimed", Map.of("house", 0, "i", ki(k), "j", kj(k)));
             if (forClan) {
                 Social.Clan c = Social.get(s).clanOf(p.getUUID());
@@ -481,7 +482,7 @@ public final class Plots extends SavedData {
         d.setDirty();
         floor(l, k, true);
         Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 1.1f);
-        msg(p, "Ya tenés " + d.lotsOf(buyer) + " lotes. Es entero (16×16) y queda unido a tus lotes vecinos.");
+        msg(p, "Ya tenés " + d.lotsOf(buyer) + " lotes. Este arranca en 8×8: cuando dos lotes vecinos están completos (16×16), quedan unidos.");
         refreshAll(s);
     }
 
@@ -836,6 +837,12 @@ public final class Plots extends SavedData {
         long bk = key(bi, bj);
         if (!builtBlocks.add(bk)) return;
         setDirty();
+        street(l, bi, bj);
+        for (int i = 0; i < PER; i++) for (int j = 0; j < PER; j++) { long k = key(bi * PER + i, bj * PER + j); if (!lots.containsKey(k)) floor(l, k, false); }
+    }
+
+    /** The streets of one city block, the same on both sides: a sidewalk with lamps each side, the dashed line in the middle. Holes underneath are filled. */
+    void street(ServerLevel l, int bi, int bj) {
         int bx = OX + bi * CELL, bz = OZ + bj * CELL;
         for (int a = -ROAD; a < CELL; a++) for (int c = -ROAD; c < CELL; c++) {
             int ra = a < 0 ? a + ROAD : a - PER * LOT, rc = c < 0 ? c + ROAD : c - PER * LOT;   // position across the street, or out of range
@@ -847,21 +854,41 @@ public final class Plots extends SavedData {
             if (sa && sc) st = Blocks.BLACK_CONCRETE.defaultBlockState();
             else if (across == 0 || across == ROAD - 1) st = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
             else if (across <= 1 || across >= ROAD - 2) st = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
-            else if (across == 3 && Math.floorMod(along, 6) < 3) st = Blocks.GRAY_CONCRETE.defaultBlockState();
+            else if ((across == 3 || across == 4) && Math.floorMod(along, 6) < 3) st = Blocks.GRAY_CONCRETE.defaultBlockState();
             else st = Blocks.BLACK_CONCRETE.defaultBlockState();
-            if (!(sa && sc) && across >= 2 && across <= 5 && across % 2 == 0 && (along <= 1 || along >= PER * LOT - 2)) st = Blocks.WHITE_CONCRETE.defaultBlockState();   // zebra crossing
+            if (!(sa && sc) && (across == 2 || across == ROAD - 3) && (along <= 1 || along >= PER * LOT - 2)) st = Blocks.WHITE_CONCRETE.defaultBlockState();   // zebra crossing
             set(l, x, GROUND, z, st);
+            for (int y = GROUND - 3; y < GROUND; y++) if (l.getBlockState(new BlockPos(x, y, z)).isAir()) set(l, x, y, z, Blocks.BLACKSTONE.defaultBlockState());   // (a hole from a blast)
             if (sa && sc && (ra == 0 || ra == ROAD - 1) && (rc == 0 || rc == ROAD - 1)) {   // a neon post on each corner of the crossing
                 for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState());
                 set(l, x, GROUND + 4, z, ((bi + bj & 1) == 0 ? Blocks.PEARLESCENT_FROGLIGHT : Blocks.OCHRE_FROGLIGHT).defaultBlockState());
             }
             if (sa && sc && ra == 1 && rc == 0) sign(l, new BlockPos(x, GROUND + 1, z), 8, net.minecraft.world.item.DyeColor.WHITE, "", "AV " + (bi + R + 1), "CALLE " + (bj + R + 1), "");
-            if (!(sa && sc) && across == 1 && Math.floorMod(along, 16) == 8) {
+            if (!(sa && sc) && (across == 1 || across == ROAD - 2) && Math.floorMod(along, 16) == 8) {
                 for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState());
                 set(l, x, GROUND + 4, z, Blocks.LANTERN.defaultBlockState());
             }
         }
-        for (int i = 0; i < PER; i++) for (int j = 0; j < PER; j++) { long k = key(bi * PER + i, bj * PER + j); if (!lots.containsKey(k)) floor(l, k, false); }
+    }
+
+    /** 0.60.6: the streets already built are redone (symmetric, and mended), one block of the city a second. */
+    static final java.util.ArrayDeque<Long> RESTREET = new java.util.ArrayDeque<>();
+    @SubscribeEvent
+    public static void restreet(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) {
+        if (RESTREET.isEmpty() || e.getServer().getTickCount() % 20 != 0) return;
+        long bk = RESTREET.poll();
+        get(e.getServer()).street(e.getServer().getLevel(WORLD), ki(bk), kj(bk));
+    }
+
+    /** A blast in the city breaks only the lot it went off in, above the ground: never the street, the ground, the centre or a neighbour. */
+    @SubscribeEvent
+    public static void blast(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate e) {
+        if (!(e.getLevel() instanceof ServerLevel l)) return;
+        if (l.dimension() == Lobby.WORLD || l.dimension() == OLD) { e.getAffectedBlocks().clear(); return; }
+        if (l.dimension() != WORLD) return;
+        Plots d = get(l.getServer());
+        Long at = lotAt(BlockPos.containing(e.getExplosion().center()));
+        e.getAffectedBlocks().removeIf(bp -> { Long k = lotAt(bp); return at == null || k == null || !k.equals(at) || central(k) || !d.lots.containsKey(k) || bp.getY() <= GROUND || Apartments.at(bp) != null; });
     }
 
     /** Sends HUD/menu state: lot under the player, their lots and guest lists, their house and the city's sizes. */
