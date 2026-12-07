@@ -20,7 +20,12 @@ import net.minecraft.world.item.Items;
  */
 public class TutorialScreen extends Screen {
     static Path file() { return file(0); }
-    static Path file(int kind) { return Minecraft.getInstance().gameDirectory.toPath().resolve(kind == 1 ? "network-tutorial-pozo.txt" : "network-tutorial-casa2.txt"); }
+    static Path file(int kind) { return home().resolve(kind == 1 ? "network-tutorial-pozo.txt" : "network-tutorial-casa2.txt"); }
+    /** Kept in the user's own folder, not the game's: a new copy of the modpack is a new game folder, and the tutorials came back with every update. */
+    static Path home() {
+        try { Path p = Path.of(System.getProperty("user.home"), ".network-rodsquare"); Files.createDirectories(p); return p; }
+        catch (Exception e) { return Minecraft.getInstance().gameDirectory.toPath(); }
+    }
     static boolean seen() { return seen(0); }
     static boolean seen(int kind) { return Files.exists(file(kind)); }
 

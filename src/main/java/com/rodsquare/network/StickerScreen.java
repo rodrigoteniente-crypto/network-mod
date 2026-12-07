@@ -62,6 +62,9 @@ public class StickerScreen extends DeckScreen {
 
     StickerScreen() { super(Component.literal("STICKERS")); NetClient.send("stGet", null); }
     @Override public void removed() { wonAt = 0; super.removed(); }
+    /** While something bought is opening nothing gets you out: not ESC, not a key; only its two buttons, when they come. */
+    @Override public boolean shouldCloseOnEsc() { return wonAt <= 0; }
+    @Override public boolean keyPressed(int key, int scan, int mods) { return wonAt > 0 || super.keyPressed(key, scan, mods); }
 
     static void onState(JsonObject o) {
         state = o; stamp++;

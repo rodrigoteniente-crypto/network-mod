@@ -233,6 +233,7 @@ public final class ClientEvents {
     static void lifts(GuiGraphics g, Minecraft mc, long now) {
         int W = g.guiWidth(), H = g.guiHeight();
         boolean ride = falling || rising(now);   // seen from outside, like a film (going down the view is held, see turn())
+        if (ride && mc.player != null) mc.player.setXRot(8);   // level, a little down
         if (ride && !cine) { cineBefore = mc.options.getCameraType(); mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); }
         if (!ride && cine) mc.options.setCameraType(cineBefore == null ? net.minecraft.client.CameraType.FIRST_PERSON : cineBefore);
         cine = ride;
@@ -548,7 +549,7 @@ public final class ClientEvents {
         /** Going down in the lift the view is held: the mouse does not turn you. */
         @SubscribeEvent
         static void turn(net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent e) {
-            if (falling && NetClient.pozoMode == 0) e.setMouseSensitivity(-1.0 / 3.0);
+            if (falling || rising(Util.getMillis())) e.setMouseSensitivity(-1.0 / 3.0);   // in the lift the view is held: looking up or down showed through its walls
         }
 
         /** Nothing to point at or break while a cinematic plays (the intro field, the room waking up, the lifts). */

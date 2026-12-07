@@ -279,7 +279,7 @@ public final class NHud {
     static int step = -1;
     static long stepAt, doneAt;
 
-    static Path file() { return mc.gameDirectory.toPath().resolve("network-tutorial2.txt"); }
+    static Path file() { return TutorialScreen.home().resolve("network-tutorial2.txt"); }
     static void load() {
         if (step >= 0) return;
         try { step = Files.exists(file()) ? Integer.parseInt(Files.readString(file()).trim()) : 0; } catch (Exception e) { step = 0; }
