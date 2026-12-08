@@ -181,9 +181,9 @@ public final class PlotHolo {
             int sx = p.length > 6 ? Integer.parseInt(p[5]) : (16 - area) / 2, sz = p.length > 6 ? Integer.parseInt(p[6]) : (16 - area) / 2;
             float x0 = Plots.lotX(i) + (kind == 0 ? sx : 0), z0 = Plots.lotZ(j) + (kind == 0 ? sz : 0), sd = kind == 0 ? area : Plots.LOT;
             double dx = x0 + sd / 2 - mc.player.getX(), dz = z0 + sd / 2 - mc.player.getZ();
-            if (dx * dx + dz * dz > (kind == 0 ? 64 * 64 : 20 * 20)) continue;
+            if (dx * dx + dz * dz > (kind == 0 ? 64 * 64 : 28 * 28)) continue;
             if (kind == 0 && Math.abs(dx) < sd / 2 + 1 && Math.abs(dz) < sd / 2 + 1) continue;   // standing in it, building: out of the way (the ground lines stay)
-            int rgb = kind == 0 ? 0xE8B830 : 0xF4F4F2, al = (int) ((kind == 0 ? 150 : 90) * pulse);
+            int rgb = kind == 0 ? 0xE8B830 : 0xF4F4F2, al = (int) ((kind == 0 ? 220 : 150) * pulse);
             float y0 = Plots.GROUND + 1.02f, y1 = y0 + (kind == 0 ? 1.4f : 0.8f);
             float[][] ed = {{x0, z0, x0 + sd, z0}, {x0 + sd, z0, x0 + sd, z0 + sd}, {x0 + sd, z0 + sd, x0, z0 + sd}, {x0, z0 + sd, x0, z0}};
             for (float[] q : ed) {

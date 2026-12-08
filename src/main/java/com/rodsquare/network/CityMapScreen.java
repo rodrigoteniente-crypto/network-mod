@@ -429,6 +429,7 @@ public class CityMapScreen extends DeckScreen {
         }
         y += 13 + 5 * 11 + 6;
         g.fill(px, y - 4, px + pw, y - 3, alpha(LINE, a));
+        if (picked != Long.MIN_VALUE) return;   // (the lot's card takes this space)
         label(g, "VOS CONTRA LA CIUDAD", px, y, 1f, alpha(TEXT, a));
         List<Integer> sizes = new ArrayList<>();
         for (Home o : homes) sizes.add(o.size);

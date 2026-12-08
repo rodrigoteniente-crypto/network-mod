@@ -187,6 +187,10 @@ public final class ShotRunner {
             Long k = Plots.get(s).homes.get(p.getUUID());
             if (k != null) { int[] q = Plots.get(s).square(p.getUUID(), k); tp(p, Plots.WORLD, Plots.lotX(Plots.ki(k)) + q[0] + q[2] / 2.0, G + 1, Plots.lotZ(Plots.kj(k)) + q[1] + q[2] - 1.5, 180, 12); walk(p); }   // inside the square: the floating menu shows, no pin over it
         }),
+        new Shot("16b_borde_lote", 80, (s, p) -> {   // from the street: your lot's edge, a wall of light
+            Long k = Plots.get(s).homes.get(p.getUUID());
+            if (k != null) tp(p, Plots.WORLD, Plots.lotX(Plots.ki(k)) + 8.5, G + 1, Plots.lotZ(Plots.kj(k)) - 4.5, -20, 18);
+        }),
         new Shot("17_casa_crece", 26, (s, p) -> Plots.levelUp(p, false)),
         new Shot("18_casa_grande", 60, (s, p) -> { }),
         new Shot("18b_pc_inicio", 90, (s, p) -> { client(() -> RoomScreen.tab = 0); Rooms.pc(p); }),
@@ -235,9 +239,9 @@ public final class ShotRunner {
         new Shot("18g4f2_remera_parches", 60, (s, p) -> {   // small patches on the shirt you wear: chest, centre, a sleeve
             for (int k = 0; k < 3; k++) Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":1}").getAsJsonObject());
             for (int spot : new int[]{0, 2, 4}) Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 1) + ",\"to\":-5,\"f\":" + spot + "}").getAsJsonObject());
-            client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 0; StickerScreen.target = StickerScreen.TEE; StickerScreen.yaw = 0.4f; Minecraft.getInstance().setScreen(new StickerScreen()); });
         }),
-        new Shot("18g4f3_remera_parches_lado", 30, (s, p) -> client(() -> StickerScreen.yaw = -1.2f)),
+        new Shot("18g4f3_remera_parches", 40, (s, p) -> client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 0; StickerScreen.target = StickerScreen.TEE; StickerScreen.yaw = 0.4f; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g4f4_remera_parches_lado", 30, (s, p) -> client(() -> StickerScreen.yaw = -1.2f)),
         new Shot("18g4g_mochila", 60, (s, p) -> {
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 1) + ",\"to\":-2,\"f\":1,\"x\":0.3,\"y\":0.55,\"r\":-8}").getAsJsonObject());
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 2) + ",\"to\":-2,\"f\":2,\"x\":0.5,\"y\":0.6,\"r\":0}").getAsJsonObject());
