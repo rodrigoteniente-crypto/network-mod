@@ -651,11 +651,22 @@ public final class Plots extends SavedData {
 
     /** The home lot as blocks, for the turning model on the PC: a palette of block-state ids, and for each block that
      *  shows its position and palette index in base 36 (3 + 2 characters). */
+    /** Your home lot as a little model, and (0.61.4) up to three more of your lots, for INICIO to turn through. */
     static Map<String, Object> houseModel(ServerPlayer p) {
         Plots d = get(p.server);
-        ServerLevel l = p.server.getLevel(WORLD);
         Long home = d.homes.get(p.getUUID());
-        if (l == null || home == null) return Map.of();
+        Map<String, Object> first = home == null ? Map.of() : lotModel(p, home);
+        if (first.isEmpty()) return first;
+        List<Object> more = new ArrayList<>();
+        for (var en : d.lots.entrySet()) if (p.getUUID().equals(en.getValue()) && !en.getKey().equals(home) && more.size() < 3) { var m = lotModel(p, en.getKey()); if (!m.isEmpty() && !"".equals(m.get("blocks"))) more.add(m); }
+        Map<String, Object> out = new java.util.HashMap<>(first);
+        out.put("more", more);
+        return out;
+    }
+
+    static Map<String, Object> lotModel(ServerPlayer p, long home) {
+        ServerLevel l = p.server.getLevel(WORLD);
+        if (l == null) return Map.of();
         int x0 = lotX(ki(home)), z0 = lotZ(kj(home)), n = 0, top = 0;
         List<Integer> palette = new ArrayList<>();
         StringBuilder sb = new StringBuilder();

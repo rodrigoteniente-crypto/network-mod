@@ -276,6 +276,8 @@ public final class ShotRunner {
             client(() -> Minecraft.getInstance().setScreen(null)); }),
         new Shot("18g6d2_cofre_abierto", 30, (s, p) -> p.serverLevel().blockEvent(p.blockPosition().offset(0, 0, -3), net.minecraft.world.level.block.Blocks.CHEST, 1, 1)),
         new Shot("18g6e_cofre_banco", 40, (s, p) -> { var at = p.blockPosition().offset(0, 0, -3); p.serverLevel().blockEvent(at, net.minecraft.world.level.block.Blocks.CHEST, 1, 0); client(() -> StickerScreen.openWorld(at)); }),
+        new Shot("18g6f_mochila", 30, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; var sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.hubGo(0); })),
+        new Shot("18g6g_items_cofres", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; var sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.hubGo(2); })),
         new Shot("18g6b_expositor", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.EXPO; StickerScreen.page = 0; StickerScreen.expoSel = -1; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6b2_expositor_uno", 30, (s, p) -> client(() -> { StickerScreen.expoSel = 0; if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
         new Shot("18e1c_tienda", 60, (s, p) -> { client(() -> { RoomScreen.tab = RoomScreen.TIENDA; RoomScreen.menuSlot = -1; Uniform.test = true; }); Rooms.pc(p); }),
@@ -407,7 +409,7 @@ public final class ShotRunner {
         if (i + 1 < SHOTS.length) run(s, i + 1);
     }
 
-    static final java.util.Set<String> FB = java.util.Set.of("44k_pestana_deptos", "45c_clan_sin", "45d_clan_con", "18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g6c_personalizar", "18g6b2_expositor_uno", "18g6d_cofre_stickers", "18g6e_cofre_banco", "18g3a_capsula_ruleta", "18g3c_capsula_tienda", "18g6b_expositor", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4h_inspeccionar", "18e1c_tienda", "18g4i_remera", "18g4i2_remera_manga", "18g4i3_remera_sin_blanco", "18g4i4_remera_texto", "18g4i5_remera_camuflaje", "10c2_cartel_recorte", "10c4_cartel_sube_2", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
+    static final java.util.Set<String> FB = java.util.Set.of("44k_pestana_deptos", "45c_clan_sin", "45d_clan_con", "18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g6c_personalizar", "18g6b2_expositor_uno", "18g6f_mochila", "18g6g_items_cofres", "18g6d_cofre_stickers", "18g6e_cofre_banco", "18g3a_capsula_ruleta", "18g3c_capsula_tienda", "18g6b_expositor", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4h_inspeccionar", "18e1c_tienda", "18g4i_remera", "18g4i2_remera_manga", "18g4i3_remera_sin_blanco", "18g4i4_remera_texto", "18g4i5_remera_camuflaje", "10c2_cartel_recorte", "10c4_cartel_sube_2", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
 
     /** Buys a capsule and opens it as INVENTARIO does. */
     static void capsule(ServerPlayer p) {

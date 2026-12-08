@@ -186,6 +186,7 @@ public class CityMapScreen extends DeckScreen {
         for (int bi = -r; bi <= r; bi++) for (int bj = -r; bj <= r; bj++) {
             if (Plots.centralBlock(bi, bj)) continue;
             int bx = Plots.OX + bi * Plots.CELL, bz = Plots.OZ + bj * Plots.CELL;
+            if (sx(bx + Plots.CELL) < 0 || sx(bx - Plots.ROAD) > mapW() || sy(bz + Plots.CELL) < 0 || sy(bz - Plots.ROAD) > height) continue;   // off the screen: not drawn (the city is 11×11 blocks now)
             float rv = reveal(now, bx + 32, bz + 32);
             if (rv <= 0) continue;
             // streets around the block
@@ -246,6 +247,7 @@ public class CityMapScreen extends DeckScreen {
         float pop = 0.6f + 0.4f * Ui.back(rv);
         float cx = sx(lx + 8), cy = sy(lz + 8), half = 8 * zoom * pop;
         int x0 = Math.round(cx - half + zoom * 0.5f), y0 = Math.round(cy - half + zoom * 0.5f), x1 = Math.round(cx + half - zoom * 0.5f), y1 = Math.round(cy + half - zoom * 0.5f);
+        if (x1 < 0 || x0 > mapW() || y1 < 0 || y0 > height) return;
         Home h = byLot.get(key);
         Extra ex = extra.get(key);
         boolean hot = key == hoverKey;

@@ -94,6 +94,7 @@ public class RoomScreen extends DeckScreen {
     @Override
     boolean down(double mx, double my, int b) {
         if (tab == INICIO && b == 0 && mx >= 16 && mx < 186 && my >= 46 && my < 184) { click(); minecraft.setScreen(new SkinScreen()); return true; }   // your figure, up close
+        if (tab == INICIO && b == 0 && miniMap != null && mx >= miniMap[0] && mx < miniMap[0] + miniMap[2] && my >= miniMap[1] && my < miniMap[1] + miniMap[2]) { click(); minecraft.setScreen(new MapScreen()); return true; }   // the little map: the whole one
         if (tab == INVENTARIO && b == 0 && menuSlot != -1 && minecraft.player != null) {   // the little menu is on top of everything
             List<Object[]> o = menu();
             int[] at = menuAt();
@@ -118,17 +119,19 @@ public class RoomScreen extends DeckScreen {
     }
 
     /** The order the tabs stand in (CASA beside INVENTARIO). */
-    static final int[] ORDER = {0, 1, 9, 2, 3, 4, 5, 6, 7, 10, 8};
-    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS", "PERSONALIZAR", "CASA", "CLAN"};
-    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9, CLAN = 10;
+    static final int[] ORDER = {0, 1, 11, 9, 2, 3, 4, 5, 6, 7, 10, 8};
+    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS", "AJUSTES", "CASA", "CLAN", "PERSONALIZAR"};
+    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9, CLAN = 10, DRESS = 11;   // (8 is the settings page of the ESC menu; 11 the stickers and the rest, next to INVENTARIO)
     /** Ten tabs fit at this size. CASA shows once you have a house; neither of the last two on the entry menu. */
     static final float TAB = 1f;
-    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA || t == CLAN; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
+    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA || t == CLAN || t == DRESS; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
 
     /** The tabs that are screens of their own: CIUDAD (the lots: buy, grow), MAPA (the place you are in), RANKING, AMIGOS. */
     static final int[] PAGES = {INICIO, INVENTARIO, TIENDA, RADIO};   // the ones Q and E walk
     static net.minecraft.client.gui.screens.Screen jump(int t) {
-        return t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == CLAN ? MenuScreen.open(MenuScreen.CLAN) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : null;
+        return t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == CLAN ? MenuScreen.open(MenuScreen.CLAN) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : t == DRESS ? dress() : null;
+    }
+    static net.minecraft.client.gui.screens.Screen dress() { StickerScreen.tab = StickerScreen.HUB; return new StickerScreen();
     }
 
     RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA || tab == CIUDAD) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
@@ -211,7 +214,6 @@ public class RoomScreen extends DeckScreen {
                 }
             }
             case INVENTARIO -> {
-                add(new NButton(284, 214, 100, 18, ClientEvents.vt("PERSONALIZAR"), b -> { StickerScreen.tab = StickerScreen.HUB; minecraft.setScreen(new StickerScreen()); }, false).primary(RED), 460);   // (it took STICKERS' place: everything is in there)
                 int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
                 add(new NButton(16, 286, 96, 16, ClientEvents.vt("COLOR DE PIEL: " + ((look & 7) + 1)), b -> NetClient.send("stLook", Map.of("v", look & 8 | ((look & 7) + 1) % 5)), false).accent(0xFF000000 | Uniform.TONES[Math.min(4, look & 7)]), 480);
                 Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID());
@@ -422,8 +424,8 @@ public class RoomScreen extends DeckScreen {
         corners(g, px, py, pw, ph, alpha(RED, a));
         ring(g, px + pw / 2, py + ph - 22, 58, 9, alpha(RED, 0.75f * a));
         ring(g, px + pw / 2, py + ph - 22, 40, 6, alpha(RED, 0.35f * a));
-        if (a > 0.5f) avatar(g, px + pw / 2, py + ph - 22, 56, now);
-        label(g, "CLICK: VER DE CERCA", px + 6, py + 5, 0.7f, alpha(MUTED, a));
+        if (a > 0.5f) avatar(g, px + pw / 2 + 12, py + ph - 22, 56, now);
+        lupa(g, px + pw - 20, py + 6, a, now);   // a magnifier: your figure, up close
 
         label(g, "RODSQUARE", 204, 48, 0.9f, alpha(MUTED, a));
         int w0 = width("RODSQUARE", 0.9f), w1 = width(".ONLINE", 0.9f);
@@ -449,16 +451,12 @@ public class RoomScreen extends DeckScreen {
             int lvl = Math.max(1, Math.min(3, (area - 8) / 4 + 1));
             label(g, "NIVEL " + lvl, 212 + cw + 8, cy + 24, 2.2f, alpha(TEXT, a2));
             body(g, area + "×" + area + " · " + lots + (lots == 1 ? " lote" : " lotes"), 212 + cw + 8, cy + 54, alpha(SOFT, a2));
-            body(g, NetClient.i(me(), "size", 0) + " bloques", 212 + cw + 8, cy + 64, alpha(MUTED, a2));
-            // your house, floating: little blocks seen from a corner, one more per level, a roof on top
+            body(g, NetClient.i(me(), "size", 0) + " bloques", 212 + cw + 8, cy + 64 - 2, alpha(MUTED, a2));
+            // your house, turning, seen from above at an angle; with more lots, one after the other
             if (a2 > 0.5f) {
-                g.pose().pushPose();
-                g.pose().translate(204 + cw + 8 + cw - 38, cy + 14 + (float) Math.sin(now / 700.0) * 2.5f, 0);
-                g.pose().scale(1.3f, 1.3f, 1);
-                int[][] at = lvl == 1 ? new int[][]{{0, 0}} : lvl == 2 ? new int[][]{{0, 0}, {1, 0}} : new int[][]{{0, 0}, {1, 0}, {0, 1}, {1, 1}};
-                for (int[] b : at) g.renderItem(new ItemStack(Items.STONE_BRICKS), 4 + b[0] * 7 - b[1] * 7, 8 + b[0] * 4 + b[1] * 4);
-                for (int[] b : at) g.renderItem(new ItemStack(Items.DARK_OAK_PLANKS), 4 + b[0] * 7 - b[1] * 7, b[0] * 4 + b[1] * 4);
-                g.pose().popPose();
+                int n = lotsShown(), which = (int) (now / 6000 % n);
+                iso(g, 204 + cw + 8 + cw - 30, cy + 34 + Math.round((float) Math.sin(now / 700.0) * 2), 44, now, which);
+                if (n > 1) label(g, (which + 1) + "/" + n, 204 + cw + 8 + cw - 22, cy + 8, 0.7f, alpha(MUTED, a2));
             }
         } else {
             label(g, paid() ? "LISTA" : "SIN CASA", 212 + cw + 8, cy + 24, 2.2f, alpha(paid() ? YELLOW : RED, a2));
@@ -471,8 +469,8 @@ public class RoomScreen extends DeckScreen {
         label(g, "LA CIUDAD", 212 + 2 * (cw + 8), cy + 8, 0.9f, alpha(MUTED, a3));
         g.fill(212 + 2 * (cw + 8), cy + 31, 212 + 2 * (cw + 8) + 9, cy + 40, alpha(online > 0 ? GREEN : MUTED, a3));
         label(g, String.valueOf(online), 226 + 2 * (cw + 8), cy + 24, 2.6f, alpha(TEXT, a3));
-        body(g, online == 1 ? "persona ahora" : "personas ahora", 212 + 2 * (cw + 8), cy + 58, alpha(SOFT, a3));
-        body(g, houses + (houses == 1 ? " casa" : " casas") + " en total", 212 + 2 * (cw + 8), cy + 68, alpha(MUTED, a3));
+        body(g, online == 1 ? "persona ahora" : "personas ahora", 212 + 2 * (cw + 8), cy + 54, alpha(SOFT, a3));
+        body(g, houses + (houses == 1 ? " casa" : " casas") + " en total", 212 + 2 * (cw + 8), cy + 66, alpha(MUTED, a3));
 
         float a4 = t(now, 420, 300);
         if (entry) { String esc = "ESC: OPCIONES"; label(g, esc, VW - 16 - width(esc, 1f), VH - 16, 1f, alpha(MUTED, a4)); }
@@ -482,8 +480,15 @@ public class RoomScreen extends DeckScreen {
         g.fill(mx - 2, my - 2, mx + ms + 2, my + ms + 2, alpha(0xD00C0C0C, a5));
         if (WorldMap.usable(minecraft) && minecraft.player != null) WorldMap.draw(g, mx, my, ms, ms, minecraft.player.getX(), minecraft.player.getZ(), 1f, false);
         else label(g, "SIN MAPA AQUÍ", mx + 8, my + ms / 2 - 4, 0.8f, alpha(MUTED, a5));
-        g.renderOutline(mx - 2, my - 2, ms + 4, ms + 4, alpha(LINE, a5));
+        boolean mapHot = mouseX >= mx && mouseX < mx + ms && mouseY >= my && mouseY < my + ms;
+        g.renderOutline(mx - 2, my - 2, ms + 4, ms + 4, alpha(mapHot ? TEXT : LINE, a5));
+        float pulse = (now % 1600) / 1600f;   // you, with a ring going out, and a line sweeping over it like a radar
         g.fill(mx + ms / 2 - 1, my + ms / 2 - 1, mx + ms / 2 + 2, my + ms / 2 + 2, alpha(RED, a5));
+        ring(g, mx + ms / 2, my + ms / 2, Math.round(3 + pulse * 14), Math.round(3 + pulse * 14), alpha(RED, (1 - pulse) * 0.8f * a5));
+        int sweep = my + (int) (now / 18 % ms);
+        g.fill(mx, sweep, mx + ms, sweep + 1, alpha(0xFF53FC18, 0.18f * a5));
+        label(g, mapHot ? "ABRIR EL MAPA" : "MAPA", mx, my + ms + 4, 0.7f, alpha(mapHot ? TEXT : MUTED, a5));
+        miniMap = new int[]{mx, my, ms};
         boolean big = !entry && !NetClient.b(NetClient.roomPc, "inRoom") && NetClient.i(me(), "house", -1) >= 0 && minecraft.level != null && minecraft.level.dimension() == Plots.WORLD;
         if (big) {   // nothing to press here: your life, your hunger and what you carry in hand, large
             g.pose().pushPose();
@@ -492,25 +497,34 @@ public class RoomScreen extends DeckScreen {
             g.pose().popPose();
             barX = 204; barY = 202; barS = 1.9f;
         } else { bar(g, 204, 180, a5); barX = 204; barY = 180; barS = 1; }
-        JsonArray stock = NetClient.arr(NetClient.roomPc, "chest");   // what is in your house, sliding past over the bar
+        JsonArray stock = NetClient.arr(NetClient.roomPc, "chest");   // what is in your house, sliding past in a row of its own under the rest
         if (!stock.isEmpty() && a5 > 0.5f) {
-            int sx0 = 392, sx1 = 584, step = 20, span = Math.max(stock.size() * step, sx1 - sx0 + step);
+            int sx0 = 204, sx1 = 584, step = 20, span = Math.max(stock.size() * step, sx1 - sx0 + step), ry = 296;
             float off = now % (span * 60L) / 60f;
-            label(g, "EN TU CASA", sx0, 181, 0.8f, alpha(MUTED, a5));
-            DeckScreen.clip(g, sx0, 190, sx1, 210);
+            label(g, "EN TU CASA", sx0, ry - 10, 0.8f, alpha(MUTED, a5));
+            DeckScreen.clip(g, sx0, ry, sx1, ry + 18);
             for (int i = 0; i < stock.size(); i++) {
                 float ix = sx0 + ((i * step - off) % span + span) % span - step;
-                if (ix > sx1) continue;
+                if (ix > sx1 - 16 || ix < sx0) continue;
                 JsonArray e = stock.get(i).getAsJsonArray();
                 g.pose().pushPose();
-                g.pose().translate(ix, 192, 0);
+                g.pose().translate(ix, ry, 0);
                 g.renderItem(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString()))), 0, 0);
                 g.pose().popPose();
             }
             DeckScreen.unclip(g);
         }
         String stats = NetClient.i(me(), "deaths", 0) + " muertes  ·  " + NetClient.i(me(), "exp", 0) + " viajes completos";
-        body(g, stats, 204, 284, alpha(MUTED, a4));
+        body(g, stats, 204, 270, alpha(MUTED, a4));
+    }
+
+    /** A small magnifier, its glass catching the light now and then. */
+    static void lupa(GuiGraphics g, int x, int y, float a, long now) {
+        int c = alpha(TEXT, a);
+        for (int i = 0; i < 360; i += 15) { double r = Math.toRadians(i); int px = x + 6 + (int) Math.round(Math.cos(r) * 5), py = y + 6 + (int) Math.round(Math.sin(r) * 5); g.fill(px, py, px + 1, py + 1, c); }
+        for (int i = 0; i < 5; i++) g.fill(x + 10 + i, y + 10 + i, x + 12 + i, y + 12 + i, c);
+        if (now % 2400 < 300) g.fill(x + 4, y + 3, x + 6, y + 5, alpha(TEXT, a));
+        else g.fill(x + 4, y + 3, x + 5, y + 4, alpha(MUTED, a));
     }
 
     /** What the HUD shows at the bottom of the game, repeated on the notebook: hearts, hunger and the nine slots. */
@@ -859,6 +873,7 @@ public class RoomScreen extends DeckScreen {
     }
 
     static String modelOf = "";
+    int[] miniMap;
     static int[] model = new int[0];
     static net.minecraft.world.level.block.state.BlockState[] palette = new net.minecraft.world.level.block.state.BlockState[0];
     static int modelTop;
@@ -877,9 +892,31 @@ public class RoomScreen extends DeckScreen {
         modelTop = NetClient.i(h, "top", 0);
     }
 
-    /** The house as a little model seen from above at an angle, turning slowly. */
-    void iso(GuiGraphics g, int cx, int cy, float size, long now) {
+    /** Your other lots' models (after the home's), as INICIO turns through them. */
+    static final java.util.List<Object[]> MORE = new java.util.ArrayList<>();
+    static JsonObject moreOf;
+    static int lotsShown() {
+        JsonObject h = NetClient.roomPc != null && NetClient.roomPc.has("house") && NetClient.roomPc.get("house").isJsonObject() ? NetClient.roomPc.getAsJsonObject("house") : null;
+        if (h != moreOf) {
+            moreOf = h; MORE.clear();
+            if (h != null) for (var e : NetClient.arr(h, "more")) {
+                JsonObject m = e.getAsJsonObject(); String blocks = NetClient.s(m, "blocks", ""); JsonArray pa = NetClient.arr(m, "palette");
+                var pal = new net.minecraft.world.level.block.state.BlockState[pa.size()];
+                for (int i = 0; i < pa.size(); i++) pal[i] = net.minecraft.world.level.block.Block.stateById(pa.get(i).getAsInt());
+                int[] md = new int[blocks.length() / 5 * 2];
+                for (int i = 0; i + 5 <= blocks.length(); i += 5) { md[i / 5 * 2] = Integer.parseInt(blocks.substring(i, i + 3), 36); md[i / 5 * 2 + 1] = Math.min(Math.max(0, pal.length - 1), Integer.parseInt(blocks.substring(i + 3, i + 5), 36)); }
+                MORE.add(new Object[]{md, pal, NetClient.i(m, "top", 0)});
+            }
+        }
+        return 1 + MORE.size();
+    }
+
+    /** The house as a little model seen from above at an angle, turning slowly. which: 0 the home lot, 1.. the others. */
+    void iso(GuiGraphics g, int cx, int cy, float size, long now) { iso(g, cx, cy, size, now, 0); }
+    void iso(GuiGraphics g, int cx, int cy, float size, long now, int which) {
         model();
+        int[] model = RoomScreen.model; var palette = RoomScreen.palette; int modelTop = RoomScreen.modelTop;
+        if (which > 0 && which - 1 < MORE.size()) { Object[] o = MORE.get(which - 1); model = (int[]) o[0]; palette = (net.minecraft.world.level.block.state.BlockState[]) o[1]; modelTop = (Integer) o[2]; }
         if (model.length == 0 || palette.length == 0) return;
         float s = size / (24f + modelTop * 0.5f);
         var pose = g.pose();

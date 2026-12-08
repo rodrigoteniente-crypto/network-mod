@@ -345,7 +345,10 @@ public final class Stickers extends SavedData {
     static void sendOne(ServerPlayer p, net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos pos) {
         var bs = l.getBlockState(pos);
         ListTag list = (dbl(bs) ? get(p.server).dblAt(l) : get(p.server).at(l)).getOrDefault(pos.asLong(), new ListTag());
-        Net.send(p, "stWOne", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "b", BuiltInRegistries.BLOCK.getKey(bs.getBlock()).toString(), "dbl", dbl(bs), "l", plain(list)));
+        var o = dbl(bs) ? pos.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(bs)) : pos;
+        Map<String, Object> m = new java.util.HashMap<>(Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "b", BuiltInRegistries.BLOCK.getKey(bs.getBlock()).toString(), "dbl", dbl(bs), "l", plain(list)));
+        m.put("ox", o.getX()); m.put("oy", o.getY()); m.put("oz", o.getZ());
+        Net.send(p, "stWOne", m);
     }
 
     static void hand(ServerPlayer p, ItemStack st) { if (!p.getInventory().add(st)) p.drop(st, false); }
@@ -495,6 +498,17 @@ public final class Stickers extends SavedData {
         int size = p.getInventory().getContainerSize();
         switch (kind) {
             case "stGet" -> send(p);
+            case "stChests" -> {   // your chests on your lots, for PERSONALIZAR → ITEMS: one per double chest
+                List<Object> out = new ArrayList<>();
+                var cl = city(p);
+                Loot.eachChest(p, true, (k, c) -> {
+                    if (!(c instanceof net.minecraft.world.level.block.entity.ChestBlockEntity be) || out.size() >= 24) return;
+                    var bs = cl.getBlockState(be.getBlockPos());
+                    if (dbl(bs) && bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) == net.minecraft.world.level.block.state.properties.ChestType.RIGHT) return;
+                    out.add(Map.of("x", be.getBlockPos().getX(), "y", be.getBlockPos().getY(), "z", be.getBlockPos().getZ(), "d", dbl(bs)));
+                });
+                Net.send(p, "stChests", Map.of("l", out));
+            }
             case "stWGet" -> { var pos = new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0)); if (Plots.access(p, city(p), pos) == Plots.Access.OWNER) sendOne(p, city(p), pos); }
             case "stEquip" -> equip(p, Net.i(o, "slot", -1));
             case "stBuy" -> {

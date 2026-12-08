@@ -51,7 +51,7 @@ public final class Net {
                 case "goHome" -> { Long k = Plots.get(p.server).homes.get(p.getUUID()); if (k != null && !Loot.inPozo(p.level())) Plots.tp(p, p.getUUID(), k); }
                 case "roomGo" -> Rooms.toCity(p);
                 case "entryGo" -> Lobby.entryGo(p, s(o, "to", "city"));
-                case "roomPc" -> Rooms.pc(p);
+                case "roomPc" -> Rooms.pc(p, Net.i(o, "quiet", 0) == 1);
                 case "pcPeek" -> send(p, "pcPeek", java.util.Map.of("safe", Loot.safeDiamonds(p), "city", p.server.getLevel(Plots.WORLD) == null ? 0 : p.server.getLevel(Plots.WORLD).players().size()));
                 case "quitToRoom" -> Lobby.quitToRoom(p);
                 case "shopBuy" -> Rooms.buy(p, s(o, "item", ""));

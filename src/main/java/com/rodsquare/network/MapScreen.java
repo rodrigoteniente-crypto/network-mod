@@ -31,7 +31,7 @@ public class MapScreen extends DeckScreen {
     static int tool = HAND, cell = 2;
     static float brush = 2, hue = 350, sat = 0.88f, val = 1;
     static boolean clanLayer;
-    static double camX = Double.NaN, camZ, camXT, camZT;
+    static double camX = Double.NaN, camZ, camXT, camZT, velX, velZ;
     static String camDim = "";
     static float zoom = 1.5f, zoomT = 1.5f;
     static final int[] SWATCHES = {0xFFD8C8A8, 0xFFFF1F3D, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFFF4F4F2, 0xFF070707, 0xFF8A5A2B};
@@ -97,7 +97,7 @@ public class MapScreen extends DeckScreen {
         }
         if (!hasClan()) clanLayer = false;
         if (!editing) {   // at the side: the map alone and two big words
-            addRenderableWidget(new Tab(8, 6, "◀ VOLVER", 1.5f, false, b -> { RoomScreen.warm = true; NetClient.send("roomPc", null); }).hover().color(TEXT));
+            addRenderableWidget(new Tab(8, 6, "◀ VOLVER", 1.5f, false, b -> { RoomScreen.warm = true; NetClient.send("roomPc", java.util.Map.of("quiet", 1)); }).hover().color(TEXT));
             addRenderableWidget(new Tab(8, VH - 32, "CENTRAR", 2f, false, b -> { follow = true; camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); }).hover().color(TEXT));
             addRenderableWidget(new Tab(VW - 8 - (width("EDITAR", 2f) + 10), VH - 32, "EDITAR", 2f, false, b -> { editing = true; follow = false; rebuildWidgets(); }).hover().color(TEXT));
             return;
@@ -240,7 +240,10 @@ public class MapScreen extends DeckScreen {
         float in = easeOut((now - openedAt) / 300f);
         boolean gps = follow && !editing;
         if (gps && drag == Drag.NONE && minecraft.player != null) { camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); }   // at the side it goes with you
-        camX += (camXT - camX) * 0.22; camZ += (camZT - camZ) * 0.22;
+        if (drag != Drag.PAN && (Math.abs(velX) + Math.abs(velZ)) * zoom > 0.05) {   // let go while moving it: it keeps sliding, slower and slower
+            camXT += velX; camZT += velZ; velX *= 0.9; velZ *= 0.9;
+        } else if (drag != Drag.PAN) { velX = velZ = 0; }
+        camX += (camXT - camX) * 0.35; camZ += (camZT - camZ) * 0.35;
         if (Math.abs(zoomT - zoom) > 0.001f) {   // zoom glides around the point under the mouse (around you while it follows you)
             double wx = wx(mx), wz = wz(my);
             zoom += (zoomT - zoom) * 0.3f;
@@ -517,6 +520,7 @@ public class MapScreen extends DeckScreen {
 
     @Override
     boolean down(double mx, double my, int button) {
+        velX = velZ = 0;
         mouseX = mx; mouseY = my;
         if (super.down(mx, my, button)) return true;
         if (editing && wheelClick(mx, my)) return true;
@@ -553,7 +557,7 @@ public class MapScreen extends DeckScreen {
         double wx = wx(mx), wz = wz(my);
         MapData.El e = MapData.selected;
         switch (drag) {
-            case PAN -> { if (moved) { camX -= dx / zoom; camZ -= dy / zoom; camXT = camX; camZT = camZ; follow = false; } }
+            case PAN -> { if (moved) { camXT -= dx / zoom; camZT -= dy / zoom; camX += (camXT - camX) * 0.6; camZ += (camZT - camZ) * 0.6; velX = velX * 0.5 - dx / zoom * 0.5; velZ = velZ * 0.5 - dy / zoom * 0.5; follow = false; } }
             case PAINT -> MapData.line(clanLayer, dim(), lastWX, lastWZ, wx, wz, cell, brush, tool == ERASER || button == 1 ? 0 : 0xFF000000 | color(), touched);
             case MOVE, WHEEL -> { if (e != null && moved) { e.x += wx - lastWX; e.z += wz - lastWZ; } }   // resizing with the wheel doesn't stop the drag
             case CORNER -> {

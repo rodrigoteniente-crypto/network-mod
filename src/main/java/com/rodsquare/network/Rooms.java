@@ -161,7 +161,9 @@ public final class Rooms extends SavedData {
     /** A parcel paid in the shop is used up when you place it on the map. */
     static boolean takeParcel(ServerPlayer p) { Rooms d = get(p.server); boolean had = d.parcel.remove(p.getUUID()); if (had) d.setDirty(); return had; }
 
-    static void pc(ServerPlayer p) {
+    static void pc(ServerPlayer p) { pc(p, false); }
+    /** quiet: another tab of the notebook, not opening it (no sound). */
+    static void pc(ServerPlayer p, boolean quiet) {
         Plots.sync(p);
         state(p);
         Map<String, Object> m = new LinkedHashMap<>();
@@ -171,7 +173,7 @@ public final class Rooms extends SavedData {
         m.put("online", p.server.getPlayerCount()); m.put("city", p.server.getLevel(Plots.WORLD) == null ? 0 : p.server.getLevel(Plots.WORLD).players().size());
         m.put("chest", Plots.chest(p)); m.put("house", Plots.houseModel(p));
         Net.send(p, "roomPc", m);
-        Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.5f, 1.8f);
+        if (!quiet) Fx.sound(p, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 0.5f, 1.8f);
     }
 
     static void buy(ServerPlayer p, String item) {

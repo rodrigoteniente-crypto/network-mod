@@ -359,7 +359,7 @@ abstract class DeckScreen extends Screen {
         if (j != null) { minecraft.setScreen(j); return; }
         RoomScreen.tab = idx;
         RoomScreen.warm = true;
-        NetClient.send("roomPc", null);
+        NetClient.send("roomPc", java.util.Map.of("quiet", 1));
     }
 
     /** Q and E walk the tabs, in the order they stand, from any of their screens. */
@@ -387,7 +387,7 @@ abstract class DeckScreen extends Screen {
                 if (j != null) { minecraft.setScreen(j); return; }
                 RoomScreen.tab = idx;
                 RoomScreen.warm = true;
-                NetClient.send("roomPc", null);   // its numbers come fresh, and it opens on that tab
+                NetClient.send("roomPc", java.util.Map.of("quiet", 1));   // its numbers come fresh, and it opens on that tab
             }));
             x += t.getWidth();
         }
