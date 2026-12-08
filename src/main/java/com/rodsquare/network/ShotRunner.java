@@ -271,6 +271,13 @@ public final class ShotRunner {
             for (int ff = 0; ff < 4; ff++) { int sl = loose(p); if (sl < 0) break;
             Stickers.putWorld(p, d, com.google.gson.JsonParser.parseString("{\"wx\":" + at.getX() + ",\"wy\":" + at.getY() + ",\"wz\":" + at.getZ() + ",\"f\":" + ff + ",\"x\":0.5,\"y\":0.45,\"r\":10}").getAsJsonObject(), sl, p.getInventory().getContainerSize()); }
             client(() -> Minecraft.getInstance().setScreen(null)); }),
+        new Shot("18g6d2_cofre_abierto", 40, (s, p) -> {   // the chest with its stickers, looked at, and its lid up: what is on the lid goes with it
+            var at = p.blockPosition().relative(p.getDirection(), 3);
+            var c = net.minecraft.world.phys.Vec3.atCenterOf(at);
+            var from = p.position().add(0, 1.62, 0).subtract(p.getLookAngle().scale(0.01));
+            double dx = c.x - p.getX(), dz = c.z - p.getZ(), dy = c.y - (p.getY() + 1.62);
+            p.teleportTo(p.serverLevel(), p.getX() - p.getDirection().getStepX() * 1.5, p.getY() + 1.2, p.getZ() - p.getDirection().getStepZ() * 1.5, (float) Math.toDegrees(Math.atan2(-dx, dz)), 35);
+            p.serverLevel().blockEvent(at, net.minecraft.world.level.block.Blocks.CHEST, 1, 1); }),
         new Shot("18g6e_cofre_banco", 40, (s, p) -> { var at = p.blockPosition().relative(p.getDirection(), 3); client(() -> StickerScreen.openWorld(at)); }),
         new Shot("18g6b_expositor", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.EXPO; StickerScreen.page = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18e1c_tienda", 60, (s, p) -> { client(() -> { RoomScreen.tab = RoomScreen.TIENDA; RoomScreen.menuSlot = -1; Uniform.test = true; }); Rooms.pc(p); }),

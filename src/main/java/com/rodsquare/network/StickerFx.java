@@ -74,12 +74,27 @@ public final class StickerFx extends RenderType {
         if (d.isEmpty()) DBL.remove(k); else DBL.put(k, StickerScreen.world(d));
         wver++;
     }
+    /** The lid's turn about its hinge (the back, 9 of 14 up the box), for a chest facing that way. */
+    static void lidTurn(PoseStack ps, Direction facing, float deg) {
+        float a = switch (facing) { case SOUTH -> 180; case EAST -> -90; case WEST -> 90; default -> 0; };   // the back of a chest facing north is to the south (+z)
+        float h = 9 / 14f;
+        ps.translate(0.5f, 0, 0.5f); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(a)); ps.translate(-0.5f, 0, -0.5f);
+        ps.translate(0, h, 1); ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(deg)); ps.translate(0, -h, -1);
+        ps.translate(0.5f, 0, 0.5f); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-a)); ps.translate(-0.5f, 0, -0.5f);
+    }
+
     static boolean chest(ItemStack st) { return st.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof net.minecraft.world.level.block.ChestBlock; }
     /** A chest is a little smaller than a block: 14 of 16 wide and tall, set in from the sides. */
     static void chestBox(PoseStack ps) { ps.translate(1 / 16f, 0, 1 / 16f); ps.scale(14 / 16f, 14 / 16f, 14 / 16f); }
     /** The one being placed, shown on the thing the notebook is looking at: {key, face, x, y, rot}. */
     /** Set before a sticker is drawn: a holographic one shimmers, its colours running over it. */
     static boolean shine;
+    /** The second pass over a sticker, added on top as light: 1 holographic (colours that run as you move), 2 a gloss (a bright band sliding over, like vinyl). 0: the picture itself. */
+    static int pass;
+    static RenderType light(String key) {
+        Images.Img img = Images.get(key);
+        return img == null ? null : RenderType.eyes(Images.texture(img, 0, 0, 1, 1));
+    }
     static boolean holo(int id) { var d = StickerScreen.def(id); return d != null && NetClient.b(d, "holo"); }
     static ItemStack ghostOn;
     static Object[] ghost;
@@ -255,10 +270,17 @@ public final class StickerFx extends RenderType {
                 int f = Math.min(faces - 1, c.getInt("f"));
                 if (ctx == ItemDisplayContext.GUI && s == CUBE) f = f == 0 ? 1 : f == 3 ? 2 : f == 5 ? 4 : f;   // in a slot three faces show: the ones on the hidden faces are shown on those
                 RenderType rt = REVOKED.contains(c.getInt("p")) ? null : type(c.getString("k"));
-                shine = holo(c.getInt("i"));
                 if (rt == null) continue;
-                if (s == CUBE) cube(ps.last(), buf.getBuffer(rt), six(light), f, c.getFloat("x"), c.getFloat("y"), BIG, c.getFloat("r"), 0.002f + n * 0.0007f, 0);
-                else face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, c.getFloat("x"), c.getFloat("y"), s.su(f), s.sv(f), c.getFloat("r"), 0.002f + n * 0.0007f, 0);
+                boolean h = holo(c.getInt("i"));
+                for (int ps2 = 0; ps2 < 2; ps2++) {   // the picture, then its light on top
+                    RenderType use = ps2 == 0 ? rt : light(c.getString("k"));
+                    if (use == null) break;
+                    pass = ps2 == 0 ? 0 : h ? 1 : 2;
+                    float lift = 0.002f + n * 0.0007f + ps2 * 0.0003f;
+                    if (s == CUBE) cube(ps.last(), buf.getBuffer(use), six(light), f, c.getFloat("x"), c.getFloat("y"), BIG, c.getFloat("r"), lift, 0);
+                    else face(ps.last(), buf.getBuffer(use), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, c.getFloat("x"), c.getFloat("y"), s.su(f), s.sv(f), c.getFloat("r"), lift, 0);
+                }
+                pass = 0;
             }
         }
         shine = false;
@@ -275,6 +297,19 @@ public final class StickerFx extends RenderType {
 
     static void vert(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float s, float t, int light, float[] n) {
         int col = tint;
+        if (pass != 0) {   // light on top: only where the picture is (its texture's alpha), added to it
+            org.joml.Vector3f v = pose.pose().transformPosition(x, y, z, new org.joml.Vector3f()), nn = pose.normal().transform(n[0], n[1], n[2], new org.joml.Vector3f());
+            float band = (((s + t) * 0.5f + nn.x * 0.9f + nn.z * 0.5f + v.x * 0.25f + v.y * 0.2f + (Util.getMillis() % 3200) / 3200f) % 1f + 1f) % 1f;
+            float spec = Math.max(0, 1 - Math.abs(band - 0.5f) / 0.07f);
+            if (pass == 1) {
+                float h = s * 0.9f + t * 0.6f + v.x * 0.5f + v.y * 0.4f + nn.x * 1.3f + nn.y * 0.9f + nn.z * 0.7f + (Util.getMillis() % 7000) / 7000f;
+                int rgb = java.awt.Color.HSBtoRGB(h - (float) Math.floor(h), 0.85f, 1f);
+                float k = 0.45f + 0.55f * spec;
+                col = 0xFF000000 | Math.round((rgb >> 16 & 255) * k) << 16 | Math.round((rgb >> 8 & 255) * k) << 8 | Math.round((rgb & 255) * k);
+            } else { int w = Math.round(150 * spec); col = 0xFF000000 | w << 16 | w << 8 | w; }
+            vc.addVertex(pose, x, y, z).setColor(col).setUv(s, t).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, n[0], n[1], n[2]);
+            return;
+        }
         if (shine) {   // holographic: the colours depend on where it is before your eyes and which way it faces, so they run as you or it move; and a white glint crosses it
             org.joml.Vector3f v = pose.pose().transformPosition(x, y, z, new org.joml.Vector3f()), nn = pose.normal().transform(n[0], n[1], n[2], new org.joml.Vector3f());
             float h = s * 0.9f + t * 0.6f + v.x * 0.9f + v.y * 0.7f + nn.x * 1.6f + nn.y * 1.1f + (Util.getMillis() % 9000) / 9000f;
@@ -424,15 +459,26 @@ public final class StickerFx extends RenderType {
                 ps.pushPose();
                 ps.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
                 if (isChest) chestBox(ps);
+                float lid = 0;   // an open chest: what is on its lid goes up with it
+                if (isChest && mc.level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.LidBlockEntity lb) { float o = 1 - lb.getOpenNess(e.getPartialTick().getGameTimeDeltaPartialTick(false)); lid = (1 - o * o * o) * 90; }
+                int[] lt = new int[6];
+                for (int g = 0; g < 6; g++) lt[g] = LevelRenderer.getLightColor(mc.level, pos.relative(dirs[g]));
                 for (int i = 0; i < l.length; i++) {
                     int f = Math.max(0, Math.min(5, (Integer) l[i][1]));
                     RenderType rt = REVOKED.contains((Integer) l[i][6]) ? null : type((String) l[i][0]);
                     if (rt == null) continue;
-                    used.add(rt);
-                    shine = holo((Integer) l[i][7]);
-                    int[] lt = new int[6];
-                    for (int g = 0; g < 6; g++) lt[g] = LevelRenderer.getLightColor(mc.level, pos.relative(dirs[g]));
-                    cube(ps.last(), buf.getBuffer(rt), lt, f, (Float) l[i][2], (Float) l[i][3], BIG, (Float) l[i][4], 0.004f + i * 0.0012f, (Float) l[i][5]);
+                    boolean onLid = lid > 0 && (f == 4 || f < 4 && (Float) l[i][3] < 5 / 14f);
+                    if (onLid) { ps.pushPose(); lidTurn(ps, bs.getValue(net.minecraft.world.level.block.ChestBlock.FACING), lid); }
+                    boolean h = holo((Integer) l[i][7]);
+                    for (int ps2 = 0; ps2 < 2; ps2++) {
+                        RenderType use = ps2 == 0 ? rt : light((String) l[i][0]);
+                        if (use == null) break;
+                        used.add(use);
+                        pass = ps2 == 0 ? 0 : h ? 1 : 2;
+                        cube(ps.last(), buf.getBuffer(use), lt, f, (Float) l[i][2], (Float) l[i][3], BIG, (Float) l[i][4], 0.004f + i * 0.0012f + ps2 * 0.0004f, (Float) l[i][5]);
+                    }
+                    pass = 0;
+                    if (onLid) ps.popPose();
                 }
                 ps.popPose();
             }
