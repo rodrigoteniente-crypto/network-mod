@@ -55,6 +55,12 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         new float[][]{{-8f / 16, 0, 0}, {8f / 16, 0, 0}, {0, 0, -4f / 16}, {0, 0, 4f / 16}},
         new float[][]{{0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}},
         new float[][]{{0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}, StickerFx.FULL, 1.7f / 16, false);
+    static final StickerFx.Surf TEE_R = flip(TEE);
+    static StickerFx.Surf flip(StickerFx.Surf t) {
+        float[][] o = new float[4][], u = new float[4][];
+        for (int f = 0; f < 4; f++) { u[f] = new float[]{-t.u()[f][0], -t.u()[f][1], -t.u()[f][2]}; o[f] = new float[]{t.o()[f][0] + t.u()[f][0], t.o()[f][1] + t.u()[f][1], t.o()[f][2] + t.u()[f][2]}; }
+        return new StickerFx.Surf(o, u, t.v(), t.n(), t.mask(), t.size(), t.flat());
+    }
     /** The six places: {face, across, down}. */
     static final float[][] SPOTS = {{0, 0.3f, 0.22f}, {0, 0.7f, 0.22f}, {0, 0.5f, 0.45f}, {1, 0.5f, 0.3f}, {2, 0.5f, 0.22f}, {3, 0.5f, 0.22f}};
     static final String[] SPOT_NAMES = {"PECHO IZQ.", "PECHO DER.", "CENTRO", "ESPALDA", "MANGA DER.", "MANGA IZQ."};
@@ -177,6 +183,7 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
             if (slim && face >= 2) ps.translate(face == 2 ? 1f / 16 : -1f / 16, 0, 0);   // (thin arms: their outside is a pixel in)
             StickerFx.shine = StickerFx.holo((Integer) e[4]);
             StickerFx.patch(ps.last(), buf.getBuffer(pt), light, TEE, face, sp[1], sp[2], 0, 0.02f / 16);
+            StickerFx.patch(ps.last(), buf.getBuffer(pt), light, TEE_R, face, 1 - sp[1], sp[2], 0, 0.03f / 16);   // the same face wound the other way: whichever way the game culls, one shows
             StickerFx.shine = false;
             ps.popPose();
         }
