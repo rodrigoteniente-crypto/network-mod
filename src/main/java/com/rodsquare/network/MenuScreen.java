@@ -148,17 +148,17 @@ public class MenuScreen extends DeckScreen {
                 } else if (has && casaTab == 0) {
                     HouseView.ask(HouseView.lot, false);
                     if (HouseView.data != null && NetClient.i(HouseView.data, "lots", 1) > 1) {
-                        addRenderableWidget(new NButton(356, 37, 18, 16, ClientEvents.vt("◀"), b -> HouseView.ask(HouseView.lot - 1, true), false).accent(YELLOW));
-                        addRenderableWidget(new NButton(376, 37, 18, 16, ClientEvents.vt("▶"), b -> HouseView.ask(HouseView.lot + 1, true), false).accent(YELLOW));
+                        addRenderableWidget(new NButton(210, 64, 18, 16, ClientEvents.vt("◀"), b -> HouseView.ask(HouseView.lot - 1, true), false).accent(YELLOW));   // (inside the view: they covered DEPARTAMENTOS)
+                        addRenderableWidget(new NButton(230, 64, 18, 16, ClientEvents.vt("▶"), b -> HouseView.ask(HouseView.lot + 1, true), false).accent(YELLOW));
                     }
                     addRenderableWidget(new NButton(452, 37, 66, 16, ClientEvents.vt("RAYOS X"), b -> { HouseView.xray = !HouseView.xray; rebuildWidgets(); }, HouseView.xray).accent(RED));
                     addRenderableWidget(new NButton(522, 37, 62, 16, ClientEvents.vt("ACTUALIZAR"), b -> HouseView.ask(HouseView.lot, true), false).accent(BONE));
-                    chestBtn = addRenderableWidget(new NButton(452, 79, 132, 18, ClientEvents.vt("PERSONALIZAR COFRE"), b -> {   // the chest picked in the x-ray view, on the sticker bench
+                    chestBtn = addRenderableWidget(new NButton(474, 147, 110, 14, ClientEvents.vt("PERSONALIZAR COFRE"), b -> {   // the chest picked in the x-ray view, on the sticker bench
                         HouseView.Box bx = HouseView.selected >= 0 && HouseView.selected < HouseView.boxes.size() ? HouseView.boxes.get(HouseView.selected) : null;
                         if (bx == null || HouseView.data == null) return;
                         StickerScreen.openWorld(new net.minecraft.core.BlockPos(Plots.lotX(NetClient.i(HouseView.data, "i", 0)) + bx.x(), Plots.GROUND + bx.y(), Plots.lotZ(NetClient.i(HouseView.data, "j", 0)) + bx.z()));
                     }, false).accent(YELLOW));
-                    if (minecraft.level != null && minecraft.level.dimension() == Plots.WORLD) addRenderableWidget(new NButton(452, 57, 132, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).primary(YELLOW));   // only in the city: from the pozo you come back by a terminal
+                    if (minecraft.level != null && minecraft.level.dimension() == Plots.WORLD) addRenderableWidget(new NButton(252, 64, 92, 16, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).primary(YELLOW));   // only in the city: from the pozo you come back by a terminal
                 } else {
                 int next = NetClient.i(NetClient.me, "next", 0);
                 if (has && next > 0) primary("AGRANDAR · " + next + " DIAMANTES", x, 204, w / 2 - 3, b -> NetClient.send("houseUp", null));

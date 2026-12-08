@@ -198,11 +198,22 @@ public class StickerScreen extends DeckScreen {
         if (tab > CAPSULA && tab != ITEMS && tab != HUB && !op()) tab = PEGAR;
         int x = 16;
         opTabX = 0;
-        for (int i : new int[]{HUB, PEGAR, ITEMS, CREAR, CATALOGO, COMPRAS, EXPO}) {
+        if (tab != CAPSULA) {   // PERSONALIZAR, then what you dress up (the bench, set to it), then the designs, then the admin's pages
+            int sel = tab == HUB ? 0 : tab != PEGAR ? -1 : target == BAG ? 1 : target == NB ? 2 : hubPick == 3 || target == WT || target >= 0 && target < 1000 && inv(target).getItem() instanceof net.minecraft.world.item.BlockItem ? 4 : 3;
+            String[] names = {"PERSONALIZAR", "MOCHILA", "NOTEBOOK", "ITEMS", "CUBOS", "COFRES"};
+            for (int k = 0; k < names.length; k++) {
+                int go = k;
+                Tab t = addRenderableWidget(new Tab(x, 41, names[k], 1.1f, sel == k, b -> { page = 0; if (go == 0) { tab = HUB; rebuildWidgets(); } else hubGo(go == 5 ? 4 : go - 1); }));
+                x += t.getWidth() + 2;
+            }
+            Tab d = addRenderableWidget(new Tab(x, 41, "DISEÑOS", 1.1f, tab == ITEMS, b -> { tab = ITEMS; page = 0; rebuildWidgets(); }));
+            x += d.getWidth() + 2;
+        }
+        for (int i : new int[]{CREAR, CATALOGO, COMPRAS, EXPO}) {
             int idx = i;
-            if (tab == CAPSULA || i >= CREAR && i != ITEMS && i != HUB && !op()) continue;
+            if (tab == CAPSULA || !op()) continue;
             if (i == CREAR) { x += 26; opTabX = x; }   // the admin's pages stand apart, under the word OP
-            Tab t = addRenderableWidget(new Tab(x, 41, TABS[i], 1.1f, i == tab, b -> { tab = idx; page = 0; rebuildWidgets(); }));
+            Tab t = addRenderableWidget(new Tab(x, 41, TABS[i], 1.1f, i == tab, b -> { tab = idx; page = 0; expoSel = -1; rebuildWidgets(); }));
             x += t.getWidth() + 2;
         }
         switch (tab) {
@@ -216,7 +227,7 @@ public class StickerScreen extends DeckScreen {
                     if (target < 0 || takes(inv(target))) btn(target == BAG ? "APLICAR PARCHES Y COLGANTES" : "APLICAR STICKERS", 424, 304, 160, () -> { inspect = false; rebuildWidgets(); }).accent(RED);
                 } else {
                 if (target >= 0 && target != WT && inv(target).isEmpty()) target = -1;   // (a thing that takes no stickers can still be looked at)
-                btn("◀ VOLVER", 16, 304, 80, () -> { RoomScreen.tab = RoomScreen.INVENTARIO; RoomScreen.warm = true; NetClient.send("roomPc", null); });
+                btn("◀ VOLVER", 16, 304, 80, () -> { tab = HUB; from = -1; rebuildWidgets(); });   // back to PERSONALIZAR
                 addRenderableWidget(new NButton(396, 78, 88, 16, ClientEvents.vt("TU NOTEBOOK"), b -> { target = NB; yaw = 0.5f; pitch = 0.35f; rebuildWidgets(); }, target == NB));
                 addRenderableWidget(new NButton(488, 78, 88, 16, ClientEvents.vt("TU MOCHILA"), b -> { target = BAG; yaw = 0.5f + (float) Math.PI; pitch = 0.3f; rebuildWidgets(); }, target == BAG));
                 }
@@ -244,7 +255,10 @@ public class StickerScreen extends DeckScreen {
                 name.setMaxLength(24); name.setValue(Maker.name); name.setHint(Component.literal("nombre del sticker")); name.setResponder(v -> Maker.name = v);
                 addRenderableWidget(new NButton(kx, 296, kw, 20, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> Maker.approve(), false).primary(RED)).active = Maker.src != null;
             }
-            case EXPO -> pager(NetClient.arr(state, "defs").size(), 12, 16, 296);
+            case EXPO -> {
+                if (expoSel >= 0) btn("◀ VOLVER", 16, 304, 80, () -> { expoSel = -1; rebuildWidgets(); });
+                else pager(onDefs().size(), 5, 16, 304);
+            }
             case CATALOGO -> {
                 JsonArray defs = NetClient.arr(state, "defs");
                 for (int i = page * 8; i < Math.min(defs.size(), page * 8 + 8); i++) {
@@ -364,9 +378,9 @@ public class StickerScreen extends DeckScreen {
             return true;
         }
         downX = mx; downY = my; moved = false;
-        if (tab == EXPO) {   // the admin's showcase: pick one to see it up close
-            int n = NetClient.arr(state, "defs").size();
-            for (int i = 0; i < 12; i++) { int x = 16 + (i % 4) * 78, y = 66 + (i / 4) * 76, id = page * 12 + i; if (id < n && mx >= x && mx < x + 72 && my >= y && my < y + 70) { expoSel = id; click(); return true; } }
+        if (tab == EXPO && expoSel < 0) {   // the admin's showcase: pick one to see it up close
+            int n = onDefs().size();
+            for (int i = 0; i < 5; i++) { int[] rr = hubRect(i); int id = page * 5 + i; if (id < n && mx >= rr[0] && mx < rr[0] + rr[2] && my >= rr[1] && my < rr[1] + rr[3]) { expoSel = id; click(); rebuildWidgets(); return true; } }
         }
         if (tab == PEGAR && b == 0) {
             int n = 0;
@@ -770,26 +784,42 @@ public class StickerScreen extends DeckScreen {
         g.pose().popPose();
     }
 
-    static int expoSel;
+    static int expoSel = -1;
 
-    /** The admin's showcase: everything made, in a grid, and the chosen one big, turning in the light. */
+    /** What can come out of a capsule now. */
+    static List<JsonObject> onDefs() { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(state, "defs")) if (NetClient.b(e.getAsJsonObject(), "on")) l.add(e.getAsJsonObject()); return l; }
+
+    /** The admin's showcase: what can come out now, five big at a time like PERSONALIZAR; the chosen one big, turning in the light. */
     void expo(GuiGraphics g, float a, long now, int mx, int my) {
-        JsonArray defs = NetClient.arr(state, "defs");
-        if (defs.isEmpty()) { body(g, "Todavía no hiciste nada: CREAR STICKER.", 16, 70, alpha(MUTED, a)); return; }
-        expoSel = Math.max(0, Math.min(defs.size() - 1, expoSel));
-        for (int i = 0; i < 12; i++) {
-            int id = page * 12 + i;
-            if (id >= defs.size()) break;
-            JsonObject f = defs.get(id).getAsJsonObject();
-            int x = 16 + (i % 4) * 78, y = 66 + (i / 4) * 76, rar = RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
-            boolean hot = mx >= x && mx < x + 72 && my >= y && my < y + 70;
-            g.fill(x, y, x + 72, y + 70, alpha(id == expoSel ? 0xFF1C1C1C : 0xFF111111, a));
-            g.renderOutline(x, y, 72, 70, alpha(id == expoSel ? TEXT : hot ? SOFT : LINE, a));
-            thumb(g, NetClient.s(f, "key", ""), x + 12, y + 4, 48);
-            g.fill(x, y + 66, x + 72, y + 70, alpha(rar, a));
-            label(g, KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))], x + 4, y + 56, 0.6f, alpha(MUTED, a));
+        List<JsonObject> defs = onDefs();
+        if (defs.isEmpty()) { body(g, "No hay nada saliendo ahora: activalo en AJUSTES DE LA CÁPSULA.", 16, 70, alpha(MUTED, a)); return; }
+        if (expoSel < 0 || expoSel >= defs.size()) {
+            expoSel = -1;
+            label(g, defs.size() + " DISPONIBLES", 16, 58, 0.8f, alpha(MUTED, a));
+            for (int i = 0; i < 5; i++) {
+                int id = page * 5 + i;
+                if (id >= defs.size()) break;
+                JsonObject f = defs.get(id);
+                int[] r = hubRect(i), rar = {RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))]};
+                boolean hot = mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3];
+                float in = easeOut((now - openedAt - i * 60) / 350f) * a;
+                g.fill(r[0], r[1] + 8, r[0] + r[2], r[1] + r[3], alpha(hot ? 0xFF181818 : 0xFF101010, in));
+                g.renderOutline(r[0], r[1] + 8, r[2], r[3] - 8, alpha(hot ? TEXT : LINE, in));
+                g.fill(r[0], r[1] + 8, r[0] + r[2], r[1] + 10, alpha(rar[0], in));
+                float bob = (float) Math.sin(now / 500.0 + i) * 3 * (hot ? 1.6f : 1);
+                thumb(g, NetClient.s(f, "key", ""), r[0] + 14, Math.round(r[1] + 24 + bob), r[2] - 28);
+                float gl = (float) ((now / 1500.0 + i * 0.3) % 2.0);
+                if (gl < 1) { int gx = Math.round(r[0] + 14 + gl * (r[2] - 28)); g.fill(gx, r[1] + 24, gx + 3, r[1] + 24 + r[2] - 28, alpha(TEXT, 0.3f * (1 - Math.abs(gl - 0.5f) * 2) * in)); }
+                String n = NetClient.s(f, "name", "");
+                float ns = Math.min(1.2f, (r[2] - 8) / (float) Math.max(1, width(n, 1f)));
+                label(g, n, r[0] + (r[2] - width(n, ns)) / 2, r[1] + 132, ns, alpha(hot ? TEXT : SOFT, in));
+                String k = KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))] + " · " + RAR_NAME[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
+                float ks = Math.min(0.8f, (r[2] - 8) / (float) Math.max(1, width(k, 1f)));
+                label(g, k, r[0] + (r[2] - width(k, ks)) / 2, r[1] + 152, ks, alpha(rar[0], in));
+            }
+            return;
         }
-        JsonObject f = defs.get(expoSel).getAsJsonObject();
+        JsonObject f = defs.get(expoSel);
         int rar = RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))], cx = 470, cy = 150;
         for (int i = 0; i < 16; i++) {   // the light behind it
             double ang = i * Math.PI / 8 + now / 1800.0;
@@ -809,7 +839,7 @@ public class StickerScreen extends DeckScreen {
         String name = NetClient.s(f, "name", ""), info = KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))] + " · " + RAR_NAME[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))] + " · " + (NetClient.b(f, "on") ? "SALE" : "NO SALE");
         label(g, name, cx - width(name, 1.6f) / 2, 244, 1.6f, alpha(TEXT, a));
         label(g, info, cx - width(info, 1f) / 2, 266, 1f, alpha(rar, a));
-        body(g, (expoSel + 1) + " de " + defs.size(), 16, 300, alpha(MUTED, a));
+        body(g, (expoSel + 1) + " de " + defs.size(), 104, 310, alpha(MUTED, a));
     }
 
     // ---- PERSONALIZAR: five squares, one for each kind of thing you can dress up

@@ -211,8 +211,7 @@ public class RoomScreen extends DeckScreen {
                 }
             }
             case INVENTARIO -> {
-                add(new NButton(284, 214, 100, 18, ClientEvents.vt("STICKERS"), b -> { StickerScreen.hubPick = -1; StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }, false).accent(BONE), 460);
-                add(new NButton(284, 192, 100, 18, ClientEvents.vt("PERSONALIZAR"), b -> { StickerScreen.tab = StickerScreen.HUB; minecraft.setScreen(new StickerScreen()); }, false).primary(RED), 450);
+                add(new NButton(284, 214, 100, 18, ClientEvents.vt("PERSONALIZAR"), b -> { StickerScreen.tab = StickerScreen.HUB; minecraft.setScreen(new StickerScreen()); }, false).primary(RED), 460);   // (it took STICKERS' place: everything is in there)
                 int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
                 add(new NButton(16, 286, 96, 16, ClientEvents.vt("COLOR DE PIEL: " + ((look & 7) + 1)), b -> NetClient.send("stLook", Map.of("v", look & 8 | ((look & 7) + 1) % 5)), false).accent(0xFF000000 | Uniform.TONES[Math.min(4, look & 7)]), 480);
                 Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID());
