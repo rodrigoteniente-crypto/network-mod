@@ -205,17 +205,17 @@ public class StickerScreen extends DeckScreen {
             String[] names = {"PERSONALIZAR", "MOCHILA", "NOTEBOOK", "ITEMS", "CUBOS", "COFRES"};
             for (int k = 0; k < names.length; k++) {
                 int go = k;
-                Tab t = addRenderableWidget(new Tab(x, 41, names[k], 1.1f, sel == k, b -> { page = 0; if (go == 0) { tab = HUB; rebuildWidgets(); } else hubGo(go == 5 ? 4 : go - 1); }));
+                Tab t = addRenderableWidget(new Tab(x, 41, names[k], 0.95f, sel == k, b -> { page = 0; if (go == 0) { tab = HUB; rebuildWidgets(); } else hubGo(go == 5 ? 4 : go - 1); }));
                 x += t.getWidth() + 2;
             }
-            Tab d = addRenderableWidget(new Tab(x, 41, "DISEÑOS", 1.1f, tab == ITEMS, b -> { tab = ITEMS; page = 0; rebuildWidgets(); }));
+            Tab d = addRenderableWidget(new Tab(x, 41, "DISEÑOS", 0.95f, tab == ITEMS, b -> { tab = ITEMS; page = 0; rebuildWidgets(); }));
             x += d.getWidth() + 2;
         }
         for (int i : new int[]{CREAR, CATALOGO, COMPRAS, EXPO}) {
             int idx = i;
             if (tab == CAPSULA || !op()) continue;
             if (i == CREAR) { x += 26; opTabX = x; }   // the admin's pages stand apart, under the word OP
-            Tab t = addRenderableWidget(new Tab(x, 41, TABS[i], 1.1f, i == tab, b -> { tab = idx; page = 0; expoSel = -1; rebuildWidgets(); }));
+            Tab t = addRenderableWidget(new Tab(x, 41, TABS[i], 0.95f, i == tab, b -> { tab = idx; page = 0; expoSel = -1; rebuildWidgets(); }));
             x += t.getWidth() + 2;
         }
         switch (tab) {
@@ -586,7 +586,7 @@ public class StickerScreen extends DeckScreen {
             if (ok && a > 0.5f) g.renderItem(st, x + 2, y + 2);   // only what takes stickers shows here
         }
         body(g, "Armas, herramientas, armaduras, cofres,", 396, 196, alpha(MUTED, a)); body(g, "y un bloque entero si es uno solo.", 396, 208, alpha(MUTED, a));
-        body(g, "Con el sticker en la mano también", 396, 226, alpha(MUTED, a)); body(g, "se pega en un bloque o cofre: shift + click derecho.", 396, 238, alpha(MUTED, a));
+        body(g, "Con el sticker en la mano también", 396, 226, alpha(MUTED, a)); body(g, "en un bloque o cofre: shift + click der.", 396, 238, alpha(MUTED, a));
     }
 
     void capsule(GuiGraphics g, float a, long now) {
