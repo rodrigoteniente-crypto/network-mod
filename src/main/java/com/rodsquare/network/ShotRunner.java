@@ -381,6 +381,8 @@ public final class ShotRunner {
         new Shot("44b_inventario_e", 50, (s, p) -> client(() -> { var mc = Minecraft.getInstance(); mc.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)); })),
         new Shot("44c_creativo", 20, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); p.setGameMode(net.minecraft.world.level.GameType.CREATIVE); }),
         new Shot("45_mapa_costado", 80, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new MapScreen()))),
+        new Shot("45a_mapa_op_terminales", 40, (s, p) -> { Computers.syncAll(p); client(() -> { MapScreen.opAll = true; Minecraft.getInstance().setScreen(new MapScreen()); }); }),
+        new Shot("45a2_fin", 5, (s, p) -> client(() -> MapScreen.opAll = false)),
         new Shot("45a_click_editar", 60, (s, p) -> client(() -> clickTest("EDITAR", () -> MapScreen.editing))),   // the same click on the small notebook at the side
         new Shot("45a2_al_costado", 40, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof MapScreen m) m.side(); })),
         new Shot("45b_mapa_editor", 80, (s, p) -> client(ShotRunner::mapDemo)),

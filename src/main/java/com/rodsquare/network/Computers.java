@@ -449,6 +449,20 @@ public final class Computers extends SavedData {
         Lobby.DROP.remove(p.getUUID()); p.setNoGravity(false);
     }
 
+    /** For the admin's map (OP): every terminal anyone has found, and who found it. */
+    static void syncAll(ServerPlayer p) {
+        Computers d = get(p.server);
+        Map<Long, List<String>> who = new HashMap<>();
+        d.found.forEach((u, ks) -> {
+            var gp = p.server.getProfileCache() == null ? null : p.server.getProfileCache().get(u).orElse(null);
+            String n = gp == null ? u.toString().substring(0, 8) : gp.getName();
+            for (long k : ks) who.computeIfAbsent(k, x -> new ArrayList<>()).add(n);
+        });
+        List<Map<String, Object>> list = new ArrayList<>();
+        who.forEach((k, ns) -> { Pc pc = byKey(k); list.add(Map.of("key", k, "num", pc.num(), "x", pc.x(), "z", pc.z(), "who", String.join(", ", ns), "n", ns.size())); });
+        Net.send(p, "pcsAll", list);
+    }
+
     static void syncList(ServerPlayer p) {
         List<Map<String, Object>> list = new ArrayList<>();
         Computers d = get(p.server);

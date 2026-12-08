@@ -27,6 +27,8 @@ import static com.rodsquare.network.Ui.*;
  * A location sent by a friend opens it with the friend's marker popping in.
  */
 public class MapScreen extends DeckScreen {
+    /** The admin's view (OP · TERMINALES): every terminal found by anyone, with who. */
+    static boolean opAll;
     static final int HAND = 0, PENCIL = 1, ERASER = 2;
     static int tool = HAND, cell = 2;
     static float brush = 2, hue = 350, sat = 0.88f, val = 1;
@@ -100,6 +102,8 @@ public class MapScreen extends DeckScreen {
             addRenderableWidget(new Tab(8, 6, "◀ VOLVER", 1.5f, false, b -> { RoomScreen.warm = true; NetClient.send("roomPc", java.util.Map.of("quiet", 1)); }).hover().color(TEXT));
             addRenderableWidget(new Tab(8, VH - 32, "CENTRAR", 2f, false, b -> { follow = true; camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); }).hover().color(TEXT));
             addRenderableWidget(new Tab(VW - 8 - (width("EDITAR", 2f) + 10), VH - 32, "EDITAR", 2f, false, b -> { editing = true; follow = false; rebuildWidgets(); }).hover().color(TEXT));
+            if (minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser)   // the admin only: every terminal anyone found
+                addRenderableWidget(new Tab(VW - 8 - (width("OP · TERMINALES", 1.5f) + 10), 6, "OP · TERMINALES", 1.5f, opAll, b -> { opAll = !opAll; if (opAll) NetClient.send("pcsAll", null); rebuildWidgets(); }).hover().color(RED));
             return;
         }
         tabs(RoomScreen.MAPA);

@@ -448,17 +448,19 @@ public final class MapData {
                 g.drawString(font, ClientEvents.vt(t), sx + 8, sy - 4, on ? Ui.RED : 0xFF8A8A8A, true);
             }
         }
-        for (var e : NetClient.pcs) {
+        boolean all = MapScreen.opAll;
+        for (var e : all ? NetClient.pcsAll : NetClient.pcs) {   // OP: everyone's, each with who found it
             JsonObject o = e.getAsJsonObject();
-            if (drawn.contains(NetClient.l(o, "key", 0))) continue;
+            if (drawn.contains(NetClient.l(o, "key", 0)) && !all) continue;
             int sx = Math.round(x + w / 2f + (float) ((NetClient.d(o, "x", 0) + 0.5 - cx) * scale)), sy = Math.round(y + h / 2f + (float) ((NetClient.d(o, "z", 0) + 0.5 - cz) * scale));
             if (sx < x - 10 || sy < y - 10 || sx > x + w + 10 || sy > y + h + 10) continue;
-            int c = Ui.BONE;
+            int c = all ? Ui.YELLOW : Ui.BONE;
             g.fill(sx - 5, sy - 4, sx + 5, sy + 3, 0xFF070707);
             g.renderOutline(sx - 5, sy - 4, 10, 7, c);
             g.fill(sx - 3, sy - 2, sx + 3, sy + 1, Ui.alpha(c, 0.5f));
             g.fill(sx - 1, sy + 3, sx + 1, sy + 5, c);
-            if (labels) g.drawString(font, ClientEvents.vt("#" + NetClient.i(o, "num", 0)), sx + 7, sy - 4, c, true);
+            if (all) { String w = NetClient.s(o, "who", ""); g.drawString(font, ClientEvents.vt("#" + NetClient.i(o, "num", 0) + " · " + NetClient.i(o, "n", 0) + (labels ? " · " + (w.length() > 40 ? w.substring(0, 39) + "…" : w) : "")), sx + 7, sy - 4, Ui.YELLOW, true); }
+            else if (labels) g.drawString(font, ClientEvents.vt("#" + NetClient.i(o, "num", 0)), sx + 7, sy - 4, c, true);
         }
     }
 

@@ -39,6 +39,7 @@ public final class NetClient {
     static void say(String name, String text) { chat.addLast(new String[]{name, text}); while (chat.size() > 30) chat.removeFirst(); }
     static volatile boolean cityDirty;
     static String arriveKind = "city";
+    static JsonArray pcsAll = new JsonArray();
     static JsonArray pcs = new JsonArray(), near = new JsonArray(), rank = new JsonArray();
     static long nearAt;
     static final Map<String, String> screens = new HashMap<>(), cfg = new HashMap<>();
@@ -94,6 +95,7 @@ public final class NetClient {
             case "op" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Uniform.OPS.add(u); else Uniform.OPS.remove(u); }
             case "nb" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Laptop.OPEN.add(u); else Laptop.OPEN.remove(u); }
             case "pcs" -> pcs = e.getAsJsonArray();
+            case "pcsAll" -> pcsAll = e.getAsJsonArray();
             case "pcsNear" -> { near = e.getAsJsonArray(); nearAt = now; }
             case "grow" -> PlotHolo.grow(i(o, "i", 0), i(o, "j", 0), i(o, "from", 8), i(o, "to", 10));
             case "rank" -> { rank = e.getAsJsonArray(); }

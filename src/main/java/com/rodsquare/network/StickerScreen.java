@@ -201,7 +201,7 @@ public class StickerScreen extends DeckScreen {
     static Object[][] wList = new Object[0][];
     static int wv;
     static void wOne(JsonObject o) {
-        var at = new net.minecraft.core.BlockPos(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0)), other = new net.minecraft.core.BlockPos(NetClient.i(o, "ox", 0), NetClient.i(o, "oy", 0), NetClient.i(o, "oz", 0));
+        net.minecraft.core.BlockPos at = new net.minecraft.core.BlockPos(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0)), other = new net.minecraft.core.BlockPos(NetClient.i(o, "ox", 0), NetClient.i(o, "oy", 0), NetClient.i(o, "oz", 0));
         if (wpos == null || !wpos.equals(at) && !(NetClient.b(o, "dbl") && wpos.equals(other))) return;
         wpos = at;   // (a double chest answers for itself from its right half)
         var bl = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.tryParse(NetClient.s(o, "b", "minecraft:air")));
@@ -477,7 +477,7 @@ public class StickerScreen extends DeckScreen {
         downX = mx; downY = my; moved = false;
         if (tab == EXPO && expoSel < 0) {   // the admin's showcase: pick one to see it up close
             int n = onDefs().size();
-            for (int i = 0; i < 5; i++) { int[] rr = hubRect(i); int id = page * 5 + i; if (id < n && mx >= rr[0] && mx < rr[0] + rr[2] && my >= rr[1] && my < rr[1] + rr[3]) { expoSel = id; click(); NetClient.send("stGive", Map.of("id", NetClient.i(onDefs().get(id), "id", 0))); rebuildWidgets(); return true;   // the admin takes one: into the inventory } }
+            for (int i = 0; i < 5; i++) { int[] rr = hubRect(i); int id = page * 5 + i; if (id < n && mx >= rr[0] && mx < rr[0] + rr[2] && my >= rr[1] && my < rr[1] + rr[3]) { expoSel = id; click(); NetClient.send("stGive", Map.of("id", NetClient.i(onDefs().get(id), "id", 0))); rebuildWidgets(); return true;   /* the admin takes one: into the inventory */ } }
         }
         if (tab == ITEMS && b == 0) {   // DISEÑOS: a thing with stickers, from your inventory or a chest at home
             for (int i = 0; i < 36; i++) { int slot = i < 27 ? i + 9 : i - 27; if (in(iRect(i), mx, my) && designable(inv(slot))) { click(); NetClient.send("stDesign", Map.of("slot", slot)); return true; } }
