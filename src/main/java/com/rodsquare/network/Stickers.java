@@ -39,6 +39,7 @@ public final class Stickers extends SavedData {
     final Map<UUID, List<int[]>> owned = new HashMap<>();              // loose ones: {sticker, purchase}
     final Map<UUID, Map<String, ListTag>> designs = new HashMap<>();   // what you stuck, by kind of thing (or the notebook)
     final List<CompoundTag> log = new ArrayList<>();                   // purchases
+    final Set<Integer> gone = new HashSet<>();                         // designs the admin deleted: off the catalog and the capsule; the ones already out keep working
     final Set<Integer> revoked = new HashSet<>();                      // refunded purchases: their stickers show nowhere
     final Map<UUID, Integer> owed = new HashMap<>();
     /** Stickers on blocks out in the world, by dimension and place. Each: where on which face, how worn (peeling), and whether it came with the block. */
@@ -70,6 +71,7 @@ public final class Stickers extends SavedData {
         for (String k : ds.getAllKeys()) { CompoundTag c = ds.getCompound(k); Map<String, ListTag> m = new HashMap<>(); for (String it : c.getAllKeys()) m.put(it, c.getList(it, 10)); d.designs.put(UUID.fromString(k), m); }
         for (var e : t.getList("log", 10)) d.log.add((CompoundTag) e);
         for (int n : t.getIntArray("revoked")) d.revoked.add(n);
+        for (int n : t.getIntArray("gone")) d.gone.add(n);
         CompoundTag wd = t.getCompound("world");
         for (String dim : wd.getAllKeys()) { CompoundTag c = wd.getCompound(dim); Map<Long, ListTag> m = new HashMap<>(); for (String k : c.getAllKeys()) m.put(Long.parseLong(k), c.getList(k, 10)); d.world.put(dim, m); }
         CompoundTag ow = t.getCompound("owed");
@@ -94,6 +96,7 @@ public final class Stickers extends SavedData {
         t.put("designs", ds);
         ListTag lg = new ListTag(); lg.addAll(log); t.put("log", lg);
         t.putIntArray("revoked", revoked.stream().mapToInt(Integer::intValue).toArray());
+        t.putIntArray("gone", gone.stream().mapToInt(Integer::intValue).toArray());
         CompoundTag wd = new CompoundTag();
         world.forEach((dim, m) -> { CompoundTag c = new CompoundTag(); m.forEach((k, l) -> { if (!l.isEmpty()) c.put(Long.toString(k), l); }); wd.put(dim, c); });
         t.put("world", wd);
@@ -313,8 +316,8 @@ public final class Stickers extends SavedData {
      *  A single chest keeps it (it comes back with the chest); on a double chest it is the double's. */
     static void putWorld(ServerPlayer p, Stickers d, JsonObject o, int from, int size) {
         if (from < 0 || from >= size) return;
-        var pos = new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0));
         var level = city(p);
+        var pos = canon(level, new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0)));
         var bs = level.getBlockState(pos);
         if (!full(bs) && !chest(bs)) { say(p, false, "Solo bloques enteros y cofres."); return; }
         if (Plots.access(p, level, pos) != Plots.Access.OWNER) { say(p, false, "Eso no es tuyo."); return; }
@@ -345,13 +348,53 @@ public final class Stickers extends SavedData {
     static net.minecraft.server.level.ServerLevel city(ServerPlayer p) { var l = p.server.getLevel(Plots.WORLD); return l == null ? p.serverLevel() : l; }
 
     /** For the bench: what that chest (or block) out in the city is, and what it carries now. */
+    /** A double chest is one thing: its stickers are kept on its RIGHT half (from there the long side runs on to the other). */
+    static net.minecraft.core.BlockPos canon(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos pos) {
+        var bs = l.getBlockState(pos);
+        return dbl(bs) && bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) == net.minecraft.world.level.block.state.properties.ChestType.LEFT ? pos.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(bs)) : pos;
+    }
+
     static void sendOne(ServerPlayer p, net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos pos) {
+        pos = canon(l, pos);
         var bs = l.getBlockState(pos);
         ListTag list = (dbl(bs) ? get(p.server).dblAt(l) : get(p.server).at(l)).getOrDefault(pos.asLong(), new ListTag());
         var o = dbl(bs) ? pos.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(bs)) : pos;
         Map<String, Object> m = new java.util.HashMap<>(Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "b", BuiltInRegistries.BLOCK.getKey(bs.getBlock()).toString(), "dbl", dbl(bs), "l", plain(list)));
         m.put("ox", o.getX()); m.put("oy", o.getY()); m.put("oz", o.getZ());
         Net.send(p, "stWOne", m);
+    }
+
+    /** A thing whose stickers can be the design of its kind: one of a kind, with stickers. */
+    static boolean designable(ItemStack st) { return !st.isEmpty() && st.getMaxStackSize() == 1 && !data(st).getList(TAG, 10).isEmpty(); }
+
+    /** Standing on a lot of yours in the city: home. */
+    static boolean atHome(ServerPlayer p) {
+        if (p.level().dimension() != Plots.WORLD) return false;
+        Long k = Plots.lotAt(p.blockPosition());
+        return k != null && Plots.access(p, p.serverLevel(), p.blockPosition()) == Plots.Access.OWNER;
+    }
+
+    /** A chest of yours, at home, at pos. */
+    static net.minecraft.world.Container homeChest(ServerPlayer p, net.minecraft.core.BlockPos pos) {
+        if (!atHome(p)) return null;
+        net.minecraft.world.Container[] out = {null};
+        Loot.eachChest(p, false, (k, c) -> { if (c instanceof net.minecraft.world.level.block.entity.BlockEntity be && be.getBlockPos().equals(pos)) out[0] = c; });
+        return out[0];
+    }
+
+    /** DISEÑOS: what is in your chests at home that can be a design (with stickers, one of a kind). */
+    static void sendHome(ServerPlayer p) {
+        List<Object> out = new ArrayList<>();
+        boolean home = atHome(p);
+        if (home) Loot.eachChest(p, false, (k, c) -> {
+            if (!(c instanceof net.minecraft.world.level.block.entity.BlockEntity be)) return;
+            for (int i = 0; i < c.getContainerSize() && out.size() < 72; i++) {
+                ItemStack it = c.getItem(i);
+                if (!designable(it)) continue;
+                out.add(Map.of("x", be.getBlockPos().getX(), "y", be.getBlockPos().getY(), "z", be.getBlockPos().getZ(), "cs", i, "id", BuiltInRegistries.ITEM.getKey(it.getItem()).toString(), "l", data(it).getList(TAG, 10).toString()));
+            }
+        });
+        Net.send(p, "stHome", Map.of("home", home, "l", out));
     }
 
     static void hand(ServerPlayer p, ItemStack st) { if (!p.getInventory().add(st)) p.drop(st, false); }
@@ -376,7 +419,7 @@ public final class Stickers extends SavedData {
         Stickers d = get(p.server);
         Map<String, Object> m = new LinkedHashMap<>();
         List<Object> dl = new ArrayList<>();
-        for (Def f : d.defs.values()) dl.add(Map.of("id", f.id, "name", f.name, "key", f.key, "rar", f.rar, "on", f.on, "holo", f.holo, "kind", f.kind));
+        for (Def f : d.defs.values()) dl.add(Map.of("id", f.id, "name", f.name, "key", f.key, "rar", f.rar, "on", f.on, "holo", f.holo, "kind", f.kind, "gone", d.gone.contains(f.id)));
         m.put("defs", dl);
         m.put("price", d.price); m.put("prices", d.prices); m.put("coins", d.coins); m.put("odds", d.odds); m.put("revoked", d.revoked);
         ListTag nb = d.design(p.getUUID(), NOTEBOOK);
@@ -502,6 +545,38 @@ public final class Stickers extends SavedData {
         int size = p.getInventory().getContainerSize();
         switch (kind) {
             case "stGet" -> send(p);
+            case "stHome" -> sendHome(p);
+            case "stDesign" -> {   // DISEÑOS: this one is how the next ones of its kind come out; from a chest at home it also changes places with yours
+                ItemStack pick;
+                if (o.has("slot")) {
+                    int sl = Net.i(o, "slot", -1);
+                    if (sl < 0 || sl >= 36) return;
+                    pick = p.getInventory().getItem(sl);
+                } else {
+                    var c = homeChest(p, new net.minecraft.core.BlockPos(Net.i(o, "x", 0), Net.i(o, "y", 0), Net.i(o, "z", 0)));
+                    int cs = Net.i(o, "cs", -1);
+                    if (c == null || cs < 0 || cs >= c.getContainerSize()) return;
+                    pick = c.getItem(cs);
+                    if (!designable(pick)) return;
+                    var inv = p.getInventory();
+                    String id = BuiltInRegistries.ITEM.getKey(pick.getItem()).toString();
+                    ListTag cur = d.designs.getOrDefault(p.getUUID(), Map.of()).get(id);
+                    int mine = -1;   // yours of that kind: the one dressed as now, or any
+                    for (int i = 0; i < 36; i++) { ItemStack it = inv.getItem(i); if (it.is(pick.getItem())) { if (mine < 0 || cur != null && cur.equals(data(it).getList(TAG, 10))) mine = i; } }
+                    ItemStack taken = pick.copy();
+                    if (mine >= 0) { c.setItem(cs, inv.getItem(mine).copy()); inv.setItem(mine, taken); }
+                    else { int free = inv.getFreeSlot(); if (free < 0) { say(p, false, "Hacé lugar en tu inventario."); return; } c.setItem(cs, ItemStack.EMPTY); inv.setItem(free, taken); }
+                    c.setChanged();
+                    pick = taken;
+                    Fx.sound(p, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC.value(), 0.8f, 1.2f);
+                }
+                if (!designable(pick)) return;
+                d.designs.computeIfAbsent(p.getUUID(), k -> new HashMap<>()).put(BuiltInRegistries.ITEM.getKey(pick.getItem()).toString(), data(pick).getList(TAG, 10).copy());
+                d.setDirty();
+                p.inventoryMenu.broadcastChanges();
+                send(p);
+                sendHome(p);
+            }
             case "stChests" -> {   // your chests on your lots, for PERSONALIZAR → ITEMS: one per double chest
                 List<Object> out = new ArrayList<>();
                 var cl = city(p);
@@ -628,8 +703,8 @@ public final class Stickers extends SavedData {
             case "stPeel" -> {   // it comes off: a sticker is lost, a patch or a charm comes back
                 int to = Net.i(o, "to", -1), i = Net.i(o, "i", -1);
                 if (to == -4) {   // off a block or a chest out there (PERSONALIZAR): lost
-                    var pos = new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0));
                     var cl = city(p);
+                    var pos = canon(cl, new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0)));
                     if (Plots.access(p, cl, pos) != Plots.Access.OWNER) return;
                     ListTag l = d.listAt(cl, pos);
                     if (i < 0 || i >= l.size()) return;
@@ -664,6 +739,14 @@ public final class Stickers extends SavedData {
                 Def f = d.defs.get(Net.i(o, "id", 0));
                 if (!op || f == null) return;
                 d.defs.put(f.id, new Def(f.id, f.name, f.key, Math.max(0, Math.min(3, Net.i(o, "rar", f.rar))), o.has("on") ? o.get("on").getAsBoolean() : f.on, f.holo, f.kind));
+                d.setDirty();
+                all(s);
+            }
+            case "stDel" -> {   // the admin deletes a design: it stops coming out and leaves the list
+                Def f = d.defs.get(Net.i(o, "id", 0));
+                if (!op || f == null) return;
+                d.defs.put(f.id, new Def(f.id, f.name, f.key, f.rar, false, f.holo, f.kind));
+                d.gone.add(f.id);
                 d.setDirty();
                 all(s);
             }

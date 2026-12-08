@@ -86,6 +86,7 @@ public final class NetClient {
             case "stW" -> StickerFx.put(o);
             case "stWOne" -> StickerScreen.wOne(o);
             case "stChests" -> StickerScreen.chests(o);
+            case "stHome" -> StickerScreen.home(o);
             case "stWAll" -> { StickerFx.WORLD.clear(); StickerFx.DBL.clear(); for (var en : arr(o, "list")) StickerFx.put(en.getAsJsonObject()); }
             case "stSay" -> { StickerScreen.said = s(o, "text", ""); StickerScreen.saidOk = b(o, "ok"); StickerScreen.saidAt = now; }
             case "stOpen" -> { StickerScreen.from = i(o, "slot", -1); StickerScreen.tab = StickerScreen.PEGAR; mc.setScreen(new StickerScreen()); }

@@ -70,7 +70,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
                 RenderType use = ps2 == 0 ? rt : StickerFx.light((String) st[i][0]);
                 if (use == null) break;
                 StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
-                StickerFx.face(pose, buf.getBuffer(use), light, CO, CU, CV, CN, LID, 0, (Float) st[i][1], (Float) st[i][2], LID.su(0), LID.sv(0), (Float) st[i][3], (0.03f + i * 0.004f + ps2 * 0.0015f) / 16, 0);
+                StickerFx.face(pose, buf.getBuffer(use), light, CO, CU, CV, CN, LID, 0, (Float) st[i][1], (Float) st[i][2], LID.su(0), LID.sv(0), (Float) st[i][3], (0.03f + i * 0.004f + ps2 * 0.04f) / 16, 0);
             }
             StickerFx.pass = 0;
         }

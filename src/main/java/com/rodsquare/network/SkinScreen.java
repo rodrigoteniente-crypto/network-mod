@@ -29,7 +29,9 @@ final class SkinScreen extends Screen {
         Laptop.gui = true;   // with the notebook in hand, as on INICIO
         try {
             g.pose().pushPose();
-            g.pose().translate(width / 2f, height * 0.86f + lift, 50);
+            g.flush();
+            com.mojang.blaze3d.systems.RenderSystem.clear(256, net.minecraft.client.Minecraft.ON_OSX);   // (seen from below, parts of you came behind what was drawn before: depth starts afresh)
+            g.pose().translate(width / 2f, height * 0.86f + lift, 50 + 3 * size);
             g.pose().scale(size, size, -size);
             g.pose().mulPose(new org.joml.Quaternionf().rotateZ(3.14159f).rotateX(-pitch).rotateY(yaw));
             g.flush();

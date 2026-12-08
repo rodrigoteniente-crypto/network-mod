@@ -193,8 +193,8 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
                 RenderType use = ps2 == 0 ? pt : StickerFx.light((String) e[0]);
                 if (use == null) break;
                 StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
-                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE, face, sp[1], sp[2], 0, (0.02f + ps2 * 0.012f) / 16);
-                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE_R, face, 1 - sp[1], sp[2], 0, (0.03f + ps2 * 0.012f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE, face, sp[1], sp[2], 0, (0.02f + ps2 * 0.06f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE_R, face, 1 - sp[1], sp[2], 0, (0.03f + ps2 * 0.06f) / 16);
             }
             StickerFx.pass = 0;   // the same face wound the other way: whichever way the game culls, one shows
             StickerFx.shine = false;

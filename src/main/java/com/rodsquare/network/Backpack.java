@@ -63,6 +63,8 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         new float[][]{{-7f / 16, 0, 0}, {-8f / 16, 0, 0}, {0, 0, 3f / 16}, {0, 0, -3f / 16}},
         new float[][]{{0, 5f / 16, 0}, {0, 5f / 16, 0}, {0, 5f / 16, 0}, {0, 5f / 16, 0}},
         new float[][]{{0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}}, StickerFx.FULL, 3.6f / 16, false);   // top, body, and the body's two sides (charms hang there too)
+    /** The same faces, for a patch on a side: smaller, so it fits the narrow side whole. */
+    static final StickerFx.Surf SIDE = new StickerFx.Surf(SURF.o(), SURF.u(), SURF.v(), SURF.n(), StickerFx.FULL, 2.4f / 16, false);
     /** Each wearer's charms swinging: {angle back, its speed, angle sideways, its speed, last forward speed, last side speed, when}. */
     static final java.util.Map<java.util.UUID, float[]> SWING = new java.util.HashMap<>();
 
@@ -79,7 +81,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
                 RenderType use = ps2 == 0 ? rt : StickerFx.light((String) e[0]);
                 if (use == null) break;
                 StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
-                StickerFx.patch(ps.last(), buf.getBuffer(use), light, SURF, f, (Float) e[1], (Float) e[2], (Float) e[3], ((f == 1 ? 0.22f : 0.03f) + ps2 * 0.01f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, f >= 2 ? SIDE : SURF, f, (Float) e[1], (Float) e[2], (Float) e[3], ((f == 1 ? 0.22f : 0.03f) + ps2 * 0.06f) / 16);
                 StickerFx.pass = 0;
             }
             else {   // a charm: a short thread from where it was put, the picture hanging from it
@@ -105,7 +107,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
                     StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
                     var vc = buf.getBuffer(use);
                     for (float[] q : new float[][]{{-h / 2, len, 0, 0}, {-h / 2, len + h, 0, 1}, {h / 2, len + h, 1, 1}, {h / 2, len, 1, 0}})
-                        StickerFx.vert(vc, pose, q[0], q[1], ps2 * 0.0005f, nn[0] != 0 ? q[2] : 1 - q[2], q[3], light, new float[]{0, 0, 1});
+                        StickerFx.vert(vc, pose, q[0], q[1], ps2 * 0.003f, nn[0] != 0 ? q[2] : 1 - q[2], q[3], light, new float[]{0, 0, 1});
                 }
                 StickerFx.pass = 0;
                 ps.popPose();
