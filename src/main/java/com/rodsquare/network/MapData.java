@@ -459,7 +459,7 @@ public final class MapData {
             g.renderOutline(sx - 5, sy - 4, 10, 7, c);
             g.fill(sx - 3, sy - 2, sx + 3, sy + 1, Ui.alpha(c, 0.5f));
             g.fill(sx - 1, sy + 3, sx + 1, sy + 5, c);
-            if (all) { String w = NetClient.s(o, "who", ""); g.drawString(font, ClientEvents.vt("#" + NetClient.i(o, "num", 0) + " · " + NetClient.i(o, "n", 0) + (labels ? " · " + (w.length() > 40 ? w.substring(0, 39) + "…" : w) : "")), sx + 7, sy - 4, Ui.YELLOW, true); }
+            if (all) { String ws = NetClient.s(o, "who", ""); g.drawString(font, ClientEvents.vt("#" + NetClient.i(o, "num", 0) + " · " + NetClient.i(o, "n", 0) + (labels ? " · " + (ws.length() > 40 ? ws.substring(0, 39) + "…" : ws) : "")), sx + 7, sy - 4, Ui.YELLOW, true); }
             else if (labels) g.drawString(font, ClientEvents.vt("#" + NetClient.i(o, "num", 0)), sx + 7, sy - 4, c, true);
         }
     }
