@@ -50,7 +50,7 @@ public class RoomScreen extends DeckScreen {
     @Override void goTab(int idx) { go(idx); }
     void look(int target) { open(-1, target, true); }
     void stickers(int from, int target) { open(from, target, false); }
-    void open(int from, int target, boolean look) { menuSlot = -1; StickerScreen.inspect = look; StickerScreen.from = from; StickerScreen.target = target; StickerScreen.yaw = 0.5f; StickerScreen.pitch = 0.35f; StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }
+    void open(int from, int target, boolean look) { menuSlot = -1; StickerScreen.inspect = look; StickerScreen.from = from; StickerScreen.target = target; StickerScreen.yaw = 0.5f; StickerScreen.pitch = 0.35f; StickerScreen.tzoom = StickerScreen.izoom = 1; StickerScreen.tpanX = StickerScreen.tpanY = StickerScreen.panX = StickerScreen.panY = StickerScreen.vyaw = 0; StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }
 
     /** Where INICIO's bar is, and how big: its nine slots can be clicked to take that thing in hand. */
     float barX, barY, barS = 1;
@@ -534,14 +534,16 @@ public class RoomScreen extends DeckScreen {
     }
 
     /** A soft round light, brightest in the middle. */
-    static void halo(GuiGraphics g, float cx, float cy, float r) {
+    static void halo(GuiGraphics g, float cx, float cy, float r) { halo(g, cx, cy, r, 0x50FFFFFF, 1); }
+    /** c: the middle's colour; squash: its height against its width (a shadow on the floor is flat). */
+    static void halo(GuiGraphics g, float cx, float cy, float r, int c, float squash) {
         var m = g.pose().last().pose();
         var vc = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
         for (int k = 0; k < 24; k++) {
             double a0 = k * Math.PI / 12, a1 = (k + 1) * Math.PI / 12;
-            vc.addVertex(m, cx, cy, 10).setColor(0x50FFFFFF); vc.addVertex(m, cx, cy, 10).setColor(0x50FFFFFF);
-            vc.addVertex(m, cx + r * (float) Math.cos(a1), cy + r * (float) Math.sin(a1), 10).setColor(0x00FFFFFF);
-            vc.addVertex(m, cx + r * (float) Math.cos(a0), cy + r * (float) Math.sin(a0), 10).setColor(0x00FFFFFF);
+            vc.addVertex(m, cx, cy, 10).setColor(c); vc.addVertex(m, cx, cy, 10).setColor(c);
+            vc.addVertex(m, cx + r * (float) Math.cos(a1), cy + r * squash * (float) Math.sin(a1), 10).setColor(c & 0xFFFFFF);
+            vc.addVertex(m, cx + r * (float) Math.cos(a0), cy + r * squash * (float) Math.sin(a0), 10).setColor(c & 0xFFFFFF);
         }
         g.flush();
     }

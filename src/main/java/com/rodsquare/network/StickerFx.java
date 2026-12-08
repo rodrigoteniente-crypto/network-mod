@@ -116,8 +116,6 @@ public final class StickerFx extends RenderType {
 
     static final Surf CUBE = new Surf(O, U, V, N, FULL, BIG, false);
     /** A double chest as one box, 30 x 14 x 14 sixteenths: its front faces +z, it runs on along +x (see dframe). Stickers cross the middle. */
-    static final Surf DCHEST = new Surf(dims(O), dims(U), dims(V), N, FULL, BIG * 14 / 16, false);
-    static float[][] dims(float[][] a) { float[][] r = new float[a.length][]; for (int i = 0; i < a.length; i++) r[i] = new float[]{a[i][0] * 30 / 16, a[i][1] * 14 / 16, a[i][2] * 14 / 16}; return r; }
     /** From the RIGHT half's block space to DCHEST's: turned to face the way the chest does, set in a sixteenth. */
     static void dframe(PoseStack ps, Direction facing) {
         ps.translate(0.5f, 0, 0.5f); ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-facing.toYRot())); ps.translate(-0.5f, 0, -0.5f);

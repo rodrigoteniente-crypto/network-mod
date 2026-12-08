@@ -288,6 +288,23 @@ public final class ShotRunner {
             client(() -> Minecraft.getInstance().setScreen(null)); }),
         new Shot("18g6d2_cofre_abierto", 30, (s, p) -> p.serverLevel().blockEvent(p.blockPosition().offset(0, 0, -3), net.minecraft.world.level.block.Blocks.CHEST, 1, 1)),
         new Shot("18g6e_cofre_banco", 40, (s, p) -> { var at = p.blockPosition().offset(0, 0, -3); p.serverLevel().blockEvent(at, net.minecraft.world.level.block.Blocks.CHEST, 1, 0); client(() -> StickerScreen.openWorld(at)); }),
+        new Shot("18g6e2_cofre_doble", 50, (s, p) -> {   // a double chest: one sticker right across its middle, two more along it
+            var at = p.blockPosition().offset(0, 0, -3);
+            var cb = net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.SOUTH);
+            p.serverLevel().setBlock(at, cb.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT), 3);
+            p.serverLevel().setBlock(at.east(), cb.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT), 3);
+            Stickers d = Stickers.get(s);
+            for (int k = 0; k < 3 && !d.defs.isEmpty(); k++) p.getInventory().add(Stickers.sticker(d.defs.values().iterator().next(), 0));
+            float[][] put = {{0, 0.5f, 0.6f}, {0, 0.18f, 0.55f}, {4, 0.8f, 0.5f}};
+            for (float[] q : put) { int sl = loose(p); if (sl < 0) break;
+                Stickers.putWorld(p, d, com.google.gson.JsonParser.parseString("{\"wx\":" + at.east().getX() + ",\"wy\":" + at.getY() + ",\"wz\":" + at.getZ() + ",\"f\":" + (int) q[0] + ",\"x\":" + q[1] + ",\"y\":" + q[2] + ",\"r\":0}").getAsJsonObject(), sl, p.getInventory().getContainerSize()); }
+            client(() -> Minecraft.getInstance().setScreen(null));
+        }),
+        new Shot("18g6e3_cofre_doble_banco", 40, (s, p) -> { var at = p.blockPosition().offset(1, 0, -3); client(() -> StickerScreen.openWorld(at)); }),
+        new Shot("18g6e4_disenos", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.ITEMS; StickerScreen.homeAt = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g6e5_figura_desde_abajo", 30, (s, p) -> client(() -> { var k = new SkinScreen(); k.pitch = -1.1f; Minecraft.getInstance().setScreen(k); })),
+        new Shot("18g6e6_ajustes_parches", 30, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CATALOGO; StickerScreen.catKind = 1; StickerScreen.page = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g6e7_fin", 5, (s, p) -> client(() -> { StickerScreen.catKind = -1; Minecraft.getInstance().setScreen(null); })),
         new Shot("18g6f_mochila", 30, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; var sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.hubGo(0); })),
         new Shot("18g6g_items_cofres", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; var sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.hubGo(2); })),
         new Shot("18g6b_expositor", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.EXPO; StickerScreen.page = 0; StickerScreen.expoSel = -1; Minecraft.getInstance().setScreen(new StickerScreen()); })),

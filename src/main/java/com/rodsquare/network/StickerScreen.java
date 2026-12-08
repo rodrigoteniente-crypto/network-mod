@@ -49,6 +49,24 @@ public class StickerScreen extends DeckScreen {
     /** The slot of the sticker you are placing, and of the thing it goes on (NB: your notebook; -1: none yet). */
     static int from = -1, target = -1;
     static float rot, yaw = 0.5f, pitch = 0.35f;
+    /** The view follows these smoothly (and keeps turning a little after you let go): where the mouse took it. */
+    static float tyaw = 0.5f, tpitch = 0.35f, vyaw, tzoom = 1, panX, panY, tpanX, tpanY, shownYaw = Float.NaN, shownPitch = Float.NaN;
+    static long viewAt, lastDown;
+    /** Each frame: ease the view to where it is going, coast after a throw, and (inspecting, left alone) turn by itself again. */
+    void ease() {
+        long now = Util.getMillis();
+        float dt = viewAt == 0 ? 0 : Math.min(0.1f, (now - viewAt) / 1000f);
+        viewAt = now;
+        if (yaw != shownYaw) tyaw = yaw;   // set from elsewhere (a new thing, the bag's back): go there at once
+        if (pitch != shownPitch) tpitch = pitch;
+        boolean held = now - dragAt < 60;
+        if (!held) { tyaw += vyaw * dt * 60; vyaw *= (float) Math.exp(-dt * 3.5f); }
+        if (inspect && now - dragAt > 2500) tyaw += dt * 0.35f * Math.min(1, (now - dragAt - 2500) / 1500f);   // and back to turning slowly, easing in
+        float k = 1 - (float) Math.exp(-dt * 14);
+        yaw += (tyaw - yaw) * k; pitch += (tpitch - pitch) * k;
+        izoom += (tzoom - izoom) * k; panX += (tpanX - panX) * k; panY += (tpanY - panY) * k;
+        shownYaw = yaw; shownPitch = pitch;
+    }
     static long wonAt, saidAt, dragAt;
     /** Only looking at the thing: it turns by itself, with what it is and what it carries beside it. */
     static boolean inspect;
@@ -384,7 +402,7 @@ public class StickerScreen extends DeckScreen {
     /** Turned as the mouse left it: the thing's own space (or the notebook's cover's) to the screen's. */
     void pose(PoseStack ps) {
         ps.translate(VX + vw() / 2f, VY + vh() / 2f, 400);
-        if (inspect) ps.scale(1.15f * izoom, 1.15f * izoom, 1.15f * izoom);
+        if (inspect) { ps.translate(panX, panY, 0); ps.scale(1.15f * izoom, 1.15f * izoom, 1.15f * izoom); }
         if (target == BAG) { ps.scale(215, 215, -215); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, -3.5f / 16); return; }
         if (target == NB) ps.scale(175, 175, -175); else { StickerFx.Surf sf = surf(inv(target)); float s = target == WT && wDbl ? 68 : sf == null || sf.flat() ? 150 : sf == StickerFx.SHIELD ? 95 : 105; ps.scale(s, -s, s); }
         ps.mulPose(Axis.XP.rotation(target == NB ? -pitch : pitch));
@@ -449,6 +467,8 @@ public class StickerScreen extends DeckScreen {
             }
             return true;
         }
+        if (tab == PEGAR && inspect && overView(mx, my) && Util.getMillis() - lastDown < 300) { tyaw = 0.5f; tpitch = 0.3f; tzoom = 1; tpanX = tpanY = 0; vyaw = 0; }   // double click: back to the middle
+        lastDown = Util.getMillis();
         downX = mx; downY = my; moved = false;
         if (tab == EXPO && expoSel < 0) {   // the admin's showcase: pick one to see it up close
             int n = onDefs().size();
@@ -494,7 +514,8 @@ public class StickerScreen extends DeckScreen {
         if (tab == PEGAR && overView(downX, downY)) {
             if (Math.abs(mx - downX) + Math.abs(my - downY) > 3) moved = true;
             dragAt = Util.getMillis();
-            if (moved) { yaw += (float) dx * 0.02f; pitch = Math.max(-1.5f, Math.min(1.5f, pitch + (float) dy * 0.02f)); }
+            if (moved && inspect && b == 1) { tpanX = Math.max(-200, Math.min(200, tpanX + (float) dx)); tpanY = Math.max(-100, Math.min(100, tpanY + (float) dy)); }   // right button: move it
+            else if (moved) { tyaw += (float) dx * 0.014f; vyaw = (float) dx * 0.014f * 0.6f; tpitch = Math.max(-1.25f, Math.min(1.25f, tpitch + (float) dy * 0.012f)); }
             return true;
         }
         if (tab == CREAR && Maker.kind == 3) { if (TeeMaker.over(downX, downY)) { TeeMaker.drag(dx, dy); return true; } return super.dragged(mx, my, b, dx, dy); }
@@ -509,7 +530,7 @@ public class StickerScreen extends DeckScreen {
     boolean wheeled(double mx, double my, double sx, double sy) {
         if (tab == CREAR && Maker.kind == 3) { TeeMaker.wheel(sy); TeeMaker.commit(); rebuildWidgets(); return true; }
         if (tab == CREAR && Maker.over(mx, my)) { Maker.zoom = Math.max(0.3f, Math.min(8, Maker.zoom * (sy > 0 ? 1.1f : 1 / 1.1f))); Maker.dirtyBase = true; return true; }
-        if (tab == PEGAR && inspect) { izoom = Math.max(0.6f, Math.min(4f, izoom * (sy > 0 ? 1.12f : 1 / 1.12f))); return true; }
+        if (tab == PEGAR && inspect) { tzoom = Math.max(0.6f, Math.min(4f, tzoom * (sy > 0 ? 1.15f : 1 / 1.15f))); return true; }
         if (tab == PEGAR) { rot = (rot + (sy > 0 ? 15 : -15)) % 360; return true; }   // the wheel only turns it: every sticker is the same size
         return super.wheeled(mx, my, sx, sy);
     }
@@ -559,7 +580,6 @@ public class StickerScreen extends DeckScreen {
     /** INSPECCIONAR: what the thing is, who made it, what state it is in; it turns slowly until you take it with the mouse. */
     void looking(GuiGraphics g, float a) {
         long now = Util.getMillis();
-        if (spunAt > 0 && now - dragAt > 1500) yaw += (now - spunAt) * 0.0006f;
         spunAt = now;
         String name, sub = "";
         java.util.List<String> lines = new ArrayList<>();
@@ -592,7 +612,12 @@ public class StickerScreen extends DeckScreen {
     }
 
     void stick(GuiGraphics g, int mx, int my, float a) {
-        g.fill(VX, VY, VX + vw(), VY + vh(), 0xFF0C0C0C);
+        ease();
+        if (inspect) {   // a little stage: light from above, its shadow on the floor
+            g.fillGradient(VX, VY, VX + vw(), VY + vh(), 0xFF17171B, 0xFF060607);
+            RoomScreen.halo(g, VX + vw() / 2f + panX, VY + vh() / 2f + panY - 10, 150 * izoom, 0x22FFFFFF, 0.8f);
+            RoomScreen.halo(g, VX + vw() / 2f + panX, VY + vh() - 26, 90 * izoom, 0x90000000, 0.22f);
+        } else g.fill(VX, VY, VX + vw(), VY + vh(), 0xFF0C0C0C);
         g.renderOutline(VX - 1, VY - 1, vw() + 2, vh() + 2, alpha(LINE, a));
         CompoundTag sk = sticker(from);
         if (target == -1) { body(g, "Elegí a la derecha qué", VX + 34, VY + 88, alpha(MUTED, a)); body(g, "querés personalizar.", VX + 40, VY + 100, alpha(MUTED, a)); }
@@ -638,7 +663,7 @@ public class StickerScreen extends DeckScreen {
                 label(g, f == null ? "STICKER" : NetClient.s(f, "name", ""), 246, y + 4, 1f, alpha(f == null ? TEXT : RAR[NetClient.i(f, "rar", 0)], a));
             }
         }
-        if (inspect) { looking(g, a); return; }
+        if (inspect) { looking(g, a); body(g, "Arrastrá: girar · Botón derecho: mover · Rueda: zoom · Doble click: centrar", 104, 300, alpha(SOFT, a)); return; }
         body(g, "Arrastrá: girar · Rueda: girar el sticker " + Math.round(rot) + "° · Click: pegarlo", 104, 300, alpha(SOFT, a));
         body(g, "Despegado: un sticker se pierde; un parche o un colgante vuelve.", 104, 312, alpha(MUTED, a));
         label(g, target == BAG ? "PARCHES Y COLGANTES" : "STICKERS PARA PEGAR", 226, 64, 1f, alpha(TEXT, a));
