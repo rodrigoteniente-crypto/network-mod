@@ -87,7 +87,7 @@ public class StickerScreen extends DeckScreen {
     /** {key, face, x, y, rot, wear, purchase} */
     static Object[][] world(JsonArray a) {
         Object[][] out = new Object[a.size()][];
-        for (int i = 0; i < a.size(); i++) { JsonObject c = a.get(i).getAsJsonObject(); out[i] = new Object[]{NetClient.s(c, "k", ""), NetClient.i(c, "f", 0), (float) NetClient.d(c, "x", 0.5), (float) NetClient.d(c, "y", 0.5), (float) NetClient.d(c, "r", 0), (float) NetClient.d(c, "w", 0), NetClient.i(c, "p", 0), NetClient.i(c, "i", 0)}; }
+        for (int i = 0; i < a.size(); i++) { JsonObject c = a.get(i).getAsJsonObject(); out[i] = new Object[]{NetClient.s(c, "k", ""), NetClient.i(c, "f", 0), (float) NetClient.d(c, "x", 0.5), (float) NetClient.d(c, "y", 0.5), (float) NetClient.d(c, "r", 0), (float) NetClient.d(c, "w", 0), NetClient.i(c, "p", 0), NetClient.i(c, "i", 0), NetClient.i(c, "t", 0)}; }
         return out;
     }
 
@@ -131,7 +131,7 @@ public class StickerScreen extends DeckScreen {
 
     /** From PERSONALIZAR: ITEMS lists only things, CUBOS only blocks. */
     /** For the bag: patches and charms; for the notebook: stickers. */
-    boolean usable(ItemStack st) { CompoundTag c = Stickers.data(st).getCompound(Stickers.STICKER); if (c.isEmpty()) return false; int t = c.getInt("t"); return hubPick == 0 ? t == 1 || t == 2 : t == 0; }
+    boolean usable(ItemStack st) { CompoundTag c = Stickers.data(st).getCompound(Stickers.STICKER); if (c.isEmpty()) return false; int t = c.getInt("t"); return hubPick == 0 ? t == 1 || t == 2 : t == 0 || t == 2 && hubPick == 3; }   // (CUBOS: charms too, they hang)
     /** Your chests out in the city: {x, y, z, double}. */
     static final List<int[]> CHESTS = new ArrayList<>();
     static int chestsAt;
@@ -205,9 +205,11 @@ public class StickerScreen extends DeckScreen {
         net.minecraft.client.Minecraft.getInstance().setScreen(new StickerScreen());
     }
     /** Whether a loose one is listed for what you look at: patches and charms for the backpack, stickers for the rest; shirts never (they are worn). */
-    boolean listed(CompoundTag c) { int k = c.getInt("t"); return !c.isEmpty() && k != 3 && (target == BAG ? k != 0 : target == TEE ? k == 1 : target == -1 || k == 0); }
+    boolean listed(CompoundTag c) { int k = c.getInt("t"); return !c.isEmpty() && k != 3 && (target == BAG ? k != 0 : target == TEE ? k == 1 : target == -1 || k == 0 || k == 2 && cube()); }
     /** Whether what you hold can go on what you look at. */
-    boolean fits() { return target == BAG ? kind() != 0 : target == TEE ? kind() == 1 : kind() == 0; }
+    boolean fits() { return target == BAG ? kind() != 0 : target == TEE ? kind() == 1 : kind() == 0 || kind() == 2 && cube(); }
+    /** A cube (a block of yours out there, or one in the inventory): charms go on it too, and hang. */
+    boolean cube() { return target == WT ? wItem instanceof net.minecraft.world.item.BlockItem bi && !(bi.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) : target >= 0 && inv(target).getItem() instanceof net.minecraft.world.item.BlockItem; }
 
     void rebuild() { rebuildWidgets(); }
     @Override int tabIndex() { return tab == CAPSULA ? RoomScreen.TIENDA : inspect ? RoomScreen.INVENTARIO : RoomScreen.DRESS; }
@@ -242,7 +244,7 @@ public class StickerScreen extends DeckScreen {
             case HUB -> { }   // (its five squares are clicked in down())
             case PEGAR -> {
                 if (sticker(from).isEmpty() || kind() == 3) from = -1;
-                if (from >= 0 && kind() != 0 && target != BAG && !(target == TEE && kind() == 1)) { target = BAG; yaw = 0.5f + (float) Math.PI; pitch = 0.3f; }   // a patch or a charm: the backpack comes up by itself
+                if (from >= 0 && kind() != 0 && target != BAG && !(target == TEE && kind() == 1) && !(kind() == 2 && cube())) { target = BAG; yaw = 0.5f + (float) Math.PI; pitch = 0.3f; }   // a patch or a charm: the backpack comes up by itself
                 if (from >= 0 && !fits()) from = -1;
                 if (inspect) {
                     btn("◀ VOLVER", 16, 304, 80, () -> { RoomScreen.tab = RoomScreen.INVENTARIO; RoomScreen.warm = true; NetClient.send("roomPc", java.util.Map.of("quiet", 1)); });
@@ -564,7 +566,7 @@ public class StickerScreen extends DeckScreen {
             StickerFx.ghostOn = null;
             Object[][] nb = on;
             if (h != null && target < 0) { nb = java.util.Arrays.copyOf(on, on.length + 1); nb[on.length] = new Object[]{sk.getString("k"), h[1], h[2], rot, sk.getInt("i"), (int) h[0], kind()}; }
-            if (from >= 0 && !fits()) body(g, target == BAG ? "En la mochila van parches y colgantes." : "Este va en la mochila.", VX + 6, VY + 6, alpha(RED, a));
+            if (from >= 0 && !fits()) body(g, target == BAG ? "En la mochila van parches y colgantes." : kind() == 2 ? "Los colgantes van en la mochila o en un cubo." : "Este va en la mochila.", VX + 6, VY + 6, alpha(RED, a));
             if (h != null && target >= 0) { StickerFx.ghostOn = st; StickerFx.ghost = new Object[]{sk.getString("k"), (int) h[0], h[1], h[2], rot}; }
             g.flush();
             scissor(g, VX, VY, VX + vw(), VY + vh());

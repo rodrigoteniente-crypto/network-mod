@@ -291,6 +291,7 @@ public final class StickerFx extends RenderType {
                 if (ctx == ItemDisplayContext.GUI && s == CUBE) f = f == 0 ? 1 : f == 3 ? 2 : f == 5 ? 4 : f;   // in a slot three faces show: the ones on the hidden faces are shown on those
                 RenderType rt = REVOKED.contains(c.getInt("p")) ? null : type(c.getString("k"));
                 if (rt == null) continue;
+                if (c.getInt("t") == 2) { if (s == CUBE) charm(ps, buf, light, c.getString("k"), Math.min(5, c.getInt("f")), c.getFloat("x"), c.getFloat("y"), net.minecraft.Util.getMillis() / 50f, n); continue; }   // a charm on a cube: it hangs from it
                 boolean h = holo(c.getInt("i"));
                 for (int ps2 = 0; ps2 < 2; ps2++) {   // the picture, then its light on top
                     RenderType use = ps2 == 0 ? rt : light(c.getString("k"));
@@ -314,6 +315,35 @@ public final class StickerFx extends RenderType {
 
     /** When not -1 and not shining: the colour every vertex gets (a patch's thickness is drawn darker). */
     static int tint = -1;
+
+    /**
+     * A charm on a block's face f at (x, y): under a ceiling block it hangs straight down from the point, on a side it
+     * hangs down along the face, on top it stands up. A thread and the picture, swaying a little. Pose: the block's space.
+     */
+    static void charm(PoseStack ps, MultiBufferSource buf, int light, String key, int f, float x, float y, float age, int i) {
+        RenderType rt = type(key);
+        if (rt == null) return;
+        float[] o = O[f], u = U[f], v = V[f], n = N[f];
+        ps.pushPose();
+        float off = n[1] < -0.5f ? 0.005f : n[1] > 0.5f ? 0.005f : 0.04f;   // on a side: a little out from it, so it hangs clear
+        ps.translate(o[0] + u[0] * x + v[0] * y + n[0] * off, o[1] + u[1] * x + v[1] * y + n[1] * off, o[2] + u[2] * x + v[2] * y + n[2] * off);
+        if (n[1] > 0.5f) ps.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(180));   // on top: upright, the other way round
+        if (n[1] == 0) ps.mulPose(com.mojang.math.Axis.YP.rotation((float) Math.atan2(n[0], n[2])));   // on a side: facing out
+        else ps.mulPose(com.mojang.math.Axis.YP.rotation((float) Math.sin(age * 0.02f + i * 1.7f) * 0.7f));   // hanging free: it turns slowly
+        ps.mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.sin(age * 0.06f + i) * 0.09f));
+        ps.mulPose(com.mojang.math.Axis.XP.rotation((float) Math.cos(age * 0.05f + i * 2.3f) * (n[1] == 0 ? 0.03f : 0.08f)));
+        var pose = ps.last();
+        float w = 0.008f, len = n[1] < -0.5f ? 0.22f : 0.1f, h = 0.26f;
+        var th = buf.getBuffer(RenderType.entityCutoutNoCull(Backpack.TEX));
+        for (float[] q : new float[][]{{-w, 0}, {w, 0}, {w, -len}, {-w, -len}, {-w, -len}, {w, -len}, {w, 0}, {-w, 0}})
+            th.addVertex(pose, q[0], q[1], 0).setColor(0xFF1A1A1A).setUv(0.02f, 0.6f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, 1);
+        var vc = buf.getBuffer(rt);
+        float[] fz = {0, 0, 1}, bz = {0, 0, -1};
+        float[][] q = {{-h / 2, -len, 0, 0}, {h / 2, -len, 1, 0}, {h / 2, -len - h, 1, 1}, {-h / 2, -len - h, 0, 1}};
+        for (int k = 3; k >= 0; k--) vert(vc, pose, q[k][0], q[k][1], 0.001f, q[k][2], q[k][3], light, fz);   // both sides: seen from anywhere
+        for (int k = 0; k < 4; k++) vert(vc, pose, q[k][0], q[k][1], -0.001f, 1 - q[k][2], q[k][3], light, bz);
+        ps.popPose();
+    }
 
     static void vert(VertexConsumer vc, PoseStack.Pose pose, float x, float y, float z, float s, float t, int light, float[] n) {
         int col = tint;
@@ -487,6 +517,7 @@ public final class StickerFx extends RenderType {
                     int f = Math.max(0, Math.min(5, (Integer) l[i][1]));
                     RenderType rt = REVOKED.contains((Integer) l[i][6]) ? null : type((String) l[i][0]);
                     if (rt == null) continue;
+                    if (l[i].length > 8 && (Integer) l[i][8] == 2) { used.add(rt); used.add(RenderType.entityCutoutNoCull(Backpack.TEX)); charm(ps, buf, lt[f], (String) l[i][0], f, (Float) l[i][2], (Float) l[i][3], mc.level.getGameTime() + e.getPartialTick().getGameTimeDeltaPartialTick(false), i); continue; }   // a charm hangs
                     boolean onLid = lid > 0 && (f == 4 || f < 4 && (Float) l[i][3] < 5 / 14f);
                     if (onLid) { ps.pushPose(); lidTurn(ps, bs.getValue(net.minecraft.world.level.block.ChestBlock.FACING), lid); }
                     boolean h = holo((Integer) l[i][7]);

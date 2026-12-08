@@ -191,6 +191,22 @@ public final class ShotRunner {
             Long k = Plots.get(s).homes.get(p.getUUID());
             if (k != null) tp(p, Plots.WORLD, Plots.lotX(Plots.ki(k)) + 8.5, G + 1, Plots.lotZ(Plots.kj(k)) - 4.5, -20, 18);
         }),
+        new Shot("16c_colgante_techo", 80, (s, p) -> {   // a charm under a block used as a ceiling: it hangs
+            Long k = Plots.get(s).homes.get(p.getUUID());
+            if (k == null) return;
+            var lv = s.getLevel(Plots.WORLD);
+            int bx = Plots.lotX(Plots.ki(k)) + 8, bz = Plots.lotZ(Plots.kj(k)) + 8, by = G + 4;
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) lv.setBlockAndUpdate(new net.minecraft.core.BlockPos(bx + dx, by, bz + dz), net.minecraft.world.level.block.Blocks.WHITE_CONCRETE.defaultBlockState());
+            for (int n = 0; n < 2; n++) {
+                Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":2}").getAsJsonObject());
+                Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 2) + ",\"to\":-4,\"wx\":" + (bx + n) + ",\"wy\":" + by + ",\"wz\":" + bz + ",\"f\":5,\"x\":0.5,\"y\":0.5}").getAsJsonObject());
+            }
+            Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":2}").getAsJsonObject());   // and one on a side
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 2) + ",\"to\":-4,\"wx\":" + bx + ",\"wy\":" + by + ",\"wz\":" + (bz + 1) + ",\"f\":0,\"x\":0.5,\"y\":0.3}").getAsJsonObject());
+            client(() -> { StickerScreen.wonAt = 0; Minecraft.getInstance().setScreen(null); });
+            tp(p, Plots.WORLD, bx + 0.5, G + 1, bz + 3.2, 180, -32);
+        }),
+        new Shot("16d_colgante_techo2", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(null))),
         new Shot("17_casa_crece", 26, (s, p) -> Plots.levelUp(p, false)),
         new Shot("18_casa_grande", 60, (s, p) -> { }),
         new Shot("18b_pc_inicio", 90, (s, p) -> { client(() -> RoomScreen.tab = 0); Rooms.pc(p); }),

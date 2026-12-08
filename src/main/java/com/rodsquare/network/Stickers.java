@@ -322,12 +322,15 @@ public final class Stickers extends SavedData {
         CompoundTag sc = data(sk).getCompound(STICKER);
         Def f = d.defs.get(sc.getInt("i"));
         if (sc.isEmpty() || f == null || d.revoked.contains(sc.getInt("p"))) return;
-        if (sc.getInt("t") != 0) { say(p, false, "En cofres y bloques van stickers."); return; }
+        int t = sc.getInt("t");
+        if (t == 1 || t == 2 && chest(bs)) { say(p, false, t == 2 ? "Los colgantes van en bloques enteros." : "En cofres y bloques van stickers."); return; }
         ListTag l = d.listAt(level, pos);
         d.strip(l);
-        if (l.size() >= MAX) { say(p, false, "Entran " + MAX + ". Sacá uno antes."); return; }
+        int same = 0;
+        for (var e : l) if (((CompoundTag) e).getInt("t") == t) same++;
+        if (t == 2 ? same >= 3 : l.size() >= MAX) { say(p, false, "Entran " + (t == 2 ? 3 : MAX) + ". Sacá uno antes."); return; }
         CompoundTag c = new CompoundTag();
-        c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("t", 0); c.putInt("f", Math.max(0, Math.min(5, Net.i(o, "f", 0))));
+        c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("t", t); c.putInt("f", Math.max(0, Math.min(5, Net.i(o, "f", 0))));
         c.putFloat("x", clamp(o, "x", 0, 1, 0.5f)); c.putFloat("y", clamp(o, "y", 0, 1, 0.5f)); c.putFloat("r", clamp(o, "r", -360, 360, 0));
         if (!dbl(bs)) c.putBoolean("b", true);   // the chest's (or block's) own now: it is unique, and comes back with it
         l.add(c);
@@ -567,7 +570,8 @@ public final class Stickers extends SavedData {
                     send(p);
                     return;
                 }
-                if ((to == -2) != (sort != 0)) { say(p, false, to == -2 ? "En la mochila van parches y colgantes." : "Los parches y los colgantes van en la mochila."); return; }
+                boolean cubeCharm = sort == 2 && to >= 0 && p.getInventory().getItem(to).getItem() instanceof net.minecraft.world.item.BlockItem;   // a charm on a cube: it hangs from it once built
+                if (!cubeCharm && (to == -2) != (sort != 0)) { say(p, false, to == -2 ? "En la mochila van parches y colgantes." : "Los parches y los colgantes van en la mochila."); return; }
                 if (to >= 0) {
                     ItemStack st = p.getInventory().getItem(to);
                     CompoundTag td = data(st);
