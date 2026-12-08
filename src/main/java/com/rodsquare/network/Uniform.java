@@ -169,7 +169,14 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
             c[0].copyFrom(m.rightArm); c[1].copyFrom(m.leftArm);
             c[0].render(ps, vc, light, OverlayTexture.NO_OVERLAY); c[1].render(ps, vc, light, OverlayTexture.NO_OVERLAY);
         }
+        if (hood && (look & 8) != 0) { hoodUp.copyFrom(m.head); hoodUp.render(ps, vc, light, OverlayTexture.NO_OVERLAY); }
+        else if (hood) { hoodDown.copyFrom(m.body); hoodDown.render(ps, vc, light, OverlayTexture.NO_OVERLAY); }
+    }
+
+    /** The patches on the shirt you wear, small: chest, back, sleeves. */
+    void patches(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p) {
         Object[][] sh = StickerFx.SHIRTS.get(p.getUUID());
+        var m = getParentModel();
         if (sh != null && (preview == null || p != Minecraft.getInstance().player)) for (int k = 1; k < sh.length; k++) {   // its patches, small: chest, back, sleeves
             Object[] e = sh[k];
             RenderType pt = StickerFx.type((String) e[0]);
@@ -179,7 +186,7 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
             int face = (int) sp[0];
             boolean slim = p.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
             ps.pushPose();
-            (face == 2 ? ra : face == 3 ? la : b).translateAndRotate(ps);
+            (face == 2 ? m.rightArm : face == 3 ? m.leftArm : m.body).translateAndRotate(ps);
             if (slim && face >= 2) ps.translate(face == 2 ? 1f / 16 : -1f / 16, 0, 0);   // (thin arms: their outside is a pixel in)
             StickerFx.shine = StickerFx.holo((Integer) e[4]);
             StickerFx.patch(ps.last(), buf.getBuffer(pt), light, TEE, face, sp[1], sp[2], 0, 0.02f / 16);
@@ -187,14 +194,13 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
             StickerFx.shine = false;
             ps.popPose();
         }
-        if (hood && (look & 8) != 0) { hoodUp.copyFrom(m.head); hoodUp.render(ps, vc, light, OverlayTexture.NO_OVERLAY); }
-        else if (hood) { hoodDown.copyFrom(m.body); hoodDown.render(ps, vc, light, OverlayTexture.NO_OVERLAY); }
     }
 
     @Override
     public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, float limb, float amount, float partial, float age, float yaw, float pitch) {
         if (p.isInvisible() || p.isSpectator()) return;
         print(ps, buf, light, p);
+        patches(ps, buf, light, p);
         if (!test) return;   // (everyone comes in with their own skin now: the black set is only what a shirt goes over, later)
         if (exempt(p)) return;
         if (!ready) {
