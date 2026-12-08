@@ -569,8 +569,8 @@ public class StickerScreen extends DeckScreen {
             g.renderOutline(x, y, 20, 20, alpha(slot == target ? RED : over && ok ? TEXT : LINE, a));
             if (ok && a > 0.5f) g.renderItem(st, x + 2, y + 2);   // only what takes stickers shows here
         }
-        body(g, "Armas, herramientas, armaduras,", 396, 196, alpha(MUTED, a)); body(g, "y un bloque entero si es uno solo.", 396, 208, alpha(MUTED, a));
-        body(g, "Con el sticker en la mano también", 396, 226, alpha(MUTED, a)); body(g, "se pega en una pared: click derecho.", 396, 238, alpha(MUTED, a));
+        body(g, "Armas, herramientas, armaduras, cofres,", 396, 196, alpha(MUTED, a)); body(g, "y un bloque entero si es uno solo.", 396, 208, alpha(MUTED, a));
+        body(g, "Con el sticker en la mano también", 396, 226, alpha(MUTED, a)); body(g, "se pega en un bloque o cofre: shift + click derecho.", 396, 238, alpha(MUTED, a));
     }
 
     void capsule(GuiGraphics g, float a, long now) {
