@@ -395,7 +395,7 @@ public final class ShotRunner {
             Long k = Plots.get(s).homes.get(p.getUUID());
             if (k == null) return;
             var lv = s.getLevel(Plots.WORLD);
-            int bx = Plots.lotX(Plots.ki(k)) + 8, bz = Plots.lotZ(Plots.kj(k)) + 8, by = G + 4;
+            int bx = Plots.lotX(Plots.ki(k)) + 8, bz = Plots.lotZ(Plots.kj(k)) + 8, by = G + 16;   // high above the house: nothing in the way of the photo
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) lv.setBlockAndUpdate(new net.minecraft.core.BlockPos(bx + dx, by, bz + dz), net.minecraft.world.level.block.Blocks.WHITE_CONCRETE.defaultBlockState());
             for (int n = 0; n < 2; n++) {
                 Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":2}").getAsJsonObject());
@@ -404,7 +404,7 @@ public final class ShotRunner {
             Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":2}").getAsJsonObject());   // and one on a side
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 2) + ",\"to\":-4,\"wx\":" + bx + ",\"wy\":" + by + ",\"wz\":" + (bz + 1) + ",\"f\":0,\"x\":0.5,\"y\":0.3}").getAsJsonObject());
             client(() -> { StickerScreen.wonAt = 0; Minecraft.getInstance().setScreen(null); });
-            tp(p, Plots.WORLD, bx + 0.5, by - 2.3, bz + 3.5, 180, 4);   // level with it: the charms hang in front of you
+            tp(p, Plots.WORLD, bx + 0.5, by - 2.0, bz + 3.2, 180, -6);   // level with it: the charms hang in front of you
         }),
         new Shot("44a9b_colgante_techo2", 40, (s, p) -> client(() -> { Minecraft.getInstance().setScreen(null); })),
         new Shot("44k_pestana_deptos", 60, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.sel = 1; AptView.data = null; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
