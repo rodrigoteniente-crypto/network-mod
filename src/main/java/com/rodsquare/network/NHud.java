@@ -101,6 +101,7 @@ public final class NHud {
     static void avatar() {
         int bw = Math.max(48, p(150)), bh = Math.max(72, p(230));
         int x1 = g.guiWidth() - p(24), y1 = g.guiHeight() - p(24), x0 = x1 - bw, y0 = y1 - bh;
+        if (RoomScreen.dark()) RoomScreen.halo(g, x0 + bw / 2f, y0 + bh * 0.45f, bw * 0.6f);   // in the dark, a soft light behind you
         net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, x0 - p(20), y0, x1 + p(20), y1 - p(26), Math.max(24, p(90)), 0.0625f, x0 + bw / 2f, y0 + bh / 3f, mc.player);
         String n = mc.player.getGameProfile().getName().toUpperCase();
         float nw = w(n, 18) + p(16);

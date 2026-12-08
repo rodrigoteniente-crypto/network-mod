@@ -399,6 +399,8 @@ public class RoomScreen extends DeckScreen {
         spinVel += (0.35f - spinVel) * (1 - (float) Math.exp(-1.6f * dt));   // after a push it eases back to its own pace
         spin += spinVel * dt;
         float ang = tilt == 0 ? spin : spin - 0.45f * (float) Math.sin(2 * spin);
+        boolean dark = dark();
+        if (dark) halo(g, cx, feet - size, size * 1.25f);   // at night or in a cave: a soft light behind you, so you are not lost in black
         Laptop.gui = true;   // here your figure holds the notebook too
         try {   // as the game draws a figure in a screen, but lit our way: one light in front, one from behind that draws the outline. Only this drawing: nobody else sees it
             g.pose().pushPose();
@@ -406,7 +408,8 @@ public class RoomScreen extends DeckScreen {
             g.pose().scale(size, size, -size);
             g.pose().mulPose(new org.joml.Quaternionf().rotateZ(3.14159f).rotateX(-tilt).rotateY(ang));
             g.flush();
-            com.mojang.blaze3d.systems.RenderSystem.setShaderLights(new org.joml.Vector3f(0.3f, -0.6f, 0.75f).normalize(), new org.joml.Vector3f(-0.9f, -0.15f, -0.4f).normalize());
+            if (dark) com.mojang.blaze3d.systems.RenderSystem.setShaderLights(new org.joml.Vector3f(0.45f, -0.5f, 0.75f).normalize(), new org.joml.Vector3f(-0.45f, -0.4f, 0.8f).normalize());   // both lights in front: all of you lit
+            else com.mojang.blaze3d.systems.RenderSystem.setShaderLights(new org.joml.Vector3f(0.3f, -0.6f, 0.75f).normalize(), new org.joml.Vector3f(-0.9f, -0.15f, -0.4f).normalize());
             var disp = minecraft.getEntityRenderDispatcher();
             disp.setRenderShadow(false);
             com.mojang.blaze3d.systems.RenderSystem.runAsFancy(() -> disp.render(minecraft.player, 0, 0, 0, 0f, 1f, g.pose(), g.bufferSource(), 15728880));
@@ -519,6 +522,28 @@ public class RoomScreen extends DeckScreen {
         }
         String stats = NetClient.i(me(), "deaths", 0) + " muertes  ·  " + NetClient.i(me(), "exp", 0) + " viajes completos";
         body(g, stats, 204, 270, alpha(MUTED, a4));
+    }
+
+    /** Is it dark where you stand: night outside, or little light around you. */
+    static boolean dark() {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return false;
+        var bp = mc.player.blockPosition().above();
+        int sky = mc.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, bp) - mc.level.getSkyDarken(), blk = mc.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, bp);
+        return Math.max(sky, blk) < 9;
+    }
+
+    /** A soft round light, brightest in the middle. */
+    static void halo(GuiGraphics g, float cx, float cy, float r) {
+        var m = g.pose().last().pose();
+        var vc = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
+        for (int k = 0; k < 24; k++) {
+            double a0 = k * Math.PI / 12, a1 = (k + 1) * Math.PI / 12;
+            vc.addVertex(m, cx, cy, 10).setColor(0x50FFFFFF); vc.addVertex(m, cx, cy, 10).setColor(0x50FFFFFF);
+            vc.addVertex(m, cx + r * (float) Math.cos(a1), cy + r * (float) Math.sin(a1), 10).setColor(0x00FFFFFF);
+            vc.addVertex(m, cx + r * (float) Math.cos(a0), cy + r * (float) Math.sin(a0), 10).setColor(0x00FFFFFF);
+        }
+        g.flush();
     }
 
     /** A small magnifier, its glass catching the light now and then. */
