@@ -494,6 +494,7 @@ public class MenuScreen extends DeckScreen {
     }
 
     NButton addBtn(NButton b) { return addRenderableWidget(b); }
+    <T extends net.minecraft.client.gui.components.AbstractWidget> T addBtn(T b) { return addRenderableWidget(b); }
     void reb() { rebuildWidgets(); }
     static int friendScroll;
     @Override

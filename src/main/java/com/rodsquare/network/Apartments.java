@@ -29,6 +29,46 @@ public final class Apartments {
     /** Per tower, which floors: all above the lower block beside it, so every window looks out over the city, not at a wall. */
     static final int[][] FLOORS = {{4, 8, 11}, {4, 9, 13}, {4, 7, 9}, {4, 8, 10}};   // one low (the square and its screens right outside), two high
     static final int[] PRICE = {1000, 2000, 3000};
+    /** What a flat is finished in, chosen when it is bought: its floor, and its walls (the columns between the windows). */
+    static final String[] FLOOR_B = {"smooth_quartz", "dark_oak_planks", "birch_planks", "light_gray_concrete", "polished_blackstone", "terracotta"};
+    static final String[] FLOOR_N = {"MÁRMOL BLANCO", "MADERA OSCURA", "MADERA CLARA", "HORMIGÓN", "NEGRO", "TERRACOTA"};
+    static final String[] WALL_B = {"white_concrete", "gray_concrete", "black_concrete", "smooth_sandstone", "green_terracotta", "red_terracotta"};
+    static final String[] WALL_N = {"BLANCO", "GRIS", "NEGRO", "CREMA", "VERDE OSCURO", "BORDÓ"};
+    static net.minecraft.world.level.block.state.BlockState block(String id) { return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(id)).defaultBlockState(); }
+
+    /** A flat made empty: one floor all over, glass all round with columns in the chosen colour, a lit ceiling, and the red pad in the middle (to go down). */
+    static void empty(ServerLevel l, Apt a, int fl, int wl) {
+        int[] m = CityPlan.MASSES[TOWER[a.tower()]];
+        int x0 = CityPlan.CX + m[0], z0 = CityPlan.CZ + m[1], x1 = CityPlan.CX + m[2], z1 = CityPlan.CZ + m[3], f = a.y(), c = f + 7;
+        var floor = block(FLOOR_B[Math.floorMod(fl, FLOOR_B.length)]); var wall = block(WALL_B[Math.floorMod(wl, WALL_B.length)]);
+        var glass = block("glass"); var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(); var ceil = block("smooth_quartz"); var lamp = block("pearlescent_froglight");
+        var at = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
+            int along = z == z0 || z == z1 ? x : z;
+            boolean rib = Math.floorMod(along, 6) == 0 || (x == x0 || x == x1) && (z == z0 || z == z1);
+            for (int h = f + 1; h <= f + 6; h++) l.setBlock(at.set(x, h, z), edge ? (rib ? wall : glass) : air, 2);
+            if (!edge) { l.setBlock(at.set(x, f, z), floor, 2); l.setBlock(at.set(x, c, z), Math.floorMod(x - x0, 5) == 2 && Math.floorMod(z - z0, 5) == 2 ? lamp : ceil, 2); }
+        }
+        int cx = (a.x0() + a.x1()) / 2, cz = (a.z0() + a.z1()) / 2;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) l.setBlock(at.set(cx + dx, f, cz + dz), dx == 0 && dz == 0 ? block("sea_lantern") : block("red_concrete"), 2);
+    }
+
+    /** 0.61.4: the flats not sold yet are emptied, one a second (the sold ones are left as their owners have them). */
+    static final java.util.ArrayDeque<Integer> EMPTY = new java.util.ArrayDeque<>();
+    static boolean queued;
+    @SubscribeEvent
+    public static void emptying(ServerTickEvent.Post e) {
+        var s = e.getServer();
+        if (!queued && s.getTickCount() > 200) { queued = true; Social d = Social.get(s); for (Apt a : ALL) if (owner(s, a).isEmpty() && !"1".equals(d.cfg.get("aptEmpty" + a.id()))) EMPTY.add(a.id()); }
+        if (EMPTY.isEmpty() || s.getTickCount() % 20 != 0) return;
+        ServerLevel city = s.getLevel(Plots.WORLD);
+        if (city == null) return;
+        Apt a = ALL.get(EMPTY.poll());
+        if (!owner(s, a).isEmpty()) return;
+        empty(city, a, 0, 0);
+        Social d = Social.get(s); d.cfg.put("aptEmpty" + a.id(), "1"); d.setDirty();
+    }
     /** The only one who goes into any flat (and the top one): the server's owner. */
     static boolean boss(ServerPlayer p) { return "RodSquare_".equalsIgnoreCase(p.getGameProfile().getName()); }
     static final List<Apt> ALL = new ArrayList<>();
@@ -61,7 +101,7 @@ public final class Apartments {
         int[][] t = new int[4][];
         List<List<Integer>> towers = new ArrayList<>();
         for (int i = 0; i < 4; i++) { int[] m = CityPlan.MASSES[TOWER[i]]; towers.add(List.of(m[0], m[1], m[2], m[3], m[4])); }
-        Net.send(p, "apts", Map.of("list", l, "towers", towers));
+        Net.send(p, "apts", Map.of("list", l, "towers", towers, "floors", List.of(FLOOR_N), "walls", List.of(WALL_N), "floorB", List.of(FLOOR_B), "wallB", List.of(WALL_B)));
     }
 
     static void msg(ServerPlayer p, String kind, com.google.gson.JsonObject o) {
@@ -77,6 +117,10 @@ public final class Apartments {
                 for (Apt b : ALL) if (owner(s, b).equals(p.getUUID().toString())) { Fx.err(p, "DEPARTAMENTO", "Ya tenés uno: " + b.name() + "."); return; }
                 if (!Loot.paySafe(p, a.price())) { Fx.err(p, "DEPARTAMENTO", "Cuesta " + a.price() + " diamantes guardados (en tu inventario o en los cofres de tu parcela). Tenés " + Loot.safeDiamonds(p) + "."); return; }
                 d.cfg.put("apt" + id, p.getUUID().toString()); d.cfg.put("apt" + id + "n", p.getGameProfile().getName()); d.setDirty();
+                int fl = Math.floorMod(Net.i(o, "fl", 0), FLOOR_B.length), wl = Math.floorMod(Net.i(o, "wl", 0), WALL_B.length);
+                ServerLevel cityL = s.getLevel(Plots.WORLD);
+                if (cityL != null) empty(cityL, a, fl, wl);   // empty, in the floor and walls chosen
+                d.cfg.put("aptF" + id, fl + "," + wl);
                 Fx.toast(p, Fx.RED, "DEPARTAMENTO", "ES TUYO|" + a.name() + ". Entrás desde CASA → DEPARTAMENTOS → IR.");
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) if (t != p) Fx.toast(t, Fx.RED, "DEPARTAMENTOS", p.getGameProfile().getName() + " compró " + a.name());
                 send(p);
