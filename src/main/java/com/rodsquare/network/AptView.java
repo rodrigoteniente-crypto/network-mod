@@ -161,7 +161,7 @@ final class AptView {
         // ---- the towers, side by side, and the chosen one
         s.text(g, "R E S I D E N C I A S", LX, VY + 6, GOLD, a);
         int cw = (LW - 6) / 4;
-        for (int t = 0; t < 4; t++) s.text(g, "TORRE " + "ABCD".charAt(t), LX + t * (cw + 2) + 2, VY + 18, 0xFF9C8B5E, a);
+        for (int t = 0; t < 4; t++) s.text(g, "TORRE " + "ABCD".charAt(t), LX + t * (cw + 2) + 6, VY + 19, 0xFF9C8B5E, a);
         JsonObject c = chosen();
         int iy = VY + 112;
         g.fill(LX, iy - 4, LX + LW, iy - 3, alpha(GOLD_DIM, a));
@@ -174,8 +174,8 @@ final class AptView {
         if (id == -1 || !free) { s.text(g, id == -1 ? "No se vende." : "Residente: " + NetClient.s(c, "owner", ""), LX, iy + 32, GOLD, a); return; }
         s.text(g, "PISO · " + NetClient.arr(data, "floors").get(Math.floorMod(fl, Math.max(1, NetClient.arr(data, "floors").size()))).getAsString(), LX, VY + 158, 0xFF9C8B5E, a);
         s.text(g, "PAREDES · " + NetClient.arr(data, "walls").get(Math.floorMod(wl, Math.max(1, NetClient.arr(data, "walls").size()))).getAsString(), LX, VY + 194, 0xFF9C8B5E, a);
-        room(g, LX + 186, VY + 212, 46, now);   // a corner of it, as it will be
-        s.text(g, "Se paga con diamantes guardados: encima o en tus cofres.", LX, VY + 232, MUTED, a);
+        room(g, LX + 184, VY + 206, 62, now);   // a corner of it, as it will be
+        s.text(g, "Pagás con diamantes: encima o en cofres.", LX, VY + 232, MUTED, a);
     }
 
     static float[] pt(float x, float y, float z, double yaw, double pitch, double sc, float cx, float cy) {

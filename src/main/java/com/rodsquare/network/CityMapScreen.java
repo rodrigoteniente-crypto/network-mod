@@ -29,6 +29,8 @@ public class CityMapScreen extends DeckScreen {
 
     final long openedAt = Util.getMillis();
     double pressX, pressY;
+    /** The lot clicked once: its card on the right says what it is and buys it with one button. */
+    static long picked = Long.MIN_VALUE; static double pickWx, pickWz;
     boolean pressed, dragging;
     long lastClickAt;
     long lastClickKey = Long.MIN_VALUE, hoverKey = Long.MIN_VALUE;
@@ -67,6 +69,8 @@ public class CityMapScreen extends DeckScreen {
         if (nm > 0) addRenderableWidget(new NButton(x, height - 86, w, 18, ClientEvents.vt("SACAR " + (nm == 1 ? "LA MARCA" : "LAS " + nm + " MARCAS")), b -> { WorldMap.clearMarks(); rebuildWidgets(); }, false).accent(MUTED));   // the pins of the world map, here too
         addRenderableWidget(new NButton(x, height - 26, w / 2 - 2, 18, ClientEvents.vt("CÓMO ES"), b -> minecraft.setScreen(new TutorialScreen()), false));
         addRenderableWidget(new NButton(x + w / 2 + 2, height - 26, w / 2 - 2, 18, ClientEvents.vt("EL MUNDO"), b -> minecraft.setScreen(new MapScreen()), false));
+        String[] pa = action(picked);
+        if (pa[0] != null) addRenderableWidget(new NButton(x, height - 112, w, 20, ClientEvents.vt(pa[0].equals("MEJORAR") ? "AGRANDAR ESTE LOTE" : pa[0].equals("COMPRAR") ? "COMPRAR ACÁ MI CASA" : "SUMAR ESTE LOTE"), b -> { act(picked, sx(pickWx), sy(pickWz)); picked = Long.MIN_VALUE; rebuildWidgets(); }, false).primary(YELLOW));
         NHud.menuOpened(MenuScreen.MAPA);
         play(SoundEvents.BEACON_POWER_SELECT, 1.6f, 0.35f);
     }
@@ -248,6 +252,7 @@ public class CityMapScreen extends DeckScreen {
         float cx = sx(lx + 8), cy = sy(lz + 8), half = 8 * zoom * pop;
         int x0 = Math.round(cx - half + zoom * 0.5f), y0 = Math.round(cy - half + zoom * 0.5f), x1 = Math.round(cx + half - zoom * 0.5f), y1 = Math.round(cy + half - zoom * 0.5f);
         if (x1 < 0 || x0 > mapW() || y1 < 0 || y0 > height) return;
+        if (key == picked) { int p = 2 + (int) (now / 250 % 2); g.renderOutline(x0 - p, y0 - p, x1 - x0 + 2 * p, y1 - y0 + 2 * p, YELLOW); }   // the one you clicked
         Home h = byLot.get(key);
         Extra ex = extra.get(key);
         boolean hot = key == hoverKey;
@@ -362,12 +367,15 @@ public class CityMapScreen extends DeckScreen {
             label(g, l[1], lx + 10, ly, 1f, alpha(SOFT, a));
             lx += 22 + width(l[1], 1f);
         }
-        String how = "RUEDA: ZOOM  ·  ARRASTRÁ: MOVER  ·  DOBLE CLICK: COMPRAR";
+        String how = "RUEDA: ZOOM  ·  ARRASTRÁ: MOVER  ·  CLICK EN UN LOTE: VER Y COMPRAR";
         label(g, how, mapW() - 10 - width(how, 1f), ly, 1f, alpha(MUTED, a));
     }
 
     /** Right column: your house, the city in numbers, who has the biggest houses, you against everybody. */
     void side(GuiGraphics g, long now) {
+        try { sideBody(g, now); } finally { card(g, now); }
+    }
+    void sideBody(GuiGraphics g, long now) {
         int x = width - COL, w = COL;
         float a = easeOut((now - openedAt - 250) / 400f);
         g.fill(x, TOP, width, height, alpha(0xFF0C0C0C, a));
@@ -425,7 +433,24 @@ public class CityMapScreen extends DeckScreen {
         List<Integer> sizes = new ArrayList<>();
         for (Home o : homes) sizes.add(o.size);
         sizes.sort((p, q) -> q - p);
-        Houses.chart(g, px, y + 11, pw, Math.max(24, height - 72 - (y + 11)), h == null ? 64 : h.size, h != null, sizes, a, easeOut((now - openedAt - 500) / 900f));
+        Houses.chart(g, px, y + 11, pw, Math.max(24, (picked != Long.MIN_VALUE ? height - 170 : height - 92) - (y + 11)), h == null ? 64 : h.size, h != null, sizes, a, easeOut((now - openedAt - 500) / 900f));
+    }
+
+    /** The picked lot: whose it is, how big, and what it costs; the button under it does it. */
+    void card(GuiGraphics g, long now) {
+        if (picked == Long.MIN_VALUE) return;
+        int px = width - COL + 12, pw = COL - 24, y = height - 156;
+        String[] a = action(picked);
+        Home h = byLot.get(picked);
+        Extra ex = extra.get(picked);
+        g.fill(px - 4, y - 4, px + pw + 4, y + 40, 0xFF141414);
+        g.renderOutline(px - 4, y - 4, pw + 8, 44, a[0] != null ? YELLOW : LINE);
+        int area = h != null ? h.area : ex != null ? ex.area() : 8;
+        label(g, "LOTE " + Plots.ki(picked) + "·" + Plots.kj(picked) + "  ·  " + area + "×" + area, px, y, 1.1f, a[0] != null ? YELLOW : TEXT);
+        String who = Plots.central(picked) ? "el centro" : h != null ? "de " + h.name : ex != null ? "de " + ex.name() : "libre";
+        body(g, who, px, y + 13, SOFT);
+        String r = a[1].replace("DOBLE CLICK: ", "");
+        body(g, r.length() > 34 ? r.substring(0, 33) + "…" : r.toLowerCase(), px, y + 25, a[0] != null ? YELLOW : MUTED);
     }
 
     // ------------------------------------------------------------------ input
@@ -447,7 +472,7 @@ public class CityMapScreen extends DeckScreen {
         if (wasDrag || mx >= mapW() || button != 0) return true;
         long key = lotAt(mx, my), now = Util.getMillis();
         if (key == lastClickKey && now - lastClickAt < 380) { act(key, mx, my); lastClickAt = 0; }
-        else { lastClickKey = key; lastClickAt = now; if (key != Long.MIN_VALUE) play(SoundEvents.NOTE_BLOCK_BIT, 1.5f, 0.2f); }
+        else { lastClickKey = key; lastClickAt = now; picked = key; pickWx = wx(mx); pickWz = wz(my); rebuildWidgets(); if (key != Long.MIN_VALUE) play(SoundEvents.NOTE_BLOCK_BIT, 1.5f, 0.2f); }
         return true;
     }
 

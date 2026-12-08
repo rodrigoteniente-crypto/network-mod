@@ -49,12 +49,49 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         return new int[]{nw ? 1 : 0, -1, (d >>> 24) != 0 ? 1 : 0};
     }
     static final int[] TONES = {0xF4D7BE, 0xDDAE86, 0xB58058, 0x73492B, 0x40281A};
+    /** Where patches go on a shirt (each part's own space, y down): the chest, the back, each sleeve's outside. Small. */
+    static final StickerFx.Surf TEE = new StickerFx.Surf(
+        new float[][]{{4f / 16, 0, -2.3f / 16}, {-4f / 16, 0, 2.3f / 16}, {-3.3f / 16, -2f / 16, 2f / 16}, {3.3f / 16, -2f / 16, -2f / 16}},
+        new float[][]{{-8f / 16, 0, 0}, {8f / 16, 0, 0}, {0, 0, -4f / 16}, {0, 0, 4f / 16}},
+        new float[][]{{0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}},
+        new float[][]{{0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}, StickerFx.FULL, 1.7f / 16, false);
+    /** The six places: {face, across, down}. */
+    static final float[][] SPOTS = {{0, 0.3f, 0.22f}, {0, 0.7f, 0.22f}, {0, 0.5f, 0.45f}, {1, 0.5f, 0.3f}, {2, 0.5f, 0.22f}, {3, 0.5f, 0.22f}};
+    static final String[] SPOT_NAMES = {"PECHO IZQ.", "PECHO DER.", "CENTRO", "ESPALDA", "MANGA DER.", "MANGA IZQ."};
     static final ResourceLocation WHITE = ResourceLocation.fromNamespaceAndPath("network", "white_dyn");
     static boolean whiteReady;
     ModelPart hoodDown, hoodUp;
+    static Uniform ONE;
+
+    /** A shirt on its own, floating and turning (nobody inside it): for when the mouse is over one. */
+    static void floating(net.minecraft.client.gui.GuiGraphics g, String key, float cx, float cy, float s, long now) {
+        Images.Img img = Images.get(key);
+        int[] inf = img == null || ONE == null ? null : info(img);
+        if (inf == null) return;
+        ResourceLocation rl = Images.texture(img, 0, 0, 1, 1);
+        Uniform u = ONE;
+        ModelPart b = inf[0] == 1 ? u.nBody : u.tBody, ra = inf[0] == 1 ? u.nRight : u.tRight, la = inf[0] == 1 ? u.nLeft : u.tLeft;
+        for (ModelPart q : new ModelPart[]{b, ra, la}) { q.x = 0; q.y = 0; q.z = 0; q.xRot = 0; q.yRot = 0; q.zRot = 0; q.visible = true; }
+        ra.x = -5; ra.y = 2; la.x = 5; la.y = 2;
+        ra.zRot = 0.12f; la.zRot = -0.12f;   // the sleeves a little open, like on a hanger
+        var ps = g.pose();
+        ps.pushPose();
+        ps.translate(cx, cy + (float) Math.sin(now / 700.0) * 2, 320);
+        ps.scale(s, s, s);
+        ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-12));
+        ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180 + now / 18f % 360));
+        ps.translate(0, -6f / 16, 0);
+        com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();
+        var vc = g.bufferSource().getBuffer(RenderType.entityCutoutNoCull(rl));
+        for (ModelPart q : new ModelPart[]{b, ra, la}) q.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY);
+        g.flush();
+        com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
+        ps.popPose();
+    }
 
     Uniform(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
+        ONE = this;
         MeshDefinition md = new MeshDefinition();
         var r = md.getRoot();
         CubeDeformation d = new CubeDeformation(0.27f);   // just over the skin and its own outer layer, under any armour
@@ -125,6 +162,23 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
             ModelPart[] c = cuffs[inf[1] == 5 ? 0 : 1];
             c[0].copyFrom(m.rightArm); c[1].copyFrom(m.leftArm);
             c[0].render(ps, vc, light, OverlayTexture.NO_OVERLAY); c[1].render(ps, vc, light, OverlayTexture.NO_OVERLAY);
+        }
+        Object[][] sh = StickerFx.SHIRTS.get(p.getUUID());
+        if (sh != null && (preview == null || p != Minecraft.getInstance().player)) for (int k = 1; k < sh.length; k++) {   // its patches, small: chest, back, sleeves
+            Object[] e = sh[k];
+            RenderType pt = StickerFx.type((String) e[0]);
+            int spot = Math.max(0, Math.min(5, (Integer) e[5]));
+            if (pt == null || (Integer) e[6] != 1) continue;
+            float[] sp = SPOTS[spot];
+            int face = (int) sp[0];
+            boolean slim = p.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+            ps.pushPose();
+            (face == 2 ? ra : face == 3 ? la : b).translateAndRotate(ps);
+            if (slim && face >= 2) ps.translate(face == 2 ? 1f / 16 : -1f / 16, 0, 0);   // (thin arms: their outside is a pixel in)
+            StickerFx.shine = StickerFx.holo((Integer) e[4]);
+            StickerFx.patch(ps.last(), buf.getBuffer(pt), light, TEE, face, sp[1], sp[2], 0, 0.02f / 16);
+            StickerFx.shine = false;
+            ps.popPose();
         }
         if (hood && (look & 8) != 0) { hoodUp.copyFrom(m.head); hoodUp.render(ps, vc, light, OverlayTexture.NO_OVERLAY); }
         else if (hood) { hoodDown.copyFrom(m.body); hoodDown.render(ps, vc, light, OverlayTexture.NO_OVERLAY); }

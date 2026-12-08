@@ -169,6 +169,12 @@ public final class StickerFx extends RenderType {
      * front in the middle, each sleeve's front beside it as long as the sleeve is (none on a sleeveless one). Null if the
      * picture is not a garment.
      */
+    /** In the city with the toggle on, a player's armour is not drawn. */
+    public static boolean noArmor(net.minecraft.world.entity.LivingEntity e) {
+        var mc = Minecraft.getInstance();
+        return Settings.hideArmor && e instanceof net.minecraft.world.entity.player.Player && mc.level != null && mc.level.dimension() == Plots.WORLD;
+    }
+    static final java.util.Set<String> TEE_DARK = new java.util.HashSet<>();
     static ResourceLocation tee(String key) {
         ResourceLocation have = TEES.get(key);
         if (have != null) return have;
@@ -197,6 +203,9 @@ public final class StickerFx extends RenderType {
         Minecraft.getInstance().getTextureManager().register(rl, tex);
         TEES.put(key, rl);
         TEE_SIZE.put(key, N);
+        long lum = 0; int cnt = 0;   // a dark shirt gets a white glow behind it in the slots (black on black is lost)
+        for (int y = 0; y < 12 * S; y += Math.max(1, S)) for (int x = 0; x < 8 * S; x += Math.max(1, S)) { int c = at.applyAsInt(4 * S + x, 4 * S + y); if ((c >>> 24) > 100) { lum += (c >> 16 & 255) * 3 + (c >> 8 & 255) * 6 + (c & 255); cnt++; } }
+        if (cnt > 0 && lum / cnt / 10 < 60) TEE_DARK.add(key);
         return rl;
     }
     static void put(com.mojang.blaze3d.platform.NativeImage out, int x, int y, int c) { out.setPixelRGBA(x, y, (c & 0xFF00FF00) | (c >> 16 & 0xFF) | (c & 0xFF) << 16); }
@@ -238,6 +247,17 @@ public final class StickerFx extends RenderType {
         ps.pushPose();
         model.applyTransform(ctx, ps, left);
         ps.translate(-0.5f, -0.5f, -0.5f);
+        if (teeRl != null && ctx == ItemDisplayContext.GUI && TEE_DARK.contains(sk)) {   // a soft white light behind a dark shirt
+            VertexConsumer gl = buf.getBuffer(RenderType.lightning());
+            var m = ps.last().pose();
+            float c = 0.5f, r = 0.62f, z = 0.5f - 0.05f;
+            for (int k = 0; k < 16; k++) {
+                double a0 = k * Math.PI / 8, a1 = (k + 1) * Math.PI / 8;
+                gl.addVertex(m, c, c, z).setColor(0x90FFFFFF); gl.addVertex(m, c, c, z).setColor(0x90FFFFFF);
+                gl.addVertex(m, c + r * (float) Math.cos(a1), c + r * (float) Math.sin(a1), z).setColor(0x00FFFFFF);
+                gl.addVertex(m, c + r * (float) Math.cos(a0), c + r * (float) Math.sin(a0), z).setColor(0x00FFFFFF);
+            }
+        }
         VertexConsumer vc = buf.getBuffer(rt);
         float[][] o = {{0, 1, 0.5f + 0.004f}, {1, 1, 0.5f - 0.004f}};
         shine = cd.contains(Stickers.STICKER) && holo(cd.getUnsafe().getCompound(Stickers.STICKER).getInt("i"));

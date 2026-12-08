@@ -215,11 +215,12 @@ public class RoomScreen extends DeckScreen {
             }
             case INVENTARIO -> {
                 int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
-                add(new NButton(16, 286, 96, 16, ClientEvents.vt("COLOR DE PIEL: " + ((look & 7) + 1)), b -> NetClient.send("stLook", Map.of("v", look & 8 | ((look & 7) + 1) % 5)), false).accent(0xFF000000 | Uniform.TONES[Math.min(4, look & 7)]), 480);
+                add(new NButton(16, 266, 96, 16, ClientEvents.vt("COLOR DE PIEL: " + ((look & 7) + 1)), b -> NetClient.send("stLook", Map.of("v", look & 8 | ((look & 7) + 1) % 5)), false).accent(0xFF000000 | Uniform.TONES[Math.min(4, look & 7)]), 480);
                 Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID());
                 Images.Img si = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
                 int[] gi = si == null ? null : Uniform.info(si);
-                if (gi != null && gi[2] == 1) add(new NButton(116, 286, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);
+                if (gi != null && gi[2] == 1) add(new NButton(116, 266, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);
+                add(new Toggle(16, 286, 360, "OCULTAR ARMADURAS EN LA CIUDAD", Settings.hideArmor, v -> { Settings.hideArmor = v; Settings.save(); }), 470);
                 if (ClientEvents.fpCore() != null) add(new Toggle(16, 306, 360, "VER TUS PIES Y TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }), 520);
             }
             case MAPA -> {
@@ -389,19 +390,21 @@ public class RoomScreen extends DeckScreen {
         return super.dragged(mx, my, b, dx, dy);
     }
 
-    void avatar(GuiGraphics g, int cx, int feet, float size, long now) {
+    void avatar(GuiGraphics g, int cx, int feet, float size, long now) { avatar(g, cx, feet, size, now, 0); }
+    /** tilt: seen a little from above, and it lingers facing front and back (INVENTARIO: your backpack shows). */
+    void avatar(GuiGraphics g, int cx, int feet, float size, long now, float tilt) {
         if (minecraft.player == null) return;
         float dt = spinAt == 0 ? 0 : Math.min(0.1f, (now - spinAt) / 1000f);
         spinAt = now;
         spinVel += (0.35f - spinVel) * (1 - (float) Math.exp(-1.6f * dt));   // after a push it eases back to its own pace
         spin += spinVel * dt;
-        float ang = spin;
+        float ang = tilt == 0 ? spin : spin - 0.45f * (float) Math.sin(2 * spin);
         Laptop.gui = true;   // here your figure holds the notebook too
         try {   // as the game draws a figure in a screen, but lit our way: one light in front, one from behind that draws the outline. Only this drawing: nobody else sees it
             g.pose().pushPose();
             g.pose().translate(cx, feet, 50);
             g.pose().scale(size, size, -size);
-            g.pose().mulPose(new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(ang));
+            g.pose().mulPose(new org.joml.Quaternionf().rotateZ(3.14159f).rotateX(-tilt).rotateY(ang));
             g.flush();
             com.mojang.blaze3d.systems.RenderSystem.setShaderLights(new org.joml.Vector3f(0.3f, -0.6f, 0.75f).normalize(), new org.joml.Vector3f(-0.9f, -0.15f, -0.4f).normalize());
             var disp = minecraft.getEntityRenderDispatcher();
@@ -565,7 +568,7 @@ public class RoomScreen extends DeckScreen {
         float mv = walk ? easeOut((now - tabAt) / 420f) : 1;
         int cx = Math.round(101 + 113 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
         ring(g, cx, feet, 54, 8, alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
-        if (a > 0.5f || walk) avatar(g, cx, feet, 92 - 4 * mv, now);
+        if (a > 0.5f || walk) avatar(g, cx, feet, 92 - 4 * mv, now, 0.28f);
         ItemStack hot = ItemStack.EMPTY;
         int hx = 0, hy = 0;
         Object[][] worn = {{"CASCO", inv.getArmor(3), HELM, 58, 92}, {"PECHERA", inv.getArmor(2), CHEST, 104, 136}, {"PANTALONES", inv.getArmor(1), LEGS, 156, 182}, {"BOTAS", inv.getArmor(0), BOOTS, 202, 226}};
@@ -722,6 +725,15 @@ public class RoomScreen extends DeckScreen {
 
     /** What a thing is, in a white card: its name, what it protects, how much use it has left, whether it is saved. */
     void tip(GuiGraphics g, ItemStack st, int x, int y) {
+        var tcd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        if (tcd != null && tcd.getUnsafe().getCompound(Stickers.STICKER).getInt("t") == 3) {   // a shirt: big, on its own, turning
+            int bx = Math.max(4, x - 112), by = Math.max(40, y - 40);
+            g.pose().pushPose(); g.pose().translate(0, 0, 150);
+            g.fill(bx, by, bx + 104, by + 112, 0xF0070707);
+            g.renderOutline(bx, by, 104, 112, LINE);
+            g.pose().popPose();
+            Uniform.floating(g, tcd.getUnsafe().getCompound(Stickers.STICKER).getString("k"), bx + 52, by + 56, 120, net.minecraft.Util.getMillis());
+        }
         List<String> lines = new ArrayList<>();
         if (st.getItem() instanceof ArmorItem ar) lines.add("armadura +" + ar.getDefense());
         if (st.isEnchanted()) lines.add("encantado");

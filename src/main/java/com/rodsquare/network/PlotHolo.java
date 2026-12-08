@@ -160,6 +160,43 @@ public final class PlotHolo {
         for (int k = 3; k >= 0; k--) v.addVertex(m, c[k][0], c[k][1], 0).setColor(argb).setLight(0xF000F0);
     }
 
+    /** Where each lot ends, in the world, only for you: your lots in gold, the ones for sale next to you in white. A low wall of light that fades upward. */
+    static void borders(RenderLevelStageEvent e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || mc.level.dimension() != Plots.WORLD || NetworkMod.clientLots.isEmpty()) return;
+        Vec3 cp = e.getCamera().getPosition();
+        long now = Util.getMillis();
+        float pulse = 0.75f + 0.25f * (float) Math.sin(now / 500.0);
+        MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
+        VertexConsumer v = buf.getBuffer(RenderType.lightning());
+        Matrix4f m = e.getPoseStack().last().pose();
+        boolean any = false;
+        for (String part : NetworkMod.clientLots.split(";")) {
+            if (part.startsWith("H")) continue;
+            String[] p = part.split(",");
+            if (p.length < 5) continue;
+            int kind = Integer.parseInt(p[2]);
+            if (kind != 0 && kind != 1) continue;
+            int i = Integer.parseInt(p[0]), j = Integer.parseInt(p[1]), area = Integer.parseInt(p[4]);
+            int sx = p.length > 6 ? Integer.parseInt(p[5]) : (16 - area) / 2, sz = p.length > 6 ? Integer.parseInt(p[6]) : (16 - area) / 2;
+            float x0 = Plots.lotX(i) + (kind == 0 ? sx : 0), z0 = Plots.lotZ(j) + (kind == 0 ? sz : 0), sd = kind == 0 ? area : Plots.LOT;
+            double dx = x0 + sd / 2 - mc.player.getX(), dz = z0 + sd / 2 - mc.player.getZ();
+            if (dx * dx + dz * dz > (kind == 0 ? 64 * 64 : 20 * 20)) continue;
+            if (kind == 0 && Math.abs(dx) < sd / 2 + 1 && Math.abs(dz) < sd / 2 + 1) continue;   // standing in it, building: out of the way (the ground lines stay)
+            int rgb = kind == 0 ? 0xE8B830 : 0xF4F4F2, al = (int) ((kind == 0 ? 150 : 90) * pulse);
+            float y0 = Plots.GROUND + 1.02f, y1 = y0 + (kind == 0 ? 1.4f : 0.8f);
+            float[][] ed = {{x0, z0, x0 + sd, z0}, {x0 + sd, z0, x0 + sd, z0 + sd}, {x0 + sd, z0 + sd, x0, z0 + sd}, {x0, z0 + sd, x0, z0}};
+            for (float[] q : ed) {
+                float ax = (float) (q[0] - cp.x), az = (float) (q[1] - cp.z), bx = (float) (q[2] - cp.x), bz = (float) (q[3] - cp.z), ly = (float) (y0 - cp.y), hy = (float) (y1 - cp.y);
+                int lo = al << 24 | rgb, hi = rgb;   // bright at the ground, nothing at the top
+                v.addVertex(m, ax, ly, az).setColor(lo); v.addVertex(m, bx, ly, bz).setColor(lo); v.addVertex(m, bx, hy, bz).setColor(hi); v.addVertex(m, ax, hy, az).setColor(hi);
+                v.addVertex(m, ax, hy, az).setColor(hi); v.addVertex(m, bx, hy, bz).setColor(hi); v.addVertex(m, bx, ly, bz).setColor(lo); v.addVertex(m, ax, ly, az).setColor(lo);
+                any = true;
+            }
+        }
+        if (any) buf.endBatch(RenderType.lightning());
+    }
+
     static void render(RenderLevelStageEvent e) {
         Minecraft mc = Minecraft.getInstance();
         long now = Util.getMillis();

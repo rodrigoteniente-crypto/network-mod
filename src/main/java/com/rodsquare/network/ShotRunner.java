@@ -179,6 +179,8 @@ public final class ShotRunner {
             Plots.cityMap(p);
             client(() -> Minecraft.getInstance().setScreen(new CityMapScreen()));
         }),
+        new Shot("14b_mapa_lote_elegido", 40, (s, p) -> client(() -> { CityMapScreen.picked = Plots.key(1, 4); CityMapScreen.pickWx = Plots.lotX(1) + 8; CityMapScreen.pickWz = Plots.lotZ(4) + 8; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
+        new Shot("14c_mapa_fin", 5, (s, p) -> client(() -> CityMapScreen.picked = Long.MIN_VALUE)),
         new Shot("15_mapa_compra", 90, (s, p) -> { Plots.buy(p, Plots.key(1, 4), 3, 12, false); }),
         new Shot("16_casa_menu_flotante", 120, (s, p) -> {
             client(() -> Minecraft.getInstance().setScreen(null));
@@ -230,6 +232,12 @@ public final class ShotRunner {
             Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":3}").getAsJsonObject());
             Stickers.msg(p, "stWear", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 3) + "}").getAsJsonObject());
         }),
+        new Shot("18g4f2_remera_parches", 60, (s, p) -> {   // small patches on the shirt you wear: chest, centre, a sleeve
+            for (int k = 0; k < 3; k++) Stickers.msg(p, "stBuy", com.google.gson.JsonParser.parseString("{\"kind\":1}").getAsJsonObject());
+            for (int spot : new int[]{0, 2, 4}) Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 1) + ",\"to\":-5,\"f\":" + spot + "}").getAsJsonObject());
+            client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 0; StickerScreen.target = StickerScreen.TEE; StickerScreen.yaw = 0.4f; Minecraft.getInstance().setScreen(new StickerScreen()); });
+        }),
+        new Shot("18g4f3_remera_parches_lado", 30, (s, p) -> client(() -> StickerScreen.yaw = -1.2f)),
         new Shot("18g4g_mochila", 60, (s, p) -> {
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 1) + ",\"to\":-2,\"f\":1,\"x\":0.3,\"y\":0.55,\"r\":-8}").getAsJsonObject());
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 2) + ",\"to\":-2,\"f\":2,\"x\":0.5,\"y\":0.6,\"r\":0}").getAsJsonObject());
@@ -368,6 +376,14 @@ public final class ShotRunner {
         new Shot("44i_depto_venta", 100, (s, p) -> { var ap = Apartments.ALL.get(1); tp(p, Plots.WORLD, ap.x0() + 4.5, ap.y() + 1, ap.z0() + 15.5, -140, 10); }),
         new Shot("44j_depto_venta2", 60, (s, p) -> { var ap = Apartments.ALL.get(1); tp(p, Plots.WORLD, ap.x1() - 3.5, ap.y() + 1, ap.z1() - 4.5, 45, 8); }),
         new Shot("44k2_deptos_colores", 60, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.sel = 2; AptView.fl = 3; AptView.wl = 4; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
+        new Shot("44a2_inventario_armadura", 60, (s, p) -> {   // armour on: the avatar below right, and the toggle that hides it in the city
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
+            client(() -> { Settings.hideArmor = false; Minecraft.getInstance().setScreen(null); });
+        }),
+        new Shot("44a3_hud_armadura_oculta", 40, (s, p) -> client(() -> Settings.hideArmor = true)),
+        new Shot("44a4_inventario_toggle", 70, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p); }),
+        new Shot("44a5_sin_armadura", 20, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.item.ItemStack.EMPTY); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY); }),
         new Shot("44k_pestana_deptos", 60, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.sel = 1; AptView.data = null; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
         new Shot("45c_clan_sin", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CLAN)))),
         new Shot("45d_clan_con", 60, (s, p) -> { com.google.gson.JsonObject o = new com.google.gson.JsonObject(); o.addProperty("name", "PRUEBA"); o.addProperty("color", 0); Social.msg(p, "clanCreate", o); com.google.gson.JsonObject f = new com.google.gson.JsonObject(); f.addProperty("n", 10); Social.msg(p, "clanFund", f); Social.sync(p); }),

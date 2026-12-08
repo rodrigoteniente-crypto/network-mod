@@ -35,6 +35,7 @@ public final class LobbyFx {
         target = -1;
         if (mc.level.dimension() != Plots.WORLD) return;
         lots(e);
+        PlotHolo.borders(e);
         PlotHolo.render(e);
         Vec3 cam = e.getCamera().getPosition();
         if (cam.distanceToSqr(CityPlan.CX, cam.y, CityPlan.CZ) > 420 * 420) return;   // the centre is far: nothing of it to draw

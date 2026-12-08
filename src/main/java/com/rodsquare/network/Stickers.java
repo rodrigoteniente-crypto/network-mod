@@ -478,6 +478,7 @@ public final class Stickers extends SavedData {
     /** Slot `to` of your inventory, your notebook (-1) or your backpack (-2): the list of what is stuck there. */
     ListTag listOf(ServerPlayer p, int to) {
         if (to == -2) return design(p.getUUID(), BAG);
+        if (to == -5) return design(p.getUUID(), SHIRT);   // the shirt you wear: it first, its patches after it
         if (to < 0) return design(p.getUUID(), NOTEBOOK);
         return data(p.getInventory().getItem(to)).getList(TAG, 10);
     }
@@ -541,13 +542,31 @@ public final class Stickers extends SavedData {
             case "stPut" -> {
                 int from = Net.i(o, "from", -1), to = Net.i(o, "to", -1);
                 if (to == -4) { putWorld(p, d, o, from, size); return; }
-                if (from < 0 || from >= size || to >= size || to < -2 || to == from) return;
+                if (from < 0 || from >= size || to >= size || to < -2 && to != -5 || to == from) return;
                 ItemStack sk = p.getInventory().getItem(from);
                 CompoundTag sc = data(sk).getCompound(STICKER);
                 Def f = d.defs.get(sc.getInt("i"));
                 if (sc.isEmpty() || f == null || d.revoked.contains(sc.getInt("p"))) return;
                 int sort = sc.getInt("t");
                 if (sort == 3) { say(p, false, "La remera se pone desde INVENTARIO: tocala y elegí PONÉRMELA."); return; }
+                if (to == -5) {   // a patch on the shirt you wear: small, in one of its six places, one each
+                    if (sort != 1) { say(p, false, "En la remera van parches."); return; }
+                    ListTag l = d.design(me, SHIRT);
+                    d.strip(l);
+                    if (l.isEmpty() || l.getCompound(0).getInt("t") != 3) { say(p, false, "Primero ponete una remera: INVENTARIO, tocala y PONÉRMELA."); return; }
+                    int spot = Math.max(0, Math.min(5, Net.i(o, "f", 0))), n = 0;
+                    for (int k = 1; k < l.size(); k++) { n++; if (l.getCompound(k).getInt("f") == spot) { say(p, false, "Ese lugar ya tiene un parche."); return; } }
+                    if (n >= 4) { say(p, false, "Entran 4 parches en la remera. Sacá uno antes."); return; }
+                    CompoundTag c = new CompoundTag();
+                    c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("t", 1); c.putInt("f", spot);
+                    c.putFloat("x", 0.5f); c.putFloat("y", 0.5f); c.putFloat("r", 0);
+                    l.add(c);
+                    sk.shrink(1);
+                    d.store(p, -5, l);
+                    Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_PLACE, 0.7f, 1.5f);
+                    send(p);
+                    return;
+                }
                 if ((to == -2) != (sort != 0)) { say(p, false, to == -2 ? "En la mochila van parches y colgantes." : "Los parches y los colgantes van en la mochila."); return; }
                 if (to >= 0) {
                     ItemStack st = p.getInventory().getItem(to);
@@ -617,7 +636,7 @@ public final class Stickers extends SavedData {
                     Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, 0.7f, 1.3f);
                     return;
                 }
-                if (to >= size || to < -2) return;
+                if (to >= size || to < -2 && to != -5 || to == -5 && i == 0) return;   // (the shirt itself comes off from INVENTARIO)
                 ListTag l = d.listOf(p, to);
                 if (i < 0 || i >= l.size()) return;
                 CompoundTag off = l.getCompound(i);
