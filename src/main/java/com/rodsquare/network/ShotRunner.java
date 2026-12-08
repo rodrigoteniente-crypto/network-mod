@@ -263,22 +263,19 @@ public final class ShotRunner {
         new Shot("18g5_sticker_compras", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.COMPRAS; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6_sticker_catalogo", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CATALOGO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6c_personalizar", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; Minecraft.getInstance().setScreen(new StickerScreen()); })),
-        new Shot("18g6d_cofre_stickers", 50, (s, p) -> {   // a chest out there with a sticker, then on the bench as PERSONALIZAR → COFRES leaves it
-            var at = p.blockPosition().relative(p.getDirection(), 3);
-            p.serverLevel().setBlock(at, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
+        new Shot("18g6d_cofre_stickers", 50, (s, p) -> {   // a chest facing you, a sticker on its front and two on its lid, close up
+            var base = p.blockPosition();
+            var at = base.offset(0, 0, -3);
+            p.teleportTo(p.serverLevel(), base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 180, 32);
+            p.serverLevel().setBlock(at, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
             Stickers d = Stickers.get(s);
             for (int k = 0; k < 4 && !d.defs.isEmpty(); k++) p.getInventory().add(Stickers.sticker(d.defs.values().iterator().next(), 0));
-            for (int ff = 0; ff < 4; ff++) { int sl = loose(p); if (sl < 0) break;
-            Stickers.putWorld(p, d, com.google.gson.JsonParser.parseString("{\"wx\":" + at.getX() + ",\"wy\":" + at.getY() + ",\"wz\":" + at.getZ() + ",\"f\":" + ff + ",\"x\":0.5,\"y\":0.45,\"r\":10}").getAsJsonObject(), sl, p.getInventory().getContainerSize()); }
+            float[][] put = {{0, 0.5f, 0.7f}, {4, 0.3f, 0.5f}, {4, 0.72f, 0.55f}, {0, 0.5f, 0.2f}};
+            for (float[] q : put) { int sl = loose(p); if (sl < 0) break;
+                Stickers.putWorld(p, d, com.google.gson.JsonParser.parseString("{\"wx\":" + at.getX() + ",\"wy\":" + at.getY() + ",\"wz\":" + at.getZ() + ",\"f\":" + (int) q[0] + ",\"x\":" + q[1] + ",\"y\":" + q[2] + ",\"r\":8}").getAsJsonObject(), sl, p.getInventory().getContainerSize()); }
             client(() -> Minecraft.getInstance().setScreen(null)); }),
-        new Shot("18g6d2_cofre_abierto", 40, (s, p) -> {   // the chest with its stickers, looked at, and its lid up: what is on the lid goes with it
-            var at = p.blockPosition().relative(p.getDirection(), 3);
-            var c = net.minecraft.world.phys.Vec3.atCenterOf(at);
-            var from = p.position().add(0, 1.62, 0).subtract(p.getLookAngle().scale(0.01));
-            double dx = c.x - p.getX(), dz = c.z - p.getZ(), dy = c.y - (p.getY() + 1.62);
-            p.teleportTo(p.serverLevel(), p.getX() - p.getDirection().getStepX() * 1.5, p.getY() + 1.2, p.getZ() - p.getDirection().getStepZ() * 1.5, (float) Math.toDegrees(Math.atan2(-dx, dz)), 35);
-            p.serverLevel().blockEvent(at, net.minecraft.world.level.block.Blocks.CHEST, 1, 1); }),
-        new Shot("18g6e_cofre_banco", 40, (s, p) -> { var at = p.blockPosition().relative(p.getDirection(), 3); client(() -> StickerScreen.openWorld(at)); }),
+        new Shot("18g6d2_cofre_abierto", 30, (s, p) -> p.serverLevel().blockEvent(p.blockPosition().offset(0, 0, -3), net.minecraft.world.level.block.Blocks.CHEST, 1, 1)),
+        new Shot("18g6e_cofre_banco", 40, (s, p) -> { var at = p.blockPosition().offset(0, 0, -3); p.serverLevel().blockEvent(at, net.minecraft.world.level.block.Blocks.CHEST, 1, 0); client(() -> StickerScreen.openWorld(at)); }),
         new Shot("18g6b_expositor", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.EXPO; StickerScreen.page = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18e1c_tienda", 60, (s, p) -> { client(() -> { RoomScreen.tab = RoomScreen.TIENDA; RoomScreen.menuSlot = -1; Uniform.test = true; }); Rooms.pc(p); }),
         new Shot("18e2_notebook_de_frente", 30, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT))),   // your figure, holding it
