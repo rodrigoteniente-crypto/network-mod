@@ -314,7 +314,7 @@ public final class Stickers extends SavedData {
     static void putWorld(ServerPlayer p, Stickers d, JsonObject o, int from, int size) {
         if (from < 0 || from >= size) return;
         var pos = new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0));
-        var level = p.serverLevel();
+        var level = city(p);
         var bs = level.getBlockState(pos);
         if (!full(bs) && !chest(bs)) { say(p, false, "Solo bloques enteros y cofres."); return; }
         if (Plots.access(p, level, pos) != Plots.Access.OWNER) { say(p, false, "Eso no es tuyo."); return; }
@@ -334,7 +334,18 @@ public final class Stickers extends SavedData {
         sk.shrink(1);
         d.setDirty();
         tell(level, pos, null);
+        sendOne(p, level, pos);
         Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_PLACE, 0.7f, 1.5f);
+    }
+
+    /** Chests and blocks of yours are in the city, wherever your notebook is open (your room, the pozo). */
+    static net.minecraft.server.level.ServerLevel city(ServerPlayer p) { var l = p.server.getLevel(Plots.WORLD); return l == null ? p.serverLevel() : l; }
+
+    /** For the bench: what that chest (or block) out in the city is, and what it carries now. */
+    static void sendOne(ServerPlayer p, net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos pos) {
+        var bs = l.getBlockState(pos);
+        ListTag list = (dbl(bs) ? get(p.server).dblAt(l) : get(p.server).at(l)).getOrDefault(pos.asLong(), new ListTag());
+        Net.send(p, "stWOne", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "b", BuiltInRegistries.BLOCK.getKey(bs.getBlock()).toString(), "dbl", dbl(bs), "l", plain(list)));
     }
 
     static void hand(ServerPlayer p, ItemStack st) { if (!p.getInventory().add(st)) p.drop(st, false); }
@@ -484,6 +495,7 @@ public final class Stickers extends SavedData {
         int size = p.getInventory().getContainerSize();
         switch (kind) {
             case "stGet" -> send(p);
+            case "stWGet" -> { var pos = new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0)); if (Plots.access(p, city(p), pos) == Plots.Access.OWNER) sendOne(p, city(p), pos); }
             case "stEquip" -> equip(p, Net.i(o, "slot", -1));
             case "stBuy" -> {
                 int sort = Math.max(0, Math.min(3, Net.i(o, "kind", 0)));
@@ -580,12 +592,14 @@ public final class Stickers extends SavedData {
                 int to = Net.i(o, "to", -1), i = Net.i(o, "i", -1);
                 if (to == -4) {   // off a block or a chest out there (PERSONALIZAR): lost
                     var pos = new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0));
-                    if (Plots.access(p, p.level(), pos) != Plots.Access.OWNER) return;
-                    ListTag l = d.listAt(p.level(), pos);
+                    var cl = city(p);
+                    if (Plots.access(p, cl, pos) != Plots.Access.OWNER) return;
+                    ListTag l = d.listAt(cl, pos);
                     if (i < 0 || i >= l.size()) return;
                     l.remove(i);
                     d.setDirty();
-                    tell(p.serverLevel(), pos, null);
+                    tell(cl, pos, null);
+                    sendOne(p, cl, pos);
                     Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, 0.7f, 1.3f);
                     return;
                 }

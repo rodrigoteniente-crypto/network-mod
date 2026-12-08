@@ -157,29 +157,31 @@ public class StickerScreen extends DeckScreen {
     static net.minecraft.core.BlockPos wpos;
     static ItemStack wcache;
     static int wcv = -1;
+    /** What the server says is there (the chest is in the city; the notebook may be open in your room). */
+    static net.minecraft.world.item.Item wItem = Items.AIR;
+    static boolean wDbl;
+    static Object[][] wList = new Object[0][];
+    static int wv;
+    static void wOne(JsonObject o) {
+        if (wpos == null || NetClient.i(o, "x", 0) != wpos.getX() || NetClient.i(o, "y", 0) != wpos.getY() || NetClient.i(o, "z", 0) != wpos.getZ()) return;
+        var bl = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.tryParse(NetClient.s(o, "b", "minecraft:air")));
+        wItem = bl.asItem(); wDbl = NetClient.b(o, "dbl"); wList = world(NetClient.arr(o, "l")); wv++;
+    }
     static ItemStack wstack() {
-        var mc = net.minecraft.client.Minecraft.getInstance();
-        if (wpos == null || mc.level == null) return ItemStack.EMPTY;
-        if (wcache != null && wcv == StickerFx.wver) return wcache;
-        var bs = mc.level.getBlockState(wpos);
-        ItemStack st = new ItemStack(bs.getBlock().asItem());
-        boolean joined = bs.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE;
-        Object[][] on = (joined ? StickerFx.DBL : StickerFx.WORLD).get(wpos.asLong());
+        if (wpos == null || wItem == Items.AIR) return ItemStack.EMPTY;
+        if (wcache != null && wcv == wv) return wcache;
+        ItemStack st = new ItemStack(wItem);
         ListTag l = new ListTag();
-        if (on != null) for (Object[] o : on) { CompoundTag c = new CompoundTag(); c.putString("k", (String) o[0]); c.putInt("f", (Integer) o[1]); c.putFloat("x", (Float) o[2]); c.putFloat("y", (Float) o[3]); c.putFloat("r", (Float) o[4]); c.putInt("p", (Integer) o[6]); c.putInt("i", (Integer) o[7]); l.add(c); }
+        for (Object[] o : wList) { CompoundTag c = new CompoundTag(); c.putString("k", (String) o[0]); c.putInt("f", (Integer) o[1]); c.putFloat("x", (Float) o[2]); c.putFloat("y", (Float) o[3]); c.putFloat("r", (Float) o[4]); c.putInt("p", (Integer) o[6]); c.putInt("i", (Integer) o[7]); l.add(c); }
         if (!st.isEmpty()) Stickers.write(st, l);
-        wcache = st; wcv = StickerFx.wver;
+        wcache = st; wcv = wv;
         return st;
     }
-    static boolean wJoined() {
-        var mc = net.minecraft.client.Minecraft.getInstance();
-        if (wpos == null || mc.level == null) return false;
-        var bs = mc.level.getBlockState(wpos);
-        return bs.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE;
-    }
+    static boolean wJoined() { return wDbl; }
     /** From the x-ray view: that chest (or block) on the bench. */
     static void openWorld(net.minecraft.core.BlockPos p) {
-        wpos = p; wcache = null; target = WT; from = -1; inspect = false; tab = PEGAR; yaw = 0.5f; pitch = 0.35f;
+        wpos = p; wcache = null; wItem = Items.AIR; wList = new Object[0][]; wv++; target = WT; from = -1; inspect = false; tab = PEGAR; yaw = 0.5f; pitch = 0.35f;
+        NetClient.send("stWGet", Map.of("wx", p.getX(), "wy", p.getY(), "wz", p.getZ()));
         net.minecraft.client.Minecraft.getInstance().setScreen(new StickerScreen());
     }
     /** Whether a loose one is listed for what you look at: patches and charms for the backpack, stickers for the rest; shirts never (they are worn). */
