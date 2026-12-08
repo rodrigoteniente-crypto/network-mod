@@ -64,6 +64,19 @@ public final class StickerFx extends RenderType {
     static final Map<UUID, Integer> LOOKS = new HashMap<>();
     /** The ones on blocks of the world you are in: place -> {key, face, x, y, rot, wear, purchase}. */
     static final Map<Long, Object[][]> WORLD = new HashMap<>();
+    /** A double chest's own stickers, by half (they show only while the two are joined; then the halves' own hide). */
+    static final Map<Long, Object[][]> DBL = new HashMap<>();
+    static int wver;
+    static void put(com.google.gson.JsonObject o) {
+        long k = new BlockPos(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0)).asLong();
+        var l = NetClient.arr(o, "l"); var d = NetClient.arr(o, "d");
+        if (l.isEmpty()) WORLD.remove(k); else WORLD.put(k, StickerScreen.world(l));
+        if (d.isEmpty()) DBL.remove(k); else DBL.put(k, StickerScreen.world(d));
+        wver++;
+    }
+    static boolean chest(ItemStack st) { return st.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof net.minecraft.world.level.block.ChestBlock; }
+    /** A chest is a little smaller than a block: 14 of 16 wide and tall, set in from the sides. */
+    static void chestBox(PoseStack ps) { ps.translate(1 / 16f, 0, 1 / 16f); ps.scale(14 / 16f, 14 / 16f, 14 / 16f); }
     /** The one being placed, shown on the thing the notebook is looking at: {key, face, x, y, rot}. */
     /** Set before a sticker is drawn: a holographic one shimmers, its colours running over it. */
     static boolean shine;
@@ -96,6 +109,7 @@ public final class StickerFx extends RenderType {
 
     static Surf surf(ItemStack st, BakedModel m) {
         if (st.getItem() instanceof ShieldItem) return SHIELD;
+        if (chest(st)) return CUBE;
         if (m.isCustomRenderer()) return null;
         if (m.isGui3d()) return CUBE;
         long[] mask = MASKS.computeIfAbsent(st.getItem(), k -> {
@@ -227,6 +241,12 @@ public final class StickerFx extends RenderType {
         if (ArmorStickers.onBody(st) && !g && !(Minecraft.getInstance().screen instanceof StickerScreen)) return;   // armour: they are on the figure wearing it (only the sticker bench shows them on the picture, to place them)
         Surf s = surf(st, model);
         if (s == null) return;
+        boolean box = chest(st);
+        if (box) { ps.pushPose(); chestBox(ps); }
+        try { stuckOn(st, ctx, ps, buf, light, s, cd, g, has); } finally { if (box) ps.popPose(); }
+    }
+
+    static void stuckOn(ItemStack st, ItemDisplayContext ctx, PoseStack ps, MultiBufferSource buf, int light, Surf s, CustomData cd, boolean g, boolean has) {
         int n = 0, faces = s.o.length;
         if (has) {
             ListTag l = cd.getUnsafe().getList(Stickers.TAG, 10);
@@ -366,6 +386,14 @@ public final class StickerFx extends RenderType {
     /** The stickers on the world's blocks, near you. */
     @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
     public static final class Out {
+        /** Shift + right click with a sticker on a block: it goes on there (the server puts it), and the notebook does not open. */
+        @SubscribeEvent
+        static void shiftStick(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+            if (!e.getLevel().isClientSide() || !e.getEntity().isShiftKeyDown()) return;
+            var cd = e.getItemStack().get(DataComponents.CUSTOM_DATA);
+            if (cd != null && cd.contains(Stickers.STICKER)) { e.setCanceled(true); e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); }
+        }
+
         /** In the game's own inventories: what is for customising has its colour behind it. */
         @SubscribeEvent
         static void slots(net.neoforged.neoforge.client.event.ContainerScreenEvent.Render.Background e) {
@@ -383,12 +411,19 @@ public final class StickerFx extends RenderType {
             MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
             Set<RenderType> used = new HashSet<>();
             Direction[] dirs = {Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST, Direction.UP, Direction.DOWN};
-            for (var en : WORLD.entrySet()) {
-                BlockPos pos = BlockPos.of(en.getKey());
-                if (pos.distToCenterSqr(cam) > 48 * 48 || mc.level.getBlockState(pos).isAir()) continue;
+            Set<Long> keys = new HashSet<>(WORLD.keySet()); keys.addAll(DBL.keySet());
+            for (long key : keys) {
+                BlockPos pos = BlockPos.of(key);
+                if (pos.distToCenterSqr(cam) > 48 * 48) continue;
+                var bs = mc.level.getBlockState(pos);
+                if (bs.isAir()) continue;
+                boolean isChest = bs.getBlock() instanceof net.minecraft.world.level.block.ChestBlock;
+                boolean joined = isChest && bs.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE;
+                Object[][] l = joined ? DBL.get(key) : WORLD.get(key);   // joined: the double's; alone: its own
+                if (l == null) continue;
                 ps.pushPose();
                 ps.translate(pos.getX() - cam.x, pos.getY() - cam.y, pos.getZ() - cam.z);
-                Object[][] l = en.getValue();
+                if (isChest) chestBox(ps);
                 for (int i = 0; i < l.length; i++) {
                     int f = Math.max(0, Math.min(5, (Integer) l[i][1]));
                     RenderType rt = REVOKED.contains((Integer) l[i][6]) ? null : type((String) l[i][0]);

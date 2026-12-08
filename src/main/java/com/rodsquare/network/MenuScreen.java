@@ -153,6 +153,11 @@ public class MenuScreen extends DeckScreen {
                     }
                     addRenderableWidget(new NButton(452, 37, 66, 16, ClientEvents.vt("RAYOS X"), b -> { HouseView.xray = !HouseView.xray; rebuildWidgets(); }, HouseView.xray).accent(RED));
                     addRenderableWidget(new NButton(522, 37, 62, 16, ClientEvents.vt("ACTUALIZAR"), b -> HouseView.ask(HouseView.lot, true), false).accent(BONE));
+                    chestBtn = addRenderableWidget(new NButton(452, 79, 132, 18, ClientEvents.vt("PERSONALIZAR COFRE"), b -> {   // the chest picked in the x-ray view, on the sticker bench
+                        HouseView.Box bx = HouseView.selected >= 0 && HouseView.selected < HouseView.boxes.size() ? HouseView.boxes.get(HouseView.selected) : null;
+                        if (bx == null || HouseView.data == null) return;
+                        StickerScreen.openWorld(new net.minecraft.core.BlockPos(Plots.lotX(NetClient.i(HouseView.data, "i", 0)) + bx.x(), Plots.GROUND + bx.y(), Plots.lotZ(NetClient.i(HouseView.data, "j", 0)) + bx.z()));
+                    }, false).accent(YELLOW));
                     if (minecraft.level != null && minecraft.level.dimension() == Plots.WORLD) addRenderableWidget(new NButton(452, 57, 132, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).primary(YELLOW));   // only in the city: from the pozo you come back by a terminal
                 } else {
                 int next = NetClient.i(NetClient.me, "next", 0);
@@ -608,6 +613,7 @@ public class MenuScreen extends DeckScreen {
             case CASA -> {
                 int lvl = NetClient.i(me, "level", 0), next = NetClient.i(me, "next", 0), nextArea = NetClient.i(me, "nextArea", 0), lotsN = NetClient.i(me, "lots", 1), size = NetClient.i(me, "size", 0);
                 boolean has = pi.myLots() > 0;
+                if (chestBtn != null) chestBtn.active = casaTab == 0 && HouseView.selected >= 0 && HouseView.selected < HouseView.boxes.size();
                 if (casaTab == 3) AptView.draw(this, g, mx, my, a, now);
                 else if (casaTab == 2) {
                     JsonArray fr = NetClient.arr(NetClient.roomState, "frames");
@@ -822,6 +828,7 @@ public class MenuScreen extends DeckScreen {
     }
 
     static int clanInvAt;
+    Button chestBtn;
     /** Lists change while the menu is open (a friend logs in, a clan invite arrives): redraw the buttons. */
     int lastSocial;
 

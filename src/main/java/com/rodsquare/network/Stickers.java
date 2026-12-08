@@ -43,6 +43,8 @@ public final class Stickers extends SavedData {
     final Map<UUID, Integer> owed = new HashMap<>();
     /** Stickers on blocks out in the world, by dimension and place. Each: where on which face, how worn (peeling), and whether it came with the block. */
     final Map<String, Map<Long, ListTag>> world = new HashMap<>();                   // diamonds to hand back to someone who was away
+    /** A chest's half while it is part of a double chest: what the double carries there (its own stickers hide meanwhile, and these go when it is split). */
+    final Map<String, Map<Long, ListTag>> dbl = new HashMap<>();
     int price = 1, nextId = 1, nextBuy = 1;
     int[] odds = {80, 16, 3, 1};
     /** What each kind costs (sticker, patch, charm, shirt), and in what: the admin sets both. */
@@ -72,6 +74,8 @@ public final class Stickers extends SavedData {
         for (String dim : wd.getAllKeys()) { CompoundTag c = wd.getCompound(dim); Map<Long, ListTag> m = new HashMap<>(); for (String k : c.getAllKeys()) m.put(Long.parseLong(k), c.getList(k, 10)); d.world.put(dim, m); }
         CompoundTag ow = t.getCompound("owed");
         for (String k : ow.getAllKeys()) d.owed.put(UUID.fromString(k), ow.getInt(k));
+        CompoundTag db = t.getCompound("dbl");
+        for (String dim : db.getAllKeys()) { CompoundTag c = db.getCompound(dim); Map<Long, ListTag> m = new HashMap<>(); for (String k : c.getAllKeys()) m.put(Long.parseLong(k), c.getList(k, 10)); d.dbl.put(dim, m); }
         return d;
     }
 
@@ -93,6 +97,9 @@ public final class Stickers extends SavedData {
         CompoundTag wd = new CompoundTag();
         world.forEach((dim, m) -> { CompoundTag c = new CompoundTag(); m.forEach((k, l) -> { if (!l.isEmpty()) c.put(Long.toString(k), l); }); wd.put(dim, c); });
         t.put("world", wd);
+        CompoundTag db = new CompoundTag();
+        dbl.forEach((dim, m) -> { CompoundTag c = new CompoundTag(); m.forEach((k, l) -> { if (!l.isEmpty()) c.put(Long.toString(k), l); }); db.put(dim, c); });
+        t.put("dbl", db);
         CompoundTag ow = new CompoundTag(); owed.forEach((u, n) -> ow.putInt(u.toString(), n)); t.put("owed", ow);
         return t;
     }
@@ -140,7 +147,7 @@ public final class Stickers extends SavedData {
     /** What takes stickers: weapons, tools, armour, the elytra; and a whole block, when it is the only one of its stack. */
     static boolean allowed(ItemStack st) {
         var it = st.getItem();
-        if (it instanceof net.minecraft.world.item.BlockItem bi) return st.getCount() == 1 && full(bi.getBlock().defaultBlockState());
+        if (it instanceof net.minecraft.world.item.BlockItem bi) return st.getCount() == 1 && (full(bi.getBlock().defaultBlockState()) || bi.getBlock() instanceof net.minecraft.world.level.block.ChestBlock);
         return it instanceof net.minecraft.world.item.SwordItem || it instanceof net.minecraft.world.item.ProjectileWeaponItem || it instanceof net.minecraft.world.item.TridentItem || it instanceof net.minecraft.world.item.ShieldItem
             || it instanceof net.minecraft.world.item.MaceItem || it instanceof net.minecraft.world.item.DiggerItem || it instanceof net.minecraft.world.item.ArmorItem || it instanceof net.minecraft.world.item.ElytraItem;
     }
@@ -151,19 +158,29 @@ public final class Stickers extends SavedData {
     static final Map<UUID, Object[]> PLACING = new HashMap<>();   // the stickers of the block you are putting down this tick
 
     Map<Long, ListTag> at(net.minecraft.world.level.Level l) { return world.computeIfAbsent(l.dimension().location().toString(), k -> new HashMap<>()); }
+    Map<Long, ListTag> dblAt(net.minecraft.world.level.Level l) { return dbl.computeIfAbsent(l.dimension().location().toString(), k -> new HashMap<>()); }
 
-    static Map<String, Object> spot(net.minecraft.core.BlockPos pos, ListTag l) { return Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "l", plain(l)); }
+    static boolean chest(net.minecraft.world.level.block.state.BlockState b) { return b.getBlock() instanceof net.minecraft.world.level.block.ChestBlock; }
+    static boolean dbl(net.minecraft.world.level.block.state.BlockState b) { return chest(b) && b.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE; }
+    /** The list a sticker goes to on that block now: a double chest's own, or the block's. */
+    ListTag listAt(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos pos) { return (dbl(l.getBlockState(pos)) ? dblAt(l) : at(l)).computeIfAbsent(pos.asLong(), k -> new ListTag()); }
+
+    static Map<String, Object> spot(net.minecraft.core.BlockPos pos, ListTag l, ListTag dl) { return Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "l", plain(l), "d", plain(dl == null ? new ListTag() : dl)); }
 
     /** Everyone in that world sees what is on that block now. */
     static void tell(net.minecraft.server.level.ServerLevel l, net.minecraft.core.BlockPos pos, ListTag list) {
-        for (ServerPlayer t : l.players()) Net.send(t, "stW", spot(pos, list));
+        Stickers d = get(l.getServer());
+        ListTag own = d.at(l).getOrDefault(pos.asLong(), new ListTag()), dl = d.dblAt(l).get(pos.asLong());
+        for (ServerPlayer t : l.players()) Net.send(t, "stW", spot(pos, own, dl));
     }
 
     /** All the stickers of the world you are in. shortcut: the whole dimension at once, send by region when there are thousands. */
     static void sendWorld(ServerPlayer p) {
         Stickers d = get(p.server);
         List<Object> out = new ArrayList<>();
-        d.at(p.level()).forEach((k, l) -> { if (!l.isEmpty()) out.add(spot(net.minecraft.core.BlockPos.of(k), l)); });
+        Map<Long, ListTag> db = d.dblAt(p.level());
+        java.util.Set<Long> keys = new java.util.HashSet<>(d.at(p.level()).keySet()); keys.addAll(db.keySet());
+        for (long k : keys) { ListTag l = d.at(p.level()).get(k), dl = db.get(k); if ((l != null && !l.isEmpty()) || (dl != null && !dl.isEmpty())) out.add(spot(net.minecraft.core.BlockPos.of(k), l == null ? new ListTag() : l, dl)); }
         Net.send(p, "stWAll", Map.of("list", out));
     }
 
@@ -188,14 +205,15 @@ public final class Stickers extends SavedData {
         int f = face(e.getFace());
         if (t.contains(CAPSULE)) { e.setCanceled(true); e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); return; }
         if (t.contains(STICKER)) {
+            if (!p.isShiftKeyDown()) { e.setUseBlock(net.neoforged.neoforge.common.util.TriState.FALSE); return; }   // without shift: the notebook opens to choose where it goes (and a chest does not open)
             e.setCanceled(true);
             e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
             CompoundTag sc = t.getCompound(STICKER);
             if (d.revoked.contains(sc.getInt("p"))) { st.shrink(1); return; }
             if (sc.getInt("t") != 0) { say(p, false, "Los parches y los colgantes van en la mochila."); return; }
-            if (!full(level.getBlockState(pos))) { say(p, false, "Solo sobre bloques enteros."); return; }
+            if (!full(level.getBlockState(pos)) && !chest(level.getBlockState(pos))) { say(p, false, "Solo sobre bloques enteros y cofres."); return; }
             if (Plots.access(p, level, pos) != Plots.Access.OWNER) { say(p, false, "Acá no podés pegar: no es tu lugar."); return; }
-            ListTag l = d.at(level).computeIfAbsent(pos.asLong(), k -> new ListTag());
+            ListTag l = d.listAt(level, pos);
             d.strip(l);
             if (l.size() >= MAX) { say(p, false, "Entran " + MAX + " por bloque."); return; }
             var h = e.getHitVec().getLocation();
@@ -212,7 +230,7 @@ public final class Stickers extends SavedData {
             return;
         }
         if (st.getItem() instanceof net.minecraft.world.item.BlockItem && t.contains(TAG)) { PLACING.put(p.getUUID(), new Object[]{t.getList(TAG, 10), p.server.getTickCount()}); return; }
-        ListTag l = d.at(level).get(pos.asLong());
+        ListTag l = (dbl(level.getBlockState(pos)) ? d.dblAt(level) : d.at(level)).get(pos.asLong());
         if (!st.isEmpty() || !p.isShiftKeyDown() || l == null) return;
         for (int i = l.size() - 1; i >= 0; i--) {
             CompoundTag c = l.getCompound(i);
@@ -248,8 +266,13 @@ public final class Stickers extends SavedData {
     public static void broken(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) {
         if (e.isCanceled() || !(e.getPlayer() instanceof ServerPlayer p)) return;
         Stickers d = get(p.server);
+        if (dbl(e.getState())) {   // a double chest split: what the double carried goes, from both halves
+            var other = e.getPos().relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(e.getState()));
+            boolean had = d.dblAt(p.level()).remove(e.getPos().asLong()) != null | d.dblAt(p.level()).remove(other.asLong()) != null;
+            if (had) { d.setDirty(); tell(p.serverLevel(), other, null); }
+        }
         ListTag l = d.at(p.level()).remove(e.getPos().asLong());
-        if (l == null) return;
+        if (l == null) { tell(p.serverLevel(), e.getPos(), null); return; }
         d.setDirty();
         var pos = e.getPos().immutable();
         tell(p.serverLevel(), pos, new ListTag());
@@ -284,6 +307,34 @@ public final class Stickers extends SavedData {
         else { ItemStack was = inv.getItem(inv.selected); inv.setItem(inv.selected, st); inv.setItem(slot, was); }
         p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetCarriedItemPacket(inv.selected));
         p.inventoryMenu.broadcastChanges();
+    }
+
+    /** PERSONALIZAR → COFRES (or a block): a sticker from your inventory onto a chest or block of yours out there, chosen in the x-ray view.
+     *  A single chest keeps it (it comes back with the chest); on a double chest it is the double's. */
+    static void putWorld(ServerPlayer p, Stickers d, JsonObject o, int from, int size) {
+        if (from < 0 || from >= size) return;
+        var pos = new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0));
+        var level = p.serverLevel();
+        var bs = level.getBlockState(pos);
+        if (!full(bs) && !chest(bs)) { say(p, false, "Solo bloques enteros y cofres."); return; }
+        if (Plots.access(p, level, pos) != Plots.Access.OWNER) { say(p, false, "Eso no es tuyo."); return; }
+        ItemStack sk = p.getInventory().getItem(from);
+        CompoundTag sc = data(sk).getCompound(STICKER);
+        Def f = d.defs.get(sc.getInt("i"));
+        if (sc.isEmpty() || f == null || d.revoked.contains(sc.getInt("p"))) return;
+        if (sc.getInt("t") != 0) { say(p, false, "En cofres y bloques van stickers."); return; }
+        ListTag l = d.listAt(level, pos);
+        d.strip(l);
+        if (l.size() >= MAX) { say(p, false, "Entran " + MAX + ". Sacá uno antes."); return; }
+        CompoundTag c = new CompoundTag();
+        c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("t", 0); c.putInt("f", Math.max(0, Math.min(5, Net.i(o, "f", 0))));
+        c.putFloat("x", clamp(o, "x", 0, 1, 0.5f)); c.putFloat("y", clamp(o, "y", 0, 1, 0.5f)); c.putFloat("r", clamp(o, "r", -360, 360, 0));
+        if (!dbl(bs)) c.putBoolean("b", true);   // the chest's (or block's) own now: it is unique, and comes back with it
+        l.add(c);
+        sk.shrink(1);
+        d.setDirty();
+        tell(level, pos, null);
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_PLACE, 0.7f, 1.5f);
     }
 
     static void hand(ServerPlayer p, ItemStack st) { if (!p.getInventory().add(st)) p.drop(st, false); }
@@ -463,6 +514,7 @@ public final class Stickers extends SavedData {
             }
             case "stPut" -> {
                 int from = Net.i(o, "from", -1), to = Net.i(o, "to", -1);
+                if (to == -4) { putWorld(p, d, o, from, size); return; }
                 if (from < 0 || from >= size || to >= size || to < -2 || to == from) return;
                 ItemStack sk = p.getInventory().getItem(from);
                 CompoundTag sc = data(sk).getCompound(STICKER);
@@ -526,6 +578,17 @@ public final class Stickers extends SavedData {
             }
             case "stPeel" -> {   // it comes off: a sticker is lost, a patch or a charm comes back
                 int to = Net.i(o, "to", -1), i = Net.i(o, "i", -1);
+                if (to == -4) {   // off a block or a chest out there (PERSONALIZAR): lost
+                    var pos = new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0));
+                    if (Plots.access(p, p.level(), pos) != Plots.Access.OWNER) return;
+                    ListTag l = d.listAt(p.level(), pos);
+                    if (i < 0 || i >= l.size()) return;
+                    l.remove(i);
+                    d.setDirty();
+                    tell(p.serverLevel(), pos, null);
+                    Fx.sound(p, net.minecraft.sounds.SoundEvents.SLIME_BLOCK_BREAK, 0.7f, 1.3f);
+                    return;
+                }
                 if (to >= size || to < -2) return;
                 ListTag l = d.listOf(p, to);
                 if (i < 0 || i >= l.size()) return;

@@ -83,8 +83,8 @@ public final class NetClient {
             case "apts" -> { boolean first = AptView.data == null; AptView.data = o; if (first && mc.screen instanceof MenuScreen ms && MenuScreen.casaTab == 3) ms.reb(); }
             case "st" -> StickerScreen.onState(o);
             case "stWon" -> { StickerScreen.tab = StickerScreen.CAPSULA; mc.setScreen(new StickerScreen()); StickerScreen.wonId = i(o, "id", 0); StickerScreen.wonAt = now; }   // (after: the screen it leaves clears an old one)
-            case "stW" -> StickerFx.WORLD.compute(new net.minecraft.core.BlockPos(i(o, "x", 0), i(o, "y", 0), i(o, "z", 0)).asLong(), (k, v) -> arr(o, "l").isEmpty() ? null : StickerScreen.world(arr(o, "l")));
-            case "stWAll" -> { StickerFx.WORLD.clear(); for (var en : arr(o, "list")) { JsonObject w = en.getAsJsonObject(); StickerFx.WORLD.put(new net.minecraft.core.BlockPos(i(w, "x", 0), i(w, "y", 0), i(w, "z", 0)).asLong(), StickerScreen.world(arr(w, "l"))); } }
+            case "stW" -> StickerFx.put(o);
+            case "stWAll" -> { StickerFx.WORLD.clear(); StickerFx.DBL.clear(); for (var en : arr(o, "list")) StickerFx.put(en.getAsJsonObject()); }
             case "stSay" -> { StickerScreen.said = s(o, "text", ""); StickerScreen.saidOk = b(o, "ok"); StickerScreen.saidAt = now; }
             case "stOpen" -> { StickerScreen.from = i(o, "slot", -1); StickerScreen.tab = StickerScreen.PEGAR; mc.setScreen(new StickerScreen()); }
             case "stNb" -> { var u = java.util.UUID.fromString(s(o, "u", "")); StickerFx.NOTEBOOKS.put(u, StickerScreen.placed(arr(o, "list"))); StickerFx.BAGS.put(u, StickerScreen.placed(arr(o, "bag"))); StickerFx.SHIRTS.put(u, StickerScreen.placed(arr(o, "shirt"))); StickerFx.LOOKS.put(u, i(o, "look", 1)); }
