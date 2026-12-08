@@ -742,6 +742,12 @@ public final class Stickers extends SavedData {
                 d.setDirty();
                 all(s);
             }
+            case "stGive" -> {   // the admin, from the showcase: one of it, into the inventory
+                Def f = d.defs.get(Net.i(o, "id", 0));
+                if (!op || f == null) return;
+                hand(p, sticker(f, 0));
+                Fx.sound(p, net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 0.6f, 1.2f);
+            }
             case "stDel" -> {   // the admin deletes a design: it stops coming out and leaves the list
                 Def f = d.defs.get(Net.i(o, "id", 0));
                 if (!op || f == null) return;

@@ -61,6 +61,8 @@ jobs:
           curl -fsSL -o run/mods/nea.jar "https://cdn.modrinth.com/data/MPCX6s5C/versions/f9RkhlA0/notenoughanimations-neoforge-1.12.7-mc1.21.1.jar"
           curl -fsSL -o run/mods/firstperson.jar "https://cdn.modrinth.com/data/H5XMjpHi/versions/eaj8cYpD/firstperson-neoforge-2.7.3-mc1.21.1.jar"
           sha1sum run/mods/*.jar
+          mkdir -p /tmp/ip && curl -fsSL -o /tmp/ip/ip.jar "https://cdn.modrinth.com/data/6txNkua3/versions/N6FSewpt/immersive_paintings-neoforge-1.21.1-0.8.1.jar" || true
+          (cd /tmp/ip && unzip -l ip.jar | grep "\.class" | awk '{print $4}' > classes.txt; for c in $(grep -i -E "server|manager|command|resources|config" classes.txt | grep -v '\$' | head -15); do javap -p -cp ip.jar "${c%.class}"; done > javap.txt 2>&1) || true
       - name: run client and take screenshots
         env: { NETWORK_SHOTS: '1', LIBGL_ALWAYS_SOFTWARE: '1', MESA_GL_VERSION_OVERRIDE: '4.5' }
         # 1280x720: the notebook's small print has to be judged at a size close to a real window
@@ -73,6 +75,7 @@ jobs:
           tail -200 run/logs/latest.log > shots/latest.log || true
           grep -n -i "littletiles\|creativecore\|spatial\|firstperson\|notenough" run/logs/latest.log | head -40 > shots/littletiles.log || true
           grep -n "click test" run/logs/latest.log > shots/tests.log || true
+          cp /tmp/ip/classes.txt shots/ip_classes.txt || true; cp /tmp/ip/javap.txt shots/ip_javap.txt || true
           cd shots && git init -q && git checkout -q -b shots && git add . && git -c user.name=ci -c user.email=ci@local commit -qm "shots ${GITHUB_SHA}"
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" shots
 

@@ -305,6 +305,9 @@ abstract class DeckScreen extends Screen {
     @Override public final boolean mouseClicked(double x, double y, int b) {
         float[] m = toUi(x, y);
         look = mode() == SIDE && (m[0] < 0 || m[1] < 0 || m[0] >= VW || m[1] >= VH);
+        if (!look && b == 0 && m[1] >= 8 && m[1] < 30 && m[0] >= VW - 70 && m[0] < VW - 8 && minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser) {   // the clock, for the admin: the hidden page
+            StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.page = 0; minecraft.setScreen(new StickerScreen()); return true;
+        }
         return look || down(m[0], m[1], b);
     }
     @Override public final boolean mouseReleased(double x, double y, int b) {

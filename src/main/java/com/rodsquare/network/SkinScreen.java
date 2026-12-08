@@ -21,7 +21,7 @@ final class SkinScreen extends Screen {
         float a = easeOut((Util.getMillis() - openedAt) / 250f);
         g.fill(0, 0, width, height, alpha(0xF4070707, a));
         for (int i = 0; i < 3; i++) ring(g, width / 2, Math.round(height * 0.86f + lift), Math.round(height * (0.22f + i * 0.08f) * zoom), Math.round(height * (0.035f + i * 0.012f) * zoom), alpha(RED, (0.6f - i * 0.18f) * a));
-        label(g, "TU FIGURA", 16, 14, 1.6f, alpha(TEXT, a));
+        label(g, "TÚ", 16, 14, 1.6f, alpha(TEXT, a));
         body(g, "arrastrá: girar · rueda: acercar · ESC: volver", 16, height - 18, alpha(MUTED, a));
         var mc = minecraft;
         if (mc.player == null || a < 0.4f) return;

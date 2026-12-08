@@ -110,7 +110,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
 
     public static boolean holds(Player p) {
         Minecraft mc = Minecraft.getInstance();
-        if (p == mc.player) return mc.screen instanceof DeckScreen d && d.mode() != DeckScreen.FLAT && (gui || !mc.options.getCameraType().isFirstPerson());   // in first person the notebook is the one in front of you
+        if (p == mc.player) return mc.screen instanceof SkinScreen || mc.screen instanceof DeckScreen d && d.mode() != DeckScreen.FLAT && (gui || !mc.options.getCameraType().isFirstPerson());   // (on your whole figure too, open)   // in first person the notebook is the one in front of you
         return OPEN.contains(p.getUUID());
     }
 

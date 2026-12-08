@@ -1020,6 +1020,27 @@ public final class Plots extends SavedData {
         return d.guestsOf(h.get()).contains(pl.getUUID()) ? Access.GUEST : Access.NONE;
     }
 
+    /** Paintings, frames, armour stands and the like on a lot: only its owner hits them (a painting came off with one blow from the street). */
+    @SubscribeEvent
+    public static void onHit(net.neoforged.neoforge.event.entity.player.AttackEntityEvent e) {
+        var t = e.getTarget();
+        if (!(t instanceof net.minecraft.world.entity.LivingEntity) || t instanceof net.minecraft.world.entity.decoration.ArmorStand)
+            if (access(e.getEntity(), t.level(), t.blockPosition()) != Access.OWNER) e.setCanceled(true);
+    }
+    /** And only its owner turns or empties them. */
+    @SubscribeEvent
+    public static void onTouch(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract e) {
+        var t = e.getTarget();
+        if ((t instanceof net.minecraft.world.entity.decoration.HangingEntity || t instanceof net.minecraft.world.entity.decoration.ArmorStand) && access(e.getEntity(), t.level(), t.blockPosition()) != Access.OWNER) e.setCanceled(true);
+    }
+    /** Arrows and the like at them, from someone who may not. */
+    @SubscribeEvent
+    public static void onShot(net.neoforged.neoforge.event.entity.ProjectileImpactEvent e) {
+        if (!(e.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult eh) || !(e.getProjectile().getOwner() instanceof Player pl)) return;
+        var t = eh.getEntity();
+        if ((!(t instanceof net.minecraft.world.entity.LivingEntity) || t instanceof net.minecraft.world.entity.decoration.ArmorStand) && access(pl, t.level(), t.blockPosition()) != Access.OWNER) { e.setCanceled(true); e.getProjectile().discard(); }
+    }
+
     @SubscribeEvent
     public static void onBreak(BlockEvent.BreakEvent e) {
         if (access(e.getPlayer(), e.getLevel(), e.getPos()) != Access.OWNER) { e.setCanceled(true); return; }

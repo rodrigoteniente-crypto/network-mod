@@ -201,7 +201,7 @@ public final class ShotRunner {
         new Shot("18e1_uniforme", 40, (s, p) -> { client(() -> { Uniform.test = true; RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),   // as someone who is not an operator: the black top
         new Shot("18e1b_uniforme_fin", 10, (s, p) -> client(() -> Uniform.test = false)),
         new Shot("18g_sticker_crear", 80, (s, p) -> client(() -> {   // the maker with a test picture: round, white edge, holographic all over
-            StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.open(picture("sticker", 0xFF1F3D, 0x00E5FF)); StickerScreen.Maker.shape = 1; java.util.Arrays.fill(StickerScreen.Maker.mask, (byte) 2);
+            StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.open(picture("sticker", 0xFF1F3D, 0x00E5FF)); StickerScreen.Maker.shape = 1; java.util.Arrays.fill(StickerScreen.Maker.mask, (byte) 2);
             Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g2_sticker_aprobar", 60, (s, p) -> client(() -> { StickerScreen.Maker.name = "PRUEBA"; StickerScreen.Maker.rar = 3; StickerScreen.Maker.approve(); })),
         new Shot("18g3_sticker_capsula", 22, (s, p) -> {   // buy three, open them (the sticker is a thing in your inventory), with a block and the pickaxe to try them on
@@ -265,15 +265,15 @@ public final class ShotRunner {
         }),
         new Shot("18g4i0_sin_armadura", 10, (s, p) -> { p.getInventory().armor.set(2, net.minecraft.world.item.ItemStack.EMPTY); p.getInventory().armor.set(3, net.minecraft.world.item.ItemStack.EMPTY); client(() -> { TeeMaker.sleeves = 1; TeeMaker.preset(1); }); }),
         new Shot("18g4i_remera", 60, (s, p) -> client(() -> {   // the shirt bench with a picture on the chest
-            StickerScreen.inspect = false; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.kind = 3; TeeMaker.add(picture("remera", 0xF4F4F2, 0x00E5FF));
+            StickerScreen.inspect = false; StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.kind = 3; TeeMaker.add(picture("remera", 0xF4F4F2, 0x00E5FF));
             Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4i2_remera_manga", 30, (s, p) -> client(() -> { TeeMaker.face = 3; TeeMaker.sleeves = 2; TeeMaker.preset(2); TeeMaker.body = 2; TeeMaker.preset(2); if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
         new Shot("18g4i3_remera_sin_blanco", 30, (s, p) -> client(() -> { TeeMaker.face = 0; TeeMaker.sleeves = 1; TeeMaker.body = 2; TeeMaker.preset(0); TeeMaker.Layer l = TeeMaker.cur(); if (l != null) { l.keyW = 25; l.keyB = 25; l.rot = -15; l.sat = 0.4f; } TeeMaker.dirty = true; if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
         new Shot("18g4i4_remera_texto", 30, (s, p) -> client(() -> { TeeMaker.addText("NETWORK"); TeeMaker.pat = 1; TeeMaker.pat2 = 0; TeeMaker.dirty = true; if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
         new Shot("18g4i5_remera_camuflaje", 30, (s, p) -> client(() -> { TeeMaker.pat = 7; TeeMaker.body = 5; TeeMaker.pat2 = 9; TeeMaker.preset(0); TeeMaker.dirty = true; if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
         new Shot("18g4j_remera_fin", 20, (s, p) -> client(() -> StickerScreen.Maker.kind = 0)),
-        new Shot("18g5_sticker_compras", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.COMPRAS; Minecraft.getInstance().setScreen(new StickerScreen()); })),
-        new Shot("18g6_sticker_catalogo", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CATALOGO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g5_sticker_compras", 40, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.COMPRAS; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g6_sticker_catalogo", 40, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CATALOGO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6c_personalizar", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6d_cofre_stickers", 50, (s, p) -> {   // a chest facing you, a sticker on its front and two on its lid, close up
             var base = p.blockPosition();
@@ -303,11 +303,11 @@ public final class ShotRunner {
         new Shot("18g6e3_cofre_doble_banco", 40, (s, p) -> { var at = p.blockPosition().offset(1, 0, -3); client(() -> StickerScreen.openWorld(at)); }),
         new Shot("18g6e4_disenos", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.ITEMS; StickerScreen.homeAt = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6e5_figura_desde_abajo", 30, (s, p) -> client(() -> { var k = new SkinScreen(); k.pitch = -1.1f; Minecraft.getInstance().setScreen(k); })),
-        new Shot("18g6e6_ajustes_parches", 30, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CATALOGO; StickerScreen.catKind = 1; StickerScreen.page = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g6e6_ajustes_parches", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CATALOGO; StickerScreen.catKind = 1; StickerScreen.page = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6e7_fin", 5, (s, p) -> client(() -> { StickerScreen.catKind = -1; Minecraft.getInstance().setScreen(null); })),
         new Shot("18g6f_mochila", 30, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; var sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.hubGo(0); })),
         new Shot("18g6g_items_cofres", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; var sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.hubGo(2); })),
-        new Shot("18g6b_expositor", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.EXPO; StickerScreen.page = 0; StickerScreen.expoSel = -1; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g6b_expositor", 40, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.EXPO; StickerScreen.page = 0; StickerScreen.expoSel = -1; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6b2_expositor_uno", 30, (s, p) -> client(() -> { StickerScreen.expoSel = 0; if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
         new Shot("18e1c_tienda", 60, (s, p) -> { client(() -> { RoomScreen.tab = RoomScreen.TIENDA; RoomScreen.menuSlot = -1; Uniform.test = true; }); Rooms.pc(p); }),
         new Shot("18e2_notebook_de_frente", 30, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT))),   // your figure, holding it

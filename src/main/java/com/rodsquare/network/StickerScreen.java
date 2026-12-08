@@ -136,6 +136,8 @@ public class StickerScreen extends DeckScreen {
     }
     static int rarOf(int id) { JsonObject f = def(id); return f == null ? 0 : Math.max(0, Math.min(3, NetClient.i(f, "rar", 0))); }
 
+    /** The admin's hidden page (the clock opens it): making stickers, the capsule's settings, purchases, the showcase. */
+    static boolean admin;
     boolean op() { return minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser; }
     ItemStack inv(int slot) { if (slot == WT) return wstack(); return minecraft.player == null || slot < 0 || slot >= minecraft.player.getInventory().getContainerSize() ? ItemStack.EMPTY : minecraft.player.getInventory().getItem(slot); }
     ItemStack held() { return minecraft.player == null ? ItemStack.EMPTY : minecraft.player.getMainHandItem(); }
@@ -199,7 +201,9 @@ public class StickerScreen extends DeckScreen {
     static Object[][] wList = new Object[0][];
     static int wv;
     static void wOne(JsonObject o) {
-        if (wpos == null || NetClient.i(o, "x", 0) != wpos.getX() || NetClient.i(o, "y", 0) != wpos.getY() || NetClient.i(o, "z", 0) != wpos.getZ()) return;
+        var at = new net.minecraft.core.BlockPos(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0)), other = new net.minecraft.core.BlockPos(NetClient.i(o, "ox", 0), NetClient.i(o, "oy", 0), NetClient.i(o, "oz", 0));
+        if (wpos == null || !wpos.equals(at) && !(NetClient.b(o, "dbl") && wpos.equals(other))) return;
+        wpos = at;   // (a double chest answers for itself from its right half)
         var bl = net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.tryParse(NetClient.s(o, "b", "minecraft:air")));
         wItem = bl.asItem(); wDbl = NetClient.b(o, "dbl"); wList = world(NetClient.arr(o, "l")); wv++;
         wOther = wDbl ? new net.minecraft.core.BlockPos(NetClient.i(o, "ox", 0), NetClient.i(o, "oy", 0), NetClient.i(o, "oz", 0)) : null;
@@ -256,7 +260,7 @@ public class StickerScreen extends DeckScreen {
     boolean cube() { return target == WT ? wItem instanceof net.minecraft.world.item.BlockItem bi && !(bi.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) : target >= 0 && inv(target).getItem() instanceof net.minecraft.world.item.BlockItem; }
 
     void rebuild() { rebuildWidgets(); }
-    @Override int tabIndex() { return tab == CAPSULA ? RoomScreen.TIENDA : inspect && tab == PEGAR ? RoomScreen.INVENTARIO : RoomScreen.DRESS; }
+    @Override int tabIndex() { return admin ? -1 : tab == CAPSULA ? RoomScreen.TIENDA : inspect && tab == PEGAR ? RoomScreen.INVENTARIO : RoomScreen.DRESS; }
 
     NButton btn(String s, int x, int y, int w, Runnable r) { return addRenderableWidget(new NButton(x, y, w, 16, ClientEvents.vt(s), b -> r.run(), false)); }
 
@@ -266,7 +270,8 @@ public class StickerScreen extends DeckScreen {
         if (tab > CAPSULA && tab != ITEMS && tab != HUB && !op()) tab = PEGAR;
         int x = 16;
         opTabX = 0;
-        if (tab != CAPSULA) {   // PERSONALIZAR, then what you dress up (the bench, set to it), then the designs, then the admin's pages
+        if (tab != CAPSULA && tab != CREAR && tab != CATALOGO && tab != COMPRAS && tab != EXPO) admin = false;   // (anywhere else: the normal rows)
+        if (tab != CAPSULA && !admin) {   // PERSONALIZAR, then what you dress up (the bench, set to it), then the designs, then the admin's pages
             int sel = tab == HUB ? 0 : tab != PEGAR ? -1 : target == BAG ? 1 : target == TEE ? 2 : target == NB ? 3 : target == WT || hubPick == 3 ? 5 : 4;
             String[] names = {"PERSONALIZAR", "MOCHILA", "REMERA", "NOTEBOOK", "ITEMS", "CUBOS"};   // (the chests are under CUBOS)
             int[] goes = {-1, 0, 5, 1, 2, 3};
@@ -280,7 +285,7 @@ public class StickerScreen extends DeckScreen {
         }
         for (int i : new int[]{CREAR, CATALOGO, COMPRAS, EXPO}) {
             int idx = i;
-            if (tab == CAPSULA || !op()) continue;
+            if (tab == CAPSULA || !op() || !admin) continue;
             if (i == CREAR) { x += 26; opTabX = x; }   // the admin's pages stand apart, under the word OP
             Tab t = addRenderableWidget(new Tab(x, 41, TABS[i], 0.95f, i == tab, b -> { tab = idx; page = 0; expoSel = -1; rebuildWidgets(); }));
             x += t.getWidth() + 2;
@@ -472,7 +477,7 @@ public class StickerScreen extends DeckScreen {
         downX = mx; downY = my; moved = false;
         if (tab == EXPO && expoSel < 0) {   // the admin's showcase: pick one to see it up close
             int n = onDefs().size();
-            for (int i = 0; i < 5; i++) { int[] rr = hubRect(i); int id = page * 5 + i; if (id < n && mx >= rr[0] && mx < rr[0] + rr[2] && my >= rr[1] && my < rr[1] + rr[3]) { expoSel = id; click(); rebuildWidgets(); return true; } }
+            for (int i = 0; i < 5; i++) { int[] rr = hubRect(i); int id = page * 5 + i; if (id < n && mx >= rr[0] && mx < rr[0] + rr[2] && my >= rr[1] && my < rr[1] + rr[3]) { expoSel = id; click(); NetClient.send("stGive", Map.of("id", NetClient.i(onDefs().get(id), "id", 0))); rebuildWidgets(); return true;   // the admin takes one: into the inventory } }
         }
         if (tab == ITEMS && b == 0) {   // DISEÑOS: a thing with stickers, from your inventory or a chest at home
             for (int i = 0; i < 36; i++) { int slot = i < 27 ? i + 9 : i - 27; if (in(iRect(i), mx, my) && designable(inv(slot))) { click(); NetClient.send("stDesign", Map.of("slot", slot)); return true; } }
