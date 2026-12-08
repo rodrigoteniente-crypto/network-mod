@@ -291,7 +291,7 @@ public final class StickerFx extends RenderType {
                 if (ctx == ItemDisplayContext.GUI && s == CUBE) f = f == 0 ? 1 : f == 3 ? 2 : f == 5 ? 4 : f;   // in a slot three faces show: the ones on the hidden faces are shown on those
                 RenderType rt = REVOKED.contains(c.getInt("p")) ? null : type(c.getString("k"));
                 if (rt == null) continue;
-                if (c.getInt("t") == 2) { if (s == CUBE) charm(ps, buf, light, c.getString("k"), Math.min(5, c.getInt("f")), c.getFloat("x"), c.getFloat("y"), net.minecraft.Util.getMillis() / 50f, n); continue; }   // a charm on a cube: it hangs from it
+                if (c.getInt("t") == 2) { shine = holo(c.getInt("i")); if (s == CUBE) charm(ps, buf, light, c.getString("k"), Math.min(5, c.getInt("f")), c.getFloat("x"), c.getFloat("y"), net.minecraft.Util.getMillis() / 50f, n); shine = false; continue; }   // a charm on a cube: it hangs from it
                 boolean h = holo(c.getInt("i"));
                 for (int ps2 = 0; ps2 < 2; ps2++) {   // the picture, then its light on top
                     RenderType use = ps2 == 0 ? rt : light(c.getString("k"));
@@ -337,11 +337,19 @@ public final class StickerFx extends RenderType {
         var th = buf.getBuffer(RenderType.entityCutoutNoCull(Backpack.TEX));
         for (float[] q : new float[][]{{-w, 0}, {w, 0}, {w, -len}, {-w, -len}, {-w, -len}, {w, -len}, {w, 0}, {-w, 0}})
             th.addVertex(pose, q[0], q[1], 0).setColor(0xFF1A1A1A).setUv(0.02f, 0.6f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, 1);
-        var vc = buf.getBuffer(rt);
         float[] fz = {0, 0, 1}, bz = {0, 0, -1};
         float[][] q = {{-h / 2, -len, 0, 0}, {h / 2, -len, 1, 0}, {h / 2, -len - h, 1, 1}, {-h / 2, -len - h, 0, 1}};
-        for (int k = 3; k >= 0; k--) vert(vc, pose, q[k][0], q[k][1], 0.001f, q[k][2], q[k][3], light, fz);   // both sides: seen from anywhere
-        for (int k = 0; k < 4; k++) vert(vc, pose, q[k][0], q[k][1], -0.001f, 1 - q[k][2], q[k][3], light, bz);
+        boolean old = shine;
+        for (int ps2 = 0; ps2 < 2; ps2++) {   // the picture, then its light: holographic or a gloss
+            RenderType use = ps2 == 0 ? rt : light(key);
+            if (use == null) break;
+            pass = ps2 == 0 ? 0 : old ? 1 : 2;
+            var vc = buf.getBuffer(use);
+            float z = 0.001f + ps2 * 0.0005f;
+            for (int k = 3; k >= 0; k--) vert(vc, pose, q[k][0], q[k][1], z, q[k][2], q[k][3], light, fz);   // both sides: seen from anywhere
+            for (int k = 0; k < 4; k++) vert(vc, pose, q[k][0], q[k][1], -z, 1 - q[k][2], q[k][3], light, bz);
+        }
+        pass = 0;
         ps.popPose();
     }
 
@@ -517,7 +525,7 @@ public final class StickerFx extends RenderType {
                     int f = Math.max(0, Math.min(5, (Integer) l[i][1]));
                     RenderType rt = REVOKED.contains((Integer) l[i][6]) ? null : type((String) l[i][0]);
                     if (rt == null) continue;
-                    if (l[i].length > 8 && (Integer) l[i][8] == 2) { used.add(rt); used.add(RenderType.entityCutoutNoCull(Backpack.TEX)); charm(ps, buf, lt[f], (String) l[i][0], f, (Float) l[i][2], (Float) l[i][3], mc.level.getGameTime() + e.getPartialTick().getGameTimeDeltaPartialTick(false), i); continue; }   // a charm hangs
+                    if (l[i].length > 8 && (Integer) l[i][8] == 2) { used.add(rt); used.add(RenderType.entityCutoutNoCull(Backpack.TEX)); shine = holo((Integer) l[i][7]); RenderType lr = light((String) l[i][0]); if (lr != null) used.add(lr); charm(ps, buf, lt[f], (String) l[i][0], f, (Float) l[i][2], (Float) l[i][3], mc.level.getGameTime() + e.getPartialTick().getGameTimeDeltaPartialTick(false), i); shine = false; continue; }   // a charm hangs
                     boolean onLid = lid > 0 && (f == 4 || f < 4 && (Float) l[i][3] < 5 / 14f);
                     if (onLid) { ps.pushPose(); lidTurn(ps, bs.getValue(net.minecraft.world.level.block.ChestBlock.FACING), lid); }
                     boolean h = holo((Integer) l[i][7]);

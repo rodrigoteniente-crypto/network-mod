@@ -66,7 +66,13 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         if (st != null) for (int i = 0; i < st.length; i++) {
             RenderType rt = StickerFx.type((String) st[i][0]);
             StickerFx.shine = st[i].length > 4 && StickerFx.holo((Integer) st[i][4]);
-            if (rt != null) StickerFx.face(pose, buf.getBuffer(rt), light, CO, CU, CV, CN, LID, 0, (Float) st[i][1], (Float) st[i][2], LID.su(0), LID.sv(0), (Float) st[i][3], (0.03f + i * 0.004f) / 16, 0);
+            if (rt != null) for (int ps2 = 0; ps2 < 2; ps2++) {   // the picture, then its light on top: holographic colours or a gloss
+                RenderType use = ps2 == 0 ? rt : StickerFx.light((String) st[i][0]);
+                if (use == null) break;
+                StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
+                StickerFx.face(pose, buf.getBuffer(use), light, CO, CU, CV, CN, LID, 0, (Float) st[i][1], (Float) st[i][2], LID.su(0), LID.sv(0), (Float) st[i][3], (0.03f + i * 0.004f + ps2 * 0.0015f) / 16, 0);
+            }
+            StickerFx.pass = 0;
         }
         StickerFx.shine = false;
     }

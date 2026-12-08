@@ -75,7 +75,13 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
             if (rt == null) continue;
             int f = Math.max(0, Math.min(3, (Integer) e[5]));
             StickerFx.shine = StickerFx.holo((Integer) e[4]);
-            if ((Integer) e[6] == 1) StickerFx.patch(ps.last(), buf.getBuffer(rt), light, SURF, f, (Float) e[1], (Float) e[2], (Float) e[3], (f == 1 ? 0.22f : 0.03f) / 16);
+            if ((Integer) e[6] == 1) for (int ps2 = 0; ps2 < 2; ps2++) {   // the patch, then its light on top
+                RenderType use = ps2 == 0 ? rt : StickerFx.light((String) e[0]);
+                if (use == null) break;
+                StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, SURF, f, (Float) e[1], (Float) e[2], (Float) e[3], ((f == 1 ? 0.22f : 0.03f) + ps2 * 0.01f) / 16);
+                StickerFx.pass = 0;
+            }
             else {   // a charm: a short thread from where it was put, the picture hanging from it
                 float[] o = SURF.o()[f], u = SURF.u()[f], v = SURF.v()[f];
                 float x = (Float) e[1], y = (Float) e[2];
@@ -92,10 +98,16 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
                 float w = 0.15f / 16, len = 1.6f / 16;
                 for (float[] q : new float[][]{{-w, 0}, {-w, len}, {w, len}, {w, 0}})
                     th.addVertex(pose, q[0], q[1], 0).setColor(0xFF1A1A1A).setUv(0.02f, 0.6f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, 1);
-                var vc = buf.getBuffer(rt);
                 float h = 3.4f / 16;
-                for (float[] q : new float[][]{{-h / 2, len, 0, 0}, {-h / 2, len + h, 0, 1}, {h / 2, len + h, 1, 1}, {h / 2, len, 1, 0}})
-                    StickerFx.vert(vc, pose, q[0], q[1], 0, nn[0] != 0 ? q[2] : 1 - q[2], q[3], light, new float[]{0, 0, 1});
+                for (int ps2 = 0; ps2 < 2; ps2++) {   // the picture, then its light
+                    RenderType use = ps2 == 0 ? rt : StickerFx.light((String) e[0]);
+                    if (use == null) break;
+                    StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
+                    var vc = buf.getBuffer(use);
+                    for (float[] q : new float[][]{{-h / 2, len, 0, 0}, {-h / 2, len + h, 0, 1}, {h / 2, len + h, 1, 1}, {h / 2, len, 1, 0}})
+                        StickerFx.vert(vc, pose, q[0], q[1], ps2 * 0.0005f, nn[0] != 0 ? q[2] : 1 - q[2], q[3], light, new float[]{0, 0, 1});
+                }
+                StickerFx.pass = 0;
                 ps.popPose();
             }
         }

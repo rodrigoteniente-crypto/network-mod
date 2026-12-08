@@ -189,8 +189,14 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
             (face == 2 ? m.rightArm : face == 3 ? m.leftArm : m.body).translateAndRotate(ps);
             if (slim && face >= 2) ps.translate(face == 2 ? 1f / 16 : -1f / 16, 0, 0);   // (thin arms: their outside is a pixel in)
             StickerFx.shine = StickerFx.holo((Integer) e[4]);
-            StickerFx.patch(ps.last(), buf.getBuffer(pt), light, TEE, face, sp[1], sp[2], 0, 0.02f / 16);
-            StickerFx.patch(ps.last(), buf.getBuffer(pt), light, TEE_R, face, 1 - sp[1], sp[2], 0, 0.03f / 16);   // the same face wound the other way: whichever way the game culls, one shows
+            for (int ps2 = 0; ps2 < 2; ps2++) {   // the patch, then its light
+                RenderType use = ps2 == 0 ? pt : StickerFx.light((String) e[0]);
+                if (use == null) break;
+                StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE, face, sp[1], sp[2], 0, (0.02f + ps2 * 0.012f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE_R, face, 1 - sp[1], sp[2], 0, (0.03f + ps2 * 0.012f) / 16);
+            }
+            StickerFx.pass = 0;   // the same face wound the other way: whichever way the game culls, one shows
             StickerFx.shine = false;
             ps.popPose();
         }
