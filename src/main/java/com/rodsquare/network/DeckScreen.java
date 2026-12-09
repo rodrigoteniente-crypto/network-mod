@@ -381,14 +381,24 @@ abstract class DeckScreen extends Screen {
     }
 
     /** The tabs of TU PC on a screen that is not theirs (a map): choosing one goes back to them. */
+    /** How TU PC's tabs fit between the logo and the diamonds: {letter size, gap}. */
+    static float[] tabFit() {
+        var font = Minecraft.getInstance().font;
+        int x = 112, text = 0, n = 0;
+        for (int i : RoomScreen.ORDER) if (RoomScreen.shown(i)) { text += font.width(ClientEvents.vt(RoomScreen.TABS[i])); n++; }
+        int right = VW - 16 - Ui.width("00:00", 1.3f) - 12 - Ui.width("99", 1.3f) - 20 - Ui.width("9999", 1.3f) - 14 - 12;
+        int pad = Math.max(5, Math.min(10, (right - x - Math.round(text * RoomScreen.TAB)) / Math.max(1, n)));
+        return new float[]{Math.min(RoomScreen.TAB, (right - x - pad * n - n) / (float) Math.max(1, text)), pad};
+    }
     void tabs(int on) {
         int x = 112, text = 0, n = 0;
         for (int i : RoomScreen.ORDER) if (RoomScreen.shown(i)) { text += minecraft.font.width(ClientEvents.vt(RoomScreen.TABS[i])); n++; }
         // they end clear of the diamonds: the room there is to the count's left (as header() lays it out), shared out; the letters shrink only if even tight they do not fit
         java.time.LocalTime lt = java.time.LocalTime.now();
         int right = VW - 16 - Ui.width("00:00", 1.3f) - 12 - Ui.width("99", 1.3f) - 20 - Ui.width("9999", 1.3f) - 14 - 12;   // (fixed, as for the widest numbers: the gaps stay the same on every page)
-        int pad = Math.max(5, Math.min(10, (right - x - Math.round(text * RoomScreen.TAB)) / Math.max(1, n)));
-        float sc = Math.min(RoomScreen.TAB, (right - x - pad * n) / (float) Math.max(1, text));
+        float[] fit = tabFit();
+        int pad = (int) fit[1];
+        float sc = fit[0];
         for (int i : RoomScreen.ORDER) {
             int idx = i;
             if (!RoomScreen.shown(i)) continue;

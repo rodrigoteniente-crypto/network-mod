@@ -726,7 +726,7 @@ public final class Stickers extends SavedData {
                 }
                 ListTag l = d.listOf(p, to);
                 d.strip(l);
-                int max = sort == 2 ? 3 : to == -1 ? NB_MAX : MAX, same = 0;
+                int max = (sort == 2 ? 3 : to == -1 ? NB_MAX : MAX) + (to == -2 && sort > 0 && d.bagOn(me) != 0 ? 3 : 0), same = 0;   // a bag from the shop takes 3 more patches and 3 more charms
                 for (var e : l) if (((CompoundTag) e).getInt("t") == sort) same++;
                 if (same >= max) { say(p, false, "Entran " + max + (sort == 2 ? " colgantes" : sort == 1 ? " parches" : "") + ". Sacá uno antes."); return; }
                 CompoundTag c = new CompoundTag();

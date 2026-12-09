@@ -72,7 +72,7 @@ public class RoomScreen extends DeckScreen {
     static int[] bagRect(int i) { return new int[]{394 + i * 31, 166, 29, 40}; }
 
     /** COLOR DE PIEL, small, over your figure: where it is, whether its own-colour bars are out, and where they are. */
-    static final int SKX = 20, SKY = 36;
+    static final int SKX = 284, SKY = 198;   // between OTRA MANO and the clothes, a piece like the others
     static boolean skinOpen;
     static float skinHue = 0.07f, skinBri = 0.8f;
     static int skinRgb() { return java.awt.Color.HSBtoRGB(skinHue, 0.42f, skinBri) & 0xFFFFFF; }
@@ -124,13 +124,23 @@ public class RoomScreen extends DeckScreen {
             if (mx >= sx && mx < sx + 19 * barS && my >= sy && my < sy + 19 * barS) { minecraft.player.getInventory().selected = i; click(); return true; }
         }
         if (tab != INVENTARIO || b != 0 || minecraft.player == null) return false;
-        if (tab == INVENTARIO && skinOpen && b == 0 && mx >= SKX && mx < SKX + 140 && my >= SKY + 12 && my < SKY + 24) {   // your own colour: the top bar its hue, the bottom one how light
-            float f = (float) ((mx - SKX) / 140);
-            if (my < SKY + 18) skinHue = f * 0.16f; else skinBri = 0.25f + f * 0.75f;   // (skin hues: from red to yellow)
+        if (zoomHide() < 0.5f) {   // PIEL: the square, the five tones, your own, freckles; with your own out, the field beside the square
             int[] cur = StickerFx.SKINS.getOrDefault(minecraft.player.getUUID(), new int[]{-1, 0});
-            NetClient.send("stSkin", Map.of("rgb", skinRgb(), "tex", cur[1]));
-            StickerFx.SKINS.put(minecraft.player.getUUID(), new int[]{skinRgb(), cur[1]});   // (seen at once; the server confirms)
-            return true;
+            if (mx >= SKX && mx < SKX + 22 && my >= SKY && my < SKY + 22) { click(); skinOpen = !skinOpen; return true; }
+            if (skinOpen && mx >= SKX + 27 && mx < SKX + 91 && my >= SKY && my < SKY + 22) {
+                skinHue = (float) ((mx - SKX - 27) / 64) * 0.16f; skinBri = 1 - (float) ((my - SKY) / 22) * 0.75f;   // across: from red to yellow; down: darker
+                NetClient.send("stSkin", Map.of("rgb", skinRgb(), "tex", cur[1]));
+                StickerFx.SKINS.put(minecraft.player.getUUID(), new int[]{skinRgb(), cur[1]});   // (seen at once; the server confirms)
+                return true;
+            }
+            for (int k = 0; k < 7; k++) if (mx >= SKX + k * 11 && mx < SKX + k * 11 + 9 && my >= SKY + 26 && my < SKY + 35) {
+                click();
+                int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
+                if (k < 5) { NetClient.send("stLook", Map.of("v", look & ~7 | k)); NetClient.send("stSkin", Map.of("rgb", -1, "tex", cur[1])); StickerFx.SKINS.put(minecraft.player.getUUID(), new int[]{-1, cur[1]}); skinOpen = false; }
+                else if (k == 5) skinOpen = !skinOpen;
+                else { NetClient.send("stSkin", Map.of("rgb", cur[0], "tex", 1 - cur[1])); StickerFx.SKINS.put(minecraft.player.getUUID(), new int[]{cur[0], 1 - cur[1]}); }
+                return true;
+            }
         }
         if (zoomHide() < 0.5f && mx >= 140 && mx < 162 && my >= 258 && my < 280) { Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID()); if (sh != null && sh.length > 0) { click(); NetClient.send("stUnwear", null); return true; } }
         int[] bags = bagRow();
@@ -205,10 +215,11 @@ public class RoomScreen extends DeckScreen {
         anim.clear(); animAt.clear();
         if (tab > RADIO) tab = INICIO;
         int x = 112;
+        float[] fit = tabFit();   // all of them fit, as on the other pages
         for (int i : ORDER) {
             int idx = i;
             if (!shown(i)) continue;
-            Tab t = add(new Tab(x, 11, TABS[i], TAB, i == tab, b -> go(idx)), 0);
+            Tab t = add(new Tab(x, 11, TABS[i], fit[0], i == tab, (int) fit[1], b -> go(idx)), 0);
             x += t.getWidth();
         }
         boolean inRoom = NetClient.b(NetClient.roomPc, "inRoom");
@@ -247,10 +258,6 @@ public class RoomScreen extends DeckScreen {
                 Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID());
                 Images.Img si = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
                 int[] gi = si == null ? null : Uniform.info(si);
-                int[] sk0 = StickerFx.SKINS.getOrDefault(minecraft.player.getUUID(), new int[]{-1, 0});
-                for (int k = 0; k < 5; k++) { int v = k; add(new NButton(SKX + 22 + k * 13, SKY, 11, 11, Component.empty(), b -> { NetClient.send("stLook", Map.of("v", look & ~7 | v)); NetClient.send("stSkin", Map.of("rgb", -1, "tex", sk0[1])); }, false).primary(0xFF000000 | Uniform.TONES[k]), 480); }
-                add(new NButton(SKX + 22 + 5 * 13, SKY, 11, 11, ClientEvents.vt("+"), b -> { skinOpen = !skinOpen; rebuildWidgets(); }, skinOpen), 480);
-                add(new NButton(SKX + 22 + 6 * 13 + 2, SKY, 44, 11, ClientEvents.vt(sk0[1] == 1 ? "PECAS: SÍ" : "PECAS: NO"), b -> NetClient.send("stSkin", Map.of("rgb", sk0[0], "tex", 1 - sk0[1])), sk0[1] == 1), 480);
                 if (gi != null && gi[2] == 1) add(new NButton(116, 266, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);   // (COLOR DE PIEL is gone: the tone stays as it was)
                 add(new Toggle(16, 286, 360, "OCULTAR MI ARMADURA EN LA CIUDAD (TODOS TE VEN CON TU ROPA)", (look & 16) != 0, v -> NetClient.send("stLook", Map.of("v", v ? look | 16 : look & ~16))), 470);
                 if (ClientEvents.fpCore() != null) add(new Toggle(16, 306, 360, "VER TUS PIES Y TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }), 520);
@@ -642,15 +649,33 @@ public class RoomScreen extends DeckScreen {
         zoomNow += (zoomTo - zoomNow) * (1 - (float) Math.exp(-9 * zdt));   // eased: it glides to where the wheel left it
         if (Math.abs(zoomTo - zoomNow) < 0.002f) zoomNow = zoomTo;
         float hide = zoomHide(), show = 1 - hide;
-        if (hide < 0.5f) {   // COLOR DE PIEL, over your figure
-            label(g, "PIEL", SKX, SKY + 3, 0.8f, TEXT);
+        if (hide < 0.5f && minecraft.player != null) {   // PIEL: a piece like the others, between OTRA MANO and the clothes
+            float pa2 = t(now, 520, 260) * a;
+            int[] cur = StickerFx.SKINS.getOrDefault(minecraft.player.getUUID(), new int[]{-1, 0});
+            int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
+            int col = 0xFF000000 | (cur[0] >= 0 ? cur[0] : Uniform.TONES[Math.min(4, look & 7)]);
+            boolean ov = mouseX >= SKX && mouseX < SKX + 22 && mouseY >= SKY && mouseY < SKY + 22;
+            g.fill(SKX, SKY, SKX + 22, SKY + 22, alpha(0xFF0C0C0C, pa2));
+            g.fill(SKX + 4, SKY + 4, SKX + 18, SKY + 18, alpha(col, pa2));
+            if (cur[1] == 1) for (int[] d : new int[][]{{7, 8}, {12, 7}, {9, 12}, {14, 13}, {6, 14}}) g.fill(SKX + d[0], SKY + d[1], SKX + d[0] + 1, SKY + d[1] + 1, alpha(0xFF6E4A2A, pa2));
+            g.renderOutline(SKX, SKY, 22, 22, alpha(ov || skinOpen ? RED : TEXT, pa2));
             if (skinOpen) {
-                for (int i = 0; i < 140; i++) {
-                    g.fill(SKX + i, SKY + 13, SKX + i + 1, SKY + 17, 0xFF000000 | java.awt.Color.HSBtoRGB(i / 140f * 0.16f, 0.42f, skinBri));
-                    g.fill(SKX + i, SKY + 19, SKX + i + 1, SKY + 23, 0xFF000000 | java.awt.Color.HSBtoRGB(skinHue, 0.42f, 0.25f + i / 140f * 0.75f));
-                }
-                int hx = SKX + Math.round(skinHue / 0.16f * 140), bx = SKX + Math.round((skinBri - 0.25f) / 0.75f * 140);
-                g.fill(hx - 1, SKY + 12, hx + 1, SKY + 18, TEXT); g.fill(bx - 1, SKY + 18, bx + 1, SKY + 24, TEXT);
+                for (int i = 0; i < 64; i += 2) for (int j = 0; j < 22; j += 2)
+                    g.fill(SKX + 27 + i, SKY + j, SKX + 29 + i, SKY + j + 2, alpha(0xFF000000 | java.awt.Color.HSBtoRGB(i / 64f * 0.16f, 0.42f, 1 - j / 22f * 0.75f), pa2));
+                int px = SKX + 27 + Math.round(skinHue / 0.16f * 64), py = SKY + Math.round((1 - skinBri) / 0.75f * 22);
+                g.renderOutline(px - 2, py - 2, 4, 4, alpha(TEXT, pa2));
+                g.renderOutline(SKX + 27, SKY, 64, 22, alpha(LINE, pa2));
+            } else {
+                label(g, "PIEL", SKX + 27, SKY + 2, 0.8f, alpha(MUTED, pa2));
+                label(g, (cur[0] >= 0 ? "PROPIA" : "TONO " + (Math.min(4, look & 7) + 1)) + (cur[1] == 1 ? " · PECAS" : ""), SKX + 27, SKY + 12, 1f, alpha(TEXT, pa2));
+            }
+            for (int k = 0; k < 7; k++) {   // the five tones, your own (+) and freckles
+                int x = SKX + k * 11, y = SKY + 26;
+                boolean on = k < 5 ? cur[0] < 0 && (look & 7) == k : k == 5 ? skinOpen || cur[0] >= 0 : cur[1] == 1;
+                g.fill(x, y, x + 9, y + 9, alpha(k < 5 ? 0xFF000000 | Uniform.TONES[k] : 0xFF0C0C0C, pa2));
+                if (k == 5) { g.fill(x + 4, y + 2, x + 5, y + 7, alpha(TEXT, pa2)); g.fill(x + 2, y + 4, x + 7, y + 5, alpha(TEXT, pa2)); }
+                if (k == 6) for (int[] d : new int[][]{{2, 3}, {5, 2}, {4, 5}, {6, 6}, {2, 6}}) g.fill(x + d[0], y + d[1], x + d[0] + 1, y + d[1] + 1, alpha(cur[1] == 1 ? 0xFFC08A5A : 0xFF4A4A48, pa2));
+                g.renderOutline(x - (on ? 1 : 0), y - (on ? 1 : 0), 9 + (on ? 2 : 0), 9 + (on ? 2 : 0), alpha(on ? TEXT : LINE, pa2));
             }
         }
         for (var w : children()) if (w instanceof net.minecraft.client.gui.components.AbstractWidget aw && aw.getY() > 250 && aw.getX() < ZX1) aw.visible = hide < 0.5f;   // (the toggles under you too)

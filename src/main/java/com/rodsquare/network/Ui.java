@@ -18,6 +18,8 @@ public final class Ui {
     /** Red that stays red whatever colour you pick: deaths, what was lost. */
     static final int DANGER = 0xFFFF1F3D;
     /** Your colour: the notebook's keys, the interface's accent, the HUD's, the logo's. */
+    /** Light enough that white text on it is hard to read (cyan, green, yellow, white): black text on it. */
+    static boolean light(int c) { return ((c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114) / 1000 > 140; }
     static void accent(int col) { col |= 0xFF000000; Settings.keys = Settings.accent = col; RED = col; NHud.RED = col; Settings.save(); }
     static final int INK = 0xFF070707, SIDEBAR = 0xFF101010, ACTIVE = 0xFF181818, SOFT = 0xFFC9C9C4;
     /** Liminal palette (kept for the old paper look where still referenced). */
@@ -107,7 +109,7 @@ public final class Ui {
                 g.pose().popPose();
                 tx += 11;
             }
-            int color = primary ? (accent == RED && isActive() ? 0xFFFFFFFF : INK) : !isActive() ? MUTED : hot || on ? TEXT : SOFT;
+            int color = primary ? (isActive() && !light(accent) ? 0xFFFFFFFF : INK) : !isActive() ? MUTED : hot || on ? TEXT : SOFT;
             if (primary || width > font.width(getMessage()) + 30 && icon.isEmpty() && !on) {   // centered labels on wide action buttons
                 int cw = font.width(getMessage());
                 if (primary || icon.isEmpty()) tx = x + (width - cw) / 2;

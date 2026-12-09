@@ -1108,6 +1108,25 @@ public final class Plots extends SavedData {
         if (e.getEntity() instanceof net.minecraft.world.entity.animal.SnowGolem g && (g.level().dimension() == WORLD || g.level().dimension() == Lobby.WORLD)) e.setCanGrief(false);
     }
 
+    /** The snow already left lying in the city and the lobby goes: every 2 s, the top of the ground around each player there. */
+    @SubscribeEvent
+    public static void thaw(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) {
+        if (e.getServer().getTickCount() % 40 != 7) return;
+        for (ServerPlayer p : e.getServer().getPlayerList().getPlayers()) {
+            if (!(p.level() instanceof ServerLevel l) || l.dimension() != WORLD && l.dimension() != Lobby.WORLD) continue;
+            int cx = p.blockPosition().getX() >> 4, cz = p.blockPosition().getZ() >> 4;
+            for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) {
+                var ch = l.getChunkSource().getChunkNow(cx + i, cz + j);
+                if (ch == null) continue;
+                for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                    int y = ch.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z);
+                    BlockPos bp = new BlockPos((cx + i) * 16 + x, y, (cz + j) * 16 + z);
+                    if (ch.getBlockState(bp).is(net.minecraft.world.level.block.Blocks.SNOW)) l.setBlock(bp, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+    }
+
     /** Water and lava stay where they were poured: out of a lot only into another of the same owner, never onto the street (cobblestone was cast over one). */
     public static boolean flows(LevelAccessor la, BlockPos from, BlockPos to) {
         if (!(la instanceof ServerLevel l) || l.dimension() != WORLD) return true;

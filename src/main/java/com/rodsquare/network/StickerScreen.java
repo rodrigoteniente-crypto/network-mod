@@ -795,7 +795,7 @@ public class StickerScreen extends DeckScreen {
             ps.popPose();
             unscissor(g);
             StickerFx.ghostOn = null;
-            if (!inspect && (target < 0 || takes(st))) label(g, "PEGADOS  " + on.length + "/" + (target == TEE ? 4 : target == NB ? Stickers.NB_MAX : Stickers.MAX), 226, 178, 1f, alpha(TEXT, a));
+            if (!inspect && (target < 0 || takes(st))) label(g, "PEGADOS  " + on.length + "/" + (target == TEE ? 4 : target == NB ? Stickers.NB_MAX : Stickers.MAX + (target == BAG && StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0) != 0 ? 3 : 0)), 226, 178, 1f, alpha(TEXT, a));
             int rh = on.length > 5 ? 10 : 17;
             for (int i = 0; i < on.length && !inspect; i++) {
                 int y = 190 + i * rh;
@@ -824,7 +824,7 @@ public class StickerScreen extends DeckScreen {
             if (inv(i).getCount() > 1) label(g, "×" + inv(i).getCount(), x + 2, y + 2, 0.8f, TEXT);
             String kn = KIND_TAG[Math.max(0, Math.min(2, c.getInt("t")))];   // which kind it is: they come grouped, and each says so
             g.fill(x + 1, y + 26, x + 35, y + 34, 0xD0000000);
-            label(g, kn, x + (36 - width(kn, 0.6f)) / 2, y + 27, 0.6f, alpha(KIND_COL[Math.max(0, Math.min(2, c.getInt("t")))], a));
+            label(g, kn, x + (36 - width(kn, 0.6f)) / 2, y + 27, 0.6f, alpha(RAR[f == null ? 0 : Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))], a));   // the colour of its rarity, not of your notebook
             n++;
         }
         if (n == 0) { body(g, "No llevás ninguno.", 226, 82, alpha(MUTED, a)); body(g, "Se compran en la", 226, 94, alpha(MUTED, a)); body(g, "TIENDA.", 226, 106, alpha(MUTED, a)); }
