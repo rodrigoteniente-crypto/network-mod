@@ -327,7 +327,7 @@ public class StickerScreen extends DeckScreen {
                     if (target < 0 || takes(inv(target))) btn(target == BAG ? "APLICAR PARCHES Y COLGANTES" : "APLICAR STICKERS", 424, 304, 160, () -> { inspect = false; rebuildWidgets(); }).accent(RED);
                 } else {
                 if (target >= 0 && target != WT && inv(target).isEmpty()) target = -1;   // (a thing that takes no stickers can still be looked at)
-                btn("◀ VOLVER", 16, 304, 80, () -> { tab = HUB; from = -1; rebuildWidgets(); });   // back to PERSONALIZAR
+                btn("◀ VOLVER", 16, target == NB ? 320 : 304, 80, () -> { tab = HUB; from = -1; rebuildWidgets(); });   // (the notebook's shell and keyboard sit above it)   // back to PERSONALIZAR
                 if (hubPick == 3) {   // the chests on your lots: one each (a double chest is one, worked whole)
                     if (chestsAt == 0) { chestsAt = 1; NetClient.send("stChests", null); }
                     int n = 0;
@@ -860,7 +860,7 @@ public class StickerScreen extends DeckScreen {
         }
         if (inspect) { looking(g, a); body(g, "Arrastrá: girar · Botón derecho: mover · Rueda: zoom · Doble click: centrar", 104, 300, alpha(SOFT, a)); return; }
         body(g, "Arrastrá: girar · Rueda: girar el sticker " + Math.round(rot) + "° · Click: pegarlo", target == NB ? 226 : 104, target == NB ? 322 : 300, alpha(SOFT, a));
-        body(g, "Despegado: un sticker se pierde; un parche o un colgante vuelve.", 104, 312, alpha(MUTED, a));
+        body(g, "Despegado: un sticker se pierde; un parche o un colgante vuelve.", target == NB ? 226 : 104, target == NB ? 310 : 312, alpha(MUTED, a));
         label(g, target == BAG ? "PARCHES Y COLGANTES" : target == TEE ? "PARCHES PARA LA REMERA" : target == PANTS ? "PARCHES PARA EL PANTALÓN" : cube() ? "STICKERS Y COLGANTES" : "STICKERS PARA PEGAR", 226, 64, 1f, alpha(TEXT, a));
         int n = 0;
         for (int i : shown()) {
@@ -1320,7 +1320,9 @@ public class StickerScreen extends DeckScreen {
     // ---- INVENTARIO OP: every item of the game; click one for one, right click for a stack
     static String opQuery = "";
     EditBox opSearch;
-    boolean owner() { return minecraft.player != null && "RodSquare_".equalsIgnoreCase(minecraft.player.getGameProfile().getName()); }
+    boolean owner() { return minecraft.player != null && ("RodSquare_".equalsIgnoreCase(minecraft.player.getGameProfile().getName()) || shotOwner); }
+    /** Only for the test photos: to see the owner's pages (the server still refuses anyone else's changes). */
+    static boolean shotOwner;
     static List<net.minecraft.world.item.Item> opItems() {
         List<net.minecraft.world.item.Item> out = new ArrayList<>();
         String q = opQuery.toLowerCase(java.util.Locale.ROOT).trim();

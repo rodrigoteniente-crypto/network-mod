@@ -121,7 +121,11 @@ public final class Stickers extends SavedData {
     int[] odds = {80, 16, 3, 1};
     /** The capsules the owner made for the shop: {id, name, price, pill, sign, font, groups, on}. */
     final ListTag caps = new ListTag();
-    int nextCap = 1;
+    int nextCap = 3;
+    {   // the first two (a new world, or one from before capsules): blue for things to stick and the notebook, red for clothes and backpacks
+        caps.add(cap(1, "CÁPSULA AZUL", 10, 0x2F7BFF, 0x2F7BFF, 0, 1 | 2 | 4 | 8 | 16));
+        caps.add(cap(2, "CÁPSULA ROJA", 10, 0xFF1F3D, 0xFF1F3D, 0, 32 | 64 | 128 | 256 | 512));
+    }
     static CompoundTag cap(int id, String name, int price, int pill, int sign, int font, int groups) {
         CompoundTag c = new CompoundTag();
         c.putInt("id", id); c.putString("name", name); c.putInt("price", price); c.putInt("pill", pill); c.putInt("sign", sign); c.putInt("font", font); c.putInt("groups", groups); c.putBoolean("on", true);
@@ -150,12 +154,7 @@ public final class Stickers extends SavedData {
         CompoundTag ds = t.getCompound("designs");
         for (String k : ds.getAllKeys()) { CompoundTag c = ds.getCompound(k); Map<String, ListTag> m = new HashMap<>(); for (String it : c.getAllKeys()) m.put(it, c.getList(it, 10)); d.designs.put(UUID.fromString(k), m); }
         for (var e : t.getList("log", 10)) d.log.add((CompoundTag) e);
-        if (t.contains("caps")) { d.caps.addAll(t.getList("caps", 10)); d.nextCap = Math.max(1, t.getInt("nextCap")); }
-        else {   // the first two: blue for things to stick and the notebook, red for clothes and backpacks
-            d.caps.add(cap(1, "CÁPSULA AZUL", 10, 0x2F7BFF, 0x2F7BFF, 0, 1 | 2 | 4 | 8 | 16));
-            d.caps.add(cap(2, "CÁPSULA ROJA", 10, 0xFF1F3D, 0xFF1F3D, 0, 32 | 64 | 128 | 256 | 512));
-            d.nextCap = 3;
-        }
+        if (t.contains("caps")) { d.caps.clear(); d.caps.addAll(t.getList("caps", 10)); d.nextCap = Math.max(1, t.getInt("nextCap")); }
         for (int n : t.getIntArray("revoked")) d.revoked.add(n);
         for (int n : t.getIntArray("gone")) d.gone.add(n);
         CompoundTag wd = t.getCompound("world");
