@@ -56,6 +56,118 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         new float[][]{{0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}},
         new float[][]{{0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}, StickerFx.FULL, 1.7f / 16, false);
     static final StickerFx.Surf TEE_R = flip(TEE);
+    /** The same four faces all in the body's space, the arms hanging straight at their shoulders: the shirt on its own in PERSONALIZAR. */
+    static final StickerFx.Surf TEE3 = shoulders(TEE), TEE3_R = flip(TEE3);
+    static StickerFx.Surf shoulders(StickerFx.Surf t) {
+        float[][] o = new float[4][];
+        for (int f = 0; f < 4; f++) { float dx = f == 2 ? -5f / 16 : f == 3 ? 5f / 16 : 0, dy = f >= 2 ? 2f / 16 : 0; o[f] = new float[]{t.o()[f][0] + dx, t.o()[f][1] + dy, t.o()[f][2]}; }
+        return new StickerFx.Surf(o, t.u(), t.v(), t.n(), t.mask(), t.size(), t.flat());
+    }
+
+    /** The trousers: front, back and outside of each leg (0-2 the right leg, 3-5 the left), each in its leg's own space; stickers a little bigger than patches. */
+    static final StickerFx.Surf PANTS = legs(0), PANTS3 = legs(1.9f / 16);
+    static StickerFx.Surf legs(float apart) {
+        float w = 2.3f / 16;
+        float[][] o = new float[6][], u = new float[6][], v = new float[6][], n = new float[6][];
+        for (int s = 0; s < 2; s++) {
+            float dx = s == 0 ? -apart : apart;   // (with apart: both legs in the hips' space, as in PERSONALIZAR)
+            int b = s * 3;
+            o[b] = new float[]{2f / 16 + dx, 0, -w}; u[b] = new float[]{-4f / 16, 0, 0}; n[b] = new float[]{0, 0, -1};
+            o[b + 1] = new float[]{-2f / 16 + dx, 0, w}; u[b + 1] = new float[]{4f / 16, 0, 0}; n[b + 1] = new float[]{0, 0, 1};
+            if (s == 0) { o[2] = new float[]{-w + dx, 0, 2f / 16}; u[2] = new float[]{0, 0, -4f / 16}; n[2] = new float[]{-1, 0, 0}; }
+            else { o[5] = new float[]{w + dx, 0, -2f / 16}; u[5] = new float[]{0, 0, 4f / 16}; n[5] = new float[]{1, 0, 0}; }
+            for (int k = b; k < b + 3; k++) v[k] = new float[]{0, 12f / 16, 0};
+        }
+        return new StickerFx.Surf(o, u, v, n, StickerFx.FULL, 2.2f / 16, false);
+    }
+
+    /** Stickers flat on the trousers and charms hanging from them (pose: the hips' with sp = PANTS3, or one leg's with PANTS and only that leg's faces). */
+    static void dressLegs(PoseStack ps, MultiBufferSource buf, int light, Object[][] l, StickerFx.Surf sp, int only, float age) {
+        if (l == null) return;
+        for (int i = 0; i < l.length; i++) {
+            Object[] e = l[i];
+            int f = Math.max(0, Math.min(5, (Integer) e[5]));
+            if (only >= 0 && f / 3 != only) continue;
+            RenderType rt = StickerFx.type((String) e[0]);
+            if (rt == null) continue;
+            float x = (Float) e[1], y = (Float) e[2];
+            StickerFx.shine = StickerFx.holo((Integer) e[4]);
+            if ((Integer) e[6] != 2) for (int p2 = 0; p2 < 2; p2++) {   // a sticker: the picture, then its light
+                RenderType use = p2 == 0 ? rt : StickerFx.light((String) e[0]);
+                if (use == null) break;
+                StickerFx.pass = p2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
+                StickerFx.face(ps.last(), buf.getBuffer(use), light, sp.o()[f], sp.u()[f], sp.v()[f], sp.n()[f], sp, f, x, y, sp.su(f), sp.sv(f), (Float) e[3], (0.03f + i * 0.004f + p2 * 0.04f) / 16, 0);
+            }
+            else {   // a charm: a short thread and the picture hanging from it
+                float[] o = sp.o()[f], u = sp.u()[f], v = sp.v()[f], nn = sp.n()[f];
+                ps.pushPose();
+                ps.translate(o[0] + u[0] * x + v[0] * y + nn[0] * 0.35f / 16, o[1] + u[1] * x + v[1] * y, o[2] + u[2] * x + v[2] * y + nn[2] * 0.35f / 16);
+                if (nn[0] != 0) ps.mulPose(com.mojang.math.Axis.YP.rotation(nn[0] > 0 ? 1.5708f : -1.5708f));
+                else if (nn[2] > 0) ps.mulPose(com.mojang.math.Axis.YP.rotation(3.14159f));
+                ps.mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.sin(age * 0.05f + i) * 0.06f));
+                var pose = ps.last();
+                var th = buf.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+                float tw = 0.15f / 16, len = 1.4f / 16, h = 3f / 16;
+                for (float[] q : new float[][]{{-tw, 0}, {-tw, len}, {tw, len}, {tw, 0}})
+                    th.addVertex(pose, q[0], q[1], 0).setColor(0xFF1A1A1A).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, 1);
+                for (int p2 = 0; p2 < 2; p2++) {
+                    RenderType use = p2 == 0 ? rt : StickerFx.light((String) e[0]);
+                    if (use == null) break;
+                    StickerFx.pass = p2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
+                    var vc = buf.getBuffer(use);
+                    for (float[] q : new float[][]{{-h / 2, len, 0, 0}, {-h / 2, len + h, 0, 1}, {h / 2, len + h, 1, 1}, {h / 2, len, 1, 0}})
+                        StickerFx.vert(vc, pose, q[0], q[1], -0.01f - p2 * 0.003f, q[2], q[3], light, new float[]{0, 0, -1});
+                }
+                ps.popPose();
+            }
+            StickerFx.pass = 0;
+        }
+        StickerFx.shine = false;
+    }
+    static void white() { if (!whiteReady) { NativeImage w = new NativeImage(2, 2, true); w.fillRect(0, 0, 2, 2, -1); Minecraft.getInstance().getTextureManager().register(WHITE, new DynamicTexture(w)); whiteReady = true; } }
+
+    /** The trousers on their own (dark, plain), with their stickers and charms: PERSONALIZAR → ROPA → PANTALÓN. */
+    static void showLegs(PoseStack ps, MultiBufferSource buf, Object[][] l) {
+        if (ONE == null) return;
+        white();
+        var vc = buf.getBuffer(RenderType.entityCutoutNoCull(WHITE));
+        for (int s = 0; s < 2; s++) {
+            ModelPart leg = s == 0 ? ONE.rightLeg : ONE.leftLeg;
+            leg.x = s == 0 ? -1.9f : 1.9f; leg.y = 0; leg.z = 0; leg.xRot = 0; leg.yRot = 0; leg.zRot = 0; leg.visible = true;
+            leg.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, 0xFF2A2A2E);
+        }
+        dressLegs(ps, buf, 0xF000F0, l, PANTS3, -1, net.minecraft.Util.getMillis() / 50f);
+    }
+
+    /** The shirt you wear on its own, turned as the view is, with its patches (and the one about to go on, in l too). Free ones keep face + 10 in [5]. */
+    static void show3d(PoseStack ps, MultiBufferSource buf, String key, Object[][] l) {
+        Images.Img img = Images.get(key);
+        int[] inf = img == null || ONE == null ? null : info(img);
+        if (inf == null) return;
+        Uniform u = ONE;
+        ModelPart b = inf[0] == 1 ? u.nBody : u.tBody, ra = inf[0] == 1 ? u.nRight : u.tRight, la = inf[0] == 1 ? u.nLeft : u.tLeft;
+        for (ModelPart q : new ModelPart[]{b, ra, la}) { q.x = 0; q.y = 0; q.z = 0; q.xRot = 0; q.yRot = 0; q.zRot = 0; q.visible = true; }
+        ra.x = -5; ra.y = 2; la.x = 5; la.y = 2;
+        var vc = buf.getBuffer(RenderType.entityCutoutNoCull(Images.texture(img, 0, 0, 1, 1)));
+        for (ModelPart q : new ModelPart[]{b, ra, la}) q.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY);
+        for (Object[] e : l) {
+            RenderType pt = StickerFx.type((String) e[0]);
+            int f = (Integer) e[5];
+            if (pt == null || (Integer) e[6] != 1) continue;
+            float cu, cv, rot = 0;
+            if (f >= 10) { f -= 10; cu = (Float) e[1]; cv = (Float) e[2]; rot = (Float) e[3]; }
+            else { float[] sp = SPOTS[Math.max(0, Math.min(5, f))]; f = (int) sp[0]; cu = sp[1]; cv = sp[2]; }   // (patches from before: their fixed places)
+            StickerFx.shine = StickerFx.holo((Integer) e[4]);
+            for (int p2 = 0; p2 < 2; p2++) {
+                RenderType use = p2 == 0 ? pt : StickerFx.light((String) e[0]);
+                if (use == null) break;
+                StickerFx.pass = p2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
+                StickerFx.patch(ps.last(), buf.getBuffer(use), 0xF000F0, TEE3, f, cu, cv, rot, (0.02f + p2 * 0.06f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), 0xF000F0, TEE3_R, f, 1 - cu, cv, -rot, (0.03f + p2 * 0.06f) / 16);
+            }
+            StickerFx.pass = 0; StickerFx.shine = false;
+        }
+    }
     static StickerFx.Surf flip(StickerFx.Surf t) {
         float[][] o = new float[4][], u = new float[4][];
         for (int f = 0; f < 4; f++) { u[f] = new float[]{-t.u()[f][0], -t.u()[f][1], -t.u()[f][2]}; o[f] = new float[]{t.o()[f][0] + t.u()[f][0], t.o()[f][1] + t.u()[f][1], t.o()[f][2] + t.u()[f][2]}; }
@@ -180,9 +292,10 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         if (sh != null && (preview == null || p != Minecraft.getInstance().player)) for (int k = 1; k < sh.length; k++) {   // its patches, small: chest, back, sleeves
             Object[] e = sh[k];
             RenderType pt = StickerFx.type((String) e[0]);
-            int spot = Math.max(0, Math.min(5, (Integer) e[5]));
+            int spot = (Integer) e[5];
             if (pt == null || (Integer) e[6] != 1) continue;
-            float[] sp = SPOTS[spot];
+            float[] sp = spot >= 10 ? new float[]{spot - 10, (Float) e[1], (Float) e[2]} : SPOTS[Math.max(0, Math.min(5, spot))];   // placed by hand (face + 10), or one of the old six places
+            float rot = spot >= 10 ? (Float) e[3] : 0;
             int face = (int) sp[0];
             boolean slim = p.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
             ps.pushPose();
@@ -193,8 +306,8 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
                 RenderType use = ps2 == 0 ? pt : StickerFx.light((String) e[0]);
                 if (use == null) break;
                 StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
-                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE, face, sp[1], sp[2], 0, (0.02f + ps2 * 0.06f) / 16);
-                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE_R, face, 1 - sp[1], sp[2], 0, (0.03f + ps2 * 0.06f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE, face, sp[1], sp[2], rot, (0.02f + ps2 * 0.06f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE_R, face, 1 - sp[1], sp[2], -rot, (0.03f + ps2 * 0.06f) / 16);
             }
             StickerFx.pass = 0;   // the same face wound the other way: whichever way the game culls, one shows
             StickerFx.shine = false;
@@ -207,6 +320,12 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         if (p.isInvisible() || p.isSpectator()) return;
         print(ps, buf, light, p);
         patches(ps, buf, light, p);
+        Object[][] pl = StickerFx.PANTS.get(p.getUUID());
+        if (pl != null && pl.length > 0) {   // the trousers' stickers and charms, on each leg as it moves
+            white();
+            var m = getParentModel();
+            for (int s = 0; s < 2; s++) { ps.pushPose(); (s == 0 ? m.rightLeg : m.leftLeg).translateAndRotate(ps); dressLegs(ps, buf, light, pl, PANTS, s, age); ps.popPose(); }
+        }
         if (!test) return;   // (everyone comes in with their own skin now: the black set is only what a shirt goes over, later)
         if (exempt(p)) return;
         if (!ready) {

@@ -70,7 +70,8 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
                 RenderType use = ps2 == 0 ? rt : StickerFx.light((String) st[i][0]);
                 if (use == null) break;
                 StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
-                StickerFx.face(pose, buf.getBuffer(use), light, CO, CU, CV, CN, LID, 0, (Float) st[i][1], (Float) st[i][2], LID.su(0), LID.sv(0), (Float) st[i][3], (0.03f + i * 0.004f + ps2 * 0.04f) / 16, 0);
+                float sz = st[i].length > 7 ? (Float) st[i][7] : 1;   // each its own size
+                StickerFx.face(pose, buf.getBuffer(use), light, CO, CU, CV, CN, LID, 0, (Float) st[i][1], (Float) st[i][2], LID.su(0) * sz, LID.sv(0) * sz, (Float) st[i][3], (0.03f + i * 0.004f + ps2 * 0.04f) / 16, 0);
             }
             StickerFx.pass = 0;
         }
@@ -78,11 +79,11 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     }
 
     /** The keyboard, as on the notebook you open with N: dark red keys in rows, W A S D lit (the pose is the base's). */
-    static void deck(PoseStack.Pose pose, MultiBufferSource buf, int light) {
+    static void deck(PoseStack.Pose pose, MultiBufferSource buf, int light, int rgb) {   // (the keys are painted grey: this colours them)
         VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(KEYS));
         float x0 = -4.7f / 16, x1 = 4.7f / 16, z0 = -3.0f / 16, z1 = 3.2f / 16, y = -0.37f / 16;
         float[][] q = {{x0, z0, 0, 0}, {x0, z1, 0, 1}, {x1, z1, 1, 1}, {x1, z0, 1, 0}};
-        for (float[] v : q) vc.addVertex(pose, v[0], y, v[1]).setColor(-1).setUv(v[2], v[3]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, -1, 0);
+        for (float[] v : q) vc.addVertex(pose, v[0], y, v[1]).setColor(0xFF000000 | rgb).setUv(v[2], v[3]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, -1, 0);
     }
 
     /** The notebook on its own, for looking at it from every side. */
@@ -92,7 +93,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         shown.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
         ps.pushPose();
         shown.translateAndRotate(ps);
-        deck(ps.last(), buf, light);
+        deck(ps.last(), buf, light, Minecraft.getInstance().player == null ? StickerFx.KEYCOLS[0] : StickerFx.keyCol(Minecraft.getInstance().player.getUUID()));
         shown.getChild("lid").translateAndRotate(ps);
         stickers(ps.last(), buf, light, st);
         ps.popPose();
@@ -138,7 +139,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
             int c = x / 8, r = y / 8;
             boolean edge = r < 5 && (x % 8 == 1 || x % 8 == 6 || y % 8 == 1 || y % 8 == 6) && x % 8 >= 1 && x % 8 <= 6 && y % 8 >= 1 && y % 8 <= 6;
             boolean wasd = r == 1 && c == 2 || r == 2 && c >= 1 && c <= 3;
-            keys.setPixelRGBA(x, y, edge ? (wasd ? 0xFF3D1FFF : 0xFF22165E) : 0xFF120C1E);
+            keys.setPixelRGBA(x, y, edge ? (wasd ? 0xFFFFFFFF : 0xFF5E5E5E) : 0xFF1E1E1E);   // grey: each player's colour tints it (red gives the old look)
         }
         tm.register(KEYS, new DynamicTexture(keys));
         ready = true;
@@ -156,7 +157,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         ps.mulPose(Axis.YP.rotation(-0.18f));
         base.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
         base.translateAndRotate(ps);
-        deck(ps.last(), buf, light);
+        deck(ps.last(), buf, light, StickerFx.keyCol(p.getUUID()));
         lid.translateAndRotate(ps);
         // the screen: a lit sheet a hair in front of the lid's inner face (a framebuffer's picture has its first row at the bottom)
         VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(live ? LIVE : IDLE));

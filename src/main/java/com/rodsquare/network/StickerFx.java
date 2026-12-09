@@ -61,7 +61,11 @@ public final class StickerFx extends RenderType {
     /** And on each person's backpack: patches and charms, the same shape plus their kind at [6]. */
     static final Map<UUID, Object[][]> BAGS = new HashMap<>();
     /** And the shirt each one wears (one entry, or none). */
-    static final Map<UUID, Object[][]> SHIRTS = new HashMap<>();
+    static final Map<UUID, Object[][]> SHIRTS = new HashMap<>(), PANTS = new HashMap<>();
+    /** The notebook's keys: a colour each player picks (bits 5-7 of their look). Red is the first. */
+    static final int[] KEYCOLS = {0xFF1F3D, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F};
+    static final String[] KEYNAMES = {"ROJO", "AZUL", "VERDE", "VIOLETA", "AMARILLO", "CIAN", "BLANCO", "NARANJA"};
+    static int keyCol(UUID u) { return KEYCOLS[(LOOKS.getOrDefault(u, 1) >> 5) & 7]; }
     /** And how each looks under it: the tone of the arms, the hood up or down (see Stickers.look). */
     static final Map<UUID, Integer> LOOKS = new HashMap<>();
     /** The ones on blocks of the world you are in: place -> {key, face, x, y, rot, wear, purchase}. */
@@ -134,7 +138,7 @@ public final class StickerFx extends RenderType {
                 if (used != null) used.add(use);
                 pass = ps2 == 0 ? 0 : h ? 1 : 2;
                 shine = h && ps2 == 0;
-                face(ps.last(), buf.getBuffer(use), light, DCHEST.o()[f], DCHEST.u()[f], DCHEST.v()[f], DCHEST.n()[f], DCHEST, f, (Float) l[i][2], (Float) l[i][3], DCHEST.su(f), DCHEST.sv(f), (Float) l[i][4], 0.004f + i * 0.0012f + ps2 * 0.002f, l[i].length > 5 ? (Float) l[i][5] : 0);
+                box(ps.last(), buf.getBuffer(use), new int[]{light, light, light, light, light, light}, DCHEST, f, (Float) l[i][2], (Float) l[i][3], (Float) l[i][4], 0.004f + i * 0.0012f + ps2 * 0.002f, l[i].length > 5 ? (Float) l[i][5] : 0);   // folded round its edges and corners
             }
             pass = 0; shine = false;
         }
@@ -209,10 +213,10 @@ public final class StickerFx extends RenderType {
      * front in the middle, each sleeve's front beside it as long as the sleeve is (none on a sleeveless one). Null if the
      * picture is not a garment.
      */
-    /** In the city with the toggle on, a player's armour is not drawn. */
+    /** In the city, a player who chose to hide their armour is drawn in their clothes: for everyone, them included. */
     public static boolean noArmor(net.minecraft.world.entity.LivingEntity e) {
         var mc = Minecraft.getInstance();
-        return Settings.hideArmor && e instanceof net.minecraft.world.entity.player.Player && mc.level != null && mc.level.dimension() == Plots.WORLD;
+        return e instanceof net.minecraft.world.entity.player.Player pl && mc.level != null && mc.level.dimension() == Plots.WORLD && (LOOKS.getOrDefault(pl.getUUID(), 1) & 16) != 0;
     }
     static final java.util.Set<String> TEE_DARK = new java.util.HashSet<>();
     static ResourceLocation tee(String key) {
@@ -497,6 +501,34 @@ public final class StickerFx extends RenderType {
         }
     }
 
+    /** The same fold as cube(), on any box (a double chest): face sizes in the box's own units, the sticker s.size across. */
+    static void box(PoseStack.Pose pose, VertexConsumer vc, int[] light, Surf s, int f, float cu, float cv, float rot, float lift, float wear) {
+        float cos = (float) Math.cos(Math.toRadians(rot)), sin = (float) Math.sin(Math.toRadians(rot)), size = s.size;
+        float reach = (Math.abs(cos) + Math.abs(sin)) / 2 * size;
+        float lu = (float) Math.sqrt(dot(s.u[f], s.u[f])), lv = (float) Math.sqrt(dot(s.v[f], s.v[f]));
+        float[] uh = {s.u[f][0] / lu, s.u[f][1] / lu, s.u[f][2] / lu}, vh = {s.v[f][0] / lv, s.v[f][1] / lv, s.v[f][2] / lv};
+        float cx = cu * lu, cy = cv * lv;
+        float[] st = new float[4], tt = new float[4], p = new float[3];
+        float[][] q = new float[4][3];
+        for (int g = 0; g < 6; g++) {
+            float gu = dot(s.n[g], uh), gv = dot(s.n[g], vh);
+            if (dot(s.n[g], s.n[f]) < -0.5f) continue;
+            if (g != f && (gu > 0.5f && cx + reach <= lu || gu < -0.5f && cx - reach >= 0 || gv > 0.5f && cy + reach <= lv || gv < -0.5f && cy - reach >= 0)) continue;
+            for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) {
+                float[][] c = {{i / 16f, j / 16f}, {i / 16f, (j + 1) / 16f}, {(i + 1) / 16f, (j + 1) / 16f}, {(i + 1) / 16f, j / 16f}};
+                for (int k = 0; k < 4; k++) {
+                    for (int a = 0; a < 3; a++) { q[k][a] = s.o[g][a] + s.u[g][a] * c[k][0] + s.v[g][a] * c[k][1]; p[a] = q[k][a] - s.o[f][a]; }
+                    float d = -dot(p, s.n[f]);
+                    float uu = dot(p, uh) + d * gu, vv = dot(p, vh) + d * gv;
+                    float du = (uu - cx) / size, dv = (vv - cy) / size;
+                    st[k] = du * cos + dv * sin + 0.5f; tt[k] = -du * sin + dv * cos + 0.5f;
+                }
+                if (!shows(st, tt, i, j, wear)) continue;
+                for (int k = 0; k < 4; k++) vert(vc, pose, q[k][0] + s.n[g][0] * lift, q[k][1] + s.n[g][1] * lift, q[k][2] + s.n[g][2] * lift, st[k], tt[k], light[g], s.n[g]);
+            }
+        }
+    }
+
     /** A patch: the picture with a little thickness under it, so it stands off what it is sewn on. */
     static void patch(PoseStack.Pose pose, VertexConsumer vc, int light, Surf surf, int f, float cu, float cv, float rot, float lift) {
         for (int k = 0; k < 4; k++) {
@@ -616,7 +648,7 @@ public final class StickerFx extends RenderType {
                             if (use == null) break;
                             used.add(use);
                             pass = ps2 == 0 ? 0 : hw ? 1 : 2; shine = hw;
-                            face(ps.last(), buf.getBuffer(use), lt[4], DCHEST.o()[f], DCHEST.u()[f], DCHEST.v()[f], DCHEST.n()[f], DCHEST, f, (Float) l[i][2], (Float) l[i][3], DCHEST.su(f), DCHEST.sv(f), (Float) l[i][4], 0.004f + i * 0.0012f + ps2 * 0.0004f, (Float) l[i][5]);
+                            box(ps.last(), buf.getBuffer(use), lt, DCHEST, f, (Float) l[i][2], (Float) l[i][3], (Float) l[i][4], 0.004f + i * 0.0012f + ps2 * 0.0004f, (Float) l[i][5]);
                         }
                         pass = 0; shine = false;
                         ps.popPose();

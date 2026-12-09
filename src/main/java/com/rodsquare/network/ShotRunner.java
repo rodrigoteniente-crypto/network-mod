@@ -403,13 +403,28 @@ public final class ShotRunner {
         new Shot("44a2_inventario_armadura", 60, (s, p) -> {   // armour on: the avatar below right, and the toggle that hides it in the city
             p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
             p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE));
-            client(() -> { Settings.hideArmor = false; Minecraft.getInstance().setScreen(null); });
+            client(() -> Minecraft.getInstance().setScreen(null));
         }),
-        new Shot("44a3_hud_armadura_oculta", 40, (s, p) -> client(() -> Settings.hideArmor = true)),
+        new Shot("44a3_hud_armadura_oculta", 40, (s, p) -> Stickers.msg(p, "stLook", com.google.gson.JsonParser.parseString("{\"v\":17}").getAsJsonObject())),
         new Shot("44a4_inventario_toggle", 70, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p); }),
-        new Shot("44a5_sin_armadura", 20, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.item.ItemStack.EMPTY); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY); }),
+        new Shot("44a5_sin_armadura", 20, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.item.ItemStack.EMPTY); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY); Stickers.msg(p, "stLook", com.google.gson.JsonParser.parseString("{\"v\":1}").getAsJsonObject()); }),
         new Shot("44a6_remera_parches", 60, (s, p) -> client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 0; StickerScreen.target = StickerScreen.TEE; StickerScreen.yaw = 0.4f; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44a7_remera_parches_atras", 30, (s, p) -> client(() -> StickerScreen.yaw = 3.4f)),
+        new Shot("44a7b_remera_parche_libre", 40, (s, p) -> {   // a patch put by hand, on the sleeve
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 1) + ",\"to\":-5,\"f\":2,\"x\":0.5,\"y\":0.3,\"r\":20}").getAsJsonObject());
+            client(() -> { StickerScreen.yaw = 1.2f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+        new Shot("44a8_pantalon", 50, (s, p) -> {   // the trousers: a sticker on the front, a charm on the side
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 0) + ",\"to\":-6,\"f\":0,\"x\":0.5,\"y\":0.3,\"r\":0}").getAsJsonObject());
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 2) + ",\"to\":-6,\"f\":5,\"x\":0.5,\"y\":0.1,\"r\":0}").getAsJsonObject());
+            client(() -> { StickerScreen.target = StickerScreen.PANTS; StickerScreen.yaw = 0.6f; StickerScreen.pitch = 0.15f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+        new Shot("44a8b_pantalon_puesto", 40, (s, p) -> client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT); })),
+        new Shot("44a8c_notebook_chicos", 40, (s, p) -> {   // the notebook: two small ones and blue keys
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 0) + ",\"to\":-1,\"x\":0.7,\"y\":0.3,\"r\":0,\"s\":0.4}").getAsJsonObject());
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 0) + ",\"to\":-1,\"x\":0.8,\"y\":0.7,\"r\":10,\"s\":0.3}").getAsJsonObject());
+            Stickers.msg(p, "stLook", com.google.gson.JsonParser.parseString("{\"v\":33}").getAsJsonObject());
+            client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 1; StickerScreen.target = StickerScreen.NB; StickerScreen.yaw = 0.5f; StickerScreen.pitch = 0.35f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+        new Shot("44a9_disenos", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.ITEMS; StickerScreen.pickFor = null; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("44a9b_disenos_elegir", 30, (s, p) -> client(() -> { StickerScreen.pickFor = net.minecraft.world.item.Items.DIAMOND_PICKAXE; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44a8_fin", 5, (s, p) -> client(() -> Minecraft.getInstance().setScreen(null))),
         new Shot("44a9_colgante_techo", 80, (s, p) -> {   // a charm under a block used as a ceiling: it hangs
             Long k = Plots.get(s).homes.get(p.getUUID());

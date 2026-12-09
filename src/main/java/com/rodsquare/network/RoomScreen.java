@@ -215,12 +215,11 @@ public class RoomScreen extends DeckScreen {
             }
             case INVENTARIO -> {
                 int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
-                add(new NButton(16, 266, 96, 16, ClientEvents.vt("COLOR DE PIEL: " + ((look & 7) + 1)), b -> NetClient.send("stLook", Map.of("v", look & 8 | ((look & 7) + 1) % 5)), false).accent(0xFF000000 | Uniform.TONES[Math.min(4, look & 7)]), 480);
                 Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID());
                 Images.Img si = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
                 int[] gi = si == null ? null : Uniform.info(si);
-                if (gi != null && gi[2] == 1) add(new NButton(116, 266, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);
-                add(new Toggle(16, 286, 360, "OCULTAR ARMADURAS EN LA CIUDAD", Settings.hideArmor, v -> { Settings.hideArmor = v; Settings.save(); }), 470);
+                if (gi != null && gi[2] == 1) add(new NButton(116, 266, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);   // (COLOR DE PIEL is gone: the tone stays as it was)
+                add(new Toggle(16, 286, 360, "OCULTAR MI ARMADURA EN LA CIUDAD (TODOS TE VEN CON TU ROPA)", (look & 16) != 0, v -> NetClient.send("stLook", Map.of("v", v ? look | 16 : look & ~16))), 470);
                 if (ClientEvents.fpCore() != null) add(new Toggle(16, 306, 360, "VER TUS PIES Y TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }), 520);
             }
             case MAPA -> {
