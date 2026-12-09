@@ -1205,6 +1205,20 @@ public final class Plots extends SavedData {
         if (access(p, p.level(), at) != Access.OWNER) { e.setCanceled(true); no(p, "Acá no podés volcar nada."); }
     }
 
+    /** No boats in the city or the lobby: they carried people into others' lots. Not put down, and none left there. */
+    @SubscribeEvent
+    public static void noBoat(PlayerInteractEvent.RightClickItem e) {
+        if (!(e.getItemStack().getItem() instanceof net.minecraft.world.item.BoatItem) || e.getLevel().isClientSide()) return;
+        if (e.getLevel().dimension() != WORLD && e.getLevel().dimension() != Lobby.WORLD) return;
+        e.setCanceled(true);
+        if (e.getEntity() instanceof ServerPlayer p) no(p, "En la ciudad no se usan barcos.");
+    }
+    @SubscribeEvent
+    public static void noBoatHere(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
+        if (!(e.getEntity() instanceof net.minecraft.world.entity.vehicle.Boat) || e.getLevel().isClientSide()) return;
+        if (e.getLevel().dimension() == WORLD || e.getLevel().dimension() == Lobby.WORLD) e.setCanceled(true);
+    }
+
     /** Private plots: strangers standing inside are moved to the road; HUD info refreshes every second. */
     @SubscribeEvent
     public static void onTick(PlayerTickEvent.Post e) {
@@ -1216,6 +1230,7 @@ public final class Plots extends SavedData {
             UUID h = k == null ? null : d.lots.get(k);
             if (h != null && !owns(p.server, p.getUUID(), h) && !d.guestsOf(h).contains(p.getUUID())) {
                 int x = OX + (Math.floorDiv(p.getBlockX() - OX, CELL) + 1) * CELL - ROAD / 2;   // nearest street to the east
+                if (p.isPassenger()) p.stopRiding();   // (riding something carried you in, and kept you there)
                 p.teleportTo(x + 0.5, GROUND + 1, p.getZ());
                 no(p, "Esa parcela es privada.");
             }
