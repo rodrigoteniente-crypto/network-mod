@@ -45,7 +45,7 @@ public class RoomScreen extends DeckScreen {
     static int tab;
     /** The slot of INVENTARIO you touched (its little menu is up); NB: the notebook; -1: none. */
     static int menuSlot = -1;
-    static final int NB = StickerScreen.NB, BAG = StickerScreen.BAG, FX = 410, FY = 56, FS = 36;   // (INVENTARIO: your things in the middle, you on the left, the rest on the right)   // your backpack and notebook: drawn as two more things, at FX.., FY
+    static final int NB = StickerScreen.NB, BAG = StickerScreen.BAG, FX = 300, FY = 56, FS = 36;   // your backpack and notebook: drawn as two more things, at FX.., FY
     @Override int tabIndex() { return tab; }
     @Override void goTab(int idx) { go(idx); }
     void look(int target) { open(-1, target, true); }
@@ -58,7 +58,7 @@ public class RoomScreen extends DeckScreen {
     int[] menuAt() {
         if (menuSlot == BAG || menuSlot == NB) return new int[]{menuSlot == BAG ? FX : FX + FS + 6, FY + FS + 2};
         int gi = menuSlot < 9 ? menuSlot + 27 : menuSlot - 9;
-        return new int[]{Math.min(208 + (gi % 9) * 21, 248), 66 + (gi / 9) * 21 + (gi >= 27 ? 4 : 0) + 21};
+        return new int[]{Math.min(394 + (gi % 9) * 21, 434), 66 + (gi / 9) * 21 + (gi >= 27 ? 4 : 0) + 21};
     }
 
     /** What can be done with the thing you touched: {word, what it does}. */
@@ -106,12 +106,12 @@ public class RoomScreen extends DeckScreen {
             if (mx >= sx && mx < sx + 19 * barS && my >= sy && my < sy + 19 * barS) { minecraft.player.getInventory().selected = i; click(); return true; }
         }
         if (tab != INVENTARIO || b != 0 || minecraft.player == null) return false;
-        if (mx >= 498 && mx < 520 && my >= 214 && my < 236) { Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID()); if (sh != null && sh.length > 0) { click(); NetClient.send("stUnwear", null); return true; } }
+        if (mx >= 140 && mx < 162 && my >= 258 && my < 280) { Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID()); if (sh != null && sh.length > 0) { click(); NetClient.send("stUnwear", null); return true; } }
         int was = menuSlot;
         menuSlot = -1;
         for (int k = 0; k < 2; k++) if (mx >= FX + k * (FS + 6) && mx < FX + k * (FS + 6) + FS && my >= FY && my < FY + FS) menuSlot = k == 0 ? BAG : NB;
         for (int i = 0; i < 36; i++) {
-            int x = 208 + (i % 9) * 21, y = 66 + (i / 9) * 21 + (i >= 27 ? 4 : 0), slot = i < 27 ? i + 9 : i - 27;
+            int x = 394 + (i % 9) * 21, y = 66 + (i / 9) * 21 + (i >= 27 ? 4 : 0), slot = i < 27 ? i + 9 : i - 27;
             if (mx >= x && mx < x + 20 && my >= y && my < y + 20 && !minecraft.player.getInventory().getItem(slot).isEmpty()) menuSlot = slot;
         }
         if (menuSlot != -1 && menuSlot != was) click();
@@ -218,9 +218,9 @@ public class RoomScreen extends DeckScreen {
                 Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID());
                 Images.Img si = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
                 int[] gi = si == null ? null : Uniform.info(si);
-                if (gi != null && gi[2] == 1) add(new NButton(16, 288, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);   // (COLOR DE PIEL is gone: the tone stays as it was)
-                add(new Toggle(404, 272, 180, "OCULTAR MI ARMADURA", (look & 16) != 0, v -> NetClient.send("stLook", Map.of("v", v ? look | 16 : look & ~16))), 470);
-                if (ClientEvents.fpCore() != null) add(new Toggle(404, 290, 180, "VER MI CUERPO (1ª PERSONA)", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }), 520);
+                if (gi != null && gi[2] == 1) add(new NButton(116, 266, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);   // (COLOR DE PIEL is gone: the tone stays as it was)
+                add(new Toggle(16, 286, 360, "OCULTAR MI ARMADURA EN LA CIUDAD (TODOS TE VEN CON TU ROPA)", (look & 16) != 0, v -> NetClient.send("stLook", Map.of("v", v ? look | 16 : look & ~16))), 470);
+                if (ClientEvents.fpCore() != null) add(new Toggle(16, 306, 360, "VER TUS PIES Y TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }), 520);
             }
             case MAPA -> {
                 for (int i = 0; i < Math.min(8, NetClient.pcs.size()); i++) {
@@ -592,9 +592,9 @@ public class RoomScreen extends DeckScreen {
         var inv = minecraft.player.getInventory();
         boolean walk = tabFrom == INICIO && tabAt > openedAt;   // from INICIO you walk over to the middle of this page, and then the lines find you
         float mv = walk ? easeOut((now - tabAt) / 420f) : 1;
-        int cx = Math.round(101 + 51 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
-        ring(g, cx, feet, 30, 6, alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
-        if (a > 0.5f || walk) avatar(g, cx, feet, 92 - 30 * mv, now, 0.28f);
+        int cx = Math.round(101 + 113 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
+        ring(g, cx, feet, 54, 8, alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
+        if (a > 0.5f || walk) avatar(g, cx, feet, 92 - 4 * mv, now, 0.28f);
         ItemStack hot = ItemStack.EMPTY;
         int hx = 0, hy = 0;
         Object[][] worn = {{"CASCO", inv.getArmor(3), HELM, 58, 92}, {"PECHERA", inv.getArmor(2), CHEST, 104, 136}, {"PANTALONES", inv.getArmor(1), LEGS, 156, 182}, {"BOTAS", inv.getArmor(0), BOOTS, 202, 226}};
@@ -604,7 +604,7 @@ public class RoomScreen extends DeckScreen {
             int y = (Integer) worn[i][3], by = (Integer) worn[i][4];
             boolean over = piece(g, (String) worn[i][0], st, (String[]) worn[i][2], 16, y, ra);
             int lc = alpha(over ? RED : st.isEmpty() ? LINE : TEXT, ra);
-            line(g, 118, y + 11, 130, y + 11, lc); line(g, 130, y + 11, cx - 20, by, lc);
+            line(g, 124, y + 11, 150, y + 11, lc); line(g, 150, y + 11, cx - 22, by, lc);
             if (over && !st.isEmpty()) { hot = st; hx = 44; hy = y + 26; }
         }
         Object[][] hands = {{"EN LA MANO", minecraft.player.getMainHandItem(), 118, 150}, {"OTRA MANO", minecraft.player.getOffhandItem(), 164, 158}};
@@ -612,29 +612,30 @@ public class RoomScreen extends DeckScreen {
             float ra = t(now, 380 + late + i * 70, 260);
             ItemStack st = (ItemStack) hands[i][1];
             int y = (Integer) hands[i][2];
-            boolean over = piece(g, (String) hands[i][0], st, HAND, 410, y, ra);
+            boolean over = piece(g, (String) hands[i][0], st, HAND, 284, y, ra);
             int lc = alpha(over ? RED : st.isEmpty() ? LINE : TEXT, ra);
-            if (over && !st.isEmpty()) { hot = st; hx = 410; hy = y + 26; }
+            line(g, 280, y + 11, 264, y + 11, lc); line(g, 264, y + 11, cx + 24, (Integer) hands[i][3], lc);
+            if (over && !st.isEmpty()) { hot = st; hx = 284; hy = y + 26; }
         }
         // clothes: their own places, empty until the shop sells them
         float ca = t(now, 520, 300);
-        label(g, "ROPA", 410, 202, 1f, alpha(MUTED, ca));
+        label(g, "ROPA", 16, 266, 1f, alpha(MUTED, ca));
         String[] names = {"GORRA", "REMERA", "PANTALÓN", "ZAPATILLAS"};
         String[][] marks = {CAP, SHIRT, LEGS, BOOTS};
         for (int i = 0; i < 4; i++) {
-            int x = 410 + i % 2 * 88, ry = 214 + i / 2 * 26;   // two by two, on the right
+            int x = 58 + i * 82;
             Object[][] sh = i == 1 ? StickerFx.SHIRTS.get(minecraft.player.getUUID()) : null;
-            g.renderOutline(x, ry, 22, 22, alpha(sh != null && sh.length > 0 ? TEXT : LINE, ca));
-            if (sh != null && sh.length > 0) { StickerScreen.thumb(g, (String) sh[0][0], x + 2, ry + 2, 18); label(g, "SACAR: CLICK", x + 27, ry + 12, 0.8f, alpha(MUTED, ca)); continue; }
-            bitmap(g, marks[i], x + 5, ry + (22 - marks[i].length) / 2, 1, alpha(0xFF4A4A48, ca));
-            label(g, names[i], x + 27, ry + 2, 0.8f, alpha(MUTED, ca));
-            label(g, "—", x + 27, ry + 12, 1f, alpha(0xFF4A4A48, ca));
+            g.renderOutline(x, 258, 22, 22, alpha(sh != null && sh.length > 0 ? TEXT : LINE, ca));
+            if (sh != null && sh.length > 0) { StickerScreen.thumb(g, (String) sh[0][0], x + 2, 260, 18); label(g, "SACAR: CLICK", x + 27, 270, 0.8f, alpha(MUTED, ca)); continue; }
+            bitmap(g, marks[i], x + 5, 258 + (22 - marks[i].length) / 2, 1, alpha(0xFF4A4A48, ca));
+            label(g, names[i], x + 27, 260, 0.8f, alpha(MUTED, ca));
+            label(g, "—", x + 27, 270, 1f, alpha(0xFF4A4A48, ca));
         }
 
         // what you carry, and your chests at home
         float pa = t(now, 160, 300);
-        card(g, 202, 46, 196, 262, pa);
-        label(g, "INVENTARIO", 210, 53, 1f, alpha(TEXT, pa));
+        card(g, 388, 46, 196, 262, pa);
+        label(g, "INVENTARIO", 396, 53, 1f, alpha(TEXT, pa));
         // your backpack and your notebook: two things like the rest, that are only yours and only for customising
         String me = minecraft.player.getGameProfile().getName();
         int overFake = -1;
@@ -649,31 +650,31 @@ public class RoomScreen extends DeckScreen {
         }
         for (int i = 0; i < 36; i++) {
             ItemStack st = inv.getItem(i < 27 ? i + 9 : i - 27);
-            int x = 208 + (i % 9) * 21, y = 66 + (i / 9) * 21 + (i >= 27 ? 4 : 0);
-            if (slot(g, st, null, x, y, pa) && !st.isEmpty()) { hot = st; hx = Math.min(x, 254); hy = y + 24; }
+            int x = 394 + (i % 9) * 21, y = 66 + (i / 9) * 21 + (i >= 27 ? 4 : 0);
+            if (slot(g, st, null, x, y, pa) && !st.isEmpty()) { hot = st; hx = Math.min(x, 440); hy = y + 24; }
         }
         JsonArray ch = NetClient.arr(NetClient.roomPc, "chest");
-        label(g, "EN TU CASA  ·  " + NetClient.i(NetClient.roomPc, "stored", 0), 210, 164, 1f, alpha(TEXT, pa));
-        if (!owned()) body(g, "Todavía no tenés casa.", 210, 180, alpha(MUTED, pa));
-        else if (ch.isEmpty()) body(g, "Los cofres de tu casa están vacíos.", 210, 180, alpha(MUTED, pa));
+        label(g, "EN TU CASA  ·  " + NetClient.i(NetClient.roomPc, "stored", 0), 396, 164, 1f, alpha(TEXT, pa));
+        if (!owned()) body(g, "Todavía no tenés casa.", 396, 180, alpha(MUTED, pa));
+        else if (ch.isEmpty()) body(g, "Los cofres de tu casa están vacíos.", 396, 180, alpha(MUTED, pa));
         boolean many = ch.size() > 45;   // many kinds of things: smaller squares, so they all fit
         for (int i = 0; many && i < Math.min(117, ch.size()); i++) {
             JsonArray e = ch.get(i).getAsJsonArray();
             ItemStack st = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString())));
-            int x = 208 + (i % 13) * 14, y = 178 + (i / 13) * 14;
+            int x = 394 + (i % 13) * 14, y = 178 + (i / 13) * 14;
             boolean over = mouseX >= x && mouseX < x + 13 && mouseY >= y && mouseY < y + 13;
             g.fill(x, y, x + 13, y + 13, alpha(0xFF0C0C0C, pa));
             g.renderOutline(x, y, 13, 13, alpha(over ? TEXT : LINE, pa));
             if (pa > 0.5f) { g.pose().pushPose(); g.pose().translate(x + 1.5f, y + 1.5f, 0); g.pose().scale(0.625f, 0.625f, 1); g.renderItem(st, 0, 0); g.pose().popPose(); }
-            if (over) { hot = st; hx = Math.min(x, 254); hy = y + 16; }
+            if (over) { hot = st; hx = Math.min(x, 440); hy = y + 16; }
         }
         for (int i = 0; !many && i < Math.min(45, ch.size()); i++) {
             JsonArray e = ch.get(i).getAsJsonArray();
             Item it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString()));
             int n = e.get(1).getAsInt();
             ItemStack st = new ItemStack(it);
-            int x = 208 + (i % 9) * 21, y = 178 + (i / 9) * 21;
-            if (slot(g, st, n >= 1000 ? n / 1000 + "k" : String.valueOf(n), x, y, pa)) { hot = st; hx = Math.min(x, 254); hy = y + 24; }
+            int x = 394 + (i % 9) * 21, y = 178 + (i / 9) * 21;
+            if (slot(g, st, n >= 1000 ? n / 1000 + "k" : String.valueOf(n), x, y, pa)) { hot = st; hx = Math.min(x, 440); hy = y + 24; }
         }
         if (menuSlot != -1) {   // the menu of the thing you touched, over everything; nothing else pops up meanwhile
             List<Object[]> o = menu();
