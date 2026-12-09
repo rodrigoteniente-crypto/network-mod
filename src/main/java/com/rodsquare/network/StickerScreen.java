@@ -333,6 +333,10 @@ public class StickerScreen extends DeckScreen {
                 int rh = st.length > 5 ? 10 : 17;   // (the notebook takes ten: a tighter list)
                 for (int i = 0; i < st.length && !inspect; i++) { int idx = i; String w = target == TEE || (target == BAG || target == PANTS) && (Integer) st[i][6] == 2 ? "SACAR" : "DESPEGAR";
                     addRenderableWidget(new NButton(rh < 17 ? 352 : 322, 190 + i * rh, rh < 17 ? 28 : 58, rh < 17 ? 10 : 16, ClientEvents.vt(rh < 17 ? "✕" : w), b -> NetClient.send("stPeel", msg("to", dest(), "i", target == TEE ? idx + 1 : idx)), false)); }
+                if (target == BAG && !inspect) {   // the backpack: which one you wear (everyone sees it)
+                    int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1), cur = look >> 8 & 3;
+                    for (int k = 0; k < 4; k++) { int v = k; addRenderableWidget(new NButton(VX + k * 50, VY + VS + 4, 48, 16, ClientEvents.vt(Backpack.MODELS[k]), b -> NetClient.send("stLook", Map.of("v", look & ~(3 << 8) | v << 8)), cur == k)).accent(RED); }
+                }
                 if ((target == TEE || target == PANTS) && !inspect) {   // ROPA: which piece
                     addRenderableWidget(new NButton(VX, VY + VS + 4, 80, 16, ClientEvents.vt("REMERA"), b -> { target = TEE; from = -1; rebuildWidgets(); }, target == TEE)).accent(RED);
                     addRenderableWidget(new NButton(VX + 84, VY + VS + 4, 80, 16, ClientEvents.vt("PANTALÓN"), b -> { target = PANTS; from = -1; rebuildWidgets(); }, target == PANTS)).accent(RED);
@@ -341,7 +345,7 @@ public class StickerScreen extends DeckScreen {
                     btn("−", 300, 158, 16, () -> { nbSize = Math.max(0.3f, Math.round((nbSize - 0.1f) * 10) / 10f); rebuildWidgets(); });
                     btn("+", 320, 158, 16, () -> { nbSize = Math.min(1f, Math.round((nbSize + 0.1f) * 10) / 10f); rebuildWidgets(); });
                     int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1), cur = (look >> 5) & 7;
-                    for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 52 + k * 17, VY + VS + 6, 15, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cur == k, () -> { NetClient.send("stLook", Map.of("v", look & 31 | v << 5)); Ui.accent(StickerFx.KEYCOLS[v]); rebuildWidgets(); })); }   // (yours lit up as you type, and everyone sees them)
+                    for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 52 + k * 17, VY + VS + 6, 15, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cur == k, () -> { NetClient.send("stLook", Map.of("v", look & ~(7 << 5) | v << 5)); Ui.accent(StickerFx.KEYCOLS[v]); rebuildWidgets(); })); }   // (yours lit up as you type, and everyone sees them)
                 }
             }
             case CAPSULA -> { }   // (only the opening: it is bought in TIENDA)

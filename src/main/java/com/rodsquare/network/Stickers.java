@@ -692,7 +692,7 @@ public final class Stickers extends SavedData {
                 ListTag l = d.design(me, "look");
                 l.clear();
                 CompoundTag c = new CompoundTag();
-                c.putInt("v", Math.max(0, Math.min(255, Net.i(o, "v", 1))));   // tone (0-7), hood (8), armour hidden in the city (16), the notebook's keys' colour (32-224)
+                c.putInt("v", Math.max(0, Math.min(1023, Net.i(o, "v", 1))));   // (bits 8-9: which backpack)   // tone (0-7), hood (8), armour hidden in the city (16), the notebook's keys' colour (32-224)
                 l.add(c);
                 d.setDirty();
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);

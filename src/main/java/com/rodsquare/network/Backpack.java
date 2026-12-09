@@ -27,7 +27,19 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath("network", "backpack_dyn");
     static boolean ready;
-    final ModelPart bag, c1, c2;
+    final ModelPart bag, c1, c2, clasp;
+    /** The ones there are: the same body (so patches and charms sit the same), dressed differently. */
+    static final String[] MODELS = {"CLÁSICA", "ESCOLAR", "MILITAR", "VIAJERA"};
+    static ResourceLocation tex(int k) { return k == 0 ? TEX : ResourceLocation.fromNamespaceAndPath("network", "backpack_dyn" + k); }
+    static int modelOf(java.util.UUID u) { return StickerFx.LOOKS.getOrDefault(u, 1) >> 8 & 3; }
+    /** Its parts for that model on, the others off; then drawn, and its clasp in the wearer's colour. */
+    void draw(PoseStack ps, MultiBufferSource buf, int light, java.util.UUID who) {
+        int k = modelOf(who);
+        bag.getChild("roll").visible = k >= 2; bag.getChild("mat").visible = k == 3; bag.getChild("loops").visible = k == 2; bag.getChild("flap").visible = k == 1;
+        bag.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(tex(k))), light, OverlayTexture.NO_OVERLAY);
+        Uniform.white();
+        clasp.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE)), light, OverlayTexture.NO_OVERLAY, 0xFF000000 | StickerFx.keyCol(who));
+    }
 
     Backpack(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);   // (null: only its model, for the preview)
@@ -41,6 +53,21 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         // two charms hanging from its bottom corners, to try: each a thread and a little block
         bag.addOrReplaceChild("c1", CubeListBuilder.create().texOffs(32, 16).addBox(-0.25f, 0f, -0.25f, 0.5f, 2f, 0.5f).texOffs(32, 0).addBox(-1f, 2f, -0.5f, 2f, 2f, 1f), PartPose.offset(-3f, 11f, 4.6f));
         bag.addOrReplaceChild("c2", CubeListBuilder.create().texOffs(32, 16).addBox(-0.25f, 0f, -0.25f, 0.5f, 3f, 0.5f).texOffs(32, 8).addBox(-0.75f, 3f, -0.75f, 1.5f, 1.5f, 1.5f), PartPose.offset(3f, 11f, 4.6f));
+        // volume, on every one: the straps over the shoulders and down the chest, a handle, the band's clasp
+        bag.addOrReplaceChild("straps", CubeListBuilder.create()
+            .texOffs(32, 0).addBox(-3.3f, 0f, -2.4f, 1.2f, 7f, 0.4f).texOffs(32, 0).addBox(2.1f, 0f, -2.4f, 1.2f, 7f, 0.4f)
+            .texOffs(32, 0).addBox(-3.3f, -0.35f, -2.4f, 1.2f, 0.4f, 4.6f).texOffs(32, 0).addBox(2.1f, -0.35f, -2.4f, 1.2f, 0.4f, 4.6f)
+            .texOffs(32, 0).addBox(-1.5f, 0.2f, 3f, 3f, 0.8f, 0.6f)
+            .texOffs(32, 0).addBox(-3.3f, 7f, -2.4f, 1.2f, 0.5f, 4.5f).texOffs(32, 0).addBox(2.1f, 7f, -2.4f, 1.2f, 0.5f, 4.5f), PartPose.ZERO);
+        // and what tells them apart: a bedroll under it, a mat rolled on top, loops on the sides, a flap and a base in another cloth
+        bag.addOrReplaceChild("roll", CubeListBuilder.create().texOffs(32, 8).addBox(-4.6f, 11f, 2.2f, 9.2f, 2f, 2.6f), PartPose.ZERO);
+        bag.addOrReplaceChild("mat", CubeListBuilder.create().texOffs(32, 16).addBox(-4.1f, -1f, 2.3f, 8.2f, 2f, 2.4f), PartPose.ZERO);
+        bag.addOrReplaceChild("loops", CubeListBuilder.create().texOffs(32, 0).addBox(-4.3f, 8.4f, 2.4f, 0.3f, 0.7f, 2.2f).texOffs(32, 0).addBox(4f, 8.4f, 2.4f, 0.3f, 0.7f, 2.2f)
+            .texOffs(32, 0).addBox(-4.3f, 9.8f, 2.4f, 0.3f, 0.7f, 2.2f).texOffs(32, 0).addBox(4f, 9.8f, 2.4f, 0.3f, 0.7f, 2.2f), PartPose.ZERO);
+        bag.addOrReplaceChild("flap", CubeListBuilder.create().texOffs(32, 24).addBox(-3.7f, 0.8f, 1.9f, 7.4f, 1.6f, 3.3f).texOffs(32, 24).addBox(-4.15f, 10.2f, 1.9f, 8.3f, 0.9f, 3.25f), PartPose.ZERO);
+        MeshDefinition cm = new MeshDefinition();
+        cm.getRoot().addOrReplaceChild("clasp", CubeListBuilder.create().texOffs(0, 0).addBox(-0.7f, 6.85f, 5.15f, 1.4f, 1.3f, 0.3f), PartPose.ZERO);
+        clasp = LayerDefinition.create(cm, 2, 2).bakeRoot().getChild("clasp");
         this.bag = LayerDefinition.create(md, 64, 32).bakeRoot().getChild("bag");
         c1 = this.bag.getChild("c1"); c2 = this.bag.getChild("c2");
     }
@@ -48,12 +75,23 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
     /** Painted once, in code: greys for the bag (rows 0-15), the band's dark (16-23); to the right the charms' red, yellow and thread. */
     static void paint() {
         if (ready) return;
-        NativeImage img = new NativeImage(64, 32, true);
-        for (int x = 0; x < 64; x++) for (int y = 0; y < 32; y++) {   // ABGR
-            int c = x >= 32 ? (y < 8 ? 0xFF3D1FFF : y < 16 ? 0xFF3FD2FF : 0xFFE0E0E0) : y < 16 ? 0xFF2E2E2E : 0xFF161616;
-            img.setPixelRGBA(x, y, c);
+        // each model's cloths: {body, top, band, straps, bedroll, mat, flap}; woven a little (lighter and darker threads), a seam along each rim
+        int[][] pal = {{0x8A8A88, 0xA0A09C, 0x3A3A3A, 0x2A2A2A, 0, 0, 0}, {0x2B3A67, 0x34467A, 0x1A2340, 0x141B33, 0, 0, 0xD8C8A8},
+            {0x4B5320, 0x556B2F, 0x2E3314, 0x23270F, 0x6B5A3A, 0, 0}, {0x6B4423, 0x7A5230, 0x3A2412, 0x2A1A0C, 0x8A8A88, 0x2F6B5A, 0}};
+        for (int k = 0; k < 4; k++) {
+            NativeImage img = new NativeImage(64, 32, true);
+            for (int x = 0; x < 64; x++) for (int y = 0; y < 32; y++) {
+                int rgb = pal[k][x < 32 ? Math.min(2, y / 8) : 3 + Math.min(3, y / 8)];
+                float f = 0.93f + ((x * 7 + y * 13) % 3) * 0.06f;
+                if (x < 32 && y < 16 && y % 8 == 3) f *= 1.22f;   // the seam under each lid
+                if (x < 32 && y < 16 && y % 8 == 7) f *= 0.72f;   // and the shade at its foot
+                if (k == 2 && x < 32 && y < 16 && ((x / 3) * 5 + (y / 2) * 3) % 4 == 0) f *= 0.68f;   // camouflage
+                if (x >= 32 && y >= 8 && y < 24 && x % 4 == 0) f *= 0.8f;   // a roll's turns
+                int r = Math.min(255, Math.round((rgb >> 16 & 255) * f)), g2 = Math.min(255, Math.round((rgb >> 8 & 255) * f)), b = Math.min(255, Math.round((rgb & 255) * f));
+                img.setPixelRGBA(x, y, 0xFF000000 | b << 16 | g2 << 8 | r);   // ABGR
+            }
+            Minecraft.getInstance().getTextureManager().register(tex(k), new DynamicTexture(img));
         }
-        Minecraft.getInstance().getTextureManager().register(TEX, new DynamicTexture(img));
         ready = true;
     }
 
@@ -119,12 +157,14 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
     /** The backpack on its own, for putting patches and charms on it. */
     static void show(PoseStack ps, MultiBufferSource buf, int light, Object[][] l) {
         paint();
-        if (shown == null) { shown = new Backpack(null).bag; shown.getChild("c1").visible = false; shown.getChild("c2").visible = false; }
-        shown.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
+        if (shown == null) { shown = new Backpack(null); shown.bag.getChild("c1").visible = false; shown.bag.getChild("c2").visible = false; }
+        shown.bag.getChild("straps").visible = true;
+        var me = Minecraft.getInstance().player;
+        shown.draw(ps, buf, light, me == null ? new java.util.UUID(0, 0) : me.getUUID());
         float t = net.minecraft.Util.getMillis() / 1000f;
         dress(ps, buf, light, l, (float) Math.sin(t * 1.3f) * 0.12f, (float) Math.sin(t * 0.9f) * 0.18f, t * 20);
     }
-    static ModelPart shown;
+    static Backpack shown;
 
     @Override
     public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, float limb, float amount, float partial, float age, float yaw, float pitch) {
@@ -152,7 +192,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         } else if (age < s[6]) s[6] = age;
         ps.pushPose();
         getParentModel().body.translateAndRotate(ps);
-        bag.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
+        draw(ps, buf, light, p.getUUID());
         dress(ps, buf, light, StickerFx.BAGS.get(p.getUUID()), s[0], s[2], age);
         ps.popPose();
     }
