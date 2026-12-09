@@ -104,7 +104,7 @@ final class Tv {
         long now = System.currentTimeMillis();
         if (now - v.win > 1000) { v.win = now; v.bytes = 0; }
         v.bytes += f.data().length;
-        if (v.bytes > 700_000) return;   // (far more than 360p at 8 a second: not passed on)
+        if (v.bytes > 1_600_000) return;   // (far more than 360p at 24 a second: not passed on)
         v.last = now;
         Vec3 c = Vec3.atCenterOf(v.pos);
         for (ServerPlayer t : v.level.players()) if (t != p && t.distanceToSqr(c) < SEE * SEE) PacketDistributor.sendToPlayer(t, f);

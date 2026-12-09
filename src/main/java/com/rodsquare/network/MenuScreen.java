@@ -153,6 +153,9 @@ public class MenuScreen extends DeckScreen {
                     }
                     addRenderableWidget(new NButton(452, 37, 66, 16, ClientEvents.vt("RAYOS X"), b -> { HouseView.xray = !HouseView.xray; rebuildWidgets(); }, HouseView.xray).accent(RED));
                     addRenderableWidget(new NButton(522, 37, 62, 16, ClientEvents.vt("ACTUALIZAR"), b -> HouseView.ask(HouseView.lot, true), false).accent(BONE));
+                    int op = NetClient.i(NetClient.me, "open", 1);   // who comes in: INVITADOS NADIE / AMIGOS / TODOS
+                    String[] ops = {"NADIE", "AMIGOS", "TODOS"};
+                    for (int i = 0; i < 3; i++) { int v = i; addRenderableWidget(new NButton(414 + i * 58, 284, 54, 16, ClientEvents.vt(ops[i]), b -> { send(NetworkMod.OPEN, "" + v); if (NetClient.me != null) NetClient.me.addProperty("open", v); rebuildWidgets(); }, op == i).accent(YELLOW)); }
                     int nx = NetClient.i(NetClient.me, "next", 0);   // growing and guests, on the first page: no need to look for them
                     if (nx > 0) addRenderableWidget(new NButton(356, 306, 132, 18, ClientEvents.vt("AGRANDAR · " + nx + " ◆"), b -> NetClient.send("houseUp", null), false).primary(YELLOW));
                     addRenderableWidget(new NButton(nx > 0 ? 492 : 356, 306, nx > 0 ? 92 : 228, 18, ClientEvents.vt("INVITADOS " + split(pi.myGuests()).size() + "/" + pi.limit() + " ›"), b -> { casaTab = 1; rebuildWidgets(); }, false).accent(YELLOW));
@@ -635,7 +638,8 @@ public class MenuScreen extends DeckScreen {
                     int rank = 1, houses = 0;
                     for (var e : NetClient.arr(me, "sizes")) { houses++; if (e.getAsInt() > size) rank++; }
                     HouseView.draw(g, 16, 60, 332, 264, mx, my, a, now);
-                    HouseView.panel(g, 356, 60, 228, 242, mx, my, a, now, rank, houses);
+                    HouseView.panel(g, 356, 60, 228, 220, mx, my, a, now, rank, houses);
+                    text(g, "INVITADOS:", 356, 289, SOFT, a);
                 } else {
                 if (has) {
                     title(g, lotsN + (lotsN == 1 ? " LOTE" : " LOTES") + " · " + size + " BLOQUES", x, y, 1.6f, YELLOW, a);

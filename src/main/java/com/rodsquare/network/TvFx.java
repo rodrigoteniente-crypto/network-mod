@@ -7,6 +7,8 @@ package com.rodsquare.network;
  */
 final class TvFx {
     static volatile boolean echo = true, bass = true;
+    /** VOLUMEN, up to 200%: louder in the game than on the PC (the peaks are rounded, not clipped). */
+    static volatile float gain = 1f;
 
     // GRAVES: a low shelf (RBJ's cookbook), +8 dB under ~140 Hz
     double b0, b1, b2, a1, a2, x1, x2, y1, y2;

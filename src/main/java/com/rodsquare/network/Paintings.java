@@ -74,7 +74,7 @@ public final class Paintings {
     public static boolean refuse(net.minecraft.world.entity.player.Player pl, int id, Map<?, ?> opts) {
         if (!(pl instanceof ServerPlayer p) || Plots.staff(p)) return false;
         var e = p.level().getEntity(id);
-        if (e != null && e.level().dimension() == Plots.WORLD && !mine(p, e)) {   // only the city has lots; the other worlds keep the mod's own rules
+        if (e != null && (e.level().dimension() != Plots.WORLD || !mine(p, e))) {   // only the city has lots of your own: in the lobby and the other worlds, only staff
             NetworkMod.LOG.info("cuadro rechazado: {} en {} {}", p.getGameProfile().getName(), e.blockPosition(), e instanceof net.minecraft.world.entity.decoration.HangingEntity h ? h.getPos() : "");
             Plots.no(p, "Ese cuadro no es tuyo."); return true;
         }

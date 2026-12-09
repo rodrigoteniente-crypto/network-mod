@@ -14,7 +14,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 @Mod("network")
 public class NetworkMod {
     public static final int GO_PLOT = 0, GO_SPAWN = 1, DEPOSIT = 2, WITHDRAW = 3, GO_WORLD = 4,
-        INVITE = 5, UNINVITE = 6, VISIT = 7, UPGRADE = 8, INTERACT = 9, BUY_LOT = 10;
+        INVITE = 5, UNINVITE = 6, VISIT = 7, UPGRADE = 8, INTERACT = 9, BUY_LOT = 10, OPEN = 11;
     public static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
 
     // client-side state pushed by the server

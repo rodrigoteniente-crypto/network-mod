@@ -66,6 +66,14 @@ public final class Plots extends SavedData {
     final Set<Long> builtBlocks = new HashSet<>();
     int streets;
     final Map<UUID, Set<UUID>> guests = new HashMap<>();
+    /** Who comes into a house: 0 nobody (only its owners), 1 friends and the ones invited by name, 2 everyone. */
+    final Map<UUID, Integer> open = new HashMap<>();
+    int open(UUID h) { return open.getOrDefault(h, 1); }
+    /** Not an owner, but let in. */
+    boolean lets(MinecraftServer s, UUID h, UUID u) {
+        int o = open(h);
+        return o == 2 || o == 1 && (guestsOf(h).contains(u) || Social.get(s).fr(h).contains(u));
+    }
     final Map<UUID, Integer> limits = new HashMap<>();
     /** (Until 0.32 a house had one level, 0-8: kept only to turn old saves into lot sizes.) The numbered pre-built houses of the old town: lot -> house number. */
     final Map<UUID, Integer> level = new HashMap<>();
@@ -211,6 +219,8 @@ public final class Plots extends SavedData {
             for (Tag e : g.getList(k, Tag.TAG_STRING)) s.add(UUID.fromString(e.getAsString()));
             d.guests.put(UUID.fromString(k), s);
         }
+        CompoundTag op = t.getCompound("open");
+        for (String k : op.getAllKeys()) d.open.put(UUID.fromString(k), op.getInt(k));
         if (d.rules < 2) d.upgradeRules();
         if (d.rules < 4) { for (long bk : d.builtBlocks) RESTREET.add(bk); d.rules = 4; d.setDirty(); }
         if (d.rules < 3) { for (Long k2 : d.lots.keySet()) d.lotLevel.put(k2, LOT_MAX); d.lotBox.clear(); d.rules = 3; d.setDirty(); }   // 0.60.3 made every lot then owned whole (kept: their old sizes were not kept); new ones start 8×8 again
@@ -225,6 +235,9 @@ public final class Plots extends SavedData {
         limits.forEach((k, v) -> l.putInt(k.toString(), v));
         guests.forEach((k, v) -> { ListTag gl = new ListTag(); v.forEach(u -> gl.add(StringTag.valueOf(u.toString()))); g.put(k.toString(), gl); });
         t.put("lots", lt); t.put("homes", h); t.put("guests", g); t.put("limits", l);
+        CompoundTag op = new CompoundTag();
+        open.forEach((k, v) -> op.putInt(k.toString(), v));
+        t.put("open", op);
         CompoundTag lv = new CompoundTag(), hs = new CompoundTag(), sp = new CompoundTag(), co = new CompoundTag(), rf = new CompoundTag();
         level.forEach((k, v) -> lv.putInt(k.toString(), v));
         houses.forEach((k, v) -> hs.putInt(Long.toString(k), v));
@@ -442,9 +455,16 @@ public final class Plots extends SavedData {
                 msg(p, arg + " ya no está invitado.");
             }
             case NetworkMod.VISIT -> d.homes.entrySet().stream()
-                .filter(e -> name(s, e.getKey()).equalsIgnoreCase(arg) && d.guestsOf(e.getKey()).contains(p.getUUID()))
+                .filter(e -> name(s, e.getKey()).equalsIgnoreCase(arg) && d.lets(s, e.getKey(), p.getUUID()))
                 .findFirst().ifPresentOrElse(e -> tp(p, e.getKey(), e.getValue()), () -> no(p, "No tenés invitación a esa parcela."));
             case NetworkMod.UPGRADE -> levelUp(p, false);
+            case NetworkMod.OPEN -> {   // INVITADOS: NADIE / SOLO AMIGOS / TODOS; whoever is not let in any more goes out to the street now
+                if (!d.homes.containsKey(p.getUUID())) { no(p, "Primero comprá tu parcela."); return; }
+                int o = Math.max(0, Math.min(2, arg.isEmpty() ? 1 : arg.charAt(0) - '0'));
+                d.open.put(p.getUUID(), o); d.setDirty();
+                msg(p, o == 0 ? "Tu casa: no entra nadie." : o == 1 ? "Tu casa: entran tus amigos y tus invitados." : "Tu casa: entra cualquiera.");
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) out(t, false);
+            }
             default -> { }
         }
         sync(p);
@@ -967,7 +987,7 @@ public final class Plots extends SavedData {
         m.put("level", lvl); m.put("next", grows == null ? 0 : upCost(d.lvl(grows)));
         m.put("notebook", Rooms.hasNotebook(p)); m.put("parcelPaid", Rooms.get(s).parcel.contains(me));
         m.put("exp", pr[0]); m.put("secured", pr[1]); m.put("lost", pr[2]); m.put("diamonds", pr[3]); m.put("deaths", pr[4]);
-        m.put("lots", d.lotsOf(me)); m.put("size", d.size(me)); m.put("guests", d.limit(me));
+        m.put("lots", d.lotsOf(me)); m.put("size", d.size(me)); m.put("guests", d.limit(me)); m.put("open", d.open(me));
         m.put("house", homeK == null ? -1 : 0);
         m.put("area", ref == null ? 8 : areaOf(lvl)); m.put("nextArea", grows == null ? 0 : areaOf(d.lvl(grows) + 1));
         if (homeK != null) { int[] q = d.square(me, homeK); m.put("hi", ki(homeK)); m.put("hj", kj(homeK)); m.put("mx", q[0]); m.put("mz", q[1]); }
@@ -1048,7 +1068,7 @@ public final class Plots extends SavedData {
         Long k = lotAt(pos);
         if (k != null && !d.inArea(h.get(), k, pos)) return Access.NONE;   // outside the house's square until it grows
         if (owns(l.getServer(), pl.getUUID(), h.get())) return Access.OWNER;
-        return d.guestsOf(h.get()).contains(pl.getUUID()) ? Access.GUEST : Access.NONE;
+        return d.lets(l.getServer(), h.get(), pl.getUUID()) ? Access.GUEST : Access.NONE;
     }
 
     /** Paintings, frames, armour stands and the like on a lot: only its owner hits them (a painting came off with one blow from the street). */
@@ -1219,22 +1239,37 @@ public final class Plots extends SavedData {
         if (e.getLevel().dimension() == WORLD || e.getLevel().dimension() == Lobby.WORLD) e.setCanceled(true);
     }
 
-    /** Private plots: strangers standing inside are moved to the road; HUD info refreshes every second. */
+    /** Where each player last stood outside any lot closed to them: walking into one puts them back there, like a wall. */
+    static final Map<UUID, double[]> SAFE = new HashMap<>();
+    static final Map<UUID, Long> SAID = new HashMap<>();
+
+    /** Someone else's lot that does not let you in, under your feet: back to where you were (a wall), or out to the street when that is far (the owner closed it with you inside). */
+    static void out(ServerPlayer p, boolean wall) {
+        if (p.level().dimension() != WORLD || staff(p) || p.getY() < GROUND - 1) { SAFE.remove(p.getUUID()); return; }   // only someone else's lot is private; streets and free lots are open to everyone
+        Plots d = get(p.server);
+        Long k = lotAt(p.blockPosition());
+        UUID h = k == null ? null : d.lots.get(k);
+        if (h == null || owns(p.server, p.getUUID(), h) || d.lets(p.server, h, p.getUUID())) { SAFE.put(p.getUUID(), new double[]{p.getX(), p.getY(), p.getZ()}); return; }
+        if (p.isPassenger()) p.stopRiding();   // (riding something carried you in, and kept you there)
+        double[] b = SAFE.get(p.getUUID());
+        long now = System.currentTimeMillis();
+        if (wall && b != null && p.distanceToSqr(b[0], b[1], b[2]) < 25) {
+            p.connection.teleport(b[0], b[1], b[2], 0, 0, java.util.EnumSet.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));   // (the camera stays where you look)
+            p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        } else {
+            int x = OX + (Math.floorDiv(p.getBlockX() - OX, CELL) + 1) * CELL - ROAD / 2;   // nearest street to the east
+            p.teleportTo(x + 0.5, GROUND + 1, p.getZ());
+            SAFE.remove(p.getUUID());
+        }
+        if (now - SAID.getOrDefault(p.getUUID(), 0L) > 3000) { SAID.put(p.getUUID(), now); no(p, "Esa casa es privada: " + (d.open(h) == 0 ? "no entra nadie." : "solo amigos e invitados.")); }
+    }
+
+    /** Private plots: an invisible wall round the ones closed to you; HUD info refreshes every second. */
     @SubscribeEvent
     public static void onTick(PlayerTickEvent.Post e) {
-        if (!(e.getEntity() instanceof ServerPlayer p) || p.tickCount % 20 != 0) return;
-        // only someone else's lot is private; streets and free lots are open to everyone
-        if (p.level().dimension() == WORLD && !staff(p) && p.getY() >= GROUND - 1) {
-            Plots d = get(p.server);
-            Long k = lotAt(p.blockPosition());
-            UUID h = k == null ? null : d.lots.get(k);
-            if (h != null && !owns(p.server, p.getUUID(), h) && !d.guestsOf(h).contains(p.getUUID())) {
-                int x = OX + (Math.floorDiv(p.getBlockX() - OX, CELL) + 1) * CELL - ROAD / 2;   // nearest street to the east
-                if (p.isPassenger()) p.stopRiding();   // (riding something carried you in, and kept you there)
-                p.teleportTo(x + 0.5, GROUND + 1, p.getZ());
-                no(p, "Esa parcela es privada.");
-            }
-        }
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        out(p, true);
+        if (p.tickCount % 20 != 0) return;
         sync(p);
         if (p.level().dimension() == WORLD) lotMap(p);
     }

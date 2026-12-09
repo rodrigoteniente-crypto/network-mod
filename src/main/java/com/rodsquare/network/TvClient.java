@@ -35,7 +35,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
 public final class TvClient {
-    static final int W = 640, H = 360, FPS = 8, PART = 30000;
+    static final int W = 640, H = 360, FPS = 24, PART = 30000;
 
     /** What a TV shows: its texture and when its last picture came. */
     static final class Scr { DynamicTexture tex; ResourceLocation rl; long at; int w, h; }
@@ -177,12 +177,15 @@ public final class TvClient {
         BlockPos pos = streamPos;
         Object enc = null;
         Wasapi w0 = null;
-        boolean apart = false;
-        if (Wasapi.canExclude()) try { w0 = new Wasapi(true); apart = true; } catch (Throwable t) { NetworkMod.LOG.warn("tele, sonido sin el juego: {}", t.toString()); }   // the game left out: you can hear your TV too
-        boolean self = apart;
-        Minecraft.getInstance().execute(() -> NetClient.send("tvSelf", Map.of("on", self)));
+        // only what the PC plays with the game left out: never the game, nor the voices (they play inside it). Where Windows cannot, no sound at all.
+        if (Wasapi.canExclude()) try { w0 = new Wasapi(true); } catch (Throwable t) { NetworkMod.LOG.warn("tele, sonido sin el juego: {}", t.toString()); }
+        if (w0 == null) {
+            Minecraft.getInstance().execute(() -> { soundOn = false; NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", "Tu Windows no deja separar el sonido del juego: se comparte solo la imagen (hace falta Windows 11).")); });
+            return;
+        }
+        Minecraft.getInstance().execute(() -> NetClient.send("tvSelf", Map.of("on", true)));   // the game is left out: you can hear your TV too
         TvFx fx = new TvFx();
-        try (Wasapi w = w0 != null ? w0 : new Wasapi(false)) {
+        try (Wasapi w = w0) {
             enc = TvVoice.encoder();
             if (enc == null) throw new Exception("sin chat de voz");
             double step = w.rate / 48000.0, at = 0;
@@ -196,7 +199,7 @@ public final class TvClient {
                     int i = (int) Math.floor(at);
                     double f = at - i;
                     float a = i < 0 ? last : in[i], b = in[Math.min(in.length - 1, i + 1)];
-                    float v = fx.run((float) (a + (b - a) * f)) * 0.85f;   // (as from a TV in a room)
+                    float v = fx.run((float) (a + (b - a) * f) * TvFx.gain) * 0.85f;   // (as from a TV in a room)
                     fr[n++] = (short) Math.round(Math.max(-1, Math.min(1, v)) * 32767);
                     if (n == fr.length) {
                         byte[] op = TvVoice.encode(enc, fr.clone());
