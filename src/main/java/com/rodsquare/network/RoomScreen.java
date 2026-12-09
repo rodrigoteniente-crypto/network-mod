@@ -756,7 +756,7 @@ public class RoomScreen extends DeckScreen {
             g.fill(x, FY, x + FS, FY + FS, alpha(0xFF0C0C0C, fa));
             g.renderOutline(x, FY, FS, FS, alpha(menuSlot == (k == 0 ? BAG : NB) ? RED : over ? TEXT : LINE, fa));
             int wornBag = StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0);
-            if (k == 0 && wornBag > 0) Geo.icon(g, wornBag, x + FS / 2f, FY + FS / 2f, FS * 0.8f); else fake(g, k, x, FY, fa);   // the backpack you have on
+            if (k == 0 && wornBag > 0) { g.flush(); DeckScreen.scissor(g, x + 1, FY + 1, x + FS - 1, FY + FS - 1); Geo.icon(g, wornBag, x + FS / 2f, FY + FS / 2f, FS * 0.8f); g.flush(); DeckScreen.unscissor(g); } else fake(g, k, x + (FS - 36) / 2, FY + (FS - 36) / 2, fa);   // the backpack you have on
             label(g, k == 0 ? "MOCHILA" : "NOTEBOOK", x + (FS - width(k == 0 ? "MOCHILA" : "NOTEBOOK", 0.8f)) / 2, FY + FS + 3, 0.8f, alpha(MUTED, fa));
         }
         for (int i = 0; i < 36; i++) {
@@ -773,7 +773,9 @@ public class RoomScreen extends DeckScreen {
                 boolean over = mouseX >= r[0] && mouseX < r[0] + r[2] && mouseY >= r[1] && mouseY < r[1] + r[3];
                 g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(bags[i] == onBag ? 0xFF1A1418 : 0xFF0C0C0C, pa));
                 g.renderOutline(r[0], r[1], r[2], r[3], alpha(bags[i] == onBag ? RED : over ? TEXT : LINE, pa));
-                if (bags[i] == 0) fake(g, 0, r[0] + 3, r[1] + 1, pa); else Geo.icon(g, bags[i], r[0] + r[2] / 2f, r[1] + r[3] / 2f, r[2] * 0.95f);
+                g.flush(); DeckScreen.scissor(g, r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1);   // (inside its square, whatever its size)
+                if (bags[i] == 0) fake(g, 0, r[0] + (r[2] - 36) / 2, r[1] + (r[3] - 36) / 2, pa); else Geo.icon(g, bags[i], r[0] + r[2] / 2f, r[1] + r[3] / 2f, r[2] * 0.9f);
+                g.flush(); DeckScreen.unscissor(g);
                 if (over) { String nm = bags[i] == 0 ? "LA TUYA" : Geo.NAMES[bags[i] - 1]; g.pose().pushPose(); g.pose().translate(0, 0, 400); label(g, nm + (bags[i] == onBag ? "  ·  PUESTA" : "  ·  CLICK: PONÉRMELA"), r[0], r[1] - 9, 0.7f, alpha(TEXT, pa)); g.pose().popPose(); }
             }
         }

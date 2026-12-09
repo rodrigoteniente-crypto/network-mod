@@ -144,7 +144,7 @@ final class Geo {
         var ps = g.pose();
         ps.pushPose();
         float[] b = geo.bounds();   // fitted: every model as big as the box, whatever its own size, its middle in the middle
-        float ext = Math.max(b[4] - b[1], Math.max(b[3] - b[0], b[5] - b[2]) * 0.95f), k = size / Math.max(0.1f, ext);
+        float ext = Math.max(b[4] - b[1] + 0.25f * (b[5] - b[2]), (float) Math.hypot(b[3] - b[0], b[5] - b[2])), k = size / Math.max(0.1f, ext);   // (turning, its widest is the diagonal; tilted, the depth adds to the height)
         ps.translate(cx, cy, 300);
         ps.scale(k, k, -k);
         ps.mulPose(com.mojang.math.Axis.XP.rotation(-0.25f));
