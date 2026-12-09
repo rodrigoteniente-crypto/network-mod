@@ -186,15 +186,12 @@ public final class TvClient {
         BlockPos pos = streamPos;
         Object enc = null;
         Wasapi w0 = null;
-        // only what the PC plays with the game left out: never the game, nor the voices (they play inside it). Where Windows cannot, no sound at all.
+        // Windows 11: what the PC plays with the game left out (not the game, not the voices). Windows 10 cannot: all it plays.
         if (Wasapi.canExclude()) try { w0 = new Wasapi(true); } catch (Throwable t) { NetworkMod.LOG.warn("tele, sonido sin el juego: {}", t.toString()); }
-        if (w0 == null) {
-            Minecraft.getInstance().execute(() -> { soundOn = false; NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", "Tu Windows no deja separar el sonido del juego: se comparte solo la imagen (hace falta Windows 11).")); });
-            return;
-        }
-        Minecraft.getInstance().execute(() -> NetClient.send("tvSelf", Map.of("on", true)));   // the game is left out: you can hear your TV too
+        boolean apart = w0 != null;   // Windows 11: the game left out (you hear your TV too); Windows 10: all the PC plays (you do not: it would come round again)
+        Minecraft.getInstance().execute(() -> NetClient.send("tvSelf", Map.of("on", apart)));
         TvFx fx = new TvFx();
-        try (Wasapi w = w0) {
+        try (Wasapi w = w0 != null ? w0 : new Wasapi(false)) {
             enc = TvVoice.encoder();
             if (enc == null) throw new Exception("sin chat de voz");
             double step = w.rate / 48000.0, at = 0;
@@ -206,7 +203,7 @@ public final class TvClient {
             try {
             while (streaming && pos.equals(streamPos)) {
                 long nowIso = System.currentTimeMillis();
-                if (isolate != iso || isolate && nowIso - isoAt > 3000) { iso = isolate; isoAt = nowIso; Wasapi.isolate(iso); }   // (again every few seconds: a program opened meanwhile is muted too)
+                if (apart && (isolate != iso || isolate && nowIso - isoAt > 3000)) { iso = isolate; isoAt = nowIso; Wasapi.isolate(iso); }   // (again every few seconds: a program opened meanwhile is muted too)
                 float[] in = w.read();
                 if (in.length == 0) { w.idle(); continue; }
                 while (at <= in.length - 1) {   // to 48 kHz, in a straight line between samples
