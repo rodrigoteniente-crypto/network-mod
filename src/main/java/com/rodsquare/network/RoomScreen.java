@@ -592,9 +592,9 @@ public class RoomScreen extends DeckScreen {
         var inv = minecraft.player.getInventory();
         boolean walk = tabFrom == INICIO && tabAt > openedAt;   // from INICIO you walk over to the middle of this page, and then the lines find you
         float mv = walk ? easeOut((now - tabAt) / 420f) : 1;
-        int cx = Math.round(101 + 63 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
-        ring(g, cx, feet, 34, 6, alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
-        if (a > 0.5f || walk) avatar(g, cx, feet, 92 - 22 * mv, now, 0.28f);
+        int cx = Math.round(101 + 51 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
+        ring(g, cx, feet, 30, 6, alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
+        if (a > 0.5f || walk) avatar(g, cx, feet, 92 - 30 * mv, now, 0.28f);
         ItemStack hot = ItemStack.EMPTY;
         int hx = 0, hy = 0;
         Object[][] worn = {{"CASCO", inv.getArmor(3), HELM, 58, 92}, {"PECHERA", inv.getArmor(2), CHEST, 104, 136}, {"PANTALONES", inv.getArmor(1), LEGS, 156, 182}, {"BOTAS", inv.getArmor(0), BOOTS, 202, 226}};
