@@ -96,6 +96,7 @@ public final class NetClient {
             case "nb" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); if (b(o, "on")) Laptop.OPEN.add(u); else Laptop.OPEN.remove(u); }
             case "pcs" -> pcs = e.getAsJsonArray();
             case "pcsAll" -> pcsAll = e.getAsJsonArray();
+            case "ipList" -> { StickerScreen.paintings = o; }
             case "pcsNear" -> { near = e.getAsJsonArray(); nearAt = now; }
             case "grow" -> PlotHolo.grow(i(o, "i", 0), i(o, "j", 0), i(o, "from", 8), i(o, "to", 10));
             case "rank" -> { rank = e.getAsJsonArray(); }

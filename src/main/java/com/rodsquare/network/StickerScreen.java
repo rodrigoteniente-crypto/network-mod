@@ -34,9 +34,9 @@ import static com.rodsquare.network.Ui.*;
  * stickers from a picture, what the capsule costs and gives, and what people bought, with refunds.
  */
 public class StickerScreen extends DeckScreen {
-    static final int PEGAR = 0, CAPSULA = 1, CREAR = 2, CATALOGO = 3, COMPRAS = 4, ITEMS = 5, EXPO = 6, HUB = 7, NB = -2, BAG = -3, TEE = -5, WT = 1000;
+    static final int PEGAR = 0, CAPSULA = 1, CREAR = 2, CATALOGO = 3, COMPRAS = 4, ITEMS = 5, EXPO = 6, HUB = 7, PINTURAS = 8, NB = -2, BAG = -3, TEE = -5, WT = 1000;
     static final String[] KIND = {"STICKER", "PARCHE", "COLGANTE", "REMERA"};
-    static final String[] TABS = {"PEGAR", "CÁPSULA", "CREAR STICKER", "AJUSTES DE LA CÁPSULA", "COMPRAS", "ITEMS", "EXPOSITOR", "PERSONALIZAR"};
+    static final String[] TABS = {"PEGAR", "CÁPSULA", "CREAR STICKER", "AJUSTES DE LA CÁPSULA", "COMPRAS", "ITEMS", "EXPOSITOR", "PERSONALIZAR", "CUADROS"};
     static final int[] RAR = {0xFF9A9A96, 0xFF3B82F6, 0xFF9B4DFF, 0xFFFF8A1F};
     static final String[] RAR_NAME = {"COMÚN", "RARO", "ÉPICO", "LEGENDARIO"};
     static final int VX = 16, VY = 62, VS = 200;   // the 3D view
@@ -270,7 +270,7 @@ public class StickerScreen extends DeckScreen {
         if (tab > CAPSULA && tab != ITEMS && tab != HUB && !op()) tab = PEGAR;
         int x = 16;
         opTabX = 0;
-        if (tab != CAPSULA && tab != CREAR && tab != CATALOGO && tab != COMPRAS && tab != EXPO) admin = false;   // (anywhere else: the normal rows)
+        if (tab != CAPSULA && tab != CREAR && tab != CATALOGO && tab != COMPRAS && tab != EXPO && tab != PINTURAS) admin = false;   // (anywhere else: the normal rows)
         if (tab != CAPSULA && !admin) {   // PERSONALIZAR, then what you dress up (the bench, set to it), then the designs, then the admin's pages
             int sel = tab == HUB ? 0 : tab != PEGAR ? -1 : target == BAG ? 1 : target == TEE ? 2 : target == NB ? 3 : target == WT || hubPick == 3 ? 5 : 4;
             String[] names = {"PERSONALIZAR", "MOCHILA", "REMERA", "NOTEBOOK", "ITEMS", "CUBOS"};   // (the chests are under CUBOS)
@@ -283,11 +283,11 @@ public class StickerScreen extends DeckScreen {
             Tab d = addRenderableWidget(new Tab(x, 41, "DISEÑOS", 0.95f, tab == ITEMS, b -> { tab = ITEMS; page = 0; homeAt = 0; rebuildWidgets(); }));
             x += d.getWidth() + 2;
         }
-        for (int i : new int[]{CREAR, CATALOGO, COMPRAS, EXPO}) {
+        for (int i : new int[]{CREAR, CATALOGO, COMPRAS, EXPO, PINTURAS}) {
             int idx = i;
             if (tab == CAPSULA || !op() || !admin) continue;
             if (i == CREAR) { x += 26; opTabX = x; }   // the admin's pages stand apart, under the word OP
-            Tab t = addRenderableWidget(new Tab(x, 41, TABS[i], 0.95f, i == tab, b -> { tab = idx; page = 0; expoSel = -1; rebuildWidgets(); }));
+            Tab t = addRenderableWidget(new Tab(x, 41, TABS[i], 0.95f, i == tab, b -> { tab = idx; page = 0; expoSel = -1; if (idx == PINTURAS) paintings = null; rebuildWidgets(); }));
             x += t.getWidth() + 2;
         }
         switch (tab) {
@@ -342,6 +342,18 @@ public class StickerScreen extends DeckScreen {
             case EXPO -> {
                 if (expoSel >= 0) btn("◀ VOLVER", 16, 304, 80, () -> { expoSel = -1; rebuildWidgets(); });
                 else pager(onDefs().size(), 5, 16, 304);
+            }
+            case PINTURAS -> {   // what players uploaded to Immersive Paintings: delete what should not be there (twice: no accidents)
+                if (paintings == null) { paintings = new JsonObject(); NetClient.send("ipList", null); }
+                var l = NetClient.arr(paintings, "l");
+                for (int i = page * 8; i < Math.min(l.size(), page * 8 + 8); i++) {
+                    JsonObject c = l.get(i).getAsJsonObject();
+                    String id = NetClient.s(c, "id", "");
+                    int k = i - page * 8, x = 16 + (k % 2) * 290, y = 64 + (k / 2) * 56;
+                    btn(id.equals(paintDel) ? "¿BORRAR? SÍ" : "BORRAR", x + 196, y + 30, 84, () -> { if (id.equals(paintDel)) { NetClient.send("ipDel", Map.of("id", id)); paintDel = ""; } else paintDel = id; rebuildWidgets(); }).accent(RED);
+                }
+                btn("ACTUALIZAR", 500, 296, 84, () -> { paintings = null; rebuildWidgets(); });
+                pager(l.size(), 8, 16, 296);
             }
             case CATALOGO -> {
                 List<JsonObject> defs = catDefs();
@@ -567,6 +579,7 @@ public class StickerScreen extends DeckScreen {
             case CATALOGO -> catalog(g, a);
             case COMPRAS -> purchases(g, a);
             case ITEMS -> items(g, a, mx, my);
+            case PINTURAS -> paintings(g, a);
             case HUB -> hub(g, a, mx, my);
             case EXPO -> expo(g, a, now, mx, my);
             default -> { }
@@ -1003,6 +1016,28 @@ public class StickerScreen extends DeckScreen {
             String sub = HUB_SUB[i];
             float ss = Math.min(0.8f, (r[2] - 8) / (float) Math.max(1, width(sub, 1f)));
             label(g, sub, r[0] + (r[2] - width(sub, ss)) / 2, r[1] + 142, ss, alpha(MUTED, in));
+        }
+    }
+
+    /** CUADROS: the uploads, as the server last told; the one about to be deleted. */
+    static JsonObject paintings;
+    static String paintDel = "";
+    void paintings(GuiGraphics g, float a) {
+        if (paintings == null || !paintings.has("l")) { body(g, "Cargando…", 16, 70, alpha(MUTED, a)); return; }
+        if (!NetClient.b(paintings, "there")) { body(g, "Immersive Paintings no está en el servidor.", 16, 70, alpha(MUTED, a)); return; }
+        var l = NetClient.arr(paintings, "l");
+        if (l.isEmpty()) body(g, "Nadie subió cuadros todavía.", 16, 70, alpha(MUTED, a));
+        for (int i = page * 8; i < Math.min(l.size(), page * 8 + 8); i++) {
+            JsonObject c = l.get(i).getAsJsonObject();
+            int k = i - page * 8, x = 16 + (k % 2) * 290, y = 64 + (k / 2) * 56;
+            g.fill(x, y, x + 284, y + 52, alpha(0xFF101010, a));
+            g.renderOutline(x, y, 284, 52, alpha(LINE, a));
+            String key = NetClient.s(c, "key", "");
+            if (!key.isEmpty()) thumb(g, key, x + 4, y + 4, 44); else g.fill(x + 4, y + 4, x + 48, y + 48, 0xFF1A1A1A);
+            String nm = NetClient.s(c, "name", ""), au = NetClient.s(c, "author", ""), id = NetClient.s(c, "id", "");
+            label(g, (nm.isEmpty() ? id : nm).toUpperCase(java.util.Locale.ROOT), x + 56, y + 8, 1f, alpha(TEXT, a));
+            body(g, au.isEmpty() ? "autor desconocido" : "de " + au, x + 56, y + 22, alpha(SOFT, a));
+            body(g, id.length() > 28 ? id.substring(0, 27) + "…" : id, x + 56, y + 36, alpha(MUTED, a));
         }
     }
 

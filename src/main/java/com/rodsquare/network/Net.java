@@ -44,6 +44,8 @@ public final class Net {
                 case "spawnCancel" -> Computers.cancel(p);
                 case "pcExtract" -> Computers.extract(p);
                 case "pcFav" -> Computers.favorite(p, l(o, "key", 0));
+                case "ipList" -> { if (Plots.staff(p)) Paintings.list(p); }
+                case "ipDel" -> { if (Plots.staff(p)) Paintings.delete(p, s(o, "id", "")); }
                 case "pcsAll" -> { if (Plots.staff(p)) Computers.syncAll(p); }
                 case "houseUp" -> Plots.levelUp(p, o.has("clan") && o.get("clan").getAsBoolean(), o.has("i") && o.has("j") ? Plots.key(i(o, "i", 0), i(o, "j", 0)) : null);
                 case "sellLot" -> Plots.sell(p, Plots.key(i(o, "i", 0), i(o, "j", 0)), o.has("clan") && o.get("clan").getAsBoolean());

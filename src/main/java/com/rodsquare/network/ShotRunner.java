@@ -304,6 +304,7 @@ public final class ShotRunner {
         new Shot("18g6e4_disenos", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.ITEMS; StickerScreen.homeAt = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6e5_figura_desde_abajo", 30, (s, p) -> client(() -> { var k = new SkinScreen(); k.pitch = -1.1f; Minecraft.getInstance().setScreen(k); })),
         new Shot("18g6e6_ajustes_parches", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CATALOGO; StickerScreen.catKind = 1; StickerScreen.page = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g6e6b_admin_cuadros", 40, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.PINTURAS; StickerScreen.paintings = null; StickerScreen.page = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g6e7_fin", 5, (s, p) -> client(() -> { StickerScreen.catKind = -1; Minecraft.getInstance().setScreen(null); })),
         new Shot("18g6f_mochila", 30, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; var sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.hubGo(0); })),
         new Shot("18g6g_items_cofres", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.HUB; var sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.hubGo(2); })),
