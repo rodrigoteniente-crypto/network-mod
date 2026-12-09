@@ -109,6 +109,7 @@ final class Radio {
             if (what.equals("logo")) f = st.logo();
             else { int i = Integer.parseInt(what); f = i >= 0 && i < st.tracks().size() ? st.tracks().get(i).file() : null; }
             if (f == null) return;
+            if (!Media.budget(p, b.key(), Files.size(f))) return;   // the same budget as images
             byte[] all = Files.readAllBytes(f);
             int total = Math.max(1, (all.length + Media.CHUNK - 1) / Media.CHUNK);
             for (int i = 0; i < total; i++) {

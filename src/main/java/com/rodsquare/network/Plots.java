@@ -1027,11 +1027,32 @@ public final class Plots extends SavedData {
         if (!(t instanceof net.minecraft.world.entity.LivingEntity) || t instanceof net.minecraft.world.entity.decoration.ArmorStand)
             if (access(e.getEntity(), t.level(), t.blockPosition()) != Access.OWNER) e.setCanceled(true);
     }
-    /** And only its owner turns or empties them. */
+    /**
+     * And only its owner turns or empties them. Inside a lot: a stranger touches nothing (from the street, a chest
+     * minecart or a chest boat was a chest anyone could open); a guest, nothing that holds things or hangs.
+     */
+    static boolean keepOff(Player pl, net.minecraft.world.entity.Entity t) {
+        if (t instanceof Player || pl.isCreative() || t.level().dimension() != WORLD || lotAt(t.blockPosition()) == null) return false;
+        Access a = access(pl, t.level(), t.blockPosition());
+        if (a == Access.OWNER) return false;
+        boolean holds = t instanceof net.minecraft.world.entity.decoration.HangingEntity || t instanceof net.minecraft.world.entity.decoration.ArmorStand
+            || t instanceof net.minecraft.world.entity.vehicle.ContainerEntity || t instanceof net.minecraft.world.entity.animal.horse.AbstractChestedHorse || t instanceof net.minecraft.world.Container;
+        return a == Access.NONE || holds;
+    }
     @SubscribeEvent
     public static void onTouch(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract e) {
-        var t = e.getTarget();
-        if ((t instanceof net.minecraft.world.entity.decoration.HangingEntity || t instanceof net.minecraft.world.entity.decoration.ArmorStand) && access(e.getEntity(), t.level(), t.blockPosition()) != Access.OWNER) e.setCanceled(true);
+        if (keepOff(e.getEntity(), e.getTarget())) { e.setCanceled(true); e.setCancellationResult(net.minecraft.world.InteractionResult.FAIL); }
+    }
+    /** (An armour stand is taken from at a point: its own event.) */
+    @SubscribeEvent
+    public static void onTouchAt(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteractSpecific e) {
+        if (keepOff(e.getEntity(), e.getTarget())) { e.setCanceled(true); e.setCancellationResult(net.minecraft.world.InteractionResult.FAIL); }
+    }
+    /** A left click where you may not break: nothing starts (some mods, LittleTiles among them, edit on the click itself, not on the break). */
+    @SubscribeEvent
+    public static void onPunch(PlayerInteractEvent.LeftClickBlock e) {
+        if (e.getEntity().isCreative() || e.getLevel().isClientSide()) return;
+        if (access(e.getEntity(), e.getLevel(), e.getPos()) != Access.OWNER) e.setCanceled(true);
     }
     /** Arrows and the like at them, from someone who may not. */
     @SubscribeEvent

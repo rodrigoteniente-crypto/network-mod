@@ -38,13 +38,16 @@ public final class Loot extends SavedData {
     static final int FEE = 5;
 
     final Map<UUID, int[]> progress = new HashMap<>();   // expeditions secured, items secured, items lost, diamonds secured, deaths
-    static final Map<UUID, List<ItemStack>> KEPT = new HashMap<>();
+    /** What you keep on dying (your saved things), until you are back: saved with the world, so a restart in between loses nothing. */
+    final Map<UUID, net.minecraft.nbt.ListTag> kept = new HashMap<>();
 
     static Loot get(net.minecraft.server.MinecraftServer s) {
         return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Loot::new, (t, p) -> {
             Loot d = new Loot();
             CompoundTag g = t.getCompound("progress");
             for (String k : g.getAllKeys()) d.progress.put(UUID.fromString(k), g.getIntArray(k));
+            CompoundTag kp = t.getCompound("kept");
+            for (String k : kp.getAllKeys()) d.kept.put(UUID.fromString(k), kp.getList(k, 10));
             return d;
         }, null), "network_loot");
     }
@@ -54,6 +57,9 @@ public final class Loot extends SavedData {
         CompoundTag g = new CompoundTag();
         progress.forEach((k, v) -> g.putIntArray(k.toString(), v));
         t.put("progress", g);
+        CompoundTag kp = new CompoundTag();
+        kept.forEach((k, v) -> kp.put(k.toString(), v));
+        t.put("kept", kp);
         return t;
     }
 
@@ -178,7 +184,12 @@ public final class Loot extends SavedData {
             if (has(it.getItem(), SAFE)) { keep.add(it.getItem().copy()); return true; }
             return false;
         });
-        if (!keep.isEmpty()) KEPT.put(p.getUUID(), keep);
+        if (keep.isEmpty()) return;
+        Loot d = get(p.server);
+        net.minecraft.nbt.ListTag l = d.kept.computeIfAbsent(p.getUUID(), k -> new net.minecraft.nbt.ListTag());   // (two deaths before coming back: both kept)
+        for (ItemStack s : keep) l.add(s.save(p.registryAccess()));
+        d.setDirty();
+        p.server.getPlayerList().saveAll(); p.server.overworld().getDataStorage().save();   // now, both: the body (already emptied) and the list. Saved apart, a crash between them gave the items twice
     }
 
     @SubscribeEvent
@@ -196,8 +207,13 @@ public final class Loot extends SavedData {
     @SubscribeEvent
     public static void clone(PlayerEvent.Clone e) {
         if (!e.isWasDeath() || !(e.getEntity() instanceof ServerPlayer p)) return;
-        List<ItemStack> keep = KEPT.remove(p.getUUID());
-        if (keep != null) for (ItemStack s : keep) if (!p.getInventory().add(s)) p.drop(s, false);
+        Loot d = get(p.server);
+        net.minecraft.nbt.ListTag keep = d.kept.remove(p.getUUID());
+        if (keep == null) return;
+        d.setDirty();
+        for (int i = 0; i < keep.size(); i++) { ItemStack s = ItemStack.parseOptional(p.registryAccess(), keep.getCompound(i)); if (!s.isEmpty() && !p.getInventory().add(s)) p.drop(s, false); }
+        var srv = p.server;   // given and taken off the list together, once the respawned player is in the list
+        srv.tell(new net.minecraft.server.TickTask(srv.getTickCount() + 1, () -> { srv.getPlayerList().saveAll(); srv.overworld().getDataStorage().save(); }));
     }
 
     // ------------------------------------------------------------------ rules inside plots

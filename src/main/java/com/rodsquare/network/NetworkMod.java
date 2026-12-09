@@ -108,6 +108,14 @@ public class NetworkMod {
     public static final java.util.ArrayDeque<Toast> toasts = new java.util.ArrayDeque<>();
     public static volatile long fadeAt;
 
+    static void action(ServerPlayer p, int id, String arg) {
+        switch (id) {
+            case DEPOSIT, WITHDRAW -> Audit.alert(p, 2, "banco-cerrado", "pidió " + (id == DEPOSIT ? "depositar" : "retirar") + ": el banco está cerrado (solo un cliente modificado lo manda)");   // (old balances still come back at login)
+            case INTERACT -> Lobby.interact(p);
+            default -> Plots.handle(p, id, arg);
+        }
+    }
+
     public NetworkMod(IEventBus modBus) {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) try {   // new players: the voice chat starts set up, its English setup screen never cuts the arrival
             java.nio.file.Path vc = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("voicechat/voicechat-client.properties");
@@ -116,15 +124,7 @@ public class NetworkMod {
             else if (!java.nio.file.Files.exists(once)) { java.nio.file.Files.writeString(vc, java.nio.file.Files.readString(vc).replace("microphone_activation_type=PTT", "microphone_activation_type=VOICE")); java.nio.file.Files.writeString(once, ""); }
         } catch (Exception ignored) { }
         modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("9")
-            .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> {
-                ServerPlayer p = (ServerPlayer) ctx.player();
-                switch (a.id()) {
-                    case DEPOSIT -> Economy.deposit(p);
-                    case WITHDRAW -> Economy.withdraw(p);
-                    case INTERACT -> Lobby.interact(p);
-                    default -> Plots.handle(p, a.id(), a.arg());
-                }
-            }))
+            .playToServer(Action.TYPE, Action.CODEC, (a, ctx) -> ctx.enqueueWork(() -> action((ServerPlayer) ctx.player(), a.id(), a.arg())))
             .playToClient(Balance.TYPE, Balance.CODEC, (b, ctx) -> clientBalance = b.v())
             .playToClient(PlotInfo.TYPE, PlotInfo.CODEC, (b, ctx) -> clientPlot = b)
             .playToClient(Toast.TYPE, Toast.CODEC, (t, ctx) -> ctx.enqueueWork(() -> { if (toasts.size() < 6) toasts.add(t); }))

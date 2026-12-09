@@ -35,7 +35,7 @@ public final class Media {
         if (b.key().startsWith("r:")) { Radio.blob(p, b); return; }   // the radio's files travel the same way
         MinecraftServer s = p.server;
         if (!valid(b.key())) return;
-        if (b.part() == -1) { sendTo(p, b.key()); return; }
+        if (b.part() == -1) { sendTo(p, b.key()); return; }   // (budgeted inside)
         boolean allowed = p.hasPermissions(2) || Social.get(s).memberOf.containsKey(p.getUUID()) || Rooms.canUpload(p);   // clan maps, admin screens, room pictures
         if (!allowed) return;
         int used = USED.merge(p.getUUID(), b.data().length, Integer::sum);
@@ -54,9 +54,34 @@ public final class Media {
         } catch (Exception e) { NetworkMod.LOG.warn("media write failed: {}", e.toString()); }
     }
 
+    /**
+     * What each player may download: 60 files and 48 MB a minute, and the same file not again within 20 s.
+     * Every image is cached on the client after the first time, so a game never comes near; a flood is someone pulling on purpose.
+     */
+    static final Map<UUID, long[]> DOWN = new HashMap<>();   // {minute window start (ticks), files, bytes, alerted}
+    static final Map<UUID, Map<String, Integer>> RECENT = new HashMap<>();
+    static final int FILES_MIN = 60;
+    static final long BYTES_MIN = 48_000_000L;
+    static boolean budget(ServerPlayer p, String key, long size) {
+        int now = p.server.getTickCount();
+        Map<String, Integer> rec = RECENT.computeIfAbsent(p.getUUID(), k -> new HashMap<>());
+        Integer last = rec.get(key);
+        if (last != null && now - last < 400) return false;   // the same one again at once: already on its way
+        long[] d = DOWN.computeIfAbsent(p.getUUID(), k -> new long[]{now, 0, 0, 0});
+        if (now - d[0] >= 1200) { d[0] = now; d[1] = 0; d[2] = 0; d[3] = 0; rec.values().removeIf(t -> now - t >= 400); }
+        if (d[1] + 1 > FILES_MIN || d[2] + size > BYTES_MIN) {
+            if (d[3] == 0) { d[3] = 1; Audit.alert(p, 2, "descargas", "pidió más de " + FILES_MIN + " archivos o " + BYTES_MIN / 1_000_000 + " MB en un minuto: se frenan hasta el minuto siguiente"); }
+            return false;
+        }
+        d[1]++; d[2] += size;
+        rec.put(key, now);
+        return true;
+    }
+
     static void sendTo(ServerPlayer p, String key) {
         try {
             if (!exists(p.server, key)) return;
+            if (!budget(p, key, Files.size(dir(p.server).resolve(key)))) return;
             byte[] all = Files.readAllBytes(dir(p.server).resolve(key));
             int total = Math.max(1, (all.length + CHUNK - 1) / CHUNK);
             for (int i = 0; i < total; i++) {

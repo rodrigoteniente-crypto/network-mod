@@ -427,6 +427,7 @@ public final class ShotRunner {
             tp(p, Plots.WORLD, bx + 0.5, by - 2.0, bz + 3.2, 180, -6);   // level with it: the charms hang in front of you
         }),
         new Shot("44a9b_colgante_techo2", 40, (s, p) -> client(() -> { Minecraft.getInstance().setScreen(null); })),
+        new Shot("44z_pruebas_seguridad", 20, (s, p) -> SecTests.run(s, p)),
         new Shot("44k_pestana_deptos", 60, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.sel = 1; AptView.data = null; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
         new Shot("45c_clan_sin", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CLAN)))),
         new Shot("45d_clan_con", 60, (s, p) -> { com.google.gson.JsonObject o = new com.google.gson.JsonObject(); o.addProperty("name", "PRUEBA"); o.addProperty("color", 0); Social.msg(p, "clanCreate", o); com.google.gson.JsonObject f = new com.google.gson.JsonObject(); f.addProperty("n", 10); Social.msg(p, "clanFund", f); Social.sync(p); }),

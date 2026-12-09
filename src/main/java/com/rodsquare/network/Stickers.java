@@ -614,6 +614,13 @@ public final class Stickers extends SavedData {
                 CompoundTag t = data(cap);
                 if (!t.contains(CAPSULE)) return;
                 int n = t.getInt(CAPSULE);
+                CompoundTag bought = null;
+                for (CompoundTag c : d.log) if (c.getInt("n") == n) bought = c;
+                if (bought == null || bought.getInt("id") != 0) {   // a purchase opens once: a second capsule of the same one is a copy
+                    Audit.alert(p, 3, "capsula-repetida", "intentó abrir la cápsula de la compra #" + n + (bought == null ? ", que no existe" : ", que ya se abrió") + ": se la quita y no da premio");
+                    cap.shrink(1);
+                    return;
+                }
                 cap.shrink(1);
                 if (!d.revoked.contains(n)) d.open(p, n, 0, true);
             }
