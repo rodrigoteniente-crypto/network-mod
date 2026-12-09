@@ -571,7 +571,7 @@ public class StickerScreen extends DeckScreen {
             if (tab == ITEMS && mx >= s[0] - 6 && mx < s[0] + 26 && my >= s[1] - 6 && my < s[1] + 26) {
                 Object[] h = (Object[]) drag[2];
                 NetClient.send("stDesign", h == null ? Map.of("slot", drag[1]) : Map.of("x", h[0], "y", h[1], "z", h[2], "cs", h[3]));
-                said = st.getHoverName().getString().toUpperCase(java.util.Locale.ROOT); saidAt = Util.getMillis();
+                doneName = st.getHoverName().getString().toUpperCase(java.util.Locale.ROOT); doneAt = Util.getMillis();
                 click();
             }
             drag = null;
@@ -1235,7 +1235,7 @@ public class StickerScreen extends DeckScreen {
     /** Yours to change: nobody else made it. */
     static boolean mine(ItemStack st) {
         String o = Stickers.data(st).getString("network_owner");
-        var pl = Minecraft.getInstance().player;
+        var pl = net.minecraft.client.Minecraft.getInstance().player;
         return o.isEmpty() || pl != null && o.equals(pl.getGameProfile().getName());
     }
     /** Your skins: what you carry and what is in your chests at home, with stickers, that has a slot: {thing, inventory slot or -1, the chest's entry}. */
@@ -1247,8 +1247,8 @@ public class StickerScreen extends DeckScreen {
     }
     /** The skin in the hand (being carried to its slot), and what was last said about one that got there. */
     static Object[] drag;
-    static String said = "";
-    static long saidAt;
+    static String doneName = "";
+    static long doneAt;
     /** The slot being filled: its item, or null. */
     static net.minecraft.world.item.Item pickFor;
     static String id(net.minecraft.world.item.Item it) { return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it).toString(); }
@@ -1317,7 +1317,7 @@ public class StickerScreen extends DeckScreen {
             String nm = st.getHoverName().getString().toUpperCase(java.util.Locale.ROOT);
             label(g, "SOLTALO EN EL CASILLERO QUE TITILA: CADA «" + nm + "» QUE CRAFTEES SE VA A VER ASÍ", 16, 296, 0.85f, alpha(YELLOW, a));
         }
-        else if (now - saidAt < 6000) label(g, "LISTO: AHORA CADA «" + said + "» QUE CRAFTEES SE VE ASÍ. ES TUYO: OTROS PUEDEN USARLO, NO CAMBIARLO.", 16, 296, 0.85f, alpha(YELLOW, a));
+        else if (now - doneAt < 6000) label(g, "LISTO: AHORA CADA «" + doneName + "» QUE CRAFTEES SE VE ASÍ. ES TUYO: OTROS PUEDEN USARLO, NO CAMBIARLO.", 16, 296, 0.85f, alpha(YELLOW, a));
         else body(g, "Arrastrá una skin a su casillero (o tocá el casillero): cada uno igual que craftees sale así, gratis.", 16, 296, alpha(MUTED, a));
         if (pickFor != null) {   // choosing what goes in that slot: yours of that kind, with stickers
             g.pose().pushPose(); g.pose().translate(0, 0, 300);
