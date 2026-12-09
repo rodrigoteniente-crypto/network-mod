@@ -365,9 +365,9 @@ public final class LobbyFx {
             if (a < 0.01f && kind != 0) continue;   // (yours: the fill and corners stay)
             if (kind == 0) {   // yours, clearer: the square you build in softly filled yellow, what it hasn't grown into yet softly red, its corners always marked
                 float lx0 = Plots.lotX(i) + 0.15f, lz0 = Plots.lotZ(j) + 0.15f, lx1 = lx0 + Plots.LOT - 0.3f, lz1 = lz0 + Plots.LOT - 0.3f, fy = y - 0.012f;
-                flat(x0, z0, x1, z1, fy, 0xFFD23F, 0.075f * Math.max(mine, 0.5f));
+                flat(x0, z0, x1, z1, fy, 0xFFD23F, 0.13f * Math.max(mine, 0.5f));
                 if (area < Plots.LOT) {
-                    float ra = 0.07f * Math.max(mine, 0.5f);
+                    float ra = 0.11f * Math.max(mine, 0.5f);
                     flat(lx0, lz0, lx1, z0, fy, 0xE11D3A, ra); flat(lx0, z1, lx1, lz1, fy, 0xE11D3A, ra);
                     flat(lx0, z0, x0, z1, fy, 0xE11D3A, ra); flat(x1, z0, lx1, z1, fy, 0xE11D3A, ra);
                 }
