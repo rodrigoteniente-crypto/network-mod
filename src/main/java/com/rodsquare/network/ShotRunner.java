@@ -534,7 +534,7 @@ public final class ShotRunner {
             var l = p.serverLevel();
             var st = l.getBlockState(CHEST_AT);
             client(() -> { ChestSkin.opened = CHEST_AT; ChestSkin.openedAt = net.minecraft.Util.getMillis(); });
-            if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock cb) { var mp = cb.getMenuProvider(st, l, CHEST_AT); if (mp != null) p.openMenu(mp); }
+            var mp = st.getMenuProvider(l, CHEST_AT); if (mp != null) p.openMenu(mp);
         }),
         new Shot("44k3_cofre_cubos", 40, (s, p) -> { p.closeContainer(); client(() -> { StickerScreen.hubPick = 3; StickerScreen.openWorld(CHEST_AT); }); }),
         new Shot("44k4_tienda_cofres", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new ChestShop()))),
