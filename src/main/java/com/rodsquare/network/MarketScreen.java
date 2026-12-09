@@ -125,8 +125,8 @@ final class MarketScreen extends DeckScreen {
             ItemStack st = minecraft.player.getInventory().getItem(pick);
             label(g, "ELEGISTE: " + st.getHoverName().getString().toUpperCase(java.util.Locale.ROOT), 396, 226, 0.75f, alpha(SOFT, a));
         } else body(g, "Tocá una y poné el precio.", 396, 226, alpha(MUTED, a));
-        body(g, "De 1 a 5000 diamantes · hasta 10 a la vez · sin comisión.", 396, 268, alpha(MUTED, a));
-        body(g, "Mientras está en venta lo guarda el server.", 396, 280, alpha(MUTED, a));
+        body(g, "1 a 5000 ◆ · hasta 10 · sin comisión.", 396, 268, alpha(MUTED, a));
+        body(g, "En venta, lo guarda el server.", 396, 280, alpha(MUTED, a));
         if (now - StickerScreen.saidAt < 6000 && !StickerScreen.said.isEmpty()) label(g, StickerScreen.said.toUpperCase(java.util.Locale.ROOT), 104, 308, 0.8f, alpha(StickerScreen.saidOk ? CYAN : RED, a));
         if (!hover.isEmpty()) { g.pose().pushPose(); g.pose().translate(0, 0, 400); label(g, hover.getHoverName().getString().toUpperCase(java.util.Locale.ROOT), Math.min(mx + 10, 470), my - 12, 0.9f, alpha(TEXT, a)); g.pose().popPose(); }
         if (state != null && tick != NetClient.arr(state, "l").size() + (mine ? 1000 : 0)) { tick = NetClient.arr(state, "l").size() + (mine ? 1000 : 0); rebuildWidgets(); }   // a new answer: the buttons follow
