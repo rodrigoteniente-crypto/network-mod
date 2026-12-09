@@ -51,16 +51,19 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
     static final int[] TONES = {0xF4D7BE, 0xDDAE86, 0xB58058, 0x73492B, 0x40281A};
     /** Where patches go on a shirt (each part's own space, y down): the chest, the back, each sleeve's outside. Small. */
     static final StickerFx.Surf TEE = new StickerFx.Surf(
-        new float[][]{{4f / 16, 0, -2.3f / 16}, {-4f / 16, 0, 2.3f / 16}, {-3.3f / 16, -2f / 16, 2f / 16}, {3.3f / 16, -2f / 16, -2f / 16}},
-        new float[][]{{-8f / 16, 0, 0}, {8f / 16, 0, 0}, {0, 0, -4f / 16}, {0, 0, 4f / 16}},
-        new float[][]{{0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}},
-        new float[][]{{0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}}, StickerFx.FULL, 1.7f / 16, false);
+        new float[][]{{4f / 16, 0, -2.3f / 16}, {-4f / 16, 0, 2.3f / 16}, {-3.3f / 16, -2f / 16, 2f / 16}, {3.3f / 16, -2f / 16, -2f / 16},
+            {1f / 16, -2f / 16, -2.3f / 16}, {-3f / 16, -2f / 16, 2.3f / 16}, {3f / 16, -2f / 16, -2.3f / 16}, {-1f / 16, -2f / 16, 2.3f / 16}},   // + each sleeve's front and back
+        new float[][]{{-8f / 16, 0, 0}, {8f / 16, 0, 0}, {0, 0, -4f / 16}, {0, 0, 4f / 16}, {-4f / 16, 0, 0}, {4f / 16, 0, 0}, {-4f / 16, 0, 0}, {4f / 16, 0, 0}},
+        new float[][]{{0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}},
+        new float[][]{{0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 0, 1}, {0, 0, -1}, {0, 0, 1}}, StickerFx.FULL, 1.7f / 16, false);
+    /** Which of you a face of the shirt is on: 0 the body, 1 the right arm, 2 the left. */
+    static int part(int f) { return f == 2 || f == 4 || f == 5 ? 1 : f == 3 || f == 6 || f == 7 ? 2 : 0; }
     static final StickerFx.Surf TEE_R = flip(TEE);
     /** The same four faces all in the body's space, the arms hanging straight at their shoulders: the shirt on its own in PERSONALIZAR. */
     static final StickerFx.Surf TEE3 = shoulders(TEE), TEE3_R = flip(TEE3);
     static StickerFx.Surf shoulders(StickerFx.Surf t) {
-        float[][] o = new float[4][];
-        for (int f = 0; f < 4; f++) { float dx = f == 2 ? -5f / 16 : f == 3 ? 5f / 16 : 0, dy = f >= 2 ? 2f / 16 : 0; o[f] = new float[]{t.o()[f][0] + dx, t.o()[f][1] + dy, t.o()[f][2]}; }
+        float[][] o = new float[t.o().length][];
+        for (int f = 0; f < o.length; f++) { int pt = part(f); float dx = pt == 1 ? -5f / 16 : pt == 2 ? 5f / 16 : 0, dy = pt > 0 ? 2f / 16 : 0; o[f] = new float[]{t.o()[f][0] + dx, t.o()[f][1] + dy, t.o()[f][2]}; }
         return new StickerFx.Surf(o, t.u(), t.v(), t.n(), t.mask(), t.size(), t.flat());
     }
 
@@ -169,8 +172,9 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         }
     }
     static StickerFx.Surf flip(StickerFx.Surf t) {
-        float[][] o = new float[4][], u = new float[4][];
-        for (int f = 0; f < 4; f++) { u[f] = new float[]{-t.u()[f][0], -t.u()[f][1], -t.u()[f][2]}; o[f] = new float[]{t.o()[f][0] + t.u()[f][0], t.o()[f][1] + t.u()[f][1], t.o()[f][2] + t.u()[f][2]}; }
+        int nf = t.o().length;
+        float[][] o = new float[nf][], u = new float[nf][];
+        for (int f = 0; f < nf; f++) { u[f] = new float[]{-t.u()[f][0], -t.u()[f][1], -t.u()[f][2]}; o[f] = new float[]{t.o()[f][0] + t.u()[f][0], t.o()[f][1] + t.u()[f][1], t.o()[f][2] + t.u()[f][2]}; }
         return new StickerFx.Surf(o, u, t.v(), t.n(), t.mask(), t.size(), t.flat());
     }
     /** The six places: {face, across, down}. */
@@ -299,8 +303,8 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
             int face = (int) sp[0];
             boolean slim = p.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
             ps.pushPose();
-            (face == 2 ? m.rightArm : face == 3 ? m.leftArm : m.body).translateAndRotate(ps);
-            if (slim && face >= 2) ps.translate(face == 2 ? 1f / 16 : -1f / 16, 0, 0);   // (thin arms: their outside is a pixel in)
+            (part(face) == 1 ? m.rightArm : part(face) == 2 ? m.leftArm : m.body).translateAndRotate(ps);
+            if (slim && (face == 2 || face == 3)) ps.translate(face == 2 ? 1f / 16 : -1f / 16, 0, 0);   // (thin arms: their outside is a pixel in)
             StickerFx.shine = StickerFx.holo((Integer) e[4]);
             for (int ps2 = 0; ps2 < 2; ps2++) {   // the patch, then its light
                 RenderType use = ps2 == 0 ? pt : StickerFx.light((String) e[0]);

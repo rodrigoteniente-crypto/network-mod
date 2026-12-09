@@ -66,6 +66,11 @@ public final class StickerFx extends RenderType {
     static final int[] KEYCOLS = {0xFF1F3D, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F};
     static final String[] KEYNAMES = {"ROJO", "AZUL", "VERDE", "VIOLETA", "AMARILLO", "CIAN", "BLANCO", "NARANJA"};
     static int keyCol(UUID u) { return KEYCOLS[(LOOKS.getOrDefault(u, 1) >> 5) & 7]; }
+    /** The clasp of your own backpack: a colour of its own, not the notebook's. */
+    static int claspCol(UUID u) { return KEYCOLS[(LOOKS.getOrDefault(u, 1) >> 10) & 7]; }
+    /** The shop's backpacks each one owns, and the setup (1..5) on the one they wear. */
+    static final Map<UUID, int[]> BAGS_OWNED = new HashMap<>();
+    static int bagPreset = 1;
     /** And how each looks under it: the tone of the arms, the hood up or down (see Stickers.look). */
     static final Map<UUID, Integer> LOOKS = new HashMap<>();
     /** The bought backpack each player wears over their own (0: none). */

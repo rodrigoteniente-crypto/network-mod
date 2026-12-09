@@ -439,6 +439,15 @@ public final class ShotRunner {
             java.util.Arrays.fill(StickerScreen.Maker.mask, (byte) 2); StickerScreen.Maker.dirtyOut = true; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44c3_crear_en_mochila", 30, (s, p) -> client(() -> { StickerScreen.Maker.kind = 1; StickerScreen.Maker.tryAt = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44c4_disenos_hover", 30, (s, p) -> client(() -> { StickerScreen.Maker.kind = 0; StickerScreen.admin = false; StickerScreen.tab = StickerScreen.ITEMS; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("44d1_dos_mochilas", 40, (s, p) -> { p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 64)); Stickers.msg(p, "bagBuy", com.google.gson.JsonParser.parseString("{\"m\":3}").getAsJsonObject());
+            boolean two = Stickers.get(p.server).bagsOf(p.getUUID()).size() >= 2; NetworkMod.LOG.info("click test mochilas-varias: {}", two ? "PASS tiene " + Stickers.get(p.server).bagsOf(p.getUUID()) : "FAILED " + Stickers.get(p.server).bagsOf(p.getUUID()));
+            client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),
+        new Shot("44d2_mochila_preset2", 40, (s, p) -> { Stickers.msg(p, "bagPreset", com.google.gson.JsonParser.parseString("{\"p\":2}").getAsJsonObject()); stock(p);
+            Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 1) + ",\"to\":-2,\"f\":1,\"x\":0.5,\"y\":0.5,\"r\":0}").getAsJsonObject());
+            client(() -> { StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 0; StickerScreen.inspect = false; StickerScreen.target = StickerScreen.BAG; StickerScreen.yaw = (float) Math.PI + 0.5f; StickerScreen.pitch = 0.3f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+        new Shot("44d3_mochila_preset1", 30, (s, p) -> { Stickers.msg(p, "bagPreset", com.google.gson.JsonParser.parseString("{\"p\":1}").getAsJsonObject());
+            int n = Stickers.get(p.server).design(p.getUUID(), Stickers.BAG).size(); NetworkMod.LOG.info("click test presets: {}", "PASS la 1 tiene " + n + ", la 2 guardada " + Stickers.get(p.server).design(p.getUUID(), "bag/3/2").size()); }),
+        new Shot("44d4_mochila_suya", 30, (s, p) -> { Stickers.msg(p, "bagOff", new com.google.gson.JsonObject()); client(() -> Minecraft.getInstance().setScreen(new StickerScreen())); }),
         new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
         new Shot("44c_mochila_asalto", 50, (s, p) -> {
             p.getInventory().setItem(20, Stickers.bagItem(5));

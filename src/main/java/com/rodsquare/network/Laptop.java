@@ -57,7 +57,9 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     // the cover, seen from outside: its top-left corner, its width, its height, the way it faces (the model's units: y grows downwards)
     static final float[] CO = {-5f / 16, -7f / 16, -0.25f / 16}, CU = {10f / 16, 0, 0}, CV = {0, 7f / 16, 0}, CN = {0, 0, -1};
     /** The cover as a place for stickers: each half the cover's height across. */
-    static final StickerFx.Surf LID = new StickerFx.Surf(new float[][]{CO}, new float[][]{CU}, new float[][]{CV}, new float[][]{CN}, StickerFx.FULL, 0.5f * 7 / 16, false);
+    /** The screen, seen from in front of it (the lid's inner side, where the lit sheet is). */
+    static final float[] SO = {4.6f / 16, -6.7f / 16, 0.3f / 16}, SU = {-9.2f / 16, 0, 0}, SV = {0, 6.4f / 16, 0}, SN = {0, 0, 1};
+    static final StickerFx.Surf LID = new StickerFx.Surf(new float[][]{CO, SO}, new float[][]{CU, SU}, new float[][]{CV, SV}, new float[][]{CN, SN}, StickerFx.FULL, 0.5f * 7 / 16, false);   // face 0 the cover, 1 the screen
     static final ResourceLocation KEYS = ResourceLocation.fromNamespaceAndPath("network", "laptop_keys");
     static ModelPart shown;
     static ResourceLocation tex(int k) { return ResourceLocation.fromNamespaceAndPath("network", "laptop_dyn" + k); }
@@ -74,7 +76,8 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
                 if (use == null) break;
                 StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
                 float sz = st[i].length > 7 ? (Float) st[i][7] : 1;   // each its own size
-                StickerFx.face(pose, buf.getBuffer(use), light, CO, CU, CV, CN, LID, 0, (Float) st[i][1], (Float) st[i][2], LID.su(0) * sz, LID.sv(0) * sz, (Float) st[i][3], (0.03f + i * 0.004f + ps2 * 0.04f) / 16, 0);
+                int f = st[i].length > 5 && (Integer) st[i][5] == 1 ? 1 : 0;   // on the cover or on the screen
+                StickerFx.face(pose, buf.getBuffer(use), f == 1 ? 0xF000F0 : light, LID.o()[f], LID.u()[f], LID.v()[f], LID.n()[f], LID, f, (Float) st[i][1], (Float) st[i][2], LID.su(f) * sz, LID.sv(f) * sz, (Float) st[i][3], (0.03f + i * 0.004f + ps2 * 0.04f) / 16, 0);
             }
             StickerFx.pass = 0;
         }

@@ -61,6 +61,16 @@ public class RoomScreen extends DeckScreen {
         return new int[]{Math.min(394 + (gi % 9) * 21, 434), 66 + (gi / 9) * 21 + (gi >= 27 ? 4 : 0) + 21};
     }
 
+    /** Yours (0) and the shop's you own. */
+    int[] bagRow() {
+        int[] own = minecraft.player == null ? null : StickerFx.BAGS_OWNED.get(minecraft.player.getUUID());
+        if (own == null || own.length == 0) return new int[]{0};
+        int[] out = new int[own.length + 1];
+        System.arraycopy(own, 0, out, 1, own.length);
+        return out;
+    }
+    static int[] bagRect(int i) { return new int[]{394 + i * 31, 166, 29, 40}; }
+
     /** What can be done with the thing you touched: {word, what it does}. */
     List<Object[]> menu() {
         List<Object[]> opts = new ArrayList<>();
@@ -77,7 +87,7 @@ public class RoomScreen extends DeckScreen {
         }
         ItemStack st = slot == NB ? ItemStack.EMPTY : minecraft.player.getInventory().getItem(slot);
         var d = StickerScreen.data(st);
-        if (d.getInt(Stickers.BAGSKIN) > 0) opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("bagWear", Map.of("from", slot))});
+        if (d.getInt(Stickers.BAGSKIN) > 0) opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("bagWear", Map.of("m", d.getInt(Stickers.BAGSKIN)))});
         else if (d.contains(Stickers.CAPSULE)) opts.add(new Object[]{"ABRIR", (Runnable) () -> NetClient.send("stOpenCap", Map.of("slot", slot))});
         else if (d.getCompound(Stickers.STICKER).getInt("t") == 3) { opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("stWear", Map.of("from", slot))}); opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(slot)}); }
         else if (d.contains(Stickers.STICKER)) opts.add(d.getCompound(Stickers.STICKER).getInt("t") == 0 ? new Object[]{"PEGAR ESTE STICKER", (Runnable) () -> stickers(slot, -1)} : new Object[]{"PONERLO EN LA MOCHILA", (Runnable) () -> stickers(slot, BAG)});
@@ -109,6 +119,8 @@ public class RoomScreen extends DeckScreen {
         }
         if (tab != INVENTARIO || b != 0 || minecraft.player == null) return false;
         if (zoomHide() < 0.5f && mx >= 140 && mx < 162 && my >= 258 && my < 280) { Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID()); if (sh != null && sh.length > 0) { click(); NetClient.send("stUnwear", null); return true; } }
+        int[] bags = bagRow();
+        for (int i = 0; bags.length > 1 && i < bags.length; i++) { int[] r = bagRect(i); if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) { click(); NetClient.send(bags[i] == 0 ? "bagOff" : "bagWear", Map.of("m", bags[i])); return true; } }
         int was = menuSlot;
         menuSlot = -1;
         for (int k = 0; k < 2 && zoomHide() < 0.5f; k++) if (mx >= FX + k * (FS + 6) && mx < FX + k * (FS + 6) + FS && my >= FY && my < FY + FS) menuSlot = k == 0 ? BAG : NB;
@@ -136,7 +148,7 @@ public class RoomScreen extends DeckScreen {
     static net.minecraft.client.gui.screens.Screen dress() { StickerScreen.tab = StickerScreen.HUB; return new StickerScreen();
     }
 
-    RoomScreen() { super(Component.literal("TU PC")); zoomTo = zoomNow = 1; viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA || tab == CIUDAD) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
+    RoomScreen() { super(Component.literal("TU PC")); zoomTo = zoomNow = 1; NetClient.send("stGet", null); viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA || tab == CIUDAD) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
 
     @Override int mode() { return entry ? FLAT : SIDE; }
     @Override public void removed() { if (entry) entryLeftAt = Util.getMillis(); super.removed(); }
@@ -674,7 +686,8 @@ public class RoomScreen extends DeckScreen {
             if (fa < 0.02f) continue;
             g.fill(x, FY, x + FS, FY + FS, alpha(0xFF0C0C0C, fa));
             g.renderOutline(x, FY, FS, FS, alpha(menuSlot == (k == 0 ? BAG : NB) ? RED : over ? TEXT : LINE, fa));
-            fake(g, k, x, FY, fa);
+            int worn = StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0);
+            if (k == 0 && worn > 0) Geo.icon(g, worn, x + FS / 2f, FY + FS * 0.78f, 52); else fake(g, k, x, FY, fa);   // the backpack you have on
             label(g, k == 0 ? "MOCHILA" : "NOTEBOOK", x + (FS - width(k == 0 ? "MOCHILA" : "NOTEBOOK", 0.8f)) / 2, FY + FS + 3, 0.8f, alpha(MUTED, fa));
         }
         for (int i = 0; i < 36; i++) {
@@ -682,27 +695,41 @@ public class RoomScreen extends DeckScreen {
             int x = 394 + (i % 9) * 21, y = 66 + (i / 9) * 21 + (i >= 27 ? 4 : 0);
             if (slot(g, st, null, x, y, pa) && !st.isEmpty()) { hot = st; hx = Math.min(x, 440); hy = y + 24; }
         }
+        int[] bags = bagRow();   // the backpacks you own, each as big as four squares: one click and it is the one you wear
+        if (bags.length > 1) {
+            label(g, "MOCHILAS", 396, 158, 0.8f, alpha(MUTED, pa));
+            int worn = StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0);
+            for (int i = 0; i < bags.length; i++) {
+                int[] r = bagRect(i);
+                boolean over = mouseX >= r[0] && mouseX < r[0] + r[2] && mouseY >= r[1] && mouseY < r[1] + r[3];
+                g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(bags[i] == worn ? 0xFF1A1418 : 0xFF0C0C0C, pa));
+                g.renderOutline(r[0], r[1], r[2], r[3], alpha(bags[i] == worn ? RED : over ? TEXT : LINE, pa));
+                if (bags[i] == 0) fake(g, 0, r[0] + 3, r[1] + 1, pa); else Geo.icon(g, bags[i], r[0] + r[2] / 2f, r[1] + r[3] * 0.8f, 60);
+                if (over) { String nm = bags[i] == 0 ? "LA TUYA" : Geo.NAMES[bags[i] - 1]; g.pose().pushPose(); g.pose().translate(0, 0, 400); label(g, nm + (bags[i] == worn ? "  ·  PUESTA" : "  ·  CLICK: PONÉRMELA"), r[0], r[1] - 9, 0.7f, alpha(TEXT, pa)); g.pose().popPose(); }
+            }
+        }
+        int cy0 = bags.length > 1 ? 54 : 0;   // (the house's list a row lower)
         JsonArray ch = NetClient.arr(NetClient.roomPc, "chest");
-        label(g, "EN TU CASA  ·  " + NetClient.i(NetClient.roomPc, "stored", 0), 396, 164, 1f, alpha(TEXT, pa));
-        if (!owned()) body(g, "Todavía no tenés casa.", 396, 180, alpha(MUTED, pa));
-        else if (ch.isEmpty()) body(g, "Los cofres de tu casa están vacíos.", 396, 180, alpha(MUTED, pa));
+        label(g, "EN TU CASA  ·  " + NetClient.i(NetClient.roomPc, "stored", 0), 396, 164 + cy0, 1f, alpha(TEXT, pa));
+        if (!owned()) body(g, "Todavía no tenés casa.", 396, 180 + cy0, alpha(MUTED, pa));
+        else if (ch.isEmpty()) body(g, "Los cofres de tu casa están vacíos.", 396, 180 + cy0, alpha(MUTED, pa));
         boolean many = ch.size() > 45;   // many kinds of things: smaller squares, so they all fit
-        for (int i = 0; many && i < Math.min(117, ch.size()); i++) {
+        for (int i = 0; many && i < Math.min(117 - cy0 / 14 * 13, ch.size()); i++) {
             JsonArray e = ch.get(i).getAsJsonArray();
             ItemStack st = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString())));
-            int x = 394 + (i % 13) * 14, y = 178 + (i / 13) * 14;
+            int x = 394 + (i % 13) * 14, y = 178 + cy0 + (i / 13) * 14;
             boolean over = mouseX >= x && mouseX < x + 13 && mouseY >= y && mouseY < y + 13;
             g.fill(x, y, x + 13, y + 13, alpha(0xFF0C0C0C, pa));
             g.renderOutline(x, y, 13, 13, alpha(over ? TEXT : LINE, pa));
             if (pa > 0.5f) { g.pose().pushPose(); g.pose().translate(x + 1.5f, y + 1.5f, 0); g.pose().scale(0.625f, 0.625f, 1); g.renderItem(st, 0, 0); g.pose().popPose(); }
             if (over) { hot = st; hx = Math.min(x, 440); hy = y + 16; }
         }
-        for (int i = 0; !many && i < Math.min(45, ch.size()); i++) {
+        for (int i = 0; !many && i < Math.min(45 - (cy0 > 0 ? 27 : 0), ch.size()); i++) {
             JsonArray e = ch.get(i).getAsJsonArray();
             Item it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString()));
             int n = e.get(1).getAsInt();
             ItemStack st = new ItemStack(it);
-            int x = 394 + (i % 9) * 21, y = 178 + (i / 9) * 21;
+            int x = 394 + (i % 9) * 21, y = 178 + cy0 + (i / 9) * 21;
             if (slot(g, st, n >= 1000 ? n / 1000 + "k" : String.valueOf(n), x, y, pa)) { hot = st; hx = Math.min(x, 440); hy = y + 24; }
         }
         if (menuSlot != -1) {   // the menu of the thing you touched, over everything; nothing else pops up meanwhile

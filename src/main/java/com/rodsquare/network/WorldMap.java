@@ -37,6 +37,30 @@ public final class WorldMap {
 
     static Path file() { return Minecraft.getInstance().gameDirectory.toPath().resolve("network-marcas.txt"); }
 
+    /** The city's map is kept on disk: you do not walk it again every time you come in. */
+    static final String CITY = "network:ciudad";
+    static Path cityFile() { var mc = Minecraft.getInstance(); String srv = mc.getCurrentServer() == null ? "local" : mc.getCurrentServer().ip.replaceAll("[^A-Za-z0-9.-]", "_"); return mc.gameDirectory.toPath().resolve("network-mapa-ciudad-" + srv + ".bin"); }
+    static boolean cityLoaded, cityDirty;
+    static long citySavedAt;
+    static void loadCity() {
+        if (cityLoaded) return;
+        cityLoaded = true;
+        try (var in = new java.io.DataInputStream(new java.util.zip.GZIPInputStream(Files.newInputStream(cityFile())))) {
+            int n = in.readInt();
+            Map<Long, int[]> m = CHUNKS.computeIfAbsent(CITY, k -> new HashMap<>());
+            for (int i = 0; i < n; i++) { long k = in.readLong(); int[] c = new int[256]; for (int j = 0; j < 256; j++) c[j] = in.readInt(); m.putIfAbsent(k, c); }
+        } catch (Exception ignored) { }   // none yet, or broken: it fills again as you walk
+    }
+    static void saveCity() {
+        Map<Long, int[]> m = CHUNKS.get(CITY);
+        if (m == null || !cityDirty) return;
+        cityDirty = false; citySavedAt = net.minecraft.Util.getMillis();
+        try (var out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(Files.newOutputStream(cityFile())))) {
+            out.writeInt(m.size());
+            for (var e : m.entrySet()) { out.writeLong(e.getKey()); for (int v : e.getValue()) out.writeInt(v); }
+        } catch (Exception ignored) { }
+    }
+
     static void load() {
         if (loaded) return;
         loaded = true;
@@ -84,6 +108,7 @@ public final class WorldMap {
         if (mc.player == null || !usable(mc)) return;
         if (tex == null) { tex = new DynamicTexture(SIZE, SIZE, true); mc.getTextureManager().register(TEX, tex); }
         String d = mc.level.dimension().location().toString();
+        if (d.equals(CITY)) { loadCity(); if (cityDirty && net.minecraft.Util.getMillis() - citySavedAt > 30000) saveCity(); }
         int px = mc.player.getBlockX(), pz = mc.player.getBlockZ();
         if (!d.equals(dim) || Math.abs(px - (ox + SIZE / 2)) > 320 || Math.abs(pz - (oz + SIZE / 2)) > 320) {
             dim = d; ox = (px & ~15) - SIZE / 2; oz = (pz & ~15) - SIZE / 2;
@@ -132,6 +157,7 @@ public final class WorldMap {
             c[z * 16 + x] = col;
         }
         CHUNKS.computeIfAbsent(dim, k -> new HashMap<>()).put(((long) cx << 32) | (cz & 0xFFFFFFFFL), c);
+        if (dim.equals(CITY)) cityDirty = true;
         paint(tex.getPixels(), cx, cz, c);
         dirty = true;
     }

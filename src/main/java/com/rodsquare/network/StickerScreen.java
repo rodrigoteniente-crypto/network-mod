@@ -94,7 +94,8 @@ public class StickerScreen extends DeckScreen {
         StickerFx.REVOKED.clear();
         NetClient.arr(o, "revoked").forEach(e -> StickerFx.REVOKED.add(e.getAsInt()));
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.player != null) { StickerFx.NOTEBOOKS.put(mc.player.getUUID(), placed(NetClient.arr(o, "nb"))); StickerFx.BAGS.put(mc.player.getUUID(), placed(NetClient.arr(o, "bag"))); StickerFx.SHIRTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "shirt"))); StickerFx.PANTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "pants"))); StickerFx.LOOKS.put(mc.player.getUUID(), NetClient.i(o, "look", 1)); StickerFx.BAGM.put(mc.player.getUUID(), NetClient.i(o, "bagm", 0)); }
+        if (mc.player != null) { StickerFx.NOTEBOOKS.put(mc.player.getUUID(), placed(NetClient.arr(o, "nb"))); StickerFx.BAGS.put(mc.player.getUUID(), placed(NetClient.arr(o, "bag"))); StickerFx.SHIRTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "shirt"))); StickerFx.PANTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "pants"))); StickerFx.LOOKS.put(mc.player.getUUID(), NetClient.i(o, "look", 1)); StickerFx.BAGM.put(mc.player.getUUID(), NetClient.i(o, "bagm", 0)); StickerFx.bagPreset = NetClient.i(o, "bagp", 1);
+            JsonArray ow = NetClient.arr(o, "bags"); int[] owned = new int[ow.size()]; for (int i = 0; i < owned.length; i++) owned[i] = ow.get(i).getAsInt(); StickerFx.BAGS_OWNED.put(mc.player.getUUID(), owned); }
     }
 
     /** {key, x, y, rot, id, face, kind} */
@@ -274,6 +275,10 @@ public class StickerScreen extends DeckScreen {
     void rebuild() { rebuildWidgets(); }
     @Override int tabIndex() { return admin ? -1 : tab == CAPSULA ? RoomScreen.TIENDA : inspect && tab == PEGAR ? RoomScreen.INVENTARIO : RoomScreen.DRESS; }
 
+    /** The five setups of the backpack you have on: each keeps its own patches and charms. */
+    void presets(int x, int y) {
+        for (int k = 1; k <= 5; k++) { int v = k; addRenderableWidget(new NButton(x + (k - 1) * 21, y, 19, 16, ClientEvents.vt(String.valueOf(k)), b -> { NetClient.send("bagPreset", Map.of("p", v)); StickerFx.bagPreset = v; rebuildWidgets(); }, StickerFx.bagPreset == k)).accent(RED); }
+    }
     NButton btn(String s, int x, int y, int w, Runnable r) { return addRenderableWidget(new NButton(x, y, w, 16, ClientEvents.vt(s), b -> r.run(), false)); }
 
     @Override
@@ -333,9 +338,11 @@ public class StickerScreen extends DeckScreen {
                 int rh = st.length > 5 ? 10 : 17;   // (the notebook takes ten: a tighter list)
                 for (int i = 0; i < st.length && !inspect; i++) { int idx = i; String w = target == TEE || (target == BAG || target == PANTS) && (Integer) st[i][6] == 2 ? "SACAR" : "DESPEGAR";
                     addRenderableWidget(new NButton(rh < 17 ? 352 : 322, 190 + i * rh, rh < 17 ? 28 : 58, rh < 17 ? 10 : 16, ClientEvents.vt(rh < 17 ? "✕" : w), b -> NetClient.send("stPeel", msg("to", dest(), "i", target == TEE ? idx + 1 : idx)), false)); }
-                if (target == BAG && !inspect) {   // the backpack: which one you wear (everyone sees it)
-                    int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1), cur = look >> 8 & 3;
-                    for (int k = 0; k < 4; k++) { int v = k; addRenderableWidget(new NButton(VX + k * 50, VY + VS + 4, 48, 16, ClientEvents.vt(Backpack.MODELS[k]), b -> NetClient.send("stLook", Map.of("v", look & ~(3 << 8) | v << 8)), cur == k)).accent(RED); }
+                if (target == BAG) presets(inspect ? 104 : VX, inspect ? 306 : VY + VS + 4);   // its five setups: 1 2 3 4 5
+                if (target == BAG && !inspect && StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0) == 0) {   // yours: its style and its clasp's colour (a shop one has neither)
+                    int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1), cur = look >> 8 & 3, cc = look >> 10 & 7;
+                    for (int k = 0; k < 4; k++) { int v = k; addRenderableWidget(new NButton(VX + k * 50, VY + VS + 22, 48, 14, ClientEvents.vt(Backpack.MODELS[k]), b -> NetClient.send("stLook", Map.of("v", look & ~(3 << 8) | v << 8)), cur == k)).accent(RED); }
+                    for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 114 + k * 11, VY + VS + 4, 10, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cc == k, () -> NetClient.send("stLook", Map.of("v", look & ~(7 << 10) | v << 10)))); }
                 }
                 if ((target == TEE || target == PANTS) && !inspect) {   // ROPA: which piece
                     addRenderableWidget(new NButton(VX, VY + VS + 4, 80, 16, ClientEvents.vt("REMERA"), b -> { target = TEE; from = -1; rebuildWidgets(); }, target == TEE)).accent(RED);
@@ -490,8 +497,8 @@ public class StickerScreen extends DeckScreen {
         }
         if (target == BAG) {
             Matrix4f inv = new Matrix4f(ps.last().pose()).invert();
-            float[] h = StickerFx.pick(inv.transformPosition(new Vector3f((float) mx, (float) my, 5000)), inv.transformDirection(new Vector3f(0, 0, -1)), Backpack.SURF);
-            if (h != null && kind() == 1) StickerFx.fit(h[0] >= 2 ? Backpack.SIDE : Backpack.SURF, h, rot);   // patches all round it: back and sides (smaller there)   // a patch stays on; a charm hangs from wherever
+            float[] h = StickerFx.pick(inv.transformPosition(new Vector3f((float) mx, (float) my, 5000)), inv.transformDirection(new Vector3f(0, 0, -1)), Backpack.surf(false));
+            if (h != null && kind() == 1) StickerFx.fit(Backpack.surf(h[0] >= 2), h, rot);   // patches all round it: back and sides (smaller there)   // a patch stays on; a charm hangs from wherever
             return h;
         }
         if (target == WT && wDbl) {   // the double chest, whole
@@ -509,11 +516,7 @@ public class StickerScreen extends DeckScreen {
             if (h != null) StickerFx.fit(sf, h, rot);
             return h;
         }
-        float t = (Laptop.CO[2] - o.z) / d.z, u = (o.x + d.x * t - Laptop.CO[0]) / Laptop.CU[0], v = (o.y + d.y * t - Laptop.CO[1]) / Laptop.CV[1];
-        if (d.z <= 0 || u < 0 || u >= 1 || v < 0 || v >= 1) return null;
-        float[] h = {0, u, v};
-        StickerFx.fit(Laptop.LID, h, rot);
-        return h;
+        return StickerFx.pick(o, d, Laptop.LID);   // the cover or the screen, whichever is in front; up to its corners (what hangs over is cut at the edge)
     }
 
     /** The two ways out of an opening: back to the shop, or to the inventory where it went. */
@@ -612,7 +615,12 @@ public class StickerScreen extends DeckScreen {
             if (Math.abs(mx - downX) + Math.abs(my - downY) > 3) moved = true;
             dragAt = Util.getMillis();
             if (moved && inspect && b == 1) { tpanX = Math.max(-200, Math.min(200, tpanX + (float) dx)); tpanY = Math.max(-100, Math.min(100, tpanY + (float) dy)); }   // right button: move it
-            else if (moved) { tyaw += (float) dx * 0.014f; vyaw = (float) dx * 0.014f * 0.6f; tpitch = Math.max(-1.25f, Math.min(1.25f, tpitch + (float) dy * 0.012f)); }
+            else if (moved) {   // it follows the hand: the backpack, the notebook and the clothes are drawn mirrored, so their turn goes the other way; a slanted drag turns mostly the way it leans
+                float sx = target == BAG || target == NB || target == TEE || target == PANTS ? -1 : 1, ax = Math.abs((float) dx), ay = Math.abs((float) dy);
+                float kx = ay > ax * 1.5f ? 0.25f : 1, ky = ax > ay * 1.5f ? 0.25f : 1;
+                tyaw += sx * (float) dx * 0.014f * kx; vyaw = sx * (float) dx * 0.014f * 0.6f * kx;
+                tpitch = Math.max(-1.25f, Math.min(1.25f, tpitch + (float) dy * 0.012f * ky));
+            }
             return true;
         }
         if (tab == CREAR && Maker.kind == 3) { if (TeeMaker.over(downX, downY)) { TeeMaker.drag(dx, dy); return true; } return super.dragged(mx, my, b, dx, dy); }

@@ -133,6 +133,7 @@ abstract class DeckScreen extends Screen {
         drawUi(g, mx, my, pt);
         for (Renderable r : drawn) r.render(g, mx, my, pt);
         g.pose().popPose();
+        onScreen(g);
         g.flush();
         inFb = false;
         RenderSystem.restoreProjectionMatrix();
@@ -245,7 +246,7 @@ abstract class DeckScreen extends Screen {
             int edge = red ? Ui.alpha(kc, held ? 1 : 0.35f + 0.65f * lit) : mixRgb(0xFF2A2A2A, kc, beat);
             float dn = held ? 0.003f : 0;
             xz(bb, deck, x, z, x + kw - 0.08f, z + kd, 0.004f - dn, edge, edge);
-            xz(bb, deck, x + 0.03f, z + 0.03f, x + kw - 0.11f, z + kd - 0.03f, 0.006f - dn, held ? 0xFF7A0F1E : 0xFF070707, held ? 0xFF5A0B16 : 0xFF0A0A0A);
+            xz(bb, deck, x + 0.03f, z + 0.03f, x + kw - 0.11f, z + kd - 0.03f, 0.006f - dn, held ? mixRgb(0xFF070707, kc, 0.5f) : 0xFF070707, held ? mixRgb(0xFF070707, kc, 0.36f) : 0xFF0A0A0A);   // (pressed: lit in your colour, not always red)
         }
         xz(bb, deck, -1.0f, 3.1f, 1.0f, BZ - 0.25f, 0.004f, 0xFF2A2A2A, 0xFF2A2A2A);       // the touchpad
         xz(bb, deck, -0.97f, 3.13f, 0.97f, BZ - 0.28f, 0.006f, 0xFF101010, 0xFF0D0D0D);
@@ -412,6 +413,23 @@ abstract class DeckScreen extends Screen {
         RenderSystem.enableScissor(x0 * SS, (VH - y1) * SS, Math.max(0, x1 - x0) * SS, Math.max(0, y1 - y0) * SS);
     }
     static void unclip(GuiGraphics g) { g.flush(); RenderSystem.disableScissor(); }
+
+    /** The stickers you stuck on your notebook's screen (PERSONALIZAR → NOTEBOOK, its inside): over everything, where you put them. */
+    static void onScreen(GuiGraphics g) {
+        var p = Minecraft.getInstance().player;
+        Object[][] l = p == null ? null : StickerFx.NOTEBOOKS.get(p.getUUID());
+        if (l == null) return;
+        for (Object[] e : l) {
+            if (e.length < 6 || (Integer) e[5] != 1) continue;
+            float sz = e.length > 7 ? (Float) e[7] : 1, side = Laptop.LID.size() / Laptop.SV[1] * VH * sz;   // as big as on the screen in 3D: its height against the screen's
+            g.pose().pushPose();
+            g.pose().translate((Float) e[1] * VW, (Float) e[2] * VH, 900);
+            g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees((Float) e[3]));
+            g.pose().translate(-side / 2, -side / 2, 0);
+            StickerScreen.thumb(g, (String) e[0], 0, 0, Math.round(side));
+            g.pose().popPose();
+        }
+    }
 
     /** Your colour as the others see it on your notebook (what you chose in PERSONALIZAR): the one in front of you matches. */
     static int mine() { var p = Minecraft.getInstance().player; return p == null ? Settings.keys : 0xFF000000 | StickerFx.keyCol(p.getUUID()); }

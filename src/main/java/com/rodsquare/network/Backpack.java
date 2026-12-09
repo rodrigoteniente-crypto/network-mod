@@ -38,7 +38,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         bag.getChild("roll").visible = k >= 2; bag.getChild("mat").visible = k == 3; bag.getChild("loops").visible = k == 2; bag.getChild("flap").visible = k == 1;
         bag.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(tex(k))), light, OverlayTexture.NO_OVERLAY);
         Uniform.white();
-        clasp.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE)), light, OverlayTexture.NO_OVERLAY, 0xFF000000 | StickerFx.keyCol(who));
+        clasp.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE)), light, OverlayTexture.NO_OVERLAY, 0xFF000000 | StickerFx.claspCol(who));
     }
 
     Backpack(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
@@ -107,7 +107,8 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
     static final java.util.Map<java.util.UUID, float[]> SWING = new java.util.HashMap<>();
 
     /** The patches and charms on it (pose: the bag's own space). charm angles: back and sideways, in radians. */
-    static void dress(PoseStack ps, MultiBufferSource buf, int light, Object[][] l, float back, float side, float age) {
+    static void dress(PoseStack ps, MultiBufferSource buf, int light, Object[][] l, float back, float side, float age) { dress(ps, buf, light, l, back, side, age, SURF, SIDE); }
+    static void dress(PoseStack ps, MultiBufferSource buf, int light, Object[][] l, float back, float side, float age, StickerFx.Surf SURF, StickerFx.Surf SIDE) {
         if (l == null) return;
         for (int i = 0; i < l.length; i++) {
             Object[] e = l[i];
@@ -157,12 +158,20 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
     /** The backpack on its own, for putting patches and charms on it. */
     static void show(PoseStack ps, MultiBufferSource buf, int light, Object[][] l) {
         paint();
+        var me = Minecraft.getInstance().player;
+        float t = net.minecraft.Util.getMillis() / 1000f;
+        Geo over = me == null ? null : Geo.get(StickerFx.BAGM.getOrDefault(me.getUUID(), 0));
+        if (over != null) { over.render(ps, buf, light); dress(ps, buf, light, l, (float) Math.sin(t * 1.3f) * 0.12f, (float) Math.sin(t * 0.9f) * 0.18f, t * 20, over.surf, over.side); return; }   // the one you have on
         if (shown == null) { shown = new Backpack(null); shown.bag.getChild("c1").visible = false; shown.bag.getChild("c2").visible = false; }
         shown.bag.getChild("straps").visible = true;
-        var me = Minecraft.getInstance().player;
         shown.draw(ps, buf, light, me == null ? new java.util.UUID(0, 0) : me.getUUID());
-        float t = net.minecraft.Util.getMillis() / 1000f;
         dress(ps, buf, light, l, (float) Math.sin(t * 1.3f) * 0.12f, (float) Math.sin(t * 0.9f) * 0.18f, t * 20);
+    }
+    /** Where patches and charms go on the backpack you have on now (yours, or the shop's one you wear). */
+    static StickerFx.Surf surf(boolean side) {
+        var me = Minecraft.getInstance().player;
+        Geo over = me == null ? null : Geo.get(StickerFx.BAGM.getOrDefault(me.getUUID(), 0));
+        return over == null ? (side ? SIDE : SURF) : side ? over.side : over.surf;
     }
     static Backpack shown;
 
@@ -193,7 +202,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         ps.pushPose();
         getParentModel().body.translateAndRotate(ps);
         Geo over = Geo.get(StickerFx.BAGM.getOrDefault(p.getUUID(), 0));
-        if (over != null) { over.render(ps, buf, light); ps.popPose(); return; }   // a bought one over it: yours is under, with all it has on
+        if (over != null) { over.render(ps, buf, light); dress(ps, buf, light, StickerFx.BAGS.get(p.getUUID()), s[0], s[2], age, over.surf, over.side); ps.popPose(); return; }   // a bought one: its own patches and charms on it
         draw(ps, buf, light, p.getUUID());
         dress(ps, buf, light, StickerFx.BAGS.get(p.getUUID()), s[0], s[2], age);
         ps.popPose();

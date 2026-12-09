@@ -40,6 +40,39 @@ public final class Stickers extends SavedData {
         return st;
     }
     int bagOn(UUID u) { ListTag l = design(u, BAGSKIN); return l.isEmpty() ? 0 : l.getCompound(0).getInt("m"); }
+    /** The shop's backpacks you own (they are not things in the inventory: they show up beside it, and one is worn at a time). */
+    java.util.List<Integer> bagsOf(UUID u) { java.util.List<Integer> out = new ArrayList<>(); for (var e : design(u, "bags")) out.add(((CompoundTag) e).getInt("m")); return out; }
+    /** Which of its five setups each backpack has on (1..5). */
+    int presetOf(UUID u, int m) { ListTag l = design(u, "bagsel"); int p = l.isEmpty() ? 1 : l.getCompound(0).getInt("p" + m); return p < 1 || p > 5 ? 1 : p; }
+    /** Put on backpack m with its setup p: what the one on now has goes back to its own place, and that one's comes out. Patches and charms stay where they were saved. */
+    void switchBag(ServerPlayer p, int m, int pre) {
+        UUID u = p.getUUID();
+        int m0 = bagOn(u), p0 = presetOf(u, m0);
+        ListTag cur = design(u, BAG);
+        strip(cur);
+        designs.computeIfAbsent(u, k -> new HashMap<>()).put("bag/" + m0 + "/" + p0, cur.copy());
+        cur.clear();
+        for (var e : design(u, "bag/" + m + "/" + pre)) cur.add(e.copy());
+        ListTag on = design(u, BAGSKIN);
+        on.clear();
+        if (m > 0) { CompoundTag c = new CompoundTag(); c.putInt("m", m); on.add(c); }
+        ListTag sel = design(u, "bagsel");
+        if (sel.isEmpty()) sel.add(new CompoundTag());
+        sel.getCompound(0).putInt("p" + m, pre);
+        setDirty();
+        Fx.sound(p, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.8f, 1.1f);
+        for (ServerPlayer t : p.server.getPlayerList().getPlayers()) tellNotebook(p, t);
+        send(p);
+    }
+    /** A backpack bought before they stopped being things: from the inventory to the ones you own. */
+    void unpackBags(ServerPlayer p) {
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
+            int m = data(p.getInventory().getItem(i)).getInt(BAGSKIN);
+            if (m < 1 || m > BAG_PRICE.length) continue;
+            p.getInventory().setItem(i, ItemStack.EMPTY);
+            if (!bagsOf(p.getUUID()).contains(m)) { CompoundTag c = new CompoundTag(); c.putInt("m", m); design(p.getUUID(), "bags").add(c); setDirty(); }
+        }
+    }
     static final int MAX = 5, NB_MAX = 10;   // (the notebook's cover takes more: they can be small)
 
     /** kind: 0 a sticker, 1 a patch (for the backpack and, later, clothes), 2 a charm (it hangs). */
@@ -447,7 +480,10 @@ public final class Stickers extends SavedData {
         d.strip(pants);
         m.put("pants", plain(pants));
         m.put("look", d.look(p.getUUID()));
+        d.unpackBags(p);
         m.put("bagm", d.bagOn(p.getUUID()));
+        m.put("bags", d.bagsOf(p.getUUID()));
+        m.put("bagp", d.presetOf(p.getUUID(), d.bagOn(p.getUUID())));
         Map<String, String> items = new LinkedHashMap<>();   // what you gave stickers to, by kind of thing: the next ones you make come out like that
         d.designs.getOrDefault(p.getUUID(), Map.of()).forEach((k, l) -> { if (k.contains(":") && !l.isEmpty()) items.put(k, l.toString()); });
         m.put("items", items);
@@ -660,7 +696,7 @@ public final class Stickers extends SavedData {
                     d.strip(l);
                     if (l.isEmpty() || l.getCompound(0).getInt("t") != 3) { say(p, false, "Primero ponete una remera: INVENTARIO, tocala y PONÉRMELA."); return; }
                     boolean free = o.has("x");   // placed by hand on the shirt: its face (+ 10) and where on it; older clients pick one of six places
-                    int spot = free ? 10 + Math.max(0, Math.min(3, Net.i(o, "f", 0))) : Math.max(0, Math.min(5, Net.i(o, "f", 0))), n = 0;
+                    int spot = free ? 10 + Math.max(0, Math.min(7, Net.i(o, "f", 0))) : Math.max(0, Math.min(5, Net.i(o, "f", 0))), n = 0;
                     for (int k = 1; k < l.size(); k++) { n++; if (!free && l.getCompound(k).getInt("f") == spot) { say(p, false, "Ese lugar ya tiene un parche."); return; } }
                     if (n >= 4) { say(p, false, "Entran 4 parches en la remera. Sacá uno antes."); return; }
                     CompoundTag c = new CompoundTag();
@@ -704,7 +740,7 @@ public final class Stickers extends SavedData {
                 ListTag l = d.design(me, "look");
                 l.clear();
                 CompoundTag c = new CompoundTag();
-                c.putInt("v", Math.max(0, Math.min(1023, Net.i(o, "v", 1))));   // (bits 8-9: which backpack)   // tone (0-7), hood (8), armour hidden in the city (16), the notebook's keys' colour (32-224)
+                c.putInt("v", Math.max(0, Math.min(8191, Net.i(o, "v", 1))));   // (bits 10-12: the backpack's clasp colour)   // (bits 8-9: which backpack)   // tone (0-7), hood (8), armour hidden in the city (16), the notebook's keys' colour (32-224)
                 l.add(c);
                 d.setDirty();
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
@@ -713,37 +749,32 @@ public final class Stickers extends SavedData {
             case "bagBuy" -> {   // a backpack from the shop: a thing in your inventory, worn over your own
                 int m = Net.i(o, "m", 0);
                 if (m < 1 || m > BAG_PRICE.length) return;
+                d.unpackBags(p);
+                if (d.bagsOf(me).contains(m)) { say(p, false, "Ya tenés esa mochila: está en INVENTARIO, arriba de los cofres."); return; }
                 int cost = BAG_PRICE[m - 1], have = p.getInventory().countItem(Items.DIAMOND) + Loot.chestDiamonds(p, true);
-                if (p.getInventory().getFreeSlot() < 0) { say(p, false, "Tenés el inventario lleno: hacé lugar y volvé a comprar (no se te cobró nada)."); return; }
                 if (have < cost) { say(p, false, "Cuesta " + cost + " diamantes y tenés " + have + " (encima y en los cofres de tu parcela)."); return; }
                 int took = p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), Math.min(cost, p.getInventory().countItem(Items.DIAMOND)), p.inventoryMenu.getCraftSlots());
                 if (cost > took) took += Loot.takeChests(p, cost - took);
                 Loot.spent(p, cost);
                 Ledger.record(p, "pago", -cost, have, have - took, took == cost ? "ok" : "incompleto", "mochila " + BAG_NAME[m - 1].toLowerCase());
                 if (took != cost) Audit.alert(p, 3, "cobro-incompleto", "mochila: se cobraron " + took + " de " + cost);
-                hand(p, bagItem(m));
+                CompoundTag own = new CompoundTag(); own.putInt("m", m); d.design(me, "bags").add(own);
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.6f);
-                say(p, true, "Mochila " + BAG_NAME[m - 1].toLowerCase() + " en tu inventario: tocala en INVENTARIO y PONÉRMELA.");
-                send(p);
+                say(p, true, "Mochila " + BAG_NAME[m - 1].toLowerCase() + ": ya la tenés puesta. La cambiás en INVENTARIO.");
+                d.switchBag(p, m, d.presetOf(me, m));   // (on at once)
             }
-            case "bagWear", "bagOff" -> {   // over your own (which stays, with its patches and charms); the one you had on comes back
-                ListTag l = d.design(me, BAGSKIN);
-                int on = 0;
-                if (kind.equals("bagWear")) {
-                    int from = Net.i(o, "from", -1);
-                    if (from < 0 || from >= size) return;
-                    ItemStack it = p.getInventory().getItem(from);
-                    on = data(it).getInt(BAGSKIN);
-                    if (on < 1 || on > BAG_PRICE.length) return;
-                    it.shrink(1);
-                }
-                if (!l.isEmpty()) hand(p, bagItem(l.getCompound(0).getInt("m")));
-                l.clear();
-                if (on > 0) { CompoundTag c = new CompoundTag(); c.putInt("m", on); l.add(c); }
-                d.setDirty();
-                Fx.sound(p, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.8f, 1.1f);
-                for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
-                send(p);
+            case "bagWear", "bagOff" -> {   // one you own on (yours, the default, under it keeps all it had): m 0 is yours
+                d.unpackBags(p);
+                int m = kind.equals("bagOff") ? 0 : Net.i(o, "m", 0);
+                if (m != 0 && !d.bagsOf(me).contains(m)) return;
+                if (m == d.bagOn(me)) return;
+                d.switchBag(p, m, d.presetOf(me, m));
+            }
+            case "bagPreset" -> {   // one of the five setups of the backpack you have on
+                int pre = Net.i(o, "p", 1);
+                if (pre < 1 || pre > 5) return;
+                int m = d.bagOn(me);
+                if (pre != d.presetOf(me, m)) d.switchBag(p, m, pre);
             }
             case "stWear", "stUnwear" -> {   // a shirt: the one you had on comes back to your inventory
                 ListTag l = d.design(me, SHIRT);

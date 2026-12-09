@@ -439,7 +439,7 @@ public final class ClientEvents {
         }
 
         @SubscribeEvent
-        static void logout(ClientPlayerNetworkEvent.LoggingOut e) { RadioClient.stop(); RadioClient.teardownSoon = true; }
+        static void logout(ClientPlayerNetworkEvent.LoggingOut e) { RadioClient.stop(); RadioClient.teardownSoon = true; WorldMap.saveCity(); WorldMap.cityLoaded = false; }
 
         static boolean nbSent, acSent;
 

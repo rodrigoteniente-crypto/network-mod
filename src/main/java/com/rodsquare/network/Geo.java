@@ -33,7 +33,7 @@ final class Geo {
     /** Model m (1..5), or null if it cannot be read. */
     static Geo get(int m) {
         if (m < 1 || m > FILES.length) return null;
-        if (ALL[m - 1] == null) try { ALL[m - 1] = new Geo(FILES[m - 1]); } catch (Exception e) { NetworkMod.LOG.warn("mochila {}: {}", FILES[m - 1], e.toString()); return null; }
+        if (ALL[m - 1] == null) try { ALL[m - 1] = new Geo(FILES[m - 1]); ALL[m - 1].surfaces(); } catch (Exception e) { NetworkMod.LOG.warn("mochila {}: {}", FILES[m - 1], e.toString()); return null; }
         return ALL[m - 1];
     }
 
@@ -108,6 +108,42 @@ final class Geo {
                 }
             }
         }
+    }
+
+    StickerFx.Surf surf, side;
+    /** Its back (top half, bottom half) and its two sides, as on your own backpack: worked out from the model's outline (straps over the chest left out). */
+    void surfaces() {
+        float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f, z0 = 1e9f, z1 = -1e9f;
+        for (float[] q : quads) for (int k = 0; k < 4; k++) {
+            float x = q[k * 5], y = q[k * 5 + 1], z = q[k * 5 + 2];
+            if (z < 2f / 16) continue;
+            x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+        }
+        if (x0 > x1) { surf = Backpack.SURF; side = Backpack.SIDE; return; }
+        float e = 0.05f / 16, ym = (y0 + y1) / 2, w = x1 - x0, dz = z1 - z0;
+        float[][] o = {{x1, y0, z1 + e}, {x1, ym, z1 + e}, {x1 + e, ym, z0}, {x0 - e, ym, z1}}, u = {{-w, 0, 0}, {-w, 0, 0}, {0, 0, dz}, {0, 0, -dz}};
+        float[][] v = {{0, ym - y0, 0}, {0, y1 - ym, 0}, {0, y1 - ym, 0}, {0, y1 - ym, 0}}, n = {{0, 0, 1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
+        surf = new StickerFx.Surf(o, u, v, n, StickerFx.FULL, 3.6f / 16, false);
+        side = new StickerFx.Surf(o, u, v, n, StickerFx.FULL, 2.4f / 16, false);
+    }
+
+    /** Model m small and turning, for a square of the inventory. */
+    static void icon(net.minecraft.client.gui.GuiGraphics g, int m, float cx, float cy, float size) {
+        Geo geo = get(m);
+        if (geo == null) return;
+        g.flush();
+        var ps = g.pose();
+        ps.pushPose();
+        ps.translate(cx, cy, 300);
+        ps.scale(size, size, -size);
+        ps.mulPose(com.mojang.math.Axis.XP.rotation(-0.25f));
+        ps.mulPose(com.mojang.math.Axis.YP.rotation(net.minecraft.Util.getMillis() / 1500f + (float) Math.PI + 0.5f));
+        ps.translate(0, -6f / 16, -5f / 16);
+        com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();
+        geo.render(ps, g.bufferSource(), 0xF000F0);
+        g.flush();
+        com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
+        ps.popPose();
     }
 
     void render(PoseStack ps, MultiBufferSource buf, int light) {
