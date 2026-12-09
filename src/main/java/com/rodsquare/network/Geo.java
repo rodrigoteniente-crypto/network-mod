@@ -91,7 +91,7 @@ final class Geo {
                             default -> { u = bu + d + w + w; v = bv; us = -w; vs = d; }
                         }
                     }
-                    if (us == 0 || vs == 0) continue;
+                    if (us == 0) us = 0.01f; if (vs == 0) vs = 0.01f;   // a face with no picture area is one texel stretched (Blockbench draws it so): skipped, it left holes
                     float[] q = new float[4 * 5 + 3];
                     float[][] uv = {{u, v}, {u + us, v}, {u + us, v + vs}, {u, v + vs}};
                     Vector3f[] p = new Vector3f[4];

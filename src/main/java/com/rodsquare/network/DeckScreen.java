@@ -239,7 +239,7 @@ abstract class DeckScreen extends Screen {
             boolean red = (r == 1 && c == 2) || (r == 2 && c >= 1 && c <= 3);   // W over A S D
             var op = Minecraft.getInstance().options;
             boolean held = red && raw(r == 1 ? op.keyUp : c == 1 ? op.keyLeft : c == 2 ? op.keyDown : op.keyRight);   // the key you walk with goes down, lit
-            int kc = Settings.keys;
+            int kc = mine();
             float lvl = (c < cols / 2 ? RadioClient.bass : RadioClient.treble) * (0.75f + 0.25f * ((c * 17) % 7) / 6f);
             float beat = !RadioClient.on || red ? 0 : Math.max(0, Math.min(1, lvl * rows * 1.2f - (rows - 1 - r)));   // each column fills from the row nearest you upwards, as the bars of a mixer
             int edge = red ? Ui.alpha(kc, held ? 1 : 0.35f + 0.65f * lit) : mixRgb(0xFF2A2A2A, kc, beat);
@@ -249,14 +249,14 @@ abstract class DeckScreen extends Screen {
         }
         xz(bb, deck, -1.0f, 3.1f, 1.0f, BZ - 0.25f, 0.004f, 0xFF2A2A2A, 0xFF2A2A2A);       // the touchpad
         xz(bb, deck, -0.97f, 3.13f, 0.97f, BZ - 0.28f, 0.006f, 0xFF101010, 0xFF0D0D0D);
-        xz(bb, deck, -BX, 0, BX, 2.6f, 0.008f, Ui.alpha(Settings.keys, 0.20f * lit), Settings.keys & 0xFFFFFF);   // the screen's light on the keys
+        xz(bb, deck, -BX, 0, BX, 2.6f, 0.008f, Ui.alpha(mine(), 0.20f * lit), mine() & 0xFFFFFF);   // the screen's light on the keys
 
         // the lid: its cover while it is still shut over the keys, its inside once it faces you
         Vector3f n = LID.transformDirection(new Vector3f(0, 0, 1)), c = LID.transformPosition(new Vector3f(0, LTOP / 2, 0));
         boolean inside = -(n.x * c.x + n.y * c.y + n.z * c.z) > 0;
         if (!inside) {
             xy(bb, LID, -LX, 0, LX, LTOP, 0xFF1A1A1A, 0xFF101010);
-            xy(bb, LID, -0.22f, LTOP / 2 - 0.22f, 0.22f, LTOP / 2 + 0.22f, Ui.RED, Ui.RED);
+            xy(bb, LID, -0.22f, LTOP / 2 - 0.22f, 0.22f, LTOP / 2 + 0.22f, mine(), mine());
         } else {
             xy(bb, LID, -LX, 0, LX, LTOP, 0xFF141414, 0xFF1C1C1C);
             xy(bb, LID, -SX - 0.03f, S0 - 0.03f, SX + 0.03f, S1 + 0.03f, 0xFF000000, 0xFF000000);
@@ -385,8 +385,7 @@ abstract class DeckScreen extends Screen {
         for (int i : RoomScreen.ORDER) if (RoomScreen.shown(i)) { text += minecraft.font.width(ClientEvents.vt(RoomScreen.TABS[i])); n++; }
         // they end clear of the diamonds: the room there is to the count's left (as header() lays it out), shared out; the letters shrink only if even tight they do not fit
         java.time.LocalTime lt = java.time.LocalTime.now();
-        int right = VW - 16 - Ui.width(String.format("%02d:%02d", lt.getHour(), lt.getMinute()), 1.3f) - 12 - Ui.width(String.valueOf(NetClient.i(NetClient.roomPc, "city", 0)), 1.3f) - 20
-            - Ui.width(String.valueOf(NetClient.i(NetClient.roomPc, "safe", NetClient.i(NetClient.me, "safe", 0))), 1.3f) - 14 - 12;
+        int right = VW - 16 - Ui.width("00:00", 1.3f) - 12 - Ui.width("99", 1.3f) - 20 - Ui.width("9999", 1.3f) - 14 - 12;   // (fixed, as for the widest numbers: the gaps stay the same on every page)
         int pad = Math.max(5, Math.min(10, (right - x - Math.round(text * RoomScreen.TAB)) / Math.max(1, n)));
         float sc = Math.min(RoomScreen.TAB, (right - x - pad * n) / (float) Math.max(1, text));
         for (int i : RoomScreen.ORDER) {
@@ -413,6 +412,9 @@ abstract class DeckScreen extends Screen {
         RenderSystem.enableScissor(x0 * SS, (VH - y1) * SS, Math.max(0, x1 - x0) * SS, Math.max(0, y1 - y0) * SS);
     }
     static void unclip(GuiGraphics g) { g.flush(); RenderSystem.disableScissor(); }
+
+    /** Your colour as the others see it on your notebook (what you chose in PERSONALIZAR): the one in front of you matches. */
+    static int mine() { var p = Minecraft.getInstance().player; return p == null ? Settings.keys : 0xFF000000 | StickerFx.keyCol(p.getUUID()); }
 
     static int mixRgb(int a, int b, float t) {
         int r = (int) ((a >> 16 & 255) + ((b >> 16 & 255) - (a >> 16 & 255)) * t), g = (int) ((a >> 8 & 255) + ((b >> 8 & 255) - (a >> 8 & 255)) * t), bl = (int) ((a & 255) + ((b & 255) - (a & 255)) * t);

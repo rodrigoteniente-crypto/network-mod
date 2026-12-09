@@ -82,11 +82,25 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     }
 
     /** The keyboard, as on the notebook you open with N: dark red keys in rows, W A S D lit (the pose is the base's). */
-    static void deck(PoseStack.Pose pose, MultiBufferSource buf, int light, int rgb) {   // (the keys are painted grey: this colours them)
-        VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(KEYS));
+    static void deck(PoseStack.Pose pose, MultiBufferSource buf, int light, int rgb) {   // as the big notebook draws them: W A S D lit in your colour, the rest dark and filling up with the radio's beat
+        Uniform.white();
+        VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE));
         float x0 = -4.7f / 16, x1 = 4.7f / 16, z0 = -3.0f / 16, z1 = 3.2f / 16, y = -0.37f / 16;
-        float[][] q = {{x0, z0, 0, 0}, {x0, z1, 0, 1}, {x1, z1, 1, 1}, {x1, z0, 1, 0}};
-        for (float[] v : q) vc.addVertex(pose, v[0], y, v[1]).setColor(0xFF000000 | rgb).setUv(v[2], v[3]).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, -1, 0);
+        quad(vc, pose, x0, z0, x1, z1, y, 0xFF0C0C0C, light);
+        int cols = 14, rows = 5;
+        float kw = (x1 - x0) / cols, kd = (z1 - z0) * 5 / 7 / rows;
+        for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
+            boolean red = (r == 1 && c == 2) || (r == 2 && c >= 1 && c <= 3);
+            float lvl = (c < cols / 2 ? RadioClient.bass : RadioClient.treble) * (0.75f + 0.25f * ((c * 17) % 7) / 6f);
+            float beat = !RadioClient.on || red ? 0 : Math.max(0, Math.min(1, lvl * rows * 1.2f - (rows - 1 - r)));
+            int edge = red ? 0xFF000000 | rgb : DeckScreen.mixRgb(0xFF2A2A2A, 0xFF000000 | rgb, beat);
+            float kx = x0 + c * kw + kw * 0.1f, kz = z0 + r * kd + kd * 0.1f;
+            quad(vc, pose, kx, kz, kx + kw * 0.8f, kz + kd * 0.8f, y - 0.004f, edge, light);
+            quad(vc, pose, kx + kw * 0.15f, kz + kd * 0.15f, kx + kw * 0.65f, kz + kd * 0.65f, y - 0.006f, red ? 0xFF000000 | rgb : 0xFF0A0A0A, light);
+        }
+    }
+    static void quad(VertexConsumer vc, PoseStack.Pose pose, float x0, float z0, float x1, float z1, float y, int col, int light) {
+        for (float[] v : new float[][]{{x0, z0}, {x0, z1}, {x1, z1}, {x1, z0}}) vc.addVertex(pose, v[0], y, v[1]).setColor(col).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, -1, 0);
     }
 
     /** The notebook on its own, for looking at it from every side. */
@@ -127,7 +141,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         NativeImage body = new NativeImage(64, 32, true);
         for (int x = 0; x < 64; x++) for (int y = 0; y < 32; y++) {   // ABGR
             boolean keys = y < 7 && x >= 7 && x < 17;
-            body.setPixelRGBA(x, y, keys ? ((x + y) % 2 == 0 ? 0xFF0E0E0E : 0xFF262626) : 0xFF1A1A1A);
+            body.setPixelRGBA(x, y, keys ? 0xFF121212 : 0xFF1A1A1A);   // (a checker here showed as dashed lines round the keys)
         }
         for (int x = 9; x <= 11; x++) body.setPixelRGBA(x, 3, col);   // A S D, and W over them
         body.setPixelRGBA(10, 2, col);

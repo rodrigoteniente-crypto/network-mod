@@ -100,10 +100,11 @@ public final class StickerFx extends RenderType {
     /** The second pass over a sticker, added on top as light: 1 holographic (colours that run as you move), 2 a gloss (a bright band sliding over, like vinyl). 0: the picture itself. */
     static int pass;
     static RenderType light(String key) {
+        if (key.equals("#preview")) return RenderType.eyes(StickerScreen.Maker.PREVIEW);
         Images.Img img = Images.get(key);
         return img == null ? null : RenderType.eyes(Images.texture(img, 0, 0, 1, 1));
     }
-    static boolean holo(int id) { var d = StickerScreen.def(id); return d != null && NetClient.b(d, "holo"); }
+    static boolean holo(int id) { if (id == -7) return StickerScreen.Maker.anyHolo(); var d = StickerScreen.def(id); return d != null && NetClient.b(d, "holo"); }
     static ItemStack ghostOn;
     static Object[] ghost;
 
@@ -356,6 +357,13 @@ public final class StickerFx extends RenderType {
             RenderType rt = type((String) ghost[0]);
             if (rt != null && s == CUBE) cube(ps.last(), buf.getBuffer(rt), six(light), f, (Float) ghost[2], (Float) ghost[3], BIG, (Float) ghost[4], 0.002f + n * 0.0007f, 0);
             else if (rt != null) face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, (Float) ghost[2], (Float) ghost[3], s.su(f), s.sv(f), (Float) ghost[4], 0.002f + n * 0.0007f, 0);
+            if (rt != null && "#preview".equals(ghost[0]) && StickerScreen.Maker.anyHolo()) {   // the one being made, holographic: its colours running, as it will be
+                pass = 1;
+                RenderType lr = light("#preview");
+                if (s == CUBE) cube(ps.last(), buf.getBuffer(lr), six(light), f, (Float) ghost[2], (Float) ghost[3], BIG, (Float) ghost[4], 0.0026f + n * 0.0007f, 0);
+                else face(ps.last(), buf.getBuffer(lr), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, (Float) ghost[2], (Float) ghost[3], s.su(f), s.sv(f), (Float) ghost[4], 0.0026f + n * 0.0007f, 0);
+                pass = 0;
+            }
         }
     }
 

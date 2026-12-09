@@ -352,6 +352,16 @@ public class StickerScreen extends DeckScreen {
             case CREAR -> {
                 if (Maker.kind == 3) { TeeMaker.build(this); break; }   // a shirt has its own bench
                 btn("◀", 396, 248, 18, () -> Maker.tryAt--); btn("▶", 566, 248, 18, () -> Maker.tryAt++);   // try it on another thing
+                String[] bg = {"VARITA", "GOMA", "AUTOMÁTICO", "DESHACER"};   // the background out, as in a picture editor
+                for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(Maker.CX + k * 50, Maker.CY + Maker.CS + 12, 49, bg[k], k < 2 && Maker.brush == 5 + k, 0, () -> {
+                    if (Maker.src == null) return;
+                    switch (v) {
+                        case 0, 1 -> Maker.brush = Maker.brush == 5 + v ? 0 : 5 + v;
+                        case 2 -> Maker.autoBg();
+                        default -> { if (!Maker.undo.isEmpty()) Maker.src = Maker.undo.pop(); else if (Maker.orig != null) Maker.src = Maker.orig.clone(); Maker.dirtyBase = true; }
+                    }
+                    rebuildWidgets();
+                })); }
                 String[] shapes = {"CUADRADO", "REDONDO", "REDONDEADO", "SILUETA"}, brushes = {"NINGUNO", "RELIEVE", "HOLO", "BRILLO", "BORRAR"}, edges = {"BLANCO", "NEGRO", "ROJO", "AMARILLO", "CIAN", "VERDE", "VIOLETA"};
                 int kx = 226, kw = 160, kcw = 39, kgp = 1;
                 TeeMaker.add(this, new TeeMaker.Chip(kx, 62, kw, "+ ELEGIR IMAGEN (O SOLTALA ACÁ)", false, 0, () -> { java.nio.file.Path p = Pick.file(); if (p != null) Maker.open(p); }));
@@ -537,7 +547,13 @@ public class StickerScreen extends DeckScreen {
         }
         if (tab == ITEMS && b == 0 && pickFor != null) {   // DISEÑOS, choosing: one of yours goes in the slot
             int n = 0;
-            for (int i = 0; i < 36; i++) { ItemStack st = inv(i); if (!st.is(pickFor) || !designable(st) || !mine(st)) continue; if (in(pRect(n++), mx, my)) { click(); NetClient.send("stDesign", Map.of("slot", i)); pickFor = null; rebuildWidgets(); return true; } }
+            for (Object[] o : chooser()) if (in(pRect(n++), mx, my)) {
+                Object[] h = (Object[]) o[2];
+                click();
+                NetClient.send("stDesign", h == null ? Map.of("slot", o[1]) : Map.of("x", h[0], "y", h[1], "z", h[2], "cs", h[3]));
+                doneName = ((ItemStack) o[0]).getHoverName().getString().toUpperCase(java.util.Locale.ROOT); doneAt = Util.getMillis();
+                pickFor = null; rebuildWidgets(); return true;
+            }
             var it = pickFor;
             if (in(VACIAR, mx, my) && designs().stream().anyMatch(d -> d.is(it))) { click(); NetClient.send("stDesignDel", Map.of("id", id(it))); pickFor = null; rebuildWidgets(); return true; }
             if (in(CERRAR, mx, my)) { click(); pickFor = null; rebuildWidgets(); return true; }
@@ -601,7 +617,7 @@ public class StickerScreen extends DeckScreen {
         }
         if (tab == CREAR && Maker.kind == 3) { if (TeeMaker.over(downX, downY)) { TeeMaker.drag(dx, dy); return true; } return super.dragged(mx, my, b, dx, dy); }
         if (tab == CREAR && Maker.over(mx, my) && Maker.src != null) {
-            if (b == 1) { float k = Math.min(Maker.sw, Maker.sh) / Maker.zoom / 200f; Maker.ox -= (float) dx * k; Maker.oy -= (float) dy * k; Maker.dirtyBase = true; } else Maker.touch(mx, my, b);
+            if (b == 1) { float k = Math.min(Maker.sw, Maker.sh) / Maker.zoom / 200f; Maker.ox -= (float) dx * k; Maker.oy -= (float) dy * k; Maker.dirtyBase = true; } else if (Maker.brush != 5) Maker.touch(mx, my, b);
             return true;
         }
         return super.dragged(mx, my, b, dx, dy);
@@ -797,9 +813,17 @@ public class StickerScreen extends DeckScreen {
         String[][] help = {{"Parches y colgantes de tu inventario,", "en amarillo: tocá uno y después la mochila."}, {"Stickers de tu inventario, en amarillo:", "tocá uno y después la tapa de la notebook."},
             {"Lo que usás con la mano: picos, hachas,", "espadas, arcos, y también armaduras."}, {"Un bloque solo (sin número) o un cofre.", "Abajo, los cofres de tus lotes:"}};
         String[] hl = target == TEE ? new String[]{"Parches de tu inventario, en amarillo:", "tocá uno y después donde va en la remera."} : target == PANTS ? new String[]{"Stickers y colgantes, en amarillo:", "tocá uno y después donde va en el pantalón."} : hubPick >= 0 && hubPick < 4 ? help[hubPick] : new String[]{"Armas, herramientas, armaduras, cofres,", "y un bloque entero si es uno solo."};
-        body(g, hl[0], 396, 196, alpha(MUTED, a)); body(g, hl[1], 396, 208, alpha(MUTED, a));
-        if (hubPick == 3) { if (CHESTS.isEmpty()) body(g, "(no tenés cofres puestos en tus lotes)", 396, 226, alpha(MUTED, a)); }
-        else if (target != TEE && hubPick != 0) { body(g, "Con el sticker en la mano también", 396, 226, alpha(MUTED, a)); body(g, "en un bloque o cofre: shift + click der.", 396, 238, alpha(MUTED, a)); }
+        small(g, hl[0], 396, 196, alpha(MUTED, a)); small(g, hl[1], 396, 206, alpha(MUTED, a));
+        if (hubPick == 3) { if (CHESTS.isEmpty()) small(g, "(no tenés cofres puestos en tus lotes)", 396, 222, alpha(MUTED, a)); }
+        else if (target != TEE && target != PANTS && hubPick != 0) { small(g, "Con el sticker en la mano también", 396, 222, alpha(MUTED, a)); small(g, "en un bloque o cofre: shift + click der.", 396, 232, alpha(MUTED, a)); }
+    }
+
+    /** A line of help that fits the inventory's card (180 across): smaller where it is long. */
+    void small(GuiGraphics g, String s, int x, int y, int c) {
+        float w = font.width(ClientEvents.mono(s)), k = Math.min(0.8f, 180f / Math.max(1, w));
+        g.pose().pushPose(); g.pose().translate(x, y, 0); g.pose().scale(k, k, 1);
+        g.drawString(font, ClientEvents.mono(s), 0, 0, c, false);
+        g.pose().popPose();
     }
 
     void capsule(GuiGraphics g, float a, long now) {
@@ -1123,9 +1147,7 @@ public class StickerScreen extends DeckScreen {
                 g.pose().popPose();
             }
             label(g, HUB_NAME[i], r[0] + (r[2] - width(HUB_NAME[i], 1.3f)) / 2, r[1] + 120, 1.3f, alpha(hot ? TEXT : SOFT, in));
-            String sub = HUB_SUB[i];
-            float ss = Math.min(0.8f, (r[2] - 8) / (float) Math.max(1, width(sub, 1f)));
-            label(g, sub, r[0] + (r[2] - width(sub, ss)) / 2, r[1] + 142, ss, alpha(MUTED, in));
+
         }
     }
 
@@ -1296,6 +1318,7 @@ public class StickerScreen extends DeckScreen {
         }
         label(g, "TUS SKINS  ·  LO QUE LLEVÁS Y LO DE LOS COFRES DE TU CASA", 16, 220, 0.8f, alpha(TEXT, a));
         List<Object[]> sk = skins();
+        for (int i = sk.size(); i < 52; i++) { int[] r = kRect(i); g.fill(r[0], r[1], r[0] + 20, r[1] + 20, alpha(0xFF0A0A0A, a)); g.renderOutline(r[0], r[1], 20, 20, alpha(0xFF1E1E1E, a)); }   // the empty squares too
         for (int i = 0; i < sk.size(); i++) {
             int[] r = kRect(i);
             ItemStack st = (ItemStack) sk.get(i)[0];
@@ -1305,7 +1328,7 @@ public class StickerScreen extends DeckScreen {
             if (!held) g.renderItem(st, r[0] + 2, r[1] + 2);
             if (over) hover = st;
         }
-        if (sk.isEmpty()) body(g, "Todavía ninguna: pegale stickers a algo tuyo en ITEMS y aparece acá.", 16, 236, alpha(MUTED, a));
+
         if (drag != null) {   // carrying one: its slot calls for it, a line of dots runs there, and it says what will happen
             ItemStack st = (ItemStack) drag[0];
             int[] so = slotOf(st.getItem()), s = sRect(so[0], so[1]);
@@ -1328,11 +1351,10 @@ public class StickerScreen extends DeckScreen {
             g.fill(130, 96, 460, 250, 0xF0080808);
             g.renderOutline(130, 96, 330, 154, alpha(TEXT, a));
             label(g, new ItemStack(pickFor).getHoverName().getString().toUpperCase(java.util.Locale.ROOT), 140, 104, 1f, alpha(TEXT, a));
-            body(g, "Los tuyos con stickers:", 140, 116, alpha(MUTED, a));
+            body(g, "Los tuyos con stickers (encima o en los cofres de tu casa):", 140, 116, alpha(MUTED, a));
             int n = 0;
-            for (int i = 0; i < 36; i++) {
-                ItemStack st = inv(i);
-                if (!st.is(pickFor) || !designable(st) || !mine(st)) continue;
+            for (Object[] o : chooser()) {
+                ItemStack st = (ItemStack) o[0];
                 int[] r = pRect(n++);
                 int b = best(st);
                 g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], 0xFF141414);
@@ -1340,13 +1362,45 @@ public class StickerScreen extends DeckScreen {
                 g.renderItem(st, r[0] + 6, r[1] + 6);
                 if (in(r, mx, my)) hover = st;
             }
-            if (n == 0) { body(g, "No tenés ninguno con stickers.", 140, 134, alpha(SOFT, a)); body(g, "Hacelo, pegale stickers en ITEMS y volvé.", 140, 146, alpha(MUTED, a)); }
+            if (n == 0) { body(g, "No tenés ninguno con stickers.", 140, 134, alpha(SOFT, a)); body(g, atHome ? "Pegale stickers en ITEMS y volvé." : "Si está en un cofre, vení a tu casa.", 140, 146, alpha(MUTED, a)); }
             var it = pickFor;   // its two buttons, drawn here so they sit on the panel
             if (designs().stream().anyMatch(d -> d.is(it))) fakeBtn(g, VACIAR, "VACIAR CASILLERO", RED, mx, my, a);
             fakeBtn(g, CERRAR, "CERRAR", LINE, mx, my, a);
             g.pose().popPose();
         }
-        if (!hover.isEmpty()) { g.pose().pushPose(); g.pose().translate(0, 0, 400); label(g, hover.getHoverName().getString().toUpperCase(java.util.Locale.ROOT), Math.min(mx + 10, 470), my - 12, 0.9f, alpha(TEXT, a)); g.pose().popPose(); }
+        if (!hover.isEmpty() && drag == null) {   // the thing under the mouse, big and turning, with its stickers
+            String nm = hover.getHoverName().getString().toUpperCase(java.util.Locale.ROOT);
+            int bw = Math.max(110, width(nm, 0.9f) + 12), bx = Math.min(mx + 14, VW - 16 - bw), by = Math.max(60, my - 130);
+            g.pose().pushPose(); g.pose().translate(0, 0, 400);
+            g.fill(bx, by, bx + bw, by + 124, 0xF0080808);
+            g.renderOutline(bx, by, bw, 124, alpha(RAR[Math.max(0, Math.min(3, best(hover)))], a));
+            label(g, nm, bx + 6, by + 6, 0.9f, alpha(TEXT, a));
+            g.pose().popPose();
+            spin(g, hover, bx + bw / 2f, by + 70, 62);
+        }
+    }
+
+    /** A thing in 3D, turning, its stickers on it: size is how many units across it is drawn. */
+    void spin(GuiGraphics g, ItemStack st, float cx, float cy, float size) {
+        g.flush();
+        var ps = g.pose();
+        ps.pushPose();
+        ps.translate(cx, cy, 600);
+        ps.scale(size, -size, size);
+        ps.mulPose(Axis.XP.rotation(0.3f));
+        ps.mulPose(Axis.YP.rotation(Util.getMillis() / 700f));
+        com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
+        minecraft.getItemRenderer().renderStatic(st, ItemDisplayContext.FIXED, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), minecraft.level, 0);
+        g.flush();
+        ps.popPose();
+    }
+
+    /** In the chooser: yours of the slot's kind, carried or in a chest at home: {thing, inventory slot or -1, the chest's entry}. */
+    List<Object[]> chooser() {
+        List<Object[]> out = new ArrayList<>();
+        if (pickFor == null) return out;
+        for (Object[] o : skins()) if (((ItemStack) o[0]).is(pickFor) && out.size() < 18) out.add(o);
+        return out;
     }
 
     void purchases(GuiGraphics g, float a) {
@@ -1383,7 +1437,66 @@ public class StickerScreen extends DeckScreen {
         static final ResourceLocation PREVIEW = ResourceLocation.fromNamespaceAndPath("network", "sticker_preview");
         static int[] src, base = new int[N * N], out = new int[N * N];
         static final byte[] mask = new byte[N * N];
-        static int sw, sh, shape, border = 8, pixel, brush, bsize = 12, rar, kind, edge;
+        static int sw, sh, shape, border = 8, pixel, brush, bsize = 12, rar, kind, edge, tol = 48;
+        /** The picture as it came, and the steps back (each before a cut of the background). */
+        static int[] orig;
+        static final java.util.ArrayDeque<int[]> undo = new java.util.ArrayDeque<>();
+        /** Any holographic part painted (the shirt has none). */
+        static boolean anyHolo() { if (kind == 3) return false; for (byte b : mask) if (b == 2) return true; return false; }
+        /** Where a point of the canvas falls on the picture itself: {x, y, picture pixels per canvas pixel}. */
+        static float[] onSrc(double mx, double my) {
+            int m = border + 2;
+            float inner = N - 2 * m, side = Math.min(sw, sh) / zoom;
+            float px = (float) ((mx - CX) / CS * N), py = (float) ((my - CY) / CS * N);
+            return new float[]{sw / 2f + ox + ((px - m + 0.5f) / inner - 0.5f) * side, sh / 2f + oy + ((py - m + 0.5f) / inner - 0.5f) * side, side / inner};
+        }
+        static void keep() { undo.push(src.clone()); while (undo.size() > 12) undo.removeLast(); }
+        static void cutOut() { shape = 3; dirtyBase = true; }   // what was taken away stays away: the sticker follows the picture's outline
+        static boolean near(int a, int b) { int dr = (a >> 16 & 255) - (b >> 16 & 255), dg = (a >> 8 & 255) - (b >> 8 & 255), db = (a & 255) - (b & 255); return dr * dr + dg * dg + db * db <= tol * tol; }
+        /** The magic wand: takes away the colour at (sx, sy) and everything like it joined to it. */
+        static void wand(int sx, int sy) {
+            if (sx < 0 || sy < 0 || sx >= sw || sy >= sh || (src[sy * sw + sx] >>> 24) == 0) return;
+            keep();
+            fill(new int[]{sy * sw + sx}, src[sy * sw + sx]);
+            cutOut();
+        }
+        static void fill(int[] seeds, int seedCol) {
+            boolean[] seen = new boolean[sw * sh];
+            int[] q = new int[sw * sh];
+            int h = 0, t = 0;
+            for (int s0 : seeds) if (!seen[s0]) { seen[s0] = true; q[t++] = s0; }
+            while (h < t) {
+                int i = q[h++], x = i % sw, y = i / sw, c = src[i];
+                if ((c >>> 24) != 0 && !near(c, seedCol)) continue;
+                src[i] = 0;
+                if (x > 0 && !seen[i - 1]) { seen[i - 1] = true; q[t++] = i - 1; }
+                if (x < sw - 1 && !seen[i + 1]) { seen[i + 1] = true; q[t++] = i + 1; }
+                if (y > 0 && !seen[i - sw]) { seen[i - sw] = true; q[t++] = i - sw; }
+                if (y < sh - 1 && !seen[i + sw]) { seen[i + sw] = true; q[t++] = i + sw; }
+            }
+        }
+        /** The background on its own: from every edge, the colour of the corners and what is like it. */
+        static void autoBg() {
+            if (src == null) return;
+            keep();
+            int[] corners = {src[0], src[sw - 1], src[(sh - 1) * sw], src[sh * sw - 1]};
+            for (int c : corners) {
+                if ((c >>> 24) == 0) continue;
+                java.util.List<Integer> seeds = new java.util.ArrayList<>();
+                for (int x = 0; x < sw; x++) { if (near(src[x], c)) seeds.add(x); if (near(src[(sh - 1) * sw + x], c)) seeds.add((sh - 1) * sw + x); }
+                for (int y = 0; y < sh; y++) { if (near(src[y * sw], c)) seeds.add(y * sw); if (near(src[y * sw + sw - 1], c)) seeds.add(y * sw + sw - 1); }
+                fill(seeds.stream().mapToInt(Integer::intValue).toArray(), c);
+            }
+            cutOut();
+        }
+        /** The eraser: rubs the picture out under the brush. */
+        static void rub(double mx, double my) {
+            float[] p = onSrc(mx, my);
+            float r = bsize * p[2];
+            for (int y = (int) Math.max(0, p[1] - r); y <= Math.min(sh - 1, p[1] + r); y++) for (int x = (int) Math.max(0, p[0] - r); x <= Math.min(sw - 1, p[0] + r); x++)
+                if ((x - p[0]) * (x - p[0]) + (y - p[1]) * (y - p[1]) <= r * r) src[y * sw + x] = 0;
+            cutOut();
+        }
         static final int[] EDGES = {0xFFFFFF, 0x0E0E0E, 0xFF1F3D, 0xFFD23F, 0x00E5FF, 0x53FC18, 0x9B4DFF};
         static float zoom = 1, ox, oy;
         static boolean dirtyBase, dirtyOut;
@@ -1395,7 +1508,7 @@ public class StickerScreen extends DeckScreen {
         static void open(java.nio.file.Path p) {
             try {
                 Images.Decoded d = Images.decodeRaw(java.nio.file.Files.readAllBytes(p));
-                src = d.frames()[0]; sw = d.w(); sh = d.h(); zoom = 1; ox = oy = 0;
+                src = d.frames()[0].clone(); orig = src.clone(); undo.clear(); sw = d.w(); sh = d.h(); zoom = 1; ox = oy = 0;
                 java.util.Arrays.fill(mask, (byte) 0);
                 dirtyBase = true;
             } catch (Exception e) {
@@ -1406,6 +1519,8 @@ public class StickerScreen extends DeckScreen {
         /** Left button: paint (or rub out) the effect under the brush. */
         static void touch(double mx, double my, int b) {
             if (b != 0 || brush == 0) return;
+            if (brush == 5) { float[] p = onSrc(mx, my); wand((int) p[0], (int) p[1]); return; }
+            if (brush == 6) { if (undo.isEmpty() || dragFrom != Util.getMillis() / 400) { keep(); dragFrom = Util.getMillis() / 400; } rub(mx, my); return; }
             int px = (int) ((mx - CX) / CS * N), py = (int) ((my - CY) / CS * N);
             for (int y = Math.max(0, py - bsize); y <= Math.min(N - 1, py + bsize); y++) for (int x = Math.max(0, px - bsize); x <= Math.min(N - 1, px + bsize); x++)
                 if ((x - px) * (x - px) + (y - py) * (y - py) <= bsize * bsize) mask[y * N + x] = (byte) (brush == 4 ? 0 : brush);
@@ -1464,7 +1579,7 @@ public class StickerScreen extends DeckScreen {
                 int i = y * N + x, c = base[i];
                 if ((c >>> 24) != 0) switch (mask[i]) {
                     case 1 -> { int d = (int) ((lum(base[Math.max(0, y - 1) * N + Math.max(0, x - 1)]) - lum(base[Math.min(N - 1, y + 1) * N + Math.min(N - 1, x + 1)])) * 1.4f); c = d > 0 ? mix(c, 0xFFFFFFFF, Math.min(1, d / 255f)) : mix(c, 0xFF000000, Math.min(1, -d / 255f)); }
-                    case 2 -> c = mix(c, java.awt.Color.HSBtoRGB(((x + y) * 1.6f % 360) / 360f, 0.75f, 1f), 0.38f);
+                    case 2 -> c = mix(c, java.awt.Color.HSBtoRGB(((x + y) * 1.6f % 360) / 360f, 0.85f, 1f), 0.55f);   // (stronger: it hardly showed)
                     case 3 -> c = mix(c, 0xFFFFFFFF, (x - y + 512) % 64 < 14 ? 0.55f : 0.08f);
                     default -> { }
                 }
@@ -1484,11 +1599,38 @@ public class StickerScreen extends DeckScreen {
             if (dirtyOut) { bakeOut(); dirtyOut = false; }
             RenderSystem.enableBlend();
             g.blit(PREVIEW, CX, CY, CS, CS, 0, 0, N, N, N, N);
-            body(g, "rueda: zoom · botón derecho: mover", CX, CY + CS + 6, alpha(MUTED, a));
-            body(g, "botón izquierdo: pintar el efecto", CX, CY + CS + 18, alpha(MUTED, a));
-            // on a thing you pick, in 3D, turning: the sticker on its front
-            ItemStack st = tryOn(sc);
-            label(g, "PRUEBA EN EL ÍTEM", 396, 64, 1f, alpha(TEXT, a));
+            if (anyHolo()) {   // a light running over it, as the holographic parts will shine in the game
+                long t = Util.getMillis();
+                for (int i = 0; i < 3; i++) { int bx = CX + Math.floorMod((int) (t / 9) - i * 110, CS + 140) - 70; g.fill(Math.max(CX, bx), CY, Math.min(CX + CS, bx + 16), CY + CS, 0x18FFFFFF); }
+            }
+            body(g, brush == 5 ? "varita: tocá el fondo para sacarlo" : brush == 6 ? "goma: pasala por lo que querés sacar" : "rueda: zoom · botón derecho: mover", CX, CY + CS + 30, alpha(MUTED, a));
+            // on what it will go on, in 3D, turning: the sticker on its front
+            Object on = tryOn(sc);
+            label(g, "ASÍ QUEDA", 396, 64, 1f, alpha(TEXT, a));
+            long now = Util.getMillis();
+            if (on instanceof String what) {   // the notebook, the backpack or the shirt: drawn as they are, with it on
+                label(g, what, 418, 252, 0.8f, alpha(SOFT, a));
+                label(g, "FORMA Y DEFINICIÓN", 226, 81, 0.8f, alpha(MUTED, a)); label(g, "COLOR DEL BORDE", 226, 138, 0.8f, alpha(MUTED, a));
+                label(g, "PINCEL DE EFECTOS", 226, 167, 0.8f, alpha(MUTED, a)); label(g, "QUÉ ES Y RAREZA", 226, 235, 0.8f, alpha(MUTED, a));
+                g.flush();
+                var ps = g.pose();
+                ps.pushPose();
+                float turn = (float) Math.sin(now / 1400.0) * 0.6f;
+                com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();
+                switch (what) {
+                    case "NOTEBOOK" -> { ps.translate(484, 175, 200); ps.scale(160, 160, -160); ps.mulPose(Axis.XP.rotation(-0.35f)); ps.mulPose(Axis.YP.rotation(turn + 0.3f)); ps.translate(0, 3.2f / 16, 0);
+                        Laptop.show(ps, g.bufferSource(), 0xF000F0, new Object[][]{{"#preview", 0.5f, 0.5f, 0f, -7, 0, 0, 1f}}); }
+                    case "MOCHILA" -> { ps.translate(484, 150, 200); ps.scale(190, 190, -190); ps.mulPose(Axis.XP.rotation(-0.25f)); ps.mulPose(Axis.YP.rotation(turn + (float) Math.PI + 0.4f)); ps.translate(0, -6f / 16, -3.5f / 16);
+                        Backpack.show(ps, g.bufferSource(), 0xF000F0, new Object[][]{{"#preview", 0.5f, kind == 2 ? 0.95f : 0.5f, 0f, -7, 1, kind}}); }
+                    default -> { ps.translate(484, 160, 200); ps.scale(200, 200, -200); ps.mulPose(Axis.XP.rotation(-0.15f)); ps.mulPose(Axis.YP.rotation(turn + 0.4f)); ps.translate(0, -6f / 16, 0);
+                        Uniform.show3d(ps, g.bufferSource(), "", new Object[][]{{"#preview", 0.3f, 0.25f, 0f, -7, 10, 1}}); }
+                }
+                g.flush();
+                com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
+                ps.popPose();
+                return;
+            }
+            ItemStack st = (ItemStack) on;
             String nm = st.getHoverName().getString().toUpperCase(java.util.Locale.ROOT);
             label(g, nm.length() > 20 ? nm.substring(0, 19) + "…" : nm, 418, 252, 0.8f, alpha(SOFT, a));
             label(g, "FORMA Y DEFINICIÓN", 226, 81, 0.8f, alpha(MUTED, a)); label(g, "COLOR DEL BORDE", 226, 138, 0.8f, alpha(MUTED, a));
@@ -1496,7 +1638,6 @@ public class StickerScreen extends DeckScreen {
             var mc = net.minecraft.client.Minecraft.getInstance();
             var model = mc.getItemRenderer().getModel(st, mc.level, null, 0);
             StickerFx.Surf sf = StickerFx.surf(st, model);
-            long now = Util.getMillis();
             g.flush();
             var ps = g.pose();
             ps.pushPose();
@@ -1516,16 +1657,17 @@ public class StickerScreen extends DeckScreen {
 
         /** What the sticker is tried on: ◀ ▶ go through some things and whatever you carry. */
         static int tryAt;
-        static List<ItemStack> tries(StickerScreen sc) {
-            List<ItemStack> l = new ArrayList<>();
-            java.util.Set<net.minecraft.world.item.Item> seen = new java.util.HashSet<>();
-            var p = net.minecraft.client.Minecraft.getInstance().player;
-            if (p != null) for (int i = 0; i < 36; i++) { ItemStack it = p.getInventory().getItem(i); if (!it.isEmpty() && Stickers.data(it).getCompound(Stickers.STICKER).isEmpty() && seen.add(it.getItem())) l.add(it.copyWithCount(1)); }
-            for (var it : new net.minecraft.world.item.Item[]{Items.DIAMOND_SWORD, Items.IRON_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_CHESTPLATE, Items.SHIELD, Items.CHEST, Items.STONE, Items.OAK_PLANKS, Items.WHITE_CONCRETE})
-                if (seen.add(it)) l.add(new ItemStack(it));
+        static long dragFrom;
+        /** Only what this kind goes on: a sticker on the notebook, weapons, tools, armour and blocks; a patch on the backpack and the shirt; a charm on the backpack and a cube. */
+        static List<Object> tries(StickerScreen sc) {
+            List<Object> l = new ArrayList<>();
+            if (kind == 1) { l.add("MOCHILA"); l.add("REMERA"); return l; }
+            if (kind == 2) { l.add("MOCHILA"); l.add(new ItemStack(Items.STONE)); return l; }
+            l.add("NOTEBOOK");
+            for (var it : new net.minecraft.world.item.Item[]{Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.IRON_AXE, Items.BOW, Items.DIAMOND_CHESTPLATE, Items.SHIELD, Items.CHEST, Items.STONE, Items.OAK_PLANKS}) l.add(new ItemStack(it));
             return l;
         }
-        static ItemStack tryOn(StickerScreen sc) { List<ItemStack> l = tries(sc); return l.get(Math.floorMod(tryAt, l.size())); }
+        static Object tryOn(StickerScreen sc) { List<Object> l = tries(sc); return l.get(Math.floorMod(tryAt, l.size())); }
 
         /** Approved: the picture goes to the server, and when it has it, into the capsule. */
         static void approve() {

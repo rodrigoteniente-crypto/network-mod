@@ -63,7 +63,7 @@ public final class Net {
                 case "houseView" -> Plots.houseView(p, i(o, "n", 0));
                 case "aptList", "aptBuy", "aptGo" -> Apartments.msg(p, m.kind(), o);
                 case "nb" -> Social.notebook(p, i(o, "on", 0) == 1);
-                default -> { if (m.kind().startsWith("st") && m.kind().length() > 2 && Character.isUpperCase(m.kind().charAt(2))) Stickers.msg(p, m.kind(), o); else Social.msg(p, m.kind(), o); }
+                default -> { if (m.kind().startsWith("st") && m.kind().length() > 2 && Character.isUpperCase(m.kind().charAt(2)) || m.kind().startsWith("bag")) Stickers.msg(p, m.kind(), o);   // (the backpacks too: buying one did nothing) else Social.msg(p, m.kind(), o); }
             }
         } catch (Exception e) {
             NetworkMod.LOG.warn("bad message {} from {}: {}", m.kind(), p.getGameProfile().getName(), e.toString());

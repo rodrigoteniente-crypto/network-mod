@@ -203,11 +203,14 @@ public class MenuScreen extends DeckScreen {
                     NHud.step = -1; NHud.load();
                 });
                 if (ClientEvents.fpCore() != null) addRenderableWidget(new Toggle(x, y + 142, w, "VER TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }));
-                int[] sw = {0xFFFF1F3D, 0xFFFFD23F, 0xFFD8C8A8, 0xFFF4F4F2, 0xFF00E5FF, 0xFFB266FF, 0xFFFF8A1F, 0xFF53FC18};
-                for (int i = 0; i < sw.length; i++) {
-                    int col = sw[i];
-                    addRenderableWidget(new NButton(x + 110 + i * 22, y + 166, 18, 16, Component.empty(), b -> { Settings.keys = col; Settings.save(); }, false).primary(col));
-                    addRenderableWidget(new NButton(x + 110 + i * 22, y + 188, 18, 16, Component.empty(), b -> { Settings.accent = col; Ui.RED = col; NHud.RED = col; Settings.save(); rebuildWidgets(); }, false).primary(col));
+                for (int i = 0; i < StickerFx.KEYCOLS.length; i++) {   // one colour for everything: the keys (as the others see them), the interface, the logo
+                    int col = 0xFF000000 | StickerFx.KEYCOLS[i], idx = i;
+                    addRenderableWidget(new NButton(x + 110 + i * 22, y + 166, 18, 16, Component.empty(), b -> {
+                        Ui.accent(col);
+                        int look = minecraft.player == null ? 1 : StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
+                        NetClient.send("stLook", java.util.Map.of("v", look & ~(7 << 5) | idx << 5));
+                        rebuildWidgets();
+                    }, false).primary(col));
                 }
             }
             case AYUDA -> {
@@ -702,7 +705,7 @@ public class MenuScreen extends DeckScreen {
                 }
             }
             case RANKING -> ranking(g, x, w, a);
-            case AJUSTES -> { text(g, "COLOR DE LAS TECLAS", x, 66 + 170, SOFT, a); text(g, "COLOR DE LA INTERFAZ", x, 66 + 192, SOFT, a); text(g, "Se guardan en esta PC.", x, height - 24, MUTED, a); }
+            case AJUSTES -> { text(g, "TU COLOR", x, 66 + 170, SOFT, a); text(g, "Teclas, interfaz y logo: lo ven todos.", x, height - 24, MUTED, a); }
             case AYUDA -> {
                 String[][] lines = {
                     {"N", "menú (también desde el inventario y con ESC)"}, {"M", "en la ciudad: el mapa de las casas · en el pozo: marcas y dibujos"},
