@@ -341,7 +341,7 @@ public class StickerScreen extends DeckScreen {
                     btn("−", 300, 158, 16, () -> { nbSize = Math.max(0.3f, Math.round((nbSize - 0.1f) * 10) / 10f); rebuildWidgets(); });
                     btn("+", 320, 158, 16, () -> { nbSize = Math.min(1f, Math.round((nbSize + 0.1f) * 10) / 10f); rebuildWidgets(); });
                     int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1), cur = (look >> 5) & 7;
-                    for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 52 + k * 17, VY + VS + 6, 15, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cur == k, () -> { NetClient.send("stLook", Map.of("v", look & 31 | v << 5)); Settings.keys = 0xFF000000 | StickerFx.KEYCOLS[v]; Settings.save(); })); }   // (yours lit up as you type, and everyone sees them)
+                    for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 52 + k * 17, VY + VS + 6, 15, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cur == k, () -> { NetClient.send("stLook", Map.of("v", look & 31 | v << 5)); Ui.accent(StickerFx.KEYCOLS[v]); rebuildWidgets(); })); }   // (yours lit up as you type, and everyone sees them)
                 }
             }
             case CAPSULA -> { }   // (only the opening: it is bought in TIENDA)

@@ -60,6 +60,9 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     static final StickerFx.Surf LID = new StickerFx.Surf(new float[][]{CO}, new float[][]{CU}, new float[][]{CV}, new float[][]{CN}, StickerFx.FULL, 0.5f * 7 / 16, false);
     static final ResourceLocation KEYS = ResourceLocation.fromNamespaceAndPath("network", "laptop_keys");
     static ModelPart shown;
+    static ResourceLocation tex(int k) { return ResourceLocation.fromNamespaceAndPath("network", "laptop_dyn" + k); }
+    static ResourceLocation idle(int k) { return ResourceLocation.fromNamespaceAndPath("network", "laptop_idle" + k); }
+    static int colOf(java.util.UUID u) { return (StickerFx.LOOKS.getOrDefault(u, 1) >> 5) & 7; }
 
     /** The stickers on a cover (the pose is the lid's): {key, x, y, rot, ...}. */
     static void stickers(PoseStack.Pose pose, MultiBufferSource buf, int light, Object[][] st) {
@@ -90,7 +93,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     static void show(PoseStack ps, MultiBufferSource buf, int light, Object[][] st) {
         paint();
         if (shown == null) shown = mesh();
-        shown.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
+        shown.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(tex(Minecraft.getInstance().player == null ? 0 : colOf(Minecraft.getInstance().player.getUUID())))), light, OverlayTexture.NO_OVERLAY);
         ps.pushPose();
         shown.translateAndRotate(ps);
         deck(ps.last(), buf, light, Minecraft.getInstance().player == null ? StickerFx.KEYCOLS[0] : StickerFx.keyCol(Minecraft.getInstance().player.getUUID()));
@@ -119,21 +122,24 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     static void paint() {
         if (ready) return;
         var tm = Minecraft.getInstance().getTextureManager();
+        for (int k = 0; k < 8; k++) {   // one of each for each colour a player can pick: its mark, its lit keys, its idle screen
+        int rgb = StickerFx.KEYCOLS[k], col = 0xFF000000 | (rgb & 0xFF) << 16 | rgb & 0xFF00 | rgb >> 16 & 0xFF;
         NativeImage body = new NativeImage(64, 32, true);
         for (int x = 0; x < 64; x++) for (int y = 0; y < 32; y++) {   // ABGR
             boolean keys = y < 7 && x >= 7 && x < 17;
             body.setPixelRGBA(x, y, keys ? ((x + y) % 2 == 0 ? 0xFF0E0E0E : 0xFF262626) : 0xFF1A1A1A);
         }
-        for (int x = 9; x <= 11; x++) body.setPixelRGBA(x, 3, 0xFF3D1FFF);   // A S D, and W over them
-        body.setPixelRGBA(10, 2, 0xFF3D1FFF);
-        for (int x = 4; x <= 6; x++) for (int y = 11; y <= 13; y++) body.setPixelRGBA(x, y, x == 5 && y == 12 ? 0xFF3D1FFF : 0xFFF2F4F4);   // the mark on the cover
-        tm.register(TEX, new DynamicTexture(body));
+        for (int x = 9; x <= 11; x++) body.setPixelRGBA(x, 3, col);   // A S D, and W over them
+        body.setPixelRGBA(10, 2, col);
+        for (int x = 4; x <= 6; x++) for (int y = 11; y <= 13; y++) body.setPixelRGBA(x, y, x == 5 && y == 12 ? col : 0xFFF2F4F4);   // the mark on the cover
+        tm.register(tex(k), new DynamicTexture(body));
         NativeImage idle = new NativeImage(32, 18, true);
         for (int x = 0; x < 32; x++) for (int y = 0; y < 18; y++) {
             boolean ring = x >= 12 && x <= 19 && y >= 5 && y <= 12 && (x == 12 || x == 19 || y == 5 || y == 12), dot = x >= 15 && x <= 16 && y >= 8 && y <= 9;
-            idle.setPixelRGBA(x, y, dot ? 0xFF3D1FFF : ring ? 0xFFF2F4F4 : y == 1 && x > 1 && x < 30 ? 0xFF3A3A3A : 0xFF0A0A0A);
+            idle.setPixelRGBA(x, y, dot ? col : ring ? 0xFFF2F4F4 : y == 1 && x > 1 && x < 30 ? 0xFF3A3A3A : 0xFF0A0A0A);
         }
-        tm.register(IDLE, new DynamicTexture(idle));
+        tm.register(idle(k), new DynamicTexture(idle));
+        }
         NativeImage keys = new NativeImage(112, 56, true);   // 14 x 5 keys and a strip below them; ABGR
         for (int x = 0; x < 112; x++) for (int y = 0; y < 56; y++) {
             int c = x / 8, r = y / 8;
@@ -155,12 +161,12 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         m.body.translateAndRotate(ps);
         ps.translate(3.2f / 16, 6.2f / 16, -6.5f / 16);   // over the left forearm, level, a little turned towards you
         ps.mulPose(Axis.YP.rotation(-0.18f));
-        base.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, OverlayTexture.NO_OVERLAY);
+        base.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(tex(colOf(p.getUUID())))), light, OverlayTexture.NO_OVERLAY);
         base.translateAndRotate(ps);
         deck(ps.last(), buf, light, StickerFx.keyCol(p.getUUID()));
         lid.translateAndRotate(ps);
         // the screen: a lit sheet a hair in front of the lid's inner face (a framebuffer's picture has its first row at the bottom)
-        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(live ? LIVE : IDLE));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(live ? LIVE : idle(colOf(p.getUUID()))));
         PoseStack.Pose pose = ps.last();
         float x0 = 4.6f / 16, x1 = -4.6f / 16, y0 = -6.7f / 16, y1 = -0.3f / 16, z = 0.28f / 16, vt = live ? 1 : 0, vb = live ? 0 : 1;
         float[][] q = {{x0, y0, 0, vt}, {x0, y1, 0, vb}, {x1, y1, 1, vb}, {x1, y0, 1, vt}};

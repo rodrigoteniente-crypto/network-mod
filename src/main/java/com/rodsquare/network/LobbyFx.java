@@ -333,7 +333,7 @@ public final class LobbyFx {
             float mgx = v.length > 6 ? Integer.parseInt(v[5]) + (full - area) / 2f : (Plots.LOT - area) / 2f, mgz = v.length > 6 ? Integer.parseInt(v[6]) + (full - area) / 2f : (Plots.LOT - area) / 2f;
             float x0 = Plots.lotX(i) + mgx + 0.15f, z0 = Plots.lotZ(j) + mgz + 0.15f, x1 = x0 + area - 0.3f, z1 = z0 + area - 0.3f;
             boolean first = NetworkMod.clientPlot.myLots() == 0;   // with no house yet every lot is for sale: show them quietly
-            int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : kind == 3 ? 0xFF1F3D : 0x9A9A96;
+            int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : kind == 3 ? Ui.RED & 0xFFFFFF : 0x9A9A96;
             float a = kind == 0 ? (0.65f + 0.25f * Mth.sin(t * 2)) * mine : kind == 1 ? (first ? 0.22f : 0.8f) : kind == 3 ? 0.8f : 0.25f;
             if (a < 0.01f) continue;
             float w = kind == 0 ? 0.3f : 0.2f;
@@ -717,8 +717,8 @@ public final class LobbyFx {
             box(px + o - 0.04f, y0, pz - s, px + o + 0.04f, y0 + 0.04f, pz + s, 0xFF4A453C);
         }
         for (float y : new float[]{y0, y1 - 0.1f}) {                                                        // red rims, floor and roof
-            box(px - s, y, pz - s - 0.06f, px + s, y + 0.1f, pz - s, 0xFFFF1F3D); box(px - s, y, pz + s, px + s, y + 0.1f, pz + s + 0.06f, 0xFFFF1F3D);
-            box(px - s - 0.06f, y, pz - s, px - s, y + 0.1f, pz + s, 0xFFFF1F3D); box(px + s, y, pz - s, px + s + 0.06f, y + 0.1f, pz + s, 0xFFFF1F3D);
+            box(px - s, y, pz - s - 0.06f, px + s, y + 0.1f, pz - s, Ui.RED); box(px - s, y, pz + s, px + s, y + 0.1f, pz + s + 0.06f, Ui.RED);
+            box(px - s - 0.06f, y, pz - s, px - s, y + 0.1f, pz + s, Ui.RED); box(px + s, y, pz - s, px + s + 0.06f, y + 0.1f, pz + s, Ui.RED);
         }
         for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)                             // posts
             box(px + sx * s - 0.07f, y0, pz + sz * s - 0.07f, px + sx * s + 0.07f, y1, pz + sz * s + 0.07f, 0xFF8A8070);
@@ -746,14 +746,14 @@ public final class LobbyFx {
         float px = CityPlan.CX + 0.5f, pz = CityPlan.CZ + 0.5f, breath = 0.25f + 0.2f * Mth.sin(t * 1.8f), r0 = CityPlan.POZO_R + 0.5f;
         for (int k = 1; k <= 5; k++) {   // stacked red squares rising out of the pozo
             float y = CityPlan.G + 0.2f + k * 1.1f, s = r0 + k * 0.6f, a = breath / k;
-            quad(new float[]{px - s, y, pz - s, px + s, y, pz - s, px + s, y, pz + s, px - s, y, pz + s}, 0xFF1F3D, a);
+            quad(new float[]{px - s, y, pz - s, px + s, y, pz - s, px + s, y, pz + s, px - s, y, pz + s}, Ui.RED & 0xFFFFFF, a);
         }
         for (int ry : CityPlan.RINGS) {   // the red rings down the hole, brighter as they go deep
             float glow = 0.35f + 0.25f * Mth.sin(t * 2 - ry * 0.2f);
             float s = r0 - 0.05f, y = ry + 0.5f;
             for (float[] side : new float[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) {
-                if (side[0] != 0) quad(new float[]{px + side[0] * s, y - 0.5f, pz - s, px + side[0] * s, y - 0.5f, pz + s, px + side[0] * s, y + 0.5f, pz + s, px + side[0] * s, y + 0.5f, pz - s}, 0xFF1F3D, glow);
-                else quad(new float[]{px - s, y - 0.5f, pz + side[1] * s, px + s, y - 0.5f, pz + side[1] * s, px + s, y + 0.5f, pz + side[1] * s, px - s, y + 0.5f, pz + side[1] * s}, 0xFF1F3D, glow);
+                if (side[0] != 0) quad(new float[]{px + side[0] * s, y - 0.5f, pz - s, px + side[0] * s, y - 0.5f, pz + s, px + side[0] * s, y + 0.5f, pz + s, px + side[0] * s, y + 0.5f, pz - s}, Ui.RED & 0xFFFFFF, glow);
+                else quad(new float[]{px - s, y - 0.5f, pz + side[1] * s, px + s, y - 0.5f, pz + side[1] * s, px + s, y + 0.5f, pz + side[1] * s, px - s, y + 0.5f, pz + side[1] * s}, Ui.RED & 0xFFFFFF, glow);
             }
         }
         for (CityPlan.Decal d : CityPlan.DECALS) {   // halo behind every sign, in its color

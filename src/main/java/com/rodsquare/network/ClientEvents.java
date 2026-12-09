@@ -258,7 +258,7 @@ public final class ClientEvents {
             g.fillGradient(0, 0, W, H, alpha(0xFFB00018, 0.55f * in), alpha(0xFF300008, 0.55f * in));
             for (int i = 0; i < 8; i++) {
                 float y = ((u / 1000f * 1.1f + i / 8f) % 1f) * H;
-                g.fill(0, Math.round(y), W, Math.round(y) + Math.max(2, H / 60), alpha(0xFFFF1F3D, 0.35f * in));
+                g.fill(0, Math.round(y), W, Math.round(y) + Math.max(2, H / 60), alpha(Ui.RED, 0.35f * in));
             }
             int ah = Math.round(H * 0.5f), ay = Math.round(H * 0.25f - (float) Math.sin(u / 180.0) * 2);
             if (mc.player != null && in > 0.5f) net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, W / 2 - ah / 2, ay, W / 2 + ah / 2, ay + ah, Math.round(ah * 0.42f), 0.0625f, W / 2f, ay - 40, mc.player);
@@ -274,7 +274,7 @@ public final class ClientEvents {
             g.fillGradient(0, 0, W, H, alpha(0xFFB00018, 0.55f * in), alpha(0xFF300008, 0.55f * in));
             for (int i = 0; i < 8; i++) {
                 float y = (1 - (u2 / 1000f * 1.1f + i / 8f) % 1f) * H;
-                g.fill(0, Math.round(y), W, Math.round(y) + Math.max(2, H / 60), alpha(0xFFFF1F3D, 0.35f * in));
+                g.fill(0, Math.round(y), W, Math.round(y) + Math.max(2, H / 60), alpha(Ui.RED, 0.35f * in));
             }
             int ah = Math.round(H * 0.5f), ay = Math.round(H * 0.25f - (float) Math.sin(u2 / 180.0) * 2);
             if (mc.player != null && in > 0.5f) net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, W / 2 - ah / 2, ay, W / 2 + ah / 2, ay + ah, Math.round(ah * 0.42f), 0.0625f, W / 2f, ay - 40, mc.player);
@@ -810,7 +810,7 @@ if (t.contains("network_owner")) e.getToolTip().add(1, vt("CRAFTEADO POR " + t.g
             int x = pcButton.getX(), y = pcButton.getY();
             g.pose().pushPose();
             g.pose().translate(0, 0, 200);
-            g.fill(x, y, x + 20, y + 18, pcButton.isHovered() ? 0xFFFF1F3D : 0xFF141414);
+            g.fill(x, y, x + 20, y + 18, pcButton.isHovered() ? Ui.RED : 0xFF141414);
             g.renderOutline(x, y, 20, 18, pcButton.isHovered() ? 0xFFF4F4F2 : 0xFF2E2E2E);
             Ui.bitmap(g, Ui.PC, x + 4, y + 3, 1, 0xFFF4F4F2);
             if (sgButton != null && flatButton != null) {   // a little person alone (3D); a little person in a frame (2D); the one in use is lit
@@ -819,7 +819,7 @@ if (t.contains("network_owner")) e.getToolTip().add(1, vt("CRAFTEADO POR " + t.g
                     boolean is3 = b == sgButton, lit = is3 == on3;
                     b.setPosition(inv.getGuiLeft() + (is3 ? 141 : 157), inv.getGuiTop() + 5);
                     int bx = b.getX(), by = b.getY(), col = lit ? 0xFF070707 : 0xFFF4F4F2;
-                    g.fill(bx, by, bx + 14, by + 13, lit ? 0xFFF4F4F2 : b.isHovered() ? 0xFFFF1F3D : 0xFF141414);
+                    g.fill(bx, by, bx + 14, by + 13, lit ? 0xFFF4F4F2 : b.isHovered() ? Ui.RED : 0xFF141414);
                     g.renderOutline(bx, by, 14, 13, 0xFF2E2E2E);
                     g.fill(bx + 6, by + 3, bx + 8, by + 5, col);                       // head
                     g.fill(bx + 5, by + 6, bx + 9, by + 9, col);                       // body

@@ -338,7 +338,7 @@ public class CityMapScreen extends DeckScreen {
         int[][] screens = {{-24, -27, 48, 1}, {-24, 26, 48, 1}, {-27, -24, 1, 48}, {26, -24, 1, 48}};
         for (int s = 0; s < 4; s++) {
             int[] q = screens[s];
-            int c = 0xFF1F3D;   // the centre is the pozo: all red
+            int c = RED & 0xFFFFFF;   // the centre is the pozo: all in your colour
             g.fill(Math.round(sx(CityPlan.CX + q[0])), Math.round(sy(CityPlan.CZ + q[1])), Math.round(sx(CityPlan.CX + q[0] + q[2])) + 1, Math.round(sy(CityPlan.CZ + q[1] + q[3])) + 1, alpha(0xFF000000 | c, rv * 0.9f));
         }
         float cx = sx(CityPlan.CX + 0.5), cz = sy(CityPlan.CZ + 0.5);

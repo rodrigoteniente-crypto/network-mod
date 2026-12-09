@@ -256,7 +256,7 @@ abstract class DeckScreen extends Screen {
         boolean inside = -(n.x * c.x + n.y * c.y + n.z * c.z) > 0;
         if (!inside) {
             xy(bb, LID, -LX, 0, LX, LTOP, 0xFF1A1A1A, 0xFF101010);
-            xy(bb, LID, -0.22f, LTOP / 2 - 0.22f, 0.22f, LTOP / 2 + 0.22f, 0xFFFF1F3D, 0xFFFF1F3D);
+            xy(bb, LID, -0.22f, LTOP / 2 - 0.22f, 0.22f, LTOP / 2 + 0.22f, Ui.RED, Ui.RED);
         } else {
             xy(bb, LID, -LX, 0, LX, LTOP, 0xFF141414, 0xFF1C1C1C);
             xy(bb, LID, -SX - 0.03f, S0 - 0.03f, SX + 0.03f, S1 + 0.03f, 0xFF000000, 0xFF000000);

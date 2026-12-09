@@ -207,7 +207,7 @@ public class MenuScreen extends DeckScreen {
                 for (int i = 0; i < sw.length; i++) {
                     int col = sw[i];
                     addRenderableWidget(new NButton(x + 110 + i * 22, y + 166, 18, 16, Component.empty(), b -> { Settings.keys = col; Settings.save(); }, false).primary(col));
-                    addRenderableWidget(new NButton(x + 110 + i * 22, y + 188, 18, 16, Component.empty(), b -> { Settings.accent = col; Ui.RED = col; Settings.save(); rebuildWidgets(); }, false).primary(col));
+                    addRenderableWidget(new NButton(x + 110 + i * 22, y + 188, 18, 16, Component.empty(), b -> { Settings.accent = col; Ui.RED = col; NHud.RED = col; Settings.save(); rebuildWidgets(); }, false).primary(col));
                 }
             }
             case AYUDA -> {
@@ -598,7 +598,7 @@ public class MenuScreen extends DeckScreen {
                 tile(g, Items.REDSTONE, String.valueOf(risk), "sin guardar ahora", x, y + 30, tw, risk > 0 ? RED : MUTED, a);
                 tile(g, Items.CHEST, String.valueOf(NetClient.i(me, "exp", 0)), "viajes guardados", x + tw + 6, y + 30, tw, BONE, a);
                 tile(g, Items.DIAMOND, String.valueOf(NetClient.i(me, "secured", 0)), "objetos guardados", x, y + 74, tw, CYAN, a);
-                tile(g, Items.SKELETON_SKULL, String.valueOf(NetClient.i(me, "lost", 0)), "objetos perdidos", x + tw + 6, y + 74, tw, RED, a);
+                tile(g, Items.SKELETON_SKULL, String.valueOf(NetClient.i(me, "lost", 0)), "objetos perdidos", x + tw + 6, y + 74, tw, DANGER, a);
                 title(g, "TUS TERMINALES · " + NetClient.pcs.size(), x, 232, 1.1f, BONE, a);
                 for (int i = 0; i < Math.min(NetClient.pcs.size(), 4); i++) {
                     JsonObject o = NetClient.pcs.get(i).getAsJsonObject();
@@ -756,7 +756,7 @@ public class MenuScreen extends DeckScreen {
             int tw = (w - 6) / 2;
             int ore = st.getValue(Stats.BLOCK_MINED.get(Blocks.DIAMOND_ORE)) + st.getValue(Stats.BLOCK_MINED.get(Blocks.DEEPSLATE_DIAMOND_ORE));
             tile(g, Items.CLOCK, String.format("%.1fh", st.getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)) / 72000f), "jugadas", x, y, tw, TEXT, a);
-            tile(g, Items.SKELETON_SKULL, String.valueOf(st.getValue(Stats.CUSTOM.get(Stats.DEATHS))), "muertes", x + tw + 6, y, tw, RED, a);
+            tile(g, Items.SKELETON_SKULL, String.valueOf(st.getValue(Stats.CUSTOM.get(Stats.DEATHS))), "muertes", x + tw + 6, y, tw, DANGER, a);
             tile(g, Items.IRON_SWORD, String.valueOf(st.getValue(Stats.CUSTOM.get(Stats.MOB_KILLS))), "mobs", x, y + 44, tw, TEXT, a);
             tile(g, Items.LEATHER_BOOTS, String.format("%.1fkm", st.getValue(Stats.CUSTOM.get(Stats.WALK_ONE_CM)) / 100000f), "caminados", x + tw + 6, y + 44, tw, TEXT, a);
             tile(g, Items.DIAMOND_ORE, String.valueOf(ore), "menas de diamante", x, y + 88, tw, CYAN, a);
@@ -765,7 +765,7 @@ public class MenuScreen extends DeckScreen {
         }
         long now = Util.getMillis();
         String[] keys = {"diamonds", "spent", "deaths", "level", "trips"}, names = {"DIAMANTES", "GASTADOS", "MUERTES", "CASAS", "VIAJES"}, what = {"encima y en cofres", "en total", "en el pozo", "bloques de casa", "completos"};
-        int[] cols = {CYAN, 0xFFB06CFF, RED, YELLOW, BONE};
+        int[] cols = {CYAN, 0xFFB06CFF, DANGER, YELLOW, BONE};
         Item[] icons = {Items.DIAMOND, Items.EMERALD, Items.SKELETON_SKULL, Items.OAK_DOOR, Items.CHEST};
         List<JsonObject> all = new ArrayList<>();
         for (var e : NetClient.rank) all.add(e.getAsJsonObject());

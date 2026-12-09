@@ -15,6 +15,10 @@ public final class Ui {
         CYAN = 0xFF00E5FF, YELLOW = 0xFFFFD23F, GREEN = 0xFF53FC18;
     /** The interface's accent: red unless you chose another in PERSONALIZACIÓN. */
     static int RED = Settings.accent;
+    /** Red that stays red whatever colour you pick: deaths, what was lost. */
+    static final int DANGER = 0xFFFF1F3D;
+    /** Your colour: the notebook's keys, the interface's accent, the HUD's, the logo's. */
+    static void accent(int col) { col |= 0xFF000000; Settings.keys = Settings.accent = col; RED = col; NHud.RED = col; Settings.save(); }
     static final int INK = 0xFF070707, SIDEBAR = 0xFF101010, ACTIVE = 0xFF181818, SOFT = 0xFFC9C9C4;
     /** Liminal palette (kept for the old paper look where still referenced). */
     static final int PAPER = 0xFFE8DFCC, PAPER2 = 0xFFC9BEA6, DIM = 0xFF8A8170, RULE = 0x552B2721,

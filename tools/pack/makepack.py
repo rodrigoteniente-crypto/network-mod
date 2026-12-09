@@ -28,7 +28,7 @@ z = zipfile.ZipFile(src)
 idx = json.loads(z.read('modrinth.index.json'))
 idx['versionId'] = version
 names = [re.split(r'[-_+](?=v?\d)', e[1].split('/')[-1])[0] for e in EXTRA]   # an older version of the same mod goes out
-names += ['yet_another_config_lib', 'LittleTiles', 'CreativeCore']   # LittleTiles (and its library) out in 0.61.8: NETWORK does not use it   # tried in 0.36.0 and dropped: it clashes with another mod's libraries
+names += ['yet_another_config_lib', 'LittleTiles', 'CreativeCore', 'immersive_furniture']   # Immersive Furniture out in 0.62.2 (asked)   # LittleTiles (and its library) out in 0.61.8: NETWORK does not use it   # tried in 0.36.0 and dropped: it clashes with another mod's libraries
 idx['files'] = [f for f in idx['files'] if not any(n in f['path'] for n in names)] + [entry(*e) for e in EXTRA]
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as o:
     o.writestr('modrinth.index.json', json.dumps(idx, indent=1))

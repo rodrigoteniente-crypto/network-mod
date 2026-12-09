@@ -20,7 +20,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class NHud {
     static final int INK = 0xFF070707, PANEL = 0xFF141414, LINE = 0xFF2E2E2E, TEXT = 0xFFF4F4F2, SOFT = 0xFFC9C9C4, BODY = 0xFFE4E4E0, DIM = 0xFF9A9A96,
-        CYAN = 0xFF00E5FF, RED = 0xFFFF1F3D, GREEN = 0xFF53FC18;
+        CYAN = 0xFF00E5FF, GREEN = 0xFF53FC18;
+    static int RED = Settings.accent;   // (yours: it follows the colour you pick for the notebook)
     static float k = 1;
     static Minecraft mc;
     static GuiGraphics g;
