@@ -176,7 +176,13 @@ public final class TvClient {
     static void audioLoop() {
         BlockPos pos = streamPos;
         Object enc = null;
-        try (Wasapi w = new Wasapi()) {
+        Wasapi w0 = null;
+        boolean apart = false;
+        if (Wasapi.canExclude()) try { w0 = new Wasapi(true); apart = true; } catch (Throwable t) { NetworkMod.LOG.warn("tele, sonido sin el juego: {}", t.toString()); }   // the game left out: you can hear your TV too
+        boolean self = apart;
+        Minecraft.getInstance().execute(() -> NetClient.send("tvSelf", Map.of("on", self)));
+        TvFx fx = new TvFx();
+        try (Wasapi w = w0 != null ? w0 : new Wasapi(false)) {
             enc = TvVoice.encoder();
             if (enc == null) throw new Exception("sin chat de voz");
             double step = w.rate / 48000.0, at = 0;
@@ -185,12 +191,12 @@ public final class TvClient {
             int n = 0;
             while (streaming && pos.equals(streamPos)) {
                 float[] in = w.read();
-                if (in.length == 0) { Thread.sleep(8); continue; }
+                if (in.length == 0) { w.idle(); continue; }
                 while (at <= in.length - 1) {   // to 48 kHz, in a straight line between samples
                     int i = (int) Math.floor(at);
                     double f = at - i;
                     float a = i < 0 ? last : in[i], b = in[Math.min(in.length - 1, i + 1)];
-                    float v = (float) (a + (b - a) * f) * 0.85f;
+                    float v = fx.run((float) (a + (b - a) * f)) * 0.85f;   // (as from a TV in a room)
                     fr[n++] = (short) Math.round(Math.max(-1, Math.min(1, v)) * 32767);
                     if (n == fr.length) {
                         byte[] op = TvVoice.encode(enc, fr.clone());
@@ -228,6 +234,41 @@ public final class TvClient {
             g.drawString(mc.font, ClientEvents.vt(t), sw / 2 - w / 2 + 6, y + 2, 0xFFF2F4F4, false);
             y += 13;
         }
+    }
+
+    /** How far a TV is heard: a red ring on the ground round it, marching, while it is on with sound. */
+    @SubscribeEvent
+    static void ring(net.neoforged.neoforge.client.event.RenderLevelStageEvent e) {
+        if (e.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || live.isEmpty()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        String dim = mc.level.dimension().location().toString();
+        var cam = e.getCamera().getPosition();
+        var ps = e.getPoseStack();
+        var buf = mc.renderBuffers().bufferSource();
+        ps.pushPose();
+        ps.translate(-cam.x, -cam.y, -cam.z);
+        org.joml.Matrix4f m = ps.last().pose();
+        var vc = buf.getBuffer(net.minecraft.client.renderer.RenderType.lightning());
+        int march = (int) (Util.getMillis() / 120);
+        for (JsonObject o : live) {
+            if (!NetClient.b(o, "a") || !dim.equals(NetClient.s(o, "d", ""))) continue;
+            double cx = NetClient.i(o, "x", 0) + 0.5, cy = NetClient.i(o, "y", 0) + 0.06, cz = NetClient.i(o, "z", 0) + 0.5;
+            if (cam.distanceToSqr(cx, cy, cz) > 96 * 96) continue;
+            float r = (float) Tv.HEAR, w = 0.16f;
+            int n = 192;
+            for (int k = 0; k < n; k++) {
+                if (((k + march) & 3) >= 2) continue;
+                double a0 = k * 2 * Math.PI / n, a1 = (k + 1) * 2 * Math.PI / n;
+                float[] p = {(float) (cx + Math.cos(a0) * (r - w)), (float) (cz + Math.sin(a0) * (r - w)), (float) (cx + Math.cos(a1) * (r - w)), (float) (cz + Math.sin(a1) * (r - w)),
+                    (float) (cx + Math.cos(a1) * (r + w)), (float) (cz + Math.sin(a1) * (r + w)), (float) (cx + Math.cos(a0) * (r + w)), (float) (cz + Math.sin(a0) * (r + w))};
+                float y = (float) cy;
+                for (int q = 0; q < 4; q++) vc.addVertex(m, p[q * 2], y, p[q * 2 + 1]).setColor(0.88f, 0.11f, 0.23f, 0.55f);
+                for (int q = 3; q >= 0; q--) vc.addVertex(m, p[q * 2], y, p[q * 2 + 1]).setColor(0.88f, 0.11f, 0.23f, 0.55f);
+            }
+        }
+        buf.endBatch(net.minecraft.client.renderer.RenderType.lightning());
+        ps.popPose();
     }
 
     @SubscribeEvent

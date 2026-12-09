@@ -43,9 +43,9 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
     int rows() { return Math.max(1, (thumbs.size() + 1) / 2); }
     /** Where the words and buttons go: under the monitors. */
     int cy() { return py() + 40 + rows() * (TH + 24); }
-    int ph() { return cy() - py() + 50; }
+    int ph() { return cy() - py() + 72; }
     int px() { return width / 2 - 170; }
-    int py() { return height / 2 - (40 + rows() * (TH + 24) + 50) / 2; }
+    int py() { return height / 2 - (40 + rows() * (TH + 24) + 72) / 2; }
 
     @Override
     protected void init() {
@@ -54,7 +54,13 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
             int v = i;
             addRenderableWidget(new NButton(x + 12 + (i % 2) * (TW + 14), y + 40 + (i / 2) * (TH + 24) + TH + 2, TW, 14, Component.literal("PANTALLA " + (i + 1) + (mons.get(i).primary() ? " (PRINCIPAL)" : "")), b -> { sel = v; rebuildWidgets(); }, sel == v));
         }
-        if (Tv.SVC) addRenderableWidget(new NButton(x + 12, cy() + 24, 150, 16, ClientEvents.vt(audio ? "SONIDO DE LA PC: SÍ" : "SONIDO DE LA PC: NO"), b -> { audio = !audio; rebuildWidgets(); }, audio));
+        if (Tv.SVC) {
+            addRenderableWidget(new NButton(x + 12, cy() + 24, 150, 16, ClientEvents.vt(audio ? "SONIDO DE LA PC: SÍ" : "SONIDO DE LA PC: NO"), b -> { audio = !audio; rebuildWidgets(); }, audio));
+            if (audio) {   // how it sounds (for everyone): as from a TV in a room
+                addRenderableWidget(new NButton(x + 12, cy() + 44, 73, 14, ClientEvents.vt(TvFx.echo ? "ECO: SÍ" : "ECO: NO"), b -> { TvFx.echo = !TvFx.echo; rebuildWidgets(); }, TvFx.echo));
+                addRenderableWidget(new NButton(x + 89, cy() + 44, 73, 14, ClientEvents.vt(TvFx.bass ? "GRAVES: SÍ" : "GRAVES: NO"), b -> { TvFx.bass = !TvFx.bass; rebuildWidgets(); }, TvFx.bass));
+            }
+        }
         boolean can = com.sun.jna.Platform.isWindows() && !mons.isEmpty();
         NButton go = new NButton(x + 176, cy() + 22, 152, 20, ClientEvents.vt(on() ? "CORTAR LA TRANSMISIÓN" : "TRANSMITIR"), b -> {
             if (on()) TvClient.stop(); else if (can) { TvClient.start(pos, sel, audio); onClose(); }
@@ -83,7 +89,7 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
             g.blit(thumbs.get(i), tx, ty, 0, 0, TW, TH, TW, TH);
         }
         body(g, "Los que estén cerca ven tu pantalla" + (audio ? " y escuchan tu PC." : "."), x + 12, cy() - 2, SOFT);
-        body(g, "Mirá qué mostrás.", x + 12, cy() + 9, MUTED);
+        body(g, "Mirá qué mostrás." + (audio ? " Se escucha hasta " + (int) Tv.HEAR + " bloques: el círculo rojo del piso." : ""), x + 12, cy() + 9, MUTED);
         super.render(g, mx, my, dt);
     }
 

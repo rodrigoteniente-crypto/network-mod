@@ -38,21 +38,21 @@ public class TvVoice implements VoicechatPlugin {
     }
 
     /** Where a TV's sound comes from; null if the voice chat is not up. Not sent back to the one showing (they hear their PC). */
-    static Object channel(ServerLevel l, BlockPos pos, UUID streamer) {
+    static Object channel(ServerLevel l, BlockPos pos, UUID streamer, java.util.function.BooleanSupplier selfToo) {
         VoicechatServerApi s = server;
         if (s == null) return null;
         LocationalAudioChannel ch = s.createLocationalAudioChannel(UUID.randomUUID(), s.fromServerLevel(l), s.createPosition(pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5));
         if (ch == null) return null;
         ch.setDistance((float) Tv.HEAR);
         ch.setCategory("network_tv");
-        ch.setFilter(pl -> !pl.getUuid().equals(streamer));
+        ch.setFilter(pl -> selfToo.getAsBoolean() || !pl.getUuid().equals(streamer));
         return ch;
     }
 
     static void send(Object ch, byte[] opus) { ((LocationalAudioChannel) ch).send(opus); }
 
     /** On the side showing: an Opus encoder (48 kHz, mono, 960 samples a frame), or null. */
-    static Object encoder() { VoicechatApi a = api; return a == null ? null : a.createEncoder(); }
+    static Object encoder() { VoicechatApi a = api; return a == null ? null : a.createEncoder(de.maxhenkel.voicechat.api.opus.OpusEncoderMode.AUDIO); }   // (for music and films, not voices)
     static byte[] encode(Object enc, short[] pcm) { return ((OpusEncoder) enc).encode(pcm); }
     static void close(Object enc) { ((OpusEncoder) enc).close(); }
 }

@@ -18,8 +18,10 @@ final class Wasapi implements AutoCloseable {
     static final int CLSCTX_ALL = 23;
 
     Pointer en, dev, client, cap, fmt;
-    final int channels, rate, block, bits;
-    final boolean flt;
+    int channels, rate, block, bits;
+    boolean flt, ownFmt;
+    com.sun.jna.platform.win32.WinNT.HANDLE event;
+    Object[] keep;   // (the completion handler's pieces, alive while Windows may call them)
 
     /** Method i of a COM object's table, the object first. */
     static int call(Pointer o, int i, Object... a) {
@@ -32,8 +34,86 @@ final class Wasapi implements AutoCloseable {
     }
     static void ok(int hr, String what) throws Exception { if (hr < 0) throw new Exception(what + " 0x" + Integer.toHexString(hr)); }
 
-    Wasapi() throws Exception {
+    /** Windows 11 (and 10 from build 20348): everything the PC plays except this game, so its own sounds (the TV itself, voices) are not sent back round. */
+    static boolean canExclude() {
+        try { return Integer.parseInt(com.sun.jna.platform.win32.Advapi32Util.registryGetStringValue(com.sun.jna.platform.win32.WinReg.HKEY_LOCAL_MACHINE, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", "CurrentBuildNumber").trim()) >= 20348; }
+        catch (Throwable t) { return false; }
+    }
+
+    interface Mmdev extends com.sun.jna.win32.StdCallLibrary {
+        Mmdev I = Native.load("Mmdevapi", Mmdev.class);
+        int ActivateAudioInterfaceAsync(com.sun.jna.WString path, Guid.GUID riid, Pointer params, Pointer handler, PointerByReference op);
+    }
+    interface QI extends com.sun.jna.win32.StdCallLibrary.StdCallCallback { int callback(Pointer thiz, Pointer riid, Pointer ppv); }
+    interface Ref extends com.sun.jna.win32.StdCallLibrary.StdCallCallback { int callback(Pointer thiz); }
+    interface Done extends com.sun.jna.win32.StdCallLibrary.StdCallCallback { int callback(Pointer thiz, Pointer op); }
+    static final Guid.GUID IID_UNKNOWN = new Guid.GUID("{00000000-0000-0000-C000-000000000046}"), IID_HANDLER = new Guid.GUID("{41D949AB-9862-444A-80F6-C261334DA5EB}"),
+        IID_AGILE = new Guid.GUID("{94EA2B94-E9CC-49E0-C0FF-EE64CA8F5B90}");
+
+    /** exclude: everything but this game (throws where Windows cannot); else: all the PC plays. */
+    Wasapi(boolean exclude) throws Exception {
         Ole32.INSTANCE.CoInitializeEx(null, 0);
+        if (exclude) { processLoopback(); return; }
+        system();
+    }
+
+    /** The game left out: Windows' "process loopback", asked for with a small COM object of ours that it calls back. */
+    void processLoopback() throws Exception {
+        int pid = com.sun.jna.platform.win32.Kernel32.INSTANCE.GetCurrentProcessId();
+        com.sun.jna.Memory params = new com.sun.jna.Memory(12);
+        params.setInt(0, 1); params.setInt(4, pid); params.setInt(8, 1);   // PROCESS_LOOPBACK, this process, EXCLUDE its tree
+        com.sun.jna.Memory pv = new com.sun.jna.Memory(24);
+        pv.clear(); pv.setShort(0, (short) 65); pv.setInt(8, 12); pv.setPointer(16, params);   // PROPVARIANT: VT_BLOB
+        java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        Pointer[] got = new Pointer[1];
+        int[] res = {-1};
+        QI qi = new QI() { @Override public int callback(Pointer thiz, Pointer riid, Pointer ppv) {
+            Guid.GUID g = new Guid.GUID(riid);
+            if (g.equals(IID_UNKNOWN) || g.equals(IID_HANDLER) || g.equals(IID_AGILE)) { ppv.setPointer(0, thiz); return 0; }
+            ppv.setPointer(0, null);
+            return 0x80004002;   // E_NOINTERFACE
+        } };
+        Ref add = new Ref() { @Override public int callback(Pointer thiz) { return 2; } }, rel = new Ref() { @Override public int callback(Pointer thiz) { return 1; } };
+        Done fin = new Done() { @Override public int callback(Pointer thiz, Pointer op) {
+            try { IntByReference hr = new IntByReference(); PointerByReference unk = new PointerByReference(); call(op, 3, hr, unk); res[0] = hr.getValue(); got[0] = unk.getValue(); }   // GetActivateResult
+            catch (Throwable t) { NetworkMod.LOG.warn("tele, sonido: {}", t.toString()); }
+            finally { done.countDown(); }
+            return 0;
+        } };
+        com.sun.jna.Memory vt = new com.sun.jna.Memory(4L * Native.POINTER_SIZE);
+        vt.setPointer(0, com.sun.jna.CallbackReference.getFunctionPointer(qi));
+        vt.setPointer(Native.POINTER_SIZE, com.sun.jna.CallbackReference.getFunctionPointer(add));
+        vt.setPointer(2L * Native.POINTER_SIZE, com.sun.jna.CallbackReference.getFunctionPointer(rel));
+        vt.setPointer(3L * Native.POINTER_SIZE, com.sun.jna.CallbackReference.getFunctionPointer(fin));
+        com.sun.jna.Memory obj = new com.sun.jna.Memory(Native.POINTER_SIZE);
+        obj.setPointer(0, vt);
+        keep = new Object[]{qi, add, rel, fin, vt, obj, params, pv};
+        PointerByReference op = new PointerByReference();
+        ok(Mmdev.I.ActivateAudioInterfaceAsync(new com.sun.jna.WString("VAD\\Process_Loopback"), IID_CLIENT, pv, obj, op), "activar");
+        if (!done.await(4, java.util.concurrent.TimeUnit.SECONDS)) throw new Exception("sin respuesta");
+        ok(res[0], "resultado");
+        client = got[0];
+        if (client == null) throw new Exception("sin cliente");
+        if (op.getValue() != null) call(op.getValue(), 2);
+        com.sun.jna.Memory f = new com.sun.jna.Memory(20);   // ours: 48 kHz, stereo, 16 bit
+        f.clear(); f.setShort(0, (short) 1); f.setShort(2, (short) 2); f.setInt(4, 48000); f.setInt(8, 192000); f.setShort(12, (short) 4); f.setShort(14, (short) 16);
+        fmt = f; ownFmt = true;
+        channels = 2; rate = 48000; block = 4; bits = 16; flt = false;
+        event = com.sun.jna.platform.win32.Kernel32.INSTANCE.CreateEvent(null, false, false, null);
+        ok(call(client, 3, 0, 0x00020000 | 0x00040000 | 0x80000000 | 0x08000000, 200_000L, 0L, fmt, null), "iniciar");   // LOOPBACK | EVENTCALLBACK | AUTOCONVERTPCM | SRC_DEFAULT_QUALITY
+        ok(call(client, 13, event.getPointer()), "evento");   // SetEventHandle
+        PointerByReference p = new PointerByReference();
+        ok(call(client, 14, IID_CAPTURE, p), "captura"); cap = p.getValue();
+        ok(call(client, 10), "arrancar");
+    }
+
+    /** Until there may be something new: Windows' signal, or a short wait. */
+    void idle() throws InterruptedException {
+        if (event != null) com.sun.jna.platform.win32.Kernel32.INSTANCE.WaitForSingleObject(event, 20);
+        else Thread.sleep(8);
+    }
+
+    void system() throws Exception {
         PointerByReference p = new PointerByReference();
         ok(Ole32.INSTANCE.CoCreateInstance(CLSID_ENUM, null, CLSCTX_ALL, IID_ENUM, p).intValue(), "enumerador"); en = p.getValue();
         ok(call(en, 4, 0, 0, p), "salida"); dev = p.getValue();   // GetDefaultAudioEndpoint(eRender, eConsole)
@@ -79,7 +159,8 @@ final class Wasapi implements AutoCloseable {
     public void close() {
         try { if (client != null) call(client, 11); } catch (Throwable ignored) { }   // Stop
         for (Pointer o : new Pointer[]{cap, client, dev, en}) try { if (o != null) call(o, 2); } catch (Throwable ignored) { }   // Release
-        try { if (fmt != null) Ole32.INSTANCE.CoTaskMemFree(fmt); } catch (Throwable ignored) { }
+        try { if (fmt != null && !ownFmt) Ole32.INSTANCE.CoTaskMemFree(fmt); } catch (Throwable ignored) { }
+        try { if (event != null) com.sun.jna.platform.win32.Kernel32.INSTANCE.CloseHandle(event); } catch (Throwable ignored) { }
         try { Ole32.INSTANCE.CoUninitialize(); } catch (Throwable ignored) { }
     }
 }

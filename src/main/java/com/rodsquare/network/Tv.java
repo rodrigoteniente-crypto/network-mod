@@ -38,6 +38,8 @@ final class Tv {
         long last, win;
         int bytes;
         Object channel;
+        /** The one showing hears their TV too: only when what is taken from their PC leaves the game out (or it would go round and round). */
+        volatile boolean self;
     }
     /** One at a time per person. */
     static final Map<UUID, Live> LIVE = new LinkedHashMap<>();
@@ -57,6 +59,7 @@ final class Tv {
             case "tvStart" -> start(p, pos, o.has("a") && o.get("a").getAsBoolean());
             case "tvStop" -> stop(p.getUUID(), null);
             case "tvBuy" -> buy(p);
+            case "tvSelf" -> { Live v = LIVE.get(p.getUUID()); if (v != null) v.self = o.has("on") && o.get("on").getAsBoolean(); }
             case "tvLiveGet" -> tell(p);
             default -> { }
         }
@@ -71,7 +74,7 @@ final class Tv {
         v.level = l; v.pos = pos.immutable(); v.who = p.getUUID(); v.name = p.getGameProfile().getName(); v.last = System.currentTimeMillis();
         v.audio = audio && SVC;
         if (v.audio) {
-            try { v.channel = TvVoice.channel(l, v.pos, v.who); } catch (Throwable t) { NetworkMod.LOG.warn("tele: sin audio ({})", t.toString()); }
+            try { v.channel = TvVoice.channel(l, v.pos, v.who, () -> v.self); } catch (Throwable t) { NetworkMod.LOG.warn("tele: sin audio ({})", t.toString()); }
             if (v.channel == null) v.audio = false;
         }
         LIVE.put(v.who, v);
