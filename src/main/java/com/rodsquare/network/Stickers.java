@@ -670,7 +670,7 @@ public final class Stickers extends SavedData {
                     return;
                 }
                 boolean cubeCharm = sort == 2 && to >= 0 && p.getInventory().getItem(to).getItem() instanceof net.minecraft.world.item.BlockItem;   // a charm on a cube: it hangs from it once built
-                if (!cubeCharm && !(to == -6 && sort == 2) && (to == -2) != (sort != 0)) {   // (a charm hangs from the trousers too) say(p, false, to == -2 ? "En la mochila van parches y colgantes." : "Los parches y los colgantes van en la mochila."); return; }
+                if (!cubeCharm && !(to == -6 && sort == 2) && (to == -2) != (sort != 0)) { say(p, false, to == -2 ? "En la mochila van parches y colgantes." : "Los parches y los colgantes van en la mochila."); return; }   // (a charm hangs from the trousers too)
                 if (to == -6 && sort == 1) { say(p, false, "En el pantalón van stickers y colgantes."); return; }
                 if (to >= 0) {
                     ItemStack st = p.getInventory().getItem(to);
