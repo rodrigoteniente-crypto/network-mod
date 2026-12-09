@@ -24,6 +24,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
 public final class ShotRunner {
     static int DIA0, CN;
+    static net.minecraft.core.BlockPos TV_AT = net.minecraft.core.BlockPos.ZERO;
     static final boolean ON = System.getenv("NETWORK_SHOTS") != null;
     static int stage, wait;
 
@@ -486,6 +487,21 @@ public final class ShotRunner {
             client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p); }),
         new Shot("44g9_expositor_filtro", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.expoKind = 1; StickerScreen.expoSel = -1; StickerScreen.tab = StickerScreen.EXPO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44g9b_vuelta", 10, (s, p) -> client(() -> { StickerScreen.admin = false; StickerScreen.expoKind = -1; Minecraft.getInstance().setScreen(null); })),
+        new Shot("44j1_tele", 60, (s, p) -> {
+            var l = p.serverLevel();
+            net.minecraft.core.Direction d = p.getDirection();
+            net.minecraft.core.BlockPos at = p.blockPosition().relative(d, 5);
+            p.teleportTo(l, p.getX(), p.getY(), p.getZ(), d.toYRot(), 8f);
+            l.setBlock(at, NetworkMod.TV.get().defaultBlockState().setValue(TvBlock.FACING, d.getOpposite()), 3);
+            if (l.getBlockEntity(at) instanceof TvBlockEntity be) { be.owner = p.getUUID(); be.ownerName = p.getGameProfile().getName(); be.setChanged(); l.sendBlockUpdated(at, be.getBlockState(), be.getBlockState(), 3); }
+            TV_AT = at;
+            Tv.msg(p, "tvStart", com.google.gson.JsonParser.parseString("{\"x\":" + at.getX() + ",\"y\":" + at.getY() + ",\"z\":" + at.getZ() + "}").getAsJsonObject());
+            NetworkMod.LOG.info("click test tele-arranque: {}", Tv.LIVE.containsKey(p.getUUID()) ? "PASS" : "FAILED");
+            client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); TvClient.testPattern(at); });
+        }),
+        new Shot("44j2_tele_menu", 30, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new TvScreen(TV_AT)))),
+        new Shot("44j3_tele_en_vivo", 30, (s, p) -> client(() -> { Minecraft.getInstance().setScreen(null); TvClient.streaming = true; TvClient.soundOn = true; TvClient.streamPos = TV_AT; TvClient.testPattern(TV_AT); })),
+        new Shot("44j4_vuelta", 10, (s, p) -> { Tv.stop(p.getUUID(), null); client(() -> TvClient.streaming = false); }),
         new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
         new Shot("44c_mochila_asalto", 50, (s, p) -> {
             p.getInventory().setItem(20, Stickers.bagItem(5));

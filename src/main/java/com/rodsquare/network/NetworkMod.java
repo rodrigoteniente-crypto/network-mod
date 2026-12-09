@@ -99,14 +99,14 @@ public class NetworkMod {
     /** A piece of a television's picture (JPEG), from the one showing to the server and on to those near the TV. */
     public record TvFrame(long pos, int frame, int part, int parts, byte[] data) implements CustomPacketPayload {
         public static final Type<TvFrame> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "tvf"));
-        public static final StreamCodec<ByteBuf, TvFrame> CODEC = StreamCodec.composite(ByteBufCodecs.LONG, TvFrame::pos, ByteBufCodecs.VAR_INT, TvFrame::frame, ByteBufCodecs.VAR_INT, TvFrame::part,
+        public static final StreamCodec<ByteBuf, TvFrame> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_LONG, TvFrame::pos, ByteBufCodecs.VAR_INT, TvFrame::frame, ByteBufCodecs.VAR_INT, TvFrame::part,
             ByteBufCodecs.VAR_INT, TvFrame::parts, ByteBufCodecs.byteArray(32000), TvFrame::data, TvFrame::new);
         @Override public Type<TvFrame> type() { return TYPE; }
     }
     /** 20 ms of a television's sound (Opus), to the server (which plays it at the TV through the voice chat). */
     public record TvAudio(long pos, byte[] data) implements CustomPacketPayload {
         public static final Type<TvAudio> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "tva"));
-        public static final StreamCodec<ByteBuf, TvAudio> CODEC = StreamCodec.composite(ByteBufCodecs.LONG, TvAudio::pos, ByteBufCodecs.byteArray(4000), TvAudio::data, TvAudio::new);
+        public static final StreamCodec<ByteBuf, TvAudio> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_LONG, TvAudio::pos, ByteBufCodecs.byteArray(4000), TvAudio::data, TvAudio::new);
         @Override public Type<TvAudio> type() { return TYPE; }
     }
 
