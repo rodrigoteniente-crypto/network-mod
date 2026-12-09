@@ -688,7 +688,7 @@ public class StickerScreen extends DeckScreen {
                 float sx = target == BAG || target == NB || target == TEE || target == PANTS ? -1 : 1, ax = Math.abs((float) dx), ay = Math.abs((float) dy);
                 float kx = ay > ax * 1.5f ? 0.25f : 1, ky = ax > ay * 1.5f ? 0.25f : 1;
                 tyaw += sx * (float) dx * 0.014f * kx; vyaw = sx * (float) dx * 0.014f * 0.6f * kx;
-                tpitch = Math.max(-1.25f, Math.min(1.25f, tpitch + (float) dy * 0.012f * ky));
+                tpitch = Math.max(-1.25f, Math.min(1.25f, tpitch + sx * (float) dy * 0.012f * ky));   // (up and down too: as if held, the front goes the way the hand goes)
             }
             return true;
         }
