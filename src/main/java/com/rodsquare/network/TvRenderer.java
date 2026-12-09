@@ -86,5 +86,7 @@ final class TvRenderer implements BlockEntityRenderer<TvBlockEntity> {
     public static final class Hook {
         @net.neoforged.bus.api.SubscribeEvent
         static void renderers(net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) { e.registerBlockEntityRenderer(NetworkMod.TV_BE.get(), TvRenderer::new); }
+        @net.neoforged.bus.api.SubscribeEvent
+        static void layers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent e) { e.registerAboveAll(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "tele"), (g, dt) -> TvClient.hud(g)); }
     }
 }

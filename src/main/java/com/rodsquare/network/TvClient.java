@@ -27,7 +27,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
@@ -210,11 +209,9 @@ public final class TvClient {
     }
 
     /** EN VIVO: yours (so you always know your screen is being seen), and every TV on for the server's owner. */
-    @SubscribeEvent
-    static void hud(RenderGuiEvent.Post e) {
+    static void hud(GuiGraphics g) {   // (a layer of its own over the HUD: TvRenderer.Hook)
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.player == null) return;
-        GuiGraphics g = e.getGuiGraphics();
         int sw = g.guiWidth(), y = 4;
         if (streaming) {
             String t = (Util.getMillis() / 600 % 2 == 0 ? "● " : "  ") + "EN VIVO · LOS DE CERCA VEN TU PANTALLA" + (soundOn ? " Y ESCUCHAN TU PC" : "");
