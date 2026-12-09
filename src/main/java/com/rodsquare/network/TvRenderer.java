@@ -32,15 +32,17 @@ final class TvRenderer implements BlockEntityRenderer<TvBlockEntity> {
         ps.pushPose();
         ps.translate(0.5, 0, 0.5);
         ps.mulPose(Axis.YP.rotationDegrees(-f.toYRot()));
+        TvClient.Scr s = TvClient.screen(be.getBlockPos());
+        JsonObject on = TvClient.liveAt(be.getBlockPos());
+        float x0 = -SW / 2, x1 = SW / 2, ya = Y0 + RIM, yb = Y0 + RIM + SH, z = BZ + 0.003f;
         Uniform.white();
-        VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE));
+        VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE));   // all of one kind first: asking for another kind ends this one
         var pose = ps.last();
         box(vc, pose, -0.34f, 0, -0.22f, 0.34f, 0.05f, 0.22f, 0xFF161616, light);   // the foot
         box(vc, pose, -0.06f, 0.05f, -0.05f, 0.06f, Y0, 0.05f, 0xFF1E1E1E, light);   // the neck
         box(vc, pose, -SW / 2 - RIM, Y0, -BZ, SW / 2 + RIM, Y0 + SH + RIM * 2, BZ, 0xFF0D0D0D, light);   // the frame
-        float x0 = -SW / 2, x1 = SW / 2, ya = Y0 + RIM, yb = Y0 + RIM + SH, z = BZ + 0.003f;
-        TvClient.Scr s = TvClient.screen(be.getBlockPos());
-        JsonObject on = TvClient.liveAt(be.getBlockPos());
+        if (s == null) quad(vc, pose, x0, ya, x1, yb, z, 0xFF07080A, LightTexture.FULL_BRIGHT);   // off: dark glass
+        if (on != null && net.minecraft.Util.getMillis() / 600 % 2 == 0) quad(vc, pose, x1 - 0.12f, Y0 + 0.02f, x1 - 0.06f, Y0 + 0.05f, BZ + 0.004f, 0xFFE11D3A, LightTexture.FULL_BRIGHT);   // on air
         if (s != null) {   // a picture: as it came, not darkened by the room
             VertexConsumer tv = buf.getBuffer(RenderType.text(s.rl));
             int c = 0xFFFFFFFF, fl = LightTexture.FULL_BRIGHT;
@@ -48,8 +50,7 @@ final class TvRenderer implements BlockEntityRenderer<TvBlockEntity> {
             tv.addVertex(pose, x1, ya, z).setColor(c).setUv(1, 1).setLight(fl);
             tv.addVertex(pose, x1, yb, z).setColor(c).setUv(1, 0).setLight(fl);
             tv.addVertex(pose, x0, yb, z).setColor(c).setUv(0, 0).setLight(fl);
-        } else {   // off: dark glass, whose it is
-            quad(vc, pose, x0, ya, x1, yb, z, 0xFF07080A, LightTexture.FULL_BRIGHT);
+        } else {   // whose it is
             Font font = Minecraft.getInstance().font;
             String t = on != null ? "CONECTANDO…" : be.ownerName.isEmpty() ? "TELEVISIÓN" : "TELE DE " + be.ownerName.toUpperCase();
             ps.pushPose();
@@ -58,7 +59,6 @@ final class TvRenderer implements BlockEntityRenderer<TvBlockEntity> {
             font.drawInBatch(ClientEvents.vt(t), -font.width(ClientEvents.vt(t)) / 2f, -4, 0xFF3A3A3E, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
             ps.popPose();
         }
-        if (on != null && net.minecraft.Util.getMillis() / 600 % 2 == 0) quad(vc, pose, x1 - 0.12f, Y0 + 0.02f, x1 - 0.06f, Y0 + 0.05f, BZ + 0.004f, 0xFFE11D3A, LightTexture.FULL_BRIGHT);   // on air
         ps.popPose();
     }
 
