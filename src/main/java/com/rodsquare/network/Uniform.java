@@ -65,7 +65,7 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
     }
 
     /** The trousers: front, back and outside of each leg (0-2 the right leg, 3-5 the left), each in its leg's own space; stickers a little bigger than patches. */
-    static final StickerFx.Surf PANTS = legs(0), PANTS3 = legs(1.9f / 16);
+    static final StickerFx.Surf PANTS = legs(0), PANTS3 = legs(2.4f / 16);   // (on their own the legs stand a little apart, so each shows)
     static StickerFx.Surf legs(float apart) {
         float w = 2.3f / 16;
         float[][] o = new float[6][], u = new float[6][], v = new float[6][], n = new float[6][];
@@ -133,7 +133,7 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         var vc = buf.getBuffer(RenderType.entityCutoutNoCull(WHITE));
         for (int s = 0; s < 2; s++) {
             ModelPart leg = s == 0 ? ONE.rightLeg : ONE.leftLeg;
-            leg.x = s == 0 ? -1.9f : 1.9f; leg.y = 0; leg.z = 0; leg.xRot = 0; leg.yRot = 0; leg.zRot = 0; leg.visible = true;
+            leg.x = s == 0 ? -2.4f : 2.4f; leg.y = 0; leg.z = 0; leg.xRot = 0; leg.yRot = 0; leg.zRot = 0; leg.visible = true;
             leg.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, 0xFF2A2A2E);
         }
         dressLegs(ps, buf, 0xF000F0, l, PANTS3, -1, net.minecraft.Util.getMillis() / 50f);
@@ -141,15 +141,16 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
 
     /** The shirt you wear on its own, turned as the view is, with its patches (and the one about to go on, in l too). Free ones keep face + 10 in [5]. */
     static void show3d(PoseStack ps, MultiBufferSource buf, String key, Object[][] l) {
+        if (ONE == null) return;
         Images.Img img = Images.get(key);
-        int[] inf = img == null || ONE == null ? null : info(img);
-        if (inf == null) return;
+        int[] inf = img == null ? null : info(img);
         Uniform u = ONE;
-        ModelPart b = inf[0] == 1 ? u.nBody : u.tBody, ra = inf[0] == 1 ? u.nRight : u.tRight, la = inf[0] == 1 ? u.nLeft : u.tLeft;
+        boolean plain = inf == null;   // its picture not here (yet): the plain black top, so the patches still have where to go
+        ModelPart b = plain ? u.body : inf[0] == 1 ? u.nBody : u.tBody, ra = plain ? u.rightArm : inf[0] == 1 ? u.nRight : u.tRight, la = plain ? u.leftArm : inf[0] == 1 ? u.nLeft : u.tLeft;
         for (ModelPart q : new ModelPart[]{b, ra, la}) { q.x = 0; q.y = 0; q.z = 0; q.xRot = 0; q.yRot = 0; q.zRot = 0; q.visible = true; }
         ra.x = -5; ra.y = 2; la.x = 5; la.y = 2;
-        var vc = buf.getBuffer(RenderType.entityCutoutNoCull(Images.texture(img, 0, 0, 1, 1)));
-        for (ModelPart q : new ModelPart[]{b, ra, la}) q.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY);
+        if (plain) { white(); var vc = buf.getBuffer(RenderType.entityCutoutNoCull(WHITE)); for (ModelPart q : new ModelPart[]{b, ra, la}) q.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, 0xFF1E1E22); }
+        else { var vc = buf.getBuffer(RenderType.entityCutoutNoCull(Images.texture(img, 0, 0, 1, 1))); for (ModelPart q : new ModelPart[]{b, ra, la}) q.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY); }
         for (Object[] e : l) {
             RenderType pt = StickerFx.type((String) e[0]);
             int f = (Integer) e[5];

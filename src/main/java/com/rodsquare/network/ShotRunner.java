@@ -411,6 +411,7 @@ public final class ShotRunner {
         new Shot("44a6_remera_parches", 60, (s, p) -> client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 0; StickerScreen.target = StickerScreen.TEE; StickerScreen.yaw = 0.4f; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44a7_remera_parches_atras", 30, (s, p) -> client(() -> StickerScreen.yaw = 3.4f)),
         new Shot("44a7b_remera_parche_libre", 40, (s, p) -> {   // a patch put by hand, on the sleeve
+            stock(p); stock(p);
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p, 1) + ",\"to\":-5,\"f\":2,\"x\":0.5,\"y\":0.3,\"r\":20}").getAsJsonObject());
             client(() -> { StickerScreen.yaw = 1.2f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
         new Shot("44a8_pantalon", 50, (s, p) -> {   // the trousers: a sticker on the front, a charm on the side
@@ -495,6 +496,18 @@ public final class ShotRunner {
 
     /** The slot of a loose sticker you carry (of that kind: 0 sticker, 1 patch, 2 charm). */
     static int loose(ServerPlayer p) { return loose(p, 0); }
+    /** Two of each kind in the inventory (a sticker, a patch, a charm), made from the designs there are: for the shots that put them on. */
+    static void stock(ServerPlayer p) {
+        Stickers d = Stickers.get(p.server);
+        Stickers.Def any = d.defs.values().stream().findFirst().orElse(null);
+        if (any == null) return;
+        for (int k = 0; k < 3; k++) {
+            int kk = k;
+            Stickers.Def f = d.defs.values().stream().filter(x -> x.kind() == kk).findFirst().orElse(null);
+            if (f == null) { f = new Stickers.Def(9000 + k, any.name(), any.key(), any.rar(), true, any.holo(), k); d.defs.put(f.id(), f); }
+            for (int n = 0; n < 2; n++) p.getInventory().add(Stickers.sticker(f, 0));
+        }
+    }
     static int loose(ServerPlayer p, int kind) {
         for (int i = 0; i < 36; i++) { var c = Stickers.data(p.getInventory().getItem(i)).getCompound(Stickers.STICKER); if (!c.isEmpty() && c.getInt("t") == kind) return i; }
         return -1;

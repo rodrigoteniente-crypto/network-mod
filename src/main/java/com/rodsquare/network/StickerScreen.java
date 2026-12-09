@@ -305,8 +305,6 @@ public class StickerScreen extends DeckScreen {
         if (tab == ITEMS && pickFor != null) {   // the chooser's own buttons
             var it = pickFor;
             boolean has = designs().stream().anyMatch(d -> d.is(it));
-            if (has) btn("VACIAR CASILLERO", 140, 228, 120, () -> { NetClient.send("stDesignDel", Map.of("id", id(it))); pickFor = null; rebuildWidgets(); }).accent(RED);
-            btn("CERRAR", 380, 228, 70, () -> { pickFor = null; rebuildWidgets(); });
         }
         switch (tab) {
             case HUB -> { }   // (its five squares are clicked in down())
@@ -343,7 +341,7 @@ public class StickerScreen extends DeckScreen {
                     btn("−", 300, 158, 16, () -> { nbSize = Math.max(0.3f, Math.round((nbSize - 0.1f) * 10) / 10f); rebuildWidgets(); });
                     btn("+", 320, 158, 16, () -> { nbSize = Math.min(1f, Math.round((nbSize + 0.1f) * 10) / 10f); rebuildWidgets(); });
                     int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1), cur = (look >> 5) & 7;
-                    for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 52 + k * 17, VY + VS + 6, 15, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cur == k, () -> NetClient.send("stLook", Map.of("v", look & 31 | v << 5)))); }
+                    for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 52 + k * 17, VY + VS + 6, 15, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cur == k, () -> { NetClient.send("stLook", Map.of("v", look & 31 | v << 5)); Settings.keys = 0xFF000000 | StickerFx.KEYCOLS[v]; Settings.save(); })); }   // (yours lit up as you type, and everyone sees them)
                 }
             }
             case CAPSULA -> { }   // (only the opening: it is bought in TIENDA)
@@ -536,6 +534,9 @@ public class StickerScreen extends DeckScreen {
         if (tab == ITEMS && b == 0 && pickFor != null) {   // DISEÑOS, choosing: one of yours goes in the slot
             int n = 0;
             for (int i = 0; i < 36; i++) { ItemStack st = inv(i); if (!st.is(pickFor) || !designable(st)) continue; if (in(pRect(n++), mx, my)) { click(); NetClient.send("stDesign", Map.of("slot", i)); pickFor = null; rebuildWidgets(); return true; } }
+            var it = pickFor;
+            if (in(VACIAR, mx, my) && designs().stream().anyMatch(d -> d.is(it))) { click(); NetClient.send("stDesignDel", Map.of("id", id(it))); pickFor = null; rebuildWidgets(); return true; }
+            if (in(CERRAR, mx, my)) { click(); pickFor = null; rebuildWidgets(); return true; }
             if (!(mx >= 130 && mx < 460 && my >= 96 && my < 250)) { pickFor = null; rebuildWidgets(); return true; }   // outside: closed
         }
         else if (tab == ITEMS && b == 0) {   // DISEÑOS: a slot, to fill (or change)
@@ -1184,6 +1185,12 @@ public class StickerScreen extends DeckScreen {
         for (var e : Stickers.data(st).getList(Stickers.TAG, 10)) { JsonObject f = def(((CompoundTag) e).getInt("i")); if (f != null) b = Math.max(b, NetClient.i(f, "rar", 0)); }
         return b;
     }
+    static final int[] VACIAR = {140, 228, 120, 16}, CERRAR = {380, 228, 70, 16};
+    void fakeBtn(GuiGraphics g, int[] r, String s, int c, int mx, int my, float a) {
+        g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], in(r, mx, my) ? 0xFF262626 : 0xFF161616);
+        g.renderOutline(r[0], r[1], r[2], r[3], alpha(in(r, mx, my) ? TEXT : c, a));
+        label(g, s, r[0] + (r[2] - width(s, 0.9f)) / 2, r[1] + 5, 0.9f, alpha(TEXT, a));
+    }
     static int[] pRect(int i) { return new int[]{150 + i % 9 * 32, 130 + i / 9 * 32, 28, 28}; }
 
     void items(GuiGraphics g, float a, int mx, int my) {
@@ -1228,6 +1235,9 @@ public class StickerScreen extends DeckScreen {
                 if (in(r, mx, my)) hover = st;
             }
             if (n == 0) { body(g, "No tenés ninguno con stickers.", 140, 134, alpha(SOFT, a)); body(g, "Hacelo, pegale stickers en ITEMS y volvé.", 140, 146, alpha(MUTED, a)); }
+            var it = pickFor;   // its two buttons, drawn here so they sit on the panel
+            if (designs().stream().anyMatch(d -> d.is(it))) fakeBtn(g, VACIAR, "VACIAR CASILLERO", RED, mx, my, a);
+            fakeBtn(g, CERRAR, "CERRAR", LINE, mx, my, a);
             g.pose().popPose();
         }
         if (!hover.isEmpty()) { g.pose().pushPose(); g.pose().translate(0, 0, 400); label(g, hover.getHoverName().getString().toUpperCase(java.util.Locale.ROOT), Math.min(mx + 10, 470), my - 12, 0.9f, alpha(TEXT, a)); g.pose().popPose(); }
