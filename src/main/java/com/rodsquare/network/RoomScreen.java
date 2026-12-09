@@ -686,8 +686,8 @@ public class RoomScreen extends DeckScreen {
             if (fa < 0.02f) continue;
             g.fill(x, FY, x + FS, FY + FS, alpha(0xFF0C0C0C, fa));
             g.renderOutline(x, FY, FS, FS, alpha(menuSlot == (k == 0 ? BAG : NB) ? RED : over ? TEXT : LINE, fa));
-            int worn = StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0);
-            if (k == 0 && worn > 0) Geo.icon(g, worn, x + FS / 2f, FY + FS * 0.78f, 52); else fake(g, k, x, FY, fa);   // the backpack you have on
+            int wornBag = StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0);
+            if (k == 0 && wornBag > 0) Geo.icon(g, wornBag, x + FS / 2f, FY + FS * 0.78f, 52); else fake(g, k, x, FY, fa);   // the backpack you have on
             label(g, k == 0 ? "MOCHILA" : "NOTEBOOK", x + (FS - width(k == 0 ? "MOCHILA" : "NOTEBOOK", 0.8f)) / 2, FY + FS + 3, 0.8f, alpha(MUTED, fa));
         }
         for (int i = 0; i < 36; i++) {
