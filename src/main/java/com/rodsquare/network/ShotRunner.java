@@ -506,7 +506,12 @@ public final class ShotRunner {
             lv.addProperty("d", Minecraft.getInstance().level.dimension().location().toString()); TvClient.live = java.util.List.of(lv);
             Minecraft.getInstance().player.setXRot(14); })),
         new Shot("44j3b_tele_rango", 20, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); Minecraft.getInstance().player.setXRot(22); })),
-        new Shot("44j5_tvs_en_vivo", 50, (s, p) -> { Tv.msg(p, "tvStart", com.google.gson.JsonParser.parseString("{\"x\":" + TV_AT.getX() + ",\"y\":" + TV_AT.getY() + ",\"z\":" + TV_AT.getZ() + ",\"t\":\"Mirando el partido\"}").getAsJsonObject()); client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); TvClient.testPattern(TV_AT); TvLiveScreen.sel = ""; Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
+        new Shot("44j5_tvs_en_vivo", 50, (s, p) -> {   // (on Linux the client stops its own at once: one set up here, as if it were showing)
+            Tv.Live v = new Tv.Live();
+            v.level = p.serverLevel(); v.pos = TV_AT; v.who = p.getUUID(); v.name = p.getGameProfile().getName(); v.title = "Mirando el partido"; v.since = System.currentTimeMillis() - 754_000; v.last = System.currentTimeMillis(); v.fps = 24;
+            Tv.LIVE.put(v.who, v);
+            Tv.broadcast(s);
+            client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); TvClient.testPattern(TV_AT); TvLiveScreen.sel = ""; Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
         new Shot("44j5b_tvs_imagen", 10, (s, p) -> client(() -> TvClient.testPattern(TV_AT))),
         new Shot("44j6_mapa_tele", 50, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) lv.last = System.currentTimeMillis(); Tv.broadcast(s); }),
         new Shot("44j6a_mapa_tele2", 20, (s, p) -> client(() -> { CityMapScreen.camX = TV_AT.getX(); CityMapScreen.camZ = TV_AT.getZ(); CityMapScreen.zoom = 2.2f; CityMapScreen.picked = Long.MIN_VALUE; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
@@ -538,7 +543,13 @@ public final class ShotRunner {
             client(() -> { ChestSkin.opened = CHEST_AT; ChestSkin.openedAt = net.minecraft.Util.getMillis(); });
             var mp = st.getMenuProvider(l, CHEST_AT); if (mp != null) p.openMenu(mp);
         }),
-        new Shot("44k3_cofre_cubos", 40, (s, p) -> { p.closeContainer(); client(() -> { StickerScreen.hubPick = 3; StickerScreen.openWorld(CHEST_AT); }); }),
+        new Shot("44k2b_cofre_personalizar_2d", 30, (s, p) -> {   // the same chest, flat (2D)
+            p.closeContainer();
+            client(() -> { ClientEvents.Game.spatialSet(false); ChestSkin.opened = CHEST_AT; ChestSkin.openedAt = net.minecraft.Util.getMillis() + 3000; });
+            var mp = p.serverLevel().getBlockState(CHEST_AT).getMenuProvider(p.serverLevel(), CHEST_AT); if (mp != null) p.openMenu(mp);
+        }),
+        new Shot("44k2c_cierra", 10, (s, p) -> { p.closeContainer(); client(() -> ClientEvents.Game.spatialSet(true)); }),
+        new Shot("44k3_cofre_cubos", 40, (s, p) -> client(() -> { StickerScreen.hubPick = 3; StickerScreen.openWorld(CHEST_AT); })),
         new Shot("44k4_tienda_cofres", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new ChestShop()))),
         new Shot("44k5_mochila_inventario", 30, (s, p) -> { p.getInventory().setItem(13, Stickers.bagItem(2)); client(() -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player))); }),
         new Shot("44k6_vuelta", 10, (s, p) -> { p.getInventory().setItem(13, net.minecraft.world.item.ItemStack.EMPTY); client(() -> Minecraft.getInstance().setScreen(null)); }),
