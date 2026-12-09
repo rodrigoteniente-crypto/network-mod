@@ -503,8 +503,8 @@ public final class ShotRunner {
         new Shot("44j3_tele_en_vivo", 30, (s, p) -> client(() -> { Minecraft.getInstance().setScreen(null); TvClient.streaming = true; TvClient.soundOn = true; TvClient.streamPos = TV_AT; TvClient.testPattern(TV_AT);
             com.google.gson.JsonObject lv = new com.google.gson.JsonObject(); lv.addProperty("x", TV_AT.getX()); lv.addProperty("y", TV_AT.getY()); lv.addProperty("z", TV_AT.getZ()); lv.addProperty("n", "Dev"); lv.addProperty("a", true);
             lv.addProperty("d", Minecraft.getInstance().level.dimension().location().toString()); TvClient.live = java.util.List.of(lv);
-            Minecraft.getInstance().player.setXRot(35); })),
-        new Shot("44j3b_tele_rango", 20, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); Minecraft.getInstance().player.setXRot(60); })),
+            Minecraft.getInstance().player.setXRot(14); })),
+        new Shot("44j3b_tele_rango", 20, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); Minecraft.getInstance().player.setXRot(22); })),
         new Shot("44j4_vuelta", 10, (s, p) -> { Tv.stop(p.getUUID(), null); client(() -> { TvClient.streaming = false; TvClient.live = java.util.List.of(); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().player.setXRot(0); }); }),
         new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
         new Shot("44c_mochila_asalto", 50, (s, p) -> {
