@@ -74,7 +74,7 @@ final class Tv {
             case "tvStart" -> start(p, pos, o.has("a") && o.get("a").getAsBoolean(), Net.s(o, "t", ""));
             case "tvUse" -> { if (p.distanceToSqr(Vec3.atCenterOf(pos)) < 8 * 8) use(p, pos); }   // (touched anywhere on its screen, not only its foot)
             case "tvFps" -> {   // staff: this one's pictures a second
-                if (!Plots.staff(p)) return;
+                if (!op(p)) return;
                 Live v = byName(Net.s(o, "who", ""));
                 if (v == null) return;
                 v.fps = fps(Net.i(o, "f", 24));
@@ -83,7 +83,7 @@ final class Tv {
                 broadcast(p.server);
             }
             case "tvFpsDef" -> {   // staff: what the next ones start with
-                if (!Plots.staff(p)) return;
+                if (!op(p)) return;
                 fpsDef = fps(Net.i(o, "f", 24));
                 try { java.nio.file.Files.writeString(fpsFile(p.server), Integer.toString(fpsDef)); } catch (Exception ignored) { }
                 broadcast(p.server);
@@ -91,14 +91,14 @@ final class Tv {
             case "tvWatch" -> {   // staff: its pictures to your notebook too, from anywhere (one at a time)
                 for (Live v : LIVE.values()) v.watch.remove(p.getUUID());
                 Live v = byName(Net.s(o, "who", ""));
-                if (v != null && Plots.staff(p)) v.watch.add(p.getUUID());
+                if (v != null && op(p)) v.watch.add(p.getUUID());
             }
             case "tvUnwatch" -> { for (Live v : LIVE.values()) v.watch.remove(p.getUUID()); }
             case "tvCut" -> {   // TVS EN VIVO: off, by the one showing or by the staff
                 Live v = byName(Net.s(o, "who", ""));
                 if (v == null) return;
                 if (v.who.equals(p.getUUID())) stop(v.who, null);
-                else if (Plots.staff(p)) { stop(v.who, "El staff cortó tu transmisión."); NetworkMod.LOG.info("[tele] {} cortó la transmisión de {}", p.getGameProfile().getName(), v.name); }
+                else if (op(p)) { stop(v.who, "El staff cortó tu transmisión."); NetworkMod.LOG.info("[tele] {} cortó la transmisión de {}", p.getGameProfile().getName(), v.name); }
             }
             case "tvHouse" -> house(p, byName(Net.s(o, "who", "")));
             case "tvStop" -> stop(p.getUUID(), null);
@@ -108,6 +108,9 @@ final class Tv {
             default -> { }
         }
     }
+
+    /** The staff, as the notebook shows them (an op, even one playing as a player). */
+    static boolean op(ServerPlayer p) { return p.hasPermissions(2); }
 
     static Live byName(String who) { for (Live v : LIVE.values()) if (v.who.toString().equals(who)) return v; return null; }
 

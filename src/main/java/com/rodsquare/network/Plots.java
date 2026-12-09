@@ -706,13 +706,16 @@ public final class Plots extends SavedData {
     /** The same, added up by item for the PC's inventory tab: [[item id, count], ...], the most first. */
     static List<Object> chest(ServerPlayer p) {
         Map<String, Integer> sum = new HashMap<>();
+        List<Object> out = new ArrayList<>();
         containers(p, c -> {
             for (int i = 0; i < c.getContainerSize(); i++) {
                 ItemStack st = c.getItem(i);
-                if (!st.isEmpty()) sum.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), st.getCount(), Integer::sum);
+                if (st.isEmpty()) continue;
+                boolean own = st.getMaxStackSize() == 1 || st.isDamaged() || st.has(DataComponents.CUSTOM_DATA) || st.isEnchanted();   // one of a kind (worn, personalised, a cosmetic): shown as it is
+                if (own && out.size() < 60) out.add(List.of(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), st.getCount(), st.save(p.registryAccess()).toString()));
+                else sum.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), st.getCount(), Integer::sum);
             }
         });
-        List<Object> out = new ArrayList<>();
         sum.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(117).forEach(e -> out.add(List.of(e.getKey(), e.getValue())));
         return out;
     }

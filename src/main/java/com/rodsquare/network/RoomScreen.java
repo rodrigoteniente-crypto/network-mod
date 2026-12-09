@@ -75,8 +75,11 @@ public class RoomScreen extends DeckScreen {
     /** COLOR DE PIEL, small, over your figure: where it is, whether its own-colour bars are out, and where they are. */
     static final int SKX = 284, SKY = 198;   // between OTRA MANO and the clothes, a piece like the others
     static boolean skinOpen;
-    static float skinHue = 0.07f, skinBri = 0.8f;
-    static int skinRgb() { return java.awt.Color.HSBtoRGB(skinHue, 0.42f, skinBri) & 0xFFFFFF; }
+    static float skinHue = 0.07f, skinBri = 0.35f;
+    /** Down the field: 0 white, 0.5 the full colour, 1 almost black. */
+    static float skinSat(float t) { return Math.min(1, 2 * t); }
+    static float skinLum(float t) { return Math.max(0.08f, Math.min(1, 2 - 2 * t)); }
+    static int skinRgb() { return java.awt.Color.HSBtoRGB(skinHue, skinSat(skinBri), skinLum(skinBri)) & 0xFFFFFF; }
 
     /** What can be done with the thing you touched: {word, what it does}. */
     List<Object[]> menu() {
@@ -86,6 +89,8 @@ public class RoomScreen extends DeckScreen {
             int[] bags = bagRow();
             int i = -100 - slot, m = i < bags.length ? bags[i] : 0;
             if (m != StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0)) opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send(m == 0 ? "bagOff" : "bagWear", Map.of("m", m))});
+            if (m == StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0)) opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(BAG)});
+            else opts.add(new Object[]{"INSPECCIONAR (TE LA PONE)", (Runnable) () -> { NetClient.send(m == 0 ? "bagOff" : "bagWear", Map.of("m", m)); look(BAG); }});
             if (m > 0) opts.add(new Object[]{"SACAR", (Runnable) () -> NetClient.send("bagPack", Map.of("m", m))});
             return opts;
         }
@@ -120,6 +125,8 @@ public class RoomScreen extends DeckScreen {
     @Override
     boolean down(double mx, double my, int b) {
         if (tab == INICIO && b == 0 && mx >= 16 && mx < 186 && my >= 46 && my < 184) { click(); minecraft.setScreen(new SkinScreen()); return true; }   // your figure, up close
+        if (tab == INICIO && b == 0 && my >= 98 && my < 98 + 76 && mx >= 204 + 129 && mx < 204 + 129 + 121) { click(); minecraft.setScreen(jump(CASA)); return true; }   // TU CASA: to CASA
+        if (tab == INICIO && b == 0 && my >= 98 && my < 98 + 76 && mx >= 204 + 2 * 129 && mx < 204 + 2 * 129 + 121) { click(); minecraft.setScreen(jump(CIUDAD)); return true; }   // LA CIUDAD: to CIUDAD
         if (tab == INICIO && b == 0 && miniMap != null && mx >= miniMap[0] && mx < miniMap[0] + miniMap[2] && my >= miniMap[1] && my < miniMap[1] + miniMap[2]) { click(); minecraft.setScreen(new MapScreen()); return true; }   // the little map: the whole one
         if (tab == INVENTARIO && b == 0 && menuSlot != -1 && minecraft.player != null) {   // the little menu is on top of everything
             List<Object[]> o = menu();
@@ -136,7 +143,7 @@ public class RoomScreen extends DeckScreen {
             int[] cur = StickerFx.SKINS.getOrDefault(minecraft.player.getUUID(), new int[]{-1, 0});
             if (mx >= SKX && mx < SKX + 22 && my >= SKY && my < SKY + 22) { click(); skinOpen = !skinOpen; return true; }
             if (skinOpen && mx >= SKX + 27 && mx < SKX + 91 && my >= SKY && my < SKY + 22) {
-                skinHue = (float) ((mx - SKX - 27) / 64) * 0.16f; skinBri = 1 - (float) ((my - SKY) / 22) * 0.75f;   // across: from red to yellow; down: darker
+                skinHue = (float) ((mx - SKX - 27) / 64); skinBri = (float) ((my - SKY) / 22);   // across: every hue; down: white, the colour, dark
                 NetClient.send("stSkin", Map.of("rgb", skinRgb(), "tex", cur[1]));
                 StickerFx.SKINS.put(minecraft.player.getUUID(), new int[]{skinRgb(), cur[1]});   // (seen at once; the server confirms)
                 return true;
@@ -542,8 +549,8 @@ public class RoomScreen extends DeckScreen {
         label(g, "LA CIUDAD", 212 + 2 * (cw + 8), cy + 8, 0.9f, alpha(MUTED, a3));
         g.fill(212 + 2 * (cw + 8), cy + 31, 212 + 2 * (cw + 8) + 9, cy + 40, alpha(online > 0 ? GREEN : MUTED, a3));
         label(g, String.valueOf(online), 226 + 2 * (cw + 8), cy + 24, 2.6f, alpha(TEXT, a3));
-        body(g, online == 1 ? "persona ahora" : "personas ahora", 212 + 2 * (cw + 8), cy + 54, alpha(SOFT, a3));
-        body(g, houses + (houses == 1 ? " casa" : " casas") + " en total", 212 + 2 * (cw + 8), cy + 66, alpha(MUTED, a3));
+        body(g, online == 1 ? "persona ahora" : "personas ahora", 212 + 2 * (cw + 8), cy + 49, alpha(SOFT, a3));
+        body(g, houses + (houses == 1 ? " casa" : " casas") + " en total", 212 + 2 * (cw + 8), cy + 59, alpha(MUTED, a3));
 
         float a4 = t(now, 420, 300);
         if (entry) { String esc = "ESC: OPCIONES"; label(g, esc, VW - 16 - width(esc, 1f), VH - 16, 1f, alpha(MUTED, a4)); }
@@ -583,7 +590,7 @@ public class RoomScreen extends DeckScreen {
                 JsonArray e = stock.get(i).getAsJsonArray();
                 g.pose().pushPose();
                 g.pose().translate(ix, ry, 0);
-                g.renderItem(new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString()))), 0, 0);
+                g.renderItem(stock(e), 0, 0);
                 g.pose().popPose();
             }
             DeckScreen.unclip(g);
@@ -693,8 +700,8 @@ public class RoomScreen extends DeckScreen {
             g.renderOutline(SKX, SKY, 22, 22, alpha(ov || skinOpen ? RED : TEXT, pa2));
             if (skinOpen) {
                 for (int i = 0; i < 64; i += 2) for (int j = 0; j < 22; j += 2)
-                    g.fill(SKX + 27 + i, SKY + j, SKX + 29 + i, SKY + j + 2, alpha(0xFF000000 | java.awt.Color.HSBtoRGB(i / 64f * 0.16f, 0.42f, 1 - j / 22f * 0.75f), pa2));
-                int px = SKX + 27 + Math.round(skinHue / 0.16f * 64), py = SKY + Math.round((1 - skinBri) / 0.75f * 22);
+                    g.fill(SKX + 27 + i, SKY + j, SKX + 29 + i, SKY + j + 2, alpha(0xFF000000 | java.awt.Color.HSBtoRGB(i / 64f, skinSat(j / 22f), skinLum(j / 22f)), pa2));
+                int px = SKX + 27 + Math.round(skinHue * 64), py = SKY + Math.round(skinBri * 22);
                 g.renderOutline(px - 2, py - 2, 4, 4, alpha(TEXT, pa2));
                 g.renderOutline(SKX + 27, SKY, 64, 22, alpha(LINE, pa2));
             } else {
@@ -795,7 +802,8 @@ public class RoomScreen extends DeckScreen {
                 g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(bags[i] == onBag ? 0xFF1A1418 : 0xFF0C0C0C, pa));
                 g.renderOutline(r[0], r[1], r[2], r[3], alpha(bags[i] == onBag ? RED : over ? TEXT : LINE, pa));
                 g.flush(); DeckScreen.scissor(g, r[0] + 1, r[1] + 1, r[0] + r[2] - 1, r[1] + r[3] - 1);   // (inside its square, whatever its size)
-                if (bags[i] == 0) fake(g, 0, r[0] + (r[2] - 36) / 2, r[1] + (r[3] - 36) / 2, pa); else Geo.icon(g, bags[i], r[0] + r[2] / 2f, r[1] + r[3] / 2f, r[2] * 0.9f);
+                Object[][] on = bags[i] == onBag ? StickerFx.BAGS.get(minecraft.player.getUUID()) : StickerScreen.BAGLOOK.get(bags[i]);   // what it has on, in 3D
+                if (bags[i] == 0) ownBag(g, r[0] + r[2] / 2f, r[1] + r[3] / 2f + 2, r[2] * 1.1f, on); else Geo.icon(g, bags[i], r[0] + r[2] / 2f, r[1] + r[3] / 2f, r[2] * 0.9f, on);
                 g.flush(); DeckScreen.unscissor(g);
                 if (over) { String nm = bags[i] == 0 ? "LA TUYA" : Geo.NAMES[bags[i] - 1]; g.pose().pushPose(); g.pose().translate(0, 0, 400); label(g, nm + (bags[i] == onBag ? "  ·  PUESTA" : "  ·  CLICK: PONÉRMELA"), r[0], r[1] - 9, 0.7f, alpha(TEXT, pa)); g.pose().popPose(); }
             }
@@ -808,7 +816,7 @@ public class RoomScreen extends DeckScreen {
         boolean many = ch.size() > 45;   // many kinds of things: smaller squares, so they all fit
         for (int i = 0; many && i < Math.min(117 - cy0 / 14 * 13, ch.size()); i++) {
             JsonArray e = ch.get(i).getAsJsonArray();
-            ItemStack st = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString())));
+            ItemStack st = stock(e);
             int x = 394 + (i % 13) * 14, y = 178 + cy0 + (i / 13) * 14;
             boolean over = mouseX >= x && mouseX < x + 13 && mouseY >= y && mouseY < y + 13;
             g.fill(x, y, x + 13, y + 13, alpha(0xFF0C0C0C, pa));
@@ -818,11 +826,10 @@ public class RoomScreen extends DeckScreen {
         }
         for (int i = 0; !many && i < Math.min(45 - (cy0 > 0 ? 27 : 0), ch.size()); i++) {
             JsonArray e = ch.get(i).getAsJsonArray();
-            Item it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString()));
             int n = e.get(1).getAsInt();
-            ItemStack st = new ItemStack(it);
+            ItemStack st = stock(e);
             int x = 394 + (i % 9) * 21, y = 178 + cy0 + (i / 9) * 21;
-            if (slot(g, st, n >= 1000 ? n / 1000 + "k" : String.valueOf(n), x, y, pa)) { hot = st; hx = Math.min(x, 440); hy = y + 24; }
+            if (slot(g, st, n >= 1000 ? n / 1000 + "k" : n == 1 ? null : String.valueOf(n), x, y, pa)) { hot = st; hx = Math.min(x, 440); hy = y + 24; }
         }
         if (menuSlot != -1) {   // the menu of the thing you touched, over everything; nothing else pops up meanwhile
             List<Object[]> o = menu();
@@ -851,6 +858,33 @@ public class RoomScreen extends DeckScreen {
     }
 
     /** The backpack (0) or the notebook (1), drawn 36 across. */
+    /** Your own backpack small and turning, with what it has on. */
+    static void ownBag(GuiGraphics g, float cx, float cy, float size, Object[][] on) {
+        g.flush();
+        var ps = g.pose();
+        ps.pushPose();
+        ps.translate(cx, cy, 300);
+        ps.scale(size, size, -size);
+        ps.mulPose(com.mojang.math.Axis.XP.rotation(-0.25f));
+        ps.mulPose(com.mojang.math.Axis.YP.rotation(Util.getMillis() / 1500f + (float) Math.PI));
+        ps.translate(0, -6f / 16, -3.5f / 16);
+        com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();
+        Backpack.own(ps, g.bufferSource(), 0xF000F0, on);
+        g.flush();
+        com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
+        ps.popPose();
+    }
+
+    /** A thing in your chests at home: {id, count} for the plain ones, {id, count, the thing itself} for one of a kind (worn, personalised). */
+    static ItemStack stock(JsonArray e) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (e.size() > 2 && mc.level != null) try {
+            ItemStack st = ItemStack.parseOptional(mc.level.registryAccess(), net.minecraft.nbt.TagParser.parseTag(e.get(2).getAsString()));
+            if (!st.isEmpty()) return st;
+        } catch (Exception ignored) { }
+        return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(e.get(0).getAsString())));
+    }
+
     static void fake(GuiGraphics g, int k, int x, int y, float a) {
         if (k == 0) {
             g.fill(x + 14, y + 6, x + 22, y + 8, alpha(0xFF6A6A68, a)); g.fill(x + 14, y + 6, x + 16, y + 11, alpha(0xFF6A6A68, a)); g.fill(x + 20, y + 6, x + 22, y + 11, alpha(0xFF6A6A68, a));

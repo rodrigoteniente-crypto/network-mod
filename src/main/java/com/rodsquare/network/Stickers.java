@@ -559,6 +559,10 @@ public final class Stickers extends SavedData {
         d.unpackBags(p);
         m.put("bagm", d.bagOn(p.getUUID()));
         m.put("bags", d.bagsOf(p.getUUID()));
+        Map<String, Object> bl = new java.util.HashMap<>();   // what each one you are not wearing has on (its chosen setup)
+        java.util.List<Integer> mm = new ArrayList<>(d.bagsOf(p.getUUID())); mm.add(0);
+        for (int bm : mm) if (bm != d.bagOn(p.getUUID())) bl.put(String.valueOf(bm), plain(d.design(p.getUUID(), "bag/" + bm + "/" + d.presetOf(p.getUUID(), bm))));
+        m.put("baglooks", bl);
         m.put("bagp", d.presetOf(p.getUUID(), d.bagOn(p.getUUID())));
         m.put("skin", d.skinOf(p.getUUID()));
         m.put("shells", d.shellsOf(p.getUUID())); m.put("keyst", d.keysOf(p.getUUID())); m.put("nbs", d.nbStyle(p.getUUID()));

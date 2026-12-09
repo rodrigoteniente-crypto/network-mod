@@ -167,6 +167,15 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         shown.draw(ps, buf, light, me == null ? new java.util.UUID(0, 0) : me.getUUID());
         dress(ps, buf, light, l, (float) Math.sin(t * 1.3f) * 0.12f, (float) Math.sin(t * 0.9f) * 0.18f, t * 20);
     }
+    /** Your own backpack (not a shop one), with l on it: for its square in INVENTARIO. */
+    static void own(PoseStack ps, MultiBufferSource buf, int light, Object[][] l) {
+        paint();
+        var me = Minecraft.getInstance().player;
+        if (shown == null) { shown = new Backpack(null); shown.bag.getChild("c1").visible = false; shown.bag.getChild("c2").visible = false; }
+        shown.bag.getChild("straps").visible = true;
+        shown.draw(ps, buf, light, me == null ? new java.util.UUID(0, 0) : me.getUUID());
+        if (l != null && l.length > 0) dress(ps, buf, light, l, 0, 0, net.minecraft.Util.getMillis() / 50f);
+    }
     /** Where patches and charms go on the backpack you have on now (yours, or the shop's one you wear). */
     static StickerFx.Surf surf(boolean side) {
         var me = Minecraft.getInstance().player;

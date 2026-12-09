@@ -242,7 +242,7 @@ public final class TvClient {
             y += 16;
         }
         if (!live.isEmpty() && (mc.player.hasPermissions(2) || "RodSquare_".equalsIgnoreCase(mc.player.getGameProfile().getName()))) {   // the staff: how many, no more (who and what: TVS EN VIVO)
-            String t = "● EN VIVO · " + live.size() + (live.size() == 1 ? " TRANSMITIENDO" : " TRANSMITIENDO");
+            String t = "OP · ● EN VIVO · " + live.size() + (live.size() == 1 ? " TRANSMITIENDO" : " TRANSMITIENDO");
             int w = mc.font.width(ClientEvents.vt(t)) + 10;
             g.fill(sw / 2 - w / 2, y, sw / 2 + w / 2, y + 11, 0xC0080808);
             g.fill(sw / 2 - w / 2, y, sw / 2 - w / 2 + 2, y + 11, 0xFFE11D3A);

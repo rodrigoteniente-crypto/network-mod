@@ -78,7 +78,7 @@ final class TvLiveScreen extends DeckScreen {
             int x = NetClient.i(o, "x", 0), z = NetClient.i(o, "z", 0);
             boolean own = minecraft.player != null && minecraft.player.getUUID().toString().equals(sel), cut = own || staff();
             addRenderableWidget(new NButton(452, 284, cut ? 64 : 132, 16, ClientEvents.vt(cut ? "MARCAR" : "MARCAR PARA IR"), b -> { WorldMap.addMark(d, x, z, RED, "TELE DE " + n.toUpperCase()); said = "MARCADO EN EL MAPA"; saidAt = Util.getMillis(); }, false).primary(RED));
-            if (cut) addRenderableWidget(new NButton(520, 284, 64, 16, ClientEvents.vt("CORTAR"), b -> { NetClient.send("tvCut", Map.of("who", sel)); said = own ? "CORTASTE TU TRANSMISIÓN" : "TRANSMISIÓN CORTADA"; saidAt = Util.getMillis(); }, false));   // off from here: yours, or (staff) anyone's
+            if (cut) addRenderableWidget(new NButton(520, 284, 64, 16, ClientEvents.vt(own ? "CORTAR" : "OP · CORTAR"), b -> { NetClient.send("tvCut", Map.of("who", sel)); said = own ? "CORTASTE TU TRANSMISIÓN" : "TRANSMISIÓN CORTADA"; saidAt = Util.getMillis(); }, false));   // off from here: yours, or (staff) anyone's
             if (staff()) for (int i = 0; i < Tv.FPS.length; i++) {   // this one's pictures a second
                 int f = Tv.FPS[i];
                 addRenderableWidget(new NButton(452 + i * 22, 318, 20, 14, ClientEvents.vt(String.valueOf(f)), b -> NetClient.send("tvFps", Map.of("who", sel, "f", f)), NetClient.i(o, "f", 24) == f).accent(RED));
@@ -124,8 +124,8 @@ final class TvLiveScreen extends DeckScreen {
         label(g, "TVS EN VIVO", 16, 44, 1.6f, alpha(TEXT, a));
         label(g, l.size() + (l.size() == 1 ? " TRANSMITIENDO" : " TRANSMITIENDO"), 16 + width("TVS EN VIVO", 1.6f) + 10, 50, 0.9f, alpha(l.isEmpty() ? MUTED : RED, a));
         if (staff()) {
-            label(g, "PRÓXIMAS TRANSMISIONES · CUADROS POR SEGUNDO", 16, 306, 0.7f, alpha(MUTED, a));
-            if (!l.isEmpty()) label(g, "ESTA · CUADROS POR SEGUNDO", 452, 306, 0.7f, alpha(MUTED, a));
+            label(g, "OP · PRÓXIMAS TRANSMISIONES · CUADROS POR SEGUNDO", 16, 306, 0.7f, alpha(MUTED, a));
+            if (!l.isEmpty()) label(g, "OP · ESTA · CUADROS POR SEGUNDO", 452, 306, 0.7f, alpha(MUTED, a));
         }
         if (l.isEmpty()) {
             body(g, "Nadie está transmitiendo ahora.", 16, 82, alpha(MUTED, a));
@@ -155,7 +155,7 @@ final class TvLiveScreen extends DeckScreen {
             g.renderOutline(204, 60, 240, 135, alpha(RED, a));
             if (s != null) g.blit(s.rl, 205, 61, 238, 133, 0, 0, s.w, s.h, s.w, s.h);
             else body(g, "Conectando con la imagen…", 214, 124, alpha(MUTED, a));
-            label(g, "● EN VIVO · SOLO LO VE EL STAFF", 210, 64, 0.7f, alpha(RED, a));
+            label(g, "OP · ● EN VIVO · SOLO LO VES VOS", 210, 64, 0.7f, alpha(RED, a));
             hy = 200; hh = 124;
         }
         if (houseOf.equals(sel)) HouseView.draw(g, 204, hy, 240, hh, mx, my, a, now);

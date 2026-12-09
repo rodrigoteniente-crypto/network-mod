@@ -102,6 +102,9 @@ public class StickerScreen extends DeckScreen {
         if (mc.player != null) { StickerFx.NOTEBOOKS.put(mc.player.getUUID(), placed(NetClient.arr(o, "nb"))); StickerFx.BAGS.put(mc.player.getUUID(), placed(NetClient.arr(o, "bag"))); StickerFx.SHIRTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "shirt"))); StickerFx.PANTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "pants"))); StickerFx.LOOKS.put(mc.player.getUUID(), NetClient.i(o, "look", 1)); StickerFx.BAGM.put(mc.player.getUUID(), NetClient.i(o, "bagm", 0)); StickerFx.bagPreset = NetClient.i(o, "bagp", 1);
             JsonArray nbs = NetClient.arr(o, "nbs"); if (nbs.size() == 2) StickerFx.NBSTYLE.put(mc.player.getUUID(), new int[]{nbs.get(0).getAsInt(), nbs.get(1).getAsInt()});
             JsonArray skn = NetClient.arr(o, "skin"); if (skn.size() == 2) StickerFx.SKINS.put(mc.player.getUUID(), new int[]{skn.get(0).getAsInt(), skn.get(1).getAsInt()});
+            BAGLOOK.clear();
+            JsonObject bl = NetClient.obj(o, "baglooks");
+            if (bl != null) for (var en : bl.entrySet()) try { BAGLOOK.put(Integer.parseInt(en.getKey()), placed(en.getValue().getAsJsonArray())); } catch (Exception ignored) { }
             JsonArray ow = NetClient.arr(o, "bags"); int[] owned = new int[ow.size()]; for (int i = 0; i < owned.length; i++) owned[i] = ow.get(i).getAsInt(); StickerFx.BAGS_OWNED.put(mc.player.getUUID(), owned); }
     }
 
@@ -165,6 +168,8 @@ public class StickerScreen extends DeckScreen {
     /** Your chests out in the city: {x, y, z, double}. */
     static final List<int[]> CHESTS = new ArrayList<>();
     static int chestsAt;
+    /** What each backpack you own but are not wearing has on (by model; 0 yours). */
+    static final Map<Integer, Object[][]> BAGLOOK = new java.util.HashMap<>();
     static void chests(JsonObject o) { CHESTS.clear(); for (var e : NetClient.arr(o, "l")) { JsonObject c = e.getAsJsonObject(); CHESTS.add(new int[]{NetClient.i(c, "x", 0), NetClient.i(c, "y", 0), NetClient.i(c, "z", 0), NetClient.b(c, "d") ? 1 : 0}); } if (net.minecraft.client.Minecraft.getInstance().screen instanceof StickerScreen s) s.rebuild(); }
     static final class ChestChip extends net.minecraft.client.gui.components.Button {
         final boolean dbl;

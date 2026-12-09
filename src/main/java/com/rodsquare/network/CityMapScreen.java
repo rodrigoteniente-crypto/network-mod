@@ -393,10 +393,6 @@ public class CityMapScreen extends DeckScreen {
         float a = easeOut((now - openedAt - 100) / 400f);
         g.fillGradient(0, TOP, mapW(), TOP + 52, 0xF0050505, 0);
         label(g, "LA CIUDAD", 14, TOP + 6, 2f, alpha(TEXT, a));
-        String goal = "EL OBJETIVO: TENER LA CASA MÁS GRANDE DE LA CIUDAD";
-        int chars = (int) Math.max(0, Math.min(goal.length(), (now - openedAt - 500) / 22));
-        label(g, goal.substring(0, chars), 14, TOP + 26, 1f, YELLOW);
-        if (chars == goal.length() && (now / 400) % 2 == 0) g.fill(14 + width(goal, 1f) + 2, TOP + 26, 14 + width(goal, 1f) + 6, TOP + 34, YELLOW);
         String[][] legend = {{"■", "TU CASA", "y"}, {"■", "DE OTRO", "g"}, {"□", "LIBRE", "d"}};
         int lx = 10, ly = height - 14;
         g.fill(0, ly - 5, mapW(), height, alpha(0xE0050505, a));
