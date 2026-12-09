@@ -412,7 +412,7 @@ public final class ClientEvents {
         /** Someone with a radio on: its station's picture beside their name (or a little speaker, if the station has none). */
         @SubscribeEvent
         static void radioTag(net.neoforged.neoforge.client.event.RenderNameTagEvent e) {
-            if (!(e.getEntity() instanceof net.minecraft.world.entity.player.Player p) || p.isInvisible()) return;
+            if (!(e.getEntity() instanceof net.minecraft.world.entity.player.Player p) || p.isInvisible() || Laptop.gui || p == Minecraft.getInstance().player) return;   // (on your own figure in the notebook it flew up over the tabs)
             String id = RadioClient.OTHERS.get(p.getUUID());
             if (id == null || id.isEmpty()) return;
             Minecraft mc = Minecraft.getInstance();
@@ -425,7 +425,7 @@ public final class ClientEvents {
             ps.translate(at.x, at.y + 0.5, at.z);
             ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
             ps.scale(0.025f, -0.025f, 0.025f);
-            float w = mc.font.width(e.getContent()), x1 = -w / 2f - 2, x0 = x1 - 10, y0 = -1, y1 = 9;
+            float x0 = -5, x1 = 5, y0 = -12, y1 = -2;   // just over the name, in the middle
             var pose = ps.last().pose();
             if (lg != null) {
                 var vc = e.getMultiBufferSource().getBuffer(net.minecraft.client.renderer.RenderType.text(lg[0]));
@@ -434,6 +434,10 @@ public final class ClientEvents {
                 vc.addVertex(pose, x0, y1, 0).setColor(-1).setUv(0, 1).setLight(light);
                 vc.addVertex(pose, x1, y1, 0).setColor(-1).setUv(1, 1).setLight(light);
                 vc.addVertex(pose, x1, y0, 0).setColor(-1).setUv(1, 0).setLight(light);
+                vc.addVertex(pose, x1, y0, 0).setColor(-1).setUv(1, 0).setLight(light);   // and wound the other way: from behind too
+                vc.addVertex(pose, x1, y1, 0).setColor(-1).setUv(1, 1).setLight(light);
+                vc.addVertex(pose, x0, y1, 0).setColor(-1).setUv(0, 1).setLight(light);
+                vc.addVertex(pose, x0, y0, 0).setColor(-1).setUv(0, 0).setLight(light);
             } else mc.font.drawInBatch("♫", x0 + 1, 0, 0xFFFF1F3D, false, pose, e.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0x40000000, 0xF000F0);
             ps.popPose();
         }
@@ -717,6 +721,31 @@ if (t.contains("network_owner")) e.getToolTip().add(1, vt("CRAFTEADO POR " + t.g
                 int sx = x + sl.x - 1, sy = y + sl.y - 1;
                 g.fill(sx, sy, sx + 18, sy + 18, 0xFF070707);
                 g.renderOutline(sx, sy, 18, 18, 0xFF2E2E2E);
+            }
+        }
+
+        /** Over the crafting window: the table's stickers in its empty corners; and the recipe book's red in your colour. */
+        @SubscribeEvent
+        static void craftDecor(net.neoforged.neoforge.client.event.ScreenEvent.Render.Post e) {
+            if (!(e.getScreen() instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> s)) return;
+            GuiGraphics g = e.getGuiGraphics();
+            for (var w : s.children()) if (w instanceof net.minecraft.client.gui.components.ImageButton b && b.getWidth() == 20 && b.getHeight() == 18 && b.visible) {   // the recipe book's button
+                int c = Ui.RED;
+                com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                g.setColor((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, 1);
+                g.blit(ResourceLocation.fromNamespaceAndPath("network", b.isHoveredOrFocused() ? "textures/gui/book_mask_hi.png" : "textures/gui/book_mask.png"), b.getX(), b.getY(), 0, 0, 20, 18, 20, 18);
+                g.setColor(1, 1, 1, 1);
+            }
+            if (!(s instanceof net.minecraft.client.gui.screens.inventory.CraftingScreen) || NetClient.CRAFT_ST.isEmpty()) return;
+            int x = s.getGuiLeft(), y = s.getGuiTop();
+            int[][] spots = {{150, 4}, {92, 60}, {150, 60}, {74, 20}, {92, 2}};   // (as marked: right top, under the arrow, right bottom, before the arrow, over it)
+            for (int i = 0; i < Math.min(spots.length, NetClient.CRAFT_ST.size()); i++) {
+                Object[] st = NetClient.CRAFT_ST.get(i);
+                g.pose().pushPose();
+                g.pose().translate(x + spots[i][0] + 9, y + spots[i][1] + 9, 200);
+                g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees((Float) st[2]));
+                StickerScreen.thumb(g, (String) st[0], -9, -9, 18);
+                g.pose().popPose();
             }
         }
 

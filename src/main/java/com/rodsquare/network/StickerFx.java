@@ -545,12 +545,14 @@ public final class StickerFx extends RenderType {
     }
 
     /** A patch: the picture with a little thickness under it, so it stands off what it is sewn on. */
-    static void patch(PoseStack.Pose pose, VertexConsumer vc, int light, Surf surf, int f, float cu, float cv, float rot, float lift) {
+    static void patch(PoseStack.Pose pose, VertexConsumer vc, int light, Surf surf, int f, float cu, float cv, float rot, float lift) { patch(pose, vc, light, surf, f, cu, cv, rot, lift, 1); }
+    /** sz: its size against the full one (0.3 .. 1). */
+    static void patch(PoseStack.Pose pose, VertexConsumer vc, int light, Surf surf, int f, float cu, float cv, float rot, float lift, float sz) {
         for (int k = 0; k < 4; k++) {
             tint = k < 3 ? 0xFF2A2A2A + k * 0x00101010 : -1;
             boolean was = shine;
             if (k < 3) shine = false;
-            face(pose, vc, light, surf.o[f], surf.u[f], surf.v[f], surf.n[f], surf, f, cu, cv, surf.su(f), surf.sv(f), rot, lift + k * 0.07f / 16, 0);
+            face(pose, vc, light, surf.o[f], surf.u[f], surf.v[f], surf.n[f], surf, f, cu, cv, surf.su(f) * sz, surf.sv(f) * sz, rot, lift + k * 0.07f / 16, 0);
             shine = was;
         }
         tint = -1;

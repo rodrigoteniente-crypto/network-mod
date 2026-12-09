@@ -133,17 +133,17 @@ public class RoomScreen extends DeckScreen {
     }
 
     /** The order the tabs stand in (CASA beside INVENTARIO). */
-    static final int[] ORDER = {0, 1, 11, 9, 2, 3, 4, 5, 6, 7, 10, 8};
-    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS", "AJUSTES", "CASA", "CLAN", "PERSONALIZAR"};
-    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9, CLAN = 10, DRESS = 11;   // (8 is the settings page of the ESC menu; 11 the stickers and the rest, next to INVENTARIO)
+    static final int[] ORDER = {0, 1, 11, 9, 2, 12, 3, 4, 5, 6, 7, 10, 8};   // (MERCADO beside TIENDA)
+    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS", "AJUSTES", "CASA", "CLAN", "PERSONALIZAR", "MERCADO"};
+    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9, CLAN = 10, DRESS = 11, MERCADO = 12;   // (8 is the settings page of the ESC menu; 11 the stickers and the rest, next to INVENTARIO)
     /** Ten tabs fit at this size. CASA shows once you have a house; neither of the last two on the entry menu. */
     static final float TAB = 1f;
-    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA || t == CLAN || t == DRESS; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
+    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA || t == CLAN || t == DRESS || t == MERCADO; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
 
     /** The tabs that are screens of their own: CIUDAD (the lots: buy, grow), MAPA (the place you are in), RANKING, AMIGOS. */
     static final int[] PAGES = {INICIO, INVENTARIO, TIENDA, RADIO};   // the ones Q and E walk
     static net.minecraft.client.gui.screens.Screen jump(int t) {
-        return t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == CLAN ? MenuScreen.open(MenuScreen.CLAN) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : t == DRESS ? dress() : null;
+        return t == MERCADO ? new MarketScreen() : t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == CLAN ? MenuScreen.open(MenuScreen.CLAN) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : t == DRESS ? dress() : null;
     }
     static net.minecraft.client.gui.screens.Screen dress() { StickerScreen.tab = StickerScreen.HUB; return new StickerScreen();
     }
@@ -565,10 +565,13 @@ public class RoomScreen extends DeckScreen {
     /** A small magnifier, its glass catching the light now and then. */
     static void lupa(GuiGraphics g, int x, int y, float a, long now) {
         int c = alpha(TEXT, a);
-        for (int i = 0; i < 360; i += 15) { double r = Math.toRadians(i); int px = x + 6 + (int) Math.round(Math.cos(r) * 5), py = y + 6 + (int) Math.round(Math.sin(r) * 5); g.fill(px, py, px + 1, py + 1, c); }
-        for (int i = 0; i < 5; i++) g.fill(x + 10 + i, y + 10 + i, x + 12 + i, y + 12 + i, c);
-        if (now % 2400 < 300) g.fill(x + 4, y + 3, x + 6, y + 5, alpha(TEXT, a));
-        else g.fill(x + 4, y + 3, x + 5, y + 4, alpha(MUTED, a));
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(0.25f, 0.25f, 1);   // (the notebook's page is drawn four times finer than its units)
+        for (int i = 0; i < 360; i += 3) { double r = Math.toRadians(i); int px = 24 + (int) Math.round(Math.cos(r) * 19), py = 24 + (int) Math.round(Math.sin(r) * 19); g.fill(px - 2, py - 2, px + 2, py + 2, c); }
+        for (int i = 0; i < 22; i++) g.fill(38 + i, 38 + i, 44 + i, 44 + i, c);
+        g.fill(14, 14, 20, 20, alpha(now % 2400 < 300 ? TEXT : MUTED, a));
+        g.pose().popPose();
     }
 
     /** What the HUD shows at the bottom of the game, repeated on the notebook: hearts, hunger and the nine slots. */

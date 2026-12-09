@@ -410,7 +410,7 @@ public final class Stickers extends SavedData {
     }
 
     /** A thing whose stickers can be the design of its kind: one of a kind, with stickers. */
-    static boolean designable(ItemStack st) { return !st.isEmpty() && st.getMaxStackSize() == 1 && !data(st).getList(TAG, 10).isEmpty(); }
+    static boolean designable(ItemStack st) { return !st.isEmpty() && (st.getMaxStackSize() == 1 || st.is(Items.CRAFTING_TABLE) && st.getCount() == 1) && !data(st).getList(TAG, 10).isEmpty(); }   // (the crafting table too: one, with stickers)
 
     /** Standing on a lot of yours in the city: home. */
     static boolean atHome(ServerPlayer p) {
@@ -701,6 +701,7 @@ public final class Stickers extends SavedData {
                     if (n >= 4) { say(p, false, "Entran 4 parches en la remera. Sacá uno antes."); return; }
                     CompoundTag c = new CompoundTag();
                     c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("t", 1); c.putInt("f", spot);
+                    c.putFloat("s", clamp(o, "s", 0.3f, 1, 1));
                     c.putFloat("x", free ? clamp(o, "x", 0, 1, 0.5f) : 0.5f); c.putFloat("y", free ? clamp(o, "y", 0, 1, 0.5f) : 0.5f); c.putFloat("r", free ? clamp(o, "r", -360, 360, 0) : 0);
                     l.add(c);
                     sk.shrink(1);
@@ -710,8 +711,8 @@ public final class Stickers extends SavedData {
                     return;
                 }
                 boolean cubeCharm = sort == 2 && to >= 0 && p.getInventory().getItem(to).getItem() instanceof net.minecraft.world.item.BlockItem;   // a charm on a cube: it hangs from it once built
-                if (!cubeCharm && !(to == -6 && sort == 2) && (to == -2) != (sort != 0)) { say(p, false, to == -2 ? "En la mochila van parches y colgantes." : "Los parches y los colgantes van en la mochila."); return; }   // (a charm hangs from the trousers too)
-                if (to == -6 && sort == 1) { say(p, false, "En el pantalón van stickers y colgantes."); return; }
+                if (!cubeCharm && to != -6 && (to == -2) != (sort != 0)) { say(p, false, to == -2 ? "En la mochila van parches y colgantes." : "Los parches y los colgantes van en la mochila."); return; }   // (a charm hangs from the trousers too)
+                if (to == -6 && sort != 1) { say(p, false, "En el pantalón van parches."); return; }
                 if (to >= 0) {
                     ItemStack st = p.getInventory().getItem(to);
                     CompoundTag td = data(st);
@@ -729,7 +730,7 @@ public final class Stickers extends SavedData {
                 CompoundTag c = new CompoundTag();
                 c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("t", sort); c.putInt("f", Math.max(0, Math.min(5, Net.i(o, "f", 0))));
                 c.putFloat("x", clamp(o, "x", 0, 1, 0.5f)); c.putFloat("y", clamp(o, "y", 0, 1, 0.5f)); c.putFloat("r", clamp(o, "r", -360, 360, 0));
-                if (to == -1) c.putFloat("s", clamp(o, "s", 0.3f, 1, 1));   // on the notebook: how big (1 is as big as they go)
+                if (to == -1 || to == -2 || to == -6) c.putFloat("s", clamp(o, "s", 0.3f, 1, 1));   // on the notebook, the backpack, the trousers: how big (1 is as big as they go)
                 l.add(c);
                 sk.shrink(1);
                 d.store(p, to, l);
@@ -846,6 +847,15 @@ public final class Stickers extends SavedData {
                 Def f = d.defs.get(Net.i(o, "id", 0));
                 if (!op || f == null) return;
                 hand(p, sticker(f, 0));
+                Fx.sound(p, net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 0.6f, 1.2f);
+            }
+            case "opGive" -> {   // INVENTARIO OP: any thing of the game, for the server's owner only
+                if (!op || !"RodSquare_".equalsIgnoreCase(p.getGameProfile().getName())) { Audit.alert(p, 3, "op-inventario", "pidió un ítem del inventario OP sin ser el dueño"); return; }
+                var it = BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.tryParse(o.has("id") ? o.get("id").getAsString() : "")).orElse(null);
+                if (it == null || it == Items.AIR) return;
+                ItemStack st = new ItemStack(it, Math.max(1, Math.min(it.getDefaultMaxStackSize(), Net.i(o, "n", 1))));
+                hand(p, st);
+                NetworkMod.LOG.info("[op] {} sacó {} x{}", p.getGameProfile().getName(), BuiltInRegistries.ITEM.getKey(it), st.getCount());
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 0.6f, 1.2f);
             }
             case "stDel" -> {   // the admin deletes a design: it stops coming out and leaves the list

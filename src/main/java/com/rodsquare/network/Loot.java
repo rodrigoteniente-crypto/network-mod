@@ -161,6 +161,12 @@ public final class Loot extends SavedData {
     /** In the city, what waits in a chest or an oven unmarked (smelted, come down a hopper) is marked as yours' is, so the two pile up. */
     @SubscribeEvent
     public static void open(PlayerContainerEvent.Open e) {
+        if (e.getEntity() instanceof ServerPlayer cp && e.getContainer() instanceof net.minecraft.world.inventory.CraftingMenu
+            && cp.pick(6, 0, false) instanceof net.minecraft.world.phys.BlockHitResult bh && cp.level().getBlockState(bh.getBlockPos()).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) {   // a crafting table with stickers: they show on its window too
+            java.util.List<Object> l = new java.util.ArrayList<>();
+            for (var t : Stickers.get(cp.server).listAt(cp.level(), bh.getBlockPos())) { var c = (net.minecraft.nbt.CompoundTag) t; if (c.getInt("t") != 2) l.add(java.util.Map.of("k", c.getString("k"), "i", c.getInt("i"), "r", c.getFloat("r"))); }
+            Net.send(cp, "craftSt", java.util.Map.of("l", l));
+        }
         if (!(e.getEntity() instanceof ServerPlayer p) || inPozo(p.level()) || p.isCreative()) return;
         for (var sl : e.getContainer().slots) { ItemStack s = sl.getItem(); if (sl.container != p.getInventory() && !s.isEmpty() && s.isStackable() && !has(s, SAFE) && !has(s, RISK)) mark(s, SAFE, RISK); }
     }
@@ -294,7 +300,7 @@ public final class Loot extends SavedData {
     public static void crafted(PlayerEvent.ItemCraftedEvent e) {
         if (e.getCrafting().getMaxStackSize() == 1 && e.getEntity() != null)   // (what does not stack: tools, weapons, armour; the name goes with it to whoever gets it)
             CustomData.update(DataComponents.CUSTOM_DATA, e.getCrafting(), t -> t.putString("network_owner", e.getEntity().getGameProfile().getName()));
-        if (e.getCrafting().getMaxStackSize() == 1 && e.getEntity() instanceof ServerPlayer sp) Stickers.dress(sp, e.getCrafting());
+        if ((e.getCrafting().getMaxStackSize() == 1 || e.getCrafting().is(net.minecraft.world.item.Items.CRAFTING_TABLE)) && e.getEntity() instanceof ServerPlayer sp) Stickers.dress(sp, e.getCrafting());
         var inv = e.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++)
             if (has(inv.getItem(i), RISK)) { mark(e.getCrafting(), RISK, SAFE); return; }

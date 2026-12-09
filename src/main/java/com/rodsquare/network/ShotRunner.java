@@ -448,6 +448,19 @@ public final class ShotRunner {
         new Shot("44d3_mochila_preset1", 30, (s, p) -> { Stickers.msg(p, "bagPreset", com.google.gson.JsonParser.parseString("{\"p\":1}").getAsJsonObject());
             int n = Stickers.get(p.server).design(p.getUUID(), Stickers.BAG).size(); NetworkMod.LOG.info("click test presets: {}", "PASS la 1 tiene " + n + ", la 2 guardada " + Stickers.get(p.server).design(p.getUUID(), "bag/3/2").size()); }),
         new Shot("44d4_mochila_suya", 30, (s, p) -> { Stickers.msg(p, "bagOff", new com.google.gson.JsonObject()); client(() -> Minecraft.getInstance().setScreen(new StickerScreen())); }),
+        new Shot("44e1_mercado", 50, (s, p) -> {   // a pickaxe with a sticker, up for sale; then back
+            var pick = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_PICKAXE); pick.setDamageValue(20);
+            net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag(); var c = new net.minecraft.nbt.CompoundTag(); c.putInt("i", 1); c.putString("k", Stickers.get(p.server).defs.values().iterator().next().key()); l.add(c); Stickers.write(pick, l);
+            p.getInventory().setItem(22, pick);
+            Market.msg(p, "mkSell", com.google.gson.JsonParser.parseString("{\"slot\":22,\"p\":15}").getAsJsonObject());
+            boolean listed = p.getInventory().getItem(22).isEmpty() && Market.get(p.server).list.values().stream().anyMatch(x -> x.price() == 15);
+            NetworkMod.LOG.info("click test mercado-publicar: {}", listed ? "PASS en venta y fuera del inventario" : "FAILED");
+            client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new MarketScreen()); }); }),
+        new Shot("44e2_mercado_retirar", 30, (s, p) -> { var x = Market.get(p.server).list.values().stream().filter(y -> y.price() == 15).findFirst().orElse(null);
+            if (x != null) Market.msg(p, "mkTake", com.google.gson.JsonParser.parseString("{\"id\":" + x.id() + "}").getAsJsonObject());
+            boolean back = false; for (int i = 0; i < 36; i++) if (p.getInventory().getItem(i).is(net.minecraft.world.item.Items.GOLDEN_PICKAXE)) back = true;
+            NetworkMod.LOG.info("click test mercado-retirar: {}", back ? "PASS volvió" : "FAILED"); }),
+        new Shot("44e3_op_inventario", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.OPINV; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
         new Shot("44c_mochila_asalto", 50, (s, p) -> {
             p.getInventory().setItem(20, Stickers.bagItem(5));

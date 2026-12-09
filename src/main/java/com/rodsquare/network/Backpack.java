@@ -120,7 +120,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
                 RenderType use = ps2 == 0 ? rt : StickerFx.light((String) e[0]);
                 if (use == null) break;
                 StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
-                StickerFx.patch(ps.last(), buf.getBuffer(use), light, f >= 2 ? SIDE : SURF, f, (Float) e[1], (Float) e[2], (Float) e[3], ((f == 1 ? 0.22f : 0.03f) + ps2 * 0.06f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, f >= 2 ? SIDE : SURF, f, (Float) e[1], (Float) e[2], (Float) e[3], ((f == 1 ? 0.22f : 0.03f) + ps2 * 0.06f) / 16, (e.length > 7 ? (Float) e[7] : 1f));
                 StickerFx.pass = 0;
             }
             else {   // a charm: a short thread from where it was put, the picture hanging from it

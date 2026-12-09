@@ -99,7 +99,8 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
                 RenderType use = p2 == 0 ? rt : StickerFx.light((String) e[0]);
                 if (use == null) break;
                 StickerFx.pass = p2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
-                StickerFx.face(ps.last(), buf.getBuffer(use), light, sp.o()[f], sp.u()[f], sp.v()[f], sp.n()[f], sp, f, x, y, sp.su(f), sp.sv(f), (Float) e[3], (0.03f + i * 0.004f + p2 * 0.04f) / 16, 0);
+                if ((Integer) e[6] == 1) StickerFx.patch(ps.last(), buf.getBuffer(use), light, sp, f, x, y, (Float) e[3], (0.03f + i * 0.004f + p2 * 0.06f) / 16, (e.length > 7 ? (Float) e[7] : 1f));   // a patch: with its thickness
+                else StickerFx.face(ps.last(), buf.getBuffer(use), light, sp.o()[f], sp.u()[f], sp.v()[f], sp.n()[f], sp, f, x, y, sp.su(f), sp.sv(f), (Float) e[3], (0.03f + i * 0.004f + p2 * 0.04f) / 16, 0);
             }
             else {   // a charm: a short thread and the picture hanging from it
                 float[] o = sp.o()[f], u = sp.u()[f], v = sp.v()[f], nn = sp.n()[f];
@@ -166,7 +167,7 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
                 RenderType use = p2 == 0 ? pt : StickerFx.light((String) e[0]);
                 if (use == null) break;
                 StickerFx.pass = p2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
-                StickerFx.patch(ps.last(), buf.getBuffer(use), 0xF000F0, TEE3_R, f, 1 - cu, cv, -rot, (0.03f + p2 * 0.06f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), 0xF000F0, TEE3_R, f, 1 - cu, cv, -rot, (0.03f + p2 * 0.06f) / 16, (e.length > 7 ? (Float) e[7] : 1f));
             }
             StickerFx.pass = 0; StickerFx.shine = false;
         }
@@ -311,7 +312,7 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
                 if (use == null) break;
                 StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
                 // (only the one that reads the right way round: its mirror image, drawn under it, showed past its edges)
-                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE_R, face, 1 - sp[1], sp[2], -rot, (0.03f + ps2 * 0.06f) / 16);
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, TEE_R, face, 1 - sp[1], sp[2], -rot, (0.03f + ps2 * 0.06f) / 16, (e.length > 7 ? (Float) e[7] : 1f));
             }
             StickerFx.pass = 0;   // the same face wound the other way: whichever way the game culls, one shows
             StickerFx.shine = false;
