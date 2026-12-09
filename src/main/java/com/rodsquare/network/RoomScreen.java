@@ -400,7 +400,7 @@ public class RoomScreen extends DeckScreen {
         spin += spinVel * dt;
         float ang = tilt == 0 ? spin : spin - 0.45f * (float) Math.sin(2 * spin);
         boolean dark = dark();
-        if (dark) halo(g, cx, feet - size, size * 1.25f);   // at night or in a cave: a soft light behind you, so you are not lost in black
+        if (dark) halo(g, cx, feet - size, size * 0.55f, 0x40FFFFFF, 1.8f);   // (narrow and tall, just you: wide, it went over the text beside)   // at night or in a cave: a soft light behind you, so you are not lost in black
         Laptop.gui = true;   // here your figure holds the notebook too
         try {   // as the game draws a figure in a screen, but lit our way: one light in front, one from behind that draws the outline. Only this drawing: nobody else sees it
             g.pose().pushPose();
