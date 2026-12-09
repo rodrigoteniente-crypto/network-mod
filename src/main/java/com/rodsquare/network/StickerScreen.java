@@ -349,8 +349,8 @@ public class StickerScreen extends DeckScreen {
                 for (int i = page * 8; i < Math.min(l.size(), page * 8 + 8); i++) {
                     JsonObject c = l.get(i).getAsJsonObject();
                     String id = NetClient.s(c, "id", "");
-                    int k = i - page * 8, x = 16 + (k % 2) * 290, y = 64 + (k / 2) * 56;
-                    btn(id.equals(paintDel) ? "¿BORRAR? SÍ" : "BORRAR", x + 196, y + 30, 84, () -> { if (id.equals(paintDel)) { NetClient.send("ipDel", Map.of("id", id)); paintDel = ""; } else paintDel = id; rebuildWidgets(); }).accent(RED);
+                    int k = i - page * 8, px = 16 + (k % 2) * 290, py = 64 + (k / 2) * 56;
+                    btn(id.equals(paintDel) ? "¿BORRAR? SÍ" : "BORRAR", px + 196, py + 30, 84, () -> { if (id.equals(paintDel)) { NetClient.send("ipDel", Map.of("id", id)); paintDel = ""; } else paintDel = id; rebuildWidgets(); }).accent(RED);
                 }
                 btn("ACTUALIZAR", 500, 296, 84, () -> { paintings = null; rebuildWidgets(); });
                 pager(l.size(), 8, 16, 296);
