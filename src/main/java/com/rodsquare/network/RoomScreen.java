@@ -698,14 +698,14 @@ public class RoomScreen extends DeckScreen {
         int[] bags = bagRow();   // the backpacks you own, each as big as four squares: one click and it is the one you wear
         if (bags.length > 1) {
             label(g, "MOCHILAS", 396, 158, 0.8f, alpha(MUTED, pa));
-            int worn = StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0);
+            int onBag = StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0);
             for (int i = 0; i < bags.length; i++) {
                 int[] r = bagRect(i);
                 boolean over = mouseX >= r[0] && mouseX < r[0] + r[2] && mouseY >= r[1] && mouseY < r[1] + r[3];
-                g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(bags[i] == worn ? 0xFF1A1418 : 0xFF0C0C0C, pa));
-                g.renderOutline(r[0], r[1], r[2], r[3], alpha(bags[i] == worn ? RED : over ? TEXT : LINE, pa));
+                g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(bags[i] == onBag ? 0xFF1A1418 : 0xFF0C0C0C, pa));
+                g.renderOutline(r[0], r[1], r[2], r[3], alpha(bags[i] == onBag ? RED : over ? TEXT : LINE, pa));
                 if (bags[i] == 0) fake(g, 0, r[0] + 3, r[1] + 1, pa); else Geo.icon(g, bags[i], r[0] + r[2] / 2f, r[1] + r[3] * 0.8f, 60);
-                if (over) { String nm = bags[i] == 0 ? "LA TUYA" : Geo.NAMES[bags[i] - 1]; g.pose().pushPose(); g.pose().translate(0, 0, 400); label(g, nm + (bags[i] == worn ? "  ·  PUESTA" : "  ·  CLICK: PONÉRMELA"), r[0], r[1] - 9, 0.7f, alpha(TEXT, pa)); g.pose().popPose(); }
+                if (over) { String nm = bags[i] == 0 ? "LA TUYA" : Geo.NAMES[bags[i] - 1]; g.pose().pushPose(); g.pose().translate(0, 0, 400); label(g, nm + (bags[i] == onBag ? "  ·  PUESTA" : "  ·  CLICK: PONÉRMELA"), r[0], r[1] - 9, 0.7f, alpha(TEXT, pa)); g.pose().popPose(); }
             }
         }
         int cy0 = bags.length > 1 ? 54 : 0;   // (the house's list a row lower)
