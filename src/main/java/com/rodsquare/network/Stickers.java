@@ -484,6 +484,8 @@ public final class Stickers extends SavedData {
     }
 
     static void give(ServerPlayer p, int n) {
+        int before = Loot.safeDiamonds(p);
+        Ledger.record(p, "reembolso-sticker", n, before, before + n, "ok", "compra devuelta por el admin");
         for (int left = n; left > 0; left -= 64) hand(p, new ItemStack(Items.DIAMOND, Math.min(64, left)));
     }
 
@@ -597,10 +599,14 @@ public final class Stickers extends SavedData {
                 int cost = d.prices[sort], have = p.getInventory().countItem(coin) + (coin == net.minecraft.world.item.Items.DIAMOND ? Loot.chestDiamonds(p, true) : 0);
                 if (p.getInventory().getFreeSlot() < 0) { say(p, false, "Tenés el inventario lleno: hacé lugar y volvé a comprar (no se te cobró nada)."); return; }
                 if (have < cost) { say(p, false, "Cuesta " + cost + " de " + coin.getDescription().getString() + " y tenés " + have + (coin == net.minecraft.world.item.Items.DIAMOND ? " (encima y en los cofres de tu parcela)." : " encima.")); return; }
-                int fromInv = Math.min(cost, p.getInventory().countItem(coin));
-                p.getInventory().clearOrCountMatchingItems(st -> st.is(coin), fromInv, p.inventoryMenu.getCraftSlots());
-                if (cost > fromInv) Loot.takeChests(p, cost - fromInv);
-                if (coin == net.minecraft.world.item.Items.DIAMOND) Loot.spent(p, cost);
+                int fromInv = Math.min(cost, p.getInventory().countItem(coin)), beforeD = have;
+                int took = p.getInventory().clearOrCountMatchingItems(st -> st.is(coin), fromInv, p.inventoryMenu.getCraftSlots());
+                if (cost > took && coin == net.minecraft.world.item.Items.DIAMOND) took += Loot.takeChests(p, cost - took);
+                if (coin == net.minecraft.world.item.Items.DIAMOND) {
+                    Loot.spent(p, cost);
+                    Ledger.record(p, "pago", -cost, beforeD, beforeD - took, took == cost ? "ok" : "incompleto", "cápsula de " + KIND[sort].toLowerCase());
+                    if (took != cost) Audit.alert(p, 3, "cobro-incompleto", "cápsula: se cobraron " + took + " de " + cost);
+                }
                 int n = d.nextBuy++;
                 CompoundTag c = new CompoundTag();
                 c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", 0); c.putInt("price", cost); c.putString("coin", d.coins[sort]); c.putLong("at", System.currentTimeMillis());

@@ -362,6 +362,8 @@ public final class Social extends SavedData {
             case "adminDiamonds" -> {
                 if (!p.hasPermissions(2)) return;
                 net.minecraft.world.item.ItemStack st = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 64);
+                int before = Loot.safeDiamonds(p);
+                Ledger.record(p, "admin", 64, before, before + 64, "ok", "el admin se dio 64 diamantes");
                 Loot.mark(st, Loot.SAFE, Loot.RISK);
                 if (!p.getInventory().add(st)) p.drop(st, false);
                 Fx.toast(p, Fx.CYAN, "ADMIN", "+64 DIAMANTES GUARDADOS");

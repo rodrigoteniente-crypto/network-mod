@@ -354,12 +354,15 @@ public final class Loot extends SavedData {
 
     /** Pays n saved diamonds: what you carry first, then from the chests on your lots. */
     static boolean paySafe(ServerPlayer p, int n) {
-        int inv = invSafe(p);
-        if (inv + chestDiamonds(p, true) < n) return false;
+        int inv = invSafe(p), before = inv + chestDiamonds(p, true);
+        if (n < 0) { Ledger.record(p, "pago", -n, before, before, "rechazado", "monto negativo"); return false; }
+        if (before < n) { Ledger.record(p, "pago", -n, before, before, "rechazado", "no alcanza"); return false; }
         spent(p, n);
         int fromInv = Math.min(inv, n);
-        if (fromInv > 0) p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.DIAMOND) && !has(s, RISK), fromInv, p.inventoryMenu.getCraftSlots());
-        if (n > fromInv) takeChests(p, n - fromInv);
+        int took = fromInv > 0 ? p.getInventory().clearOrCountMatchingItems(s -> s.is(Items.DIAMOND) && !has(s, RISK), fromInv, p.inventoryMenu.getCraftSlots()) : 0;
+        if (n > took) took += takeChests(p, n - took);
+        Ledger.record(p, "pago", -n, before, before - took, took == n ? "ok" : "incompleto", took == n ? "guardados (encima y cofres)" : "se cobraron " + took + " de " + n);
+        if (took != n) Audit.alert(p, 3, "cobro-incompleto", "se cobraron " + took + " de " + n + " diamantes guardados");
         return true;
     }
 }

@@ -384,12 +384,15 @@ public final class Plots extends SavedData {
 
     /** Any diamonds you carry first, then (0.60) the ones in the chests on your lots. */
     static boolean pay(ServerPlayer p, int n) {
-        int inv = p.getInventory().countItem(Items.DIAMOND);
-        if (inv + Loot.chestDiamonds(p, true) < n) return false;
+        int inv = p.getInventory().countItem(Items.DIAMOND), before = inv + Loot.chestDiamonds(p, true);
+        if (n < 0) { Ledger.record(p, "pago", -n, before, before, "rechazado", "monto negativo"); return false; }
+        if (before < n) { Ledger.record(p, "pago", -n, before, before, "rechazado", "no alcanza"); return false; }
         Loot.spent(p, n);
         int fromInv = Math.min(inv, n);
-        if (fromInv > 0) p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), fromInv, p.inventoryMenu.getCraftSlots());
-        if (n > fromInv) Loot.takeChests(p, n - fromInv);
+        int took = fromInv > 0 ? p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), fromInv, p.inventoryMenu.getCraftSlots()) : 0;
+        if (n > took) took += Loot.takeChests(p, n - took);
+        Ledger.record(p, "pago", -n, before, before - took, took == n ? "ok" : "incompleto", took == n ? "encima y cofres" : "se cobraron " + took + " de " + n);
+        if (took != n) Audit.alert(p, 3, "cobro-incompleto", "se cobraron " + took + " de " + n + " diamantes");
         return true;
     }
 
@@ -794,6 +797,8 @@ public final class Plots extends SavedData {
 
     /** n diamonds that are already safe, into the inventory (on the floor if it is full). */
     static void giveSafe(ServerPlayer p, int n) {
+        int before = Loot.safeDiamonds(p);
+        Ledger.record(p, "venta-lote", n, before, before + n, "ok", "devolución por vender un lote");
         for (int left = n; left > 0; left -= 64) {
             ItemStack st = new ItemStack(Items.DIAMOND, Math.min(64, left));
             Loot.mark(st, Loot.SAFE, Loot.RISK);
@@ -1258,6 +1263,8 @@ public final class Plots extends SavedData {
         Integer n = d.refund.remove(p.getUUID());
         if (n == null || n <= 0) return;
         d.setDirty();
+        int before = Loot.safeDiamonds(p);
+        Ledger.record(p, "reembolso-ciudad", n, before, before + n, "ok", "la ciudad empezó de cero");
         for (int left = n; left > 0; left -= 64) {
             ItemStack st = new ItemStack(Items.DIAMOND, Math.min(64, left));
             Loot.mark(st, Loot.SAFE, Loot.RISK);

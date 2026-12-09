@@ -86,6 +86,8 @@ public final class Economy extends SavedData {
         // the bank is gone: diamonds live in plots now. Give back anything that was deposited.
         long b = balance(p);
         if (b > 0 && change(p, -b, "devolucion-banco")) {
+            int before = Loot.safeDiamonds(p);
+            Ledger.record(p, "devolucion-banco", (int) Math.min(Integer.MAX_VALUE, b), before, (int) Math.min(Integer.MAX_VALUE, before + b), "ok", "saldo del banco viejo");
             for (long left = b; left > 0; left -= 64) { ItemStack s = new ItemStack(Items.DIAMOND, (int) Math.min(64, left)); if (!p.getInventory().add(s)) p.drop(s, false); }
             Fx.toast(p, Fx.CYAN, "DIAMANTES", "Se cerró el banco: te devolvimos " + b + " diamantes. Guardalos en tu parcela.");
         }

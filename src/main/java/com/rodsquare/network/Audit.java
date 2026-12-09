@@ -19,7 +19,9 @@ final class Audit {
 
     static void alert(ServerPlayer p, int sev, String kind, String detail) { alert(p.server, p.getUUID().toString(), p.getGameProfile().getName(), sev, kind, detail); }
 
+    static String last = "";   // (for the tests)
     static void alert(MinecraftServer s, String uuid, String name, int sev, String kind, String detail) {
+        last = kind;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("t", System.currentTimeMillis()); m.put("sev", sev); m.put("kind", kind); m.put("uuid", uuid); m.put("name", name); m.put("detail", detail);
         String line = Net.G.toJson(m) + "\n";

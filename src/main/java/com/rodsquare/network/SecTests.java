@@ -29,6 +29,8 @@ final class SecTests {
         try { lots(s, p); } catch (Exception e) { check("parcela-ajena", false, e.toString()); }
         try { capsule(s, p); } catch (Exception e) { check("capsula", false, e.toString()); }
         try { kept(s, p); } catch (Exception e) { check("muerte-guardado", false, e.toString()); }
+        try { ledger(s, p); } catch (Exception e) { check("ledger", false, e.toString()); }
+        try { watch(s, p); } catch (Exception e) { check("vigilancia", false, e.toString()); }
         Plots.AS_PLAYER.remove(p.getUUID());
         p.setGameMode(mode);
         NetworkMod.LOG.info("sec test TOTAL: {} pass, {} fail", pass, fail);
@@ -95,6 +97,45 @@ final class SecTests {
         d.log.remove(c);
         check("capsula", gone && none, "cápsula repetida quitada " + gone + ", sin premio " + none);
     }
+    /** Etapa 2: every payment on the ledger, the chain catches a changed line, a negative payment is refused, and the save follows. */
+    static void ledger(MinecraftServer s, ServerPlayer p) throws Exception {
+        p.getInventory().add(new ItemStack(Items.DIAMOND, 5));
+        long seq0 = Ledger.seq;
+        Persist.pending = false;
+        boolean neg = Plots.pay(p, -5);
+        int before = p.getInventory().countItem(Items.DIAMOND);
+        boolean paid = Plots.pay(p, 2);
+        boolean saved = Persist.pending;
+        boolean less = p.getInventory().countItem(Items.DIAMOND) == before - 2;
+        boolean whole = Ledger.verify(s) == null;
+        var f = Ledger.file(s);
+        String orig = java.nio.file.Files.readString(f);
+        String bent = orig.replaceFirst("\"amount\":-2", "\"amount\":-1");
+        java.nio.file.Files.writeString(f, bent);
+        String caught = Ledger.verify(s);
+        java.nio.file.Files.writeString(f, orig);
+        boolean back = Ledger.verify(s) == null;
+        check("ledger", !neg && paid && less && saved && Ledger.seq == seq0 + 2 && whole && caught != null && back,
+            "negativo rechazado " + !neg + ", pago " + paid + " (-2: " + less + "), 2 líneas nuevas " + (Ledger.seq - seq0) + ", guardado pedido " + saved + ", cadena entera " + whole + ", línea cambiada detectada: " + caught);
+    }
+
+    /** Etapa 2: diamonds that appear from nowhere, and mining straight to diamonds, leave an alert. */
+    static void watch(MinecraftServer s, ServerPlayer p) {
+        Watch.BUSY.remove(p.getUUID());
+        Watch.rebase(p);
+        Audit.last = "";
+        p.getInventory().add(new ItemStack(Items.DIAMOND, 40));   // as a dupe would: no pickup, no craft, no server
+        p.tickCount = 137;
+        NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
+        boolean jump = Audit.last.equals("diamantes-sin-origen");
+        Audit.last = "";
+        Watch.MINE.remove(p.getUUID());
+        var ow = s.overworld();
+        for (int i = 0; i < Watch.ORES; i++) Watch.mined(new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(ow, new BlockPos(0, -50, i), net.minecraft.world.level.block.Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState(), p));
+        boolean xray = Audit.last.equals("posible-xray");
+        check("vigilancia", jump && xray, "40 diamantes sin origen avisados " + jump + ", " + Watch.ORES + " menas sin piedra avisadas " + xray);
+    }
+
     static int count(ServerPlayer p) { int n = 0; for (int i = 0; i < 36; i++) if (Stickers.data(p.getInventory().getItem(i)).contains(Stickers.STICKER)) n++; return n; }
 
     /** #5: what you keep on dying is saved with the world. Before: only in memory, a restart before respawning lost it. */
