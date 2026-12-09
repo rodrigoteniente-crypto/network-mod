@@ -563,7 +563,7 @@ public final class Plots extends SavedData {
             for (int cx = x >> 4; cx <= (x + LOT - 1) >> 4; cx++) for (int cz = z >> 4; cz <= (z + LOT - 1) >> 4; cz++)
                 for (var be : l.getChunk(cx, cz).getBlockEntities().entrySet()) {
                     BlockPos bp = be.getKey();
-                    if (bp.getX() < x || bp.getX() >= x + LOT || bp.getZ() < z || bp.getZ() >= z + LOT || !seen.add(bp) || !(be.getValue() instanceof net.minecraft.world.Container c)) continue;
+                    if (bp.getX() < x || bp.getX() >= x + LOT || bp.getZ() < z || bp.getZ() >= z + LOT || !seen.add(bp) || !(be.getValue() instanceof net.minecraft.world.Container c) || c.getContainerSize() == 0) continue;
                     each.accept(c);
                 }
         }
@@ -611,7 +611,7 @@ public final class Plots extends SavedData {
             for (var be : l.getChunk(cx, cz).getBlockEntities().entrySet()) {
                 BlockPos c = be.getKey();
                 if (chests.size() >= 64 || c.getX() < x0 || c.getX() >= x0 + LOT || c.getZ() < z0 || c.getZ() >= z0 + LOT || c.getY() < GROUND || c.getY() > top
-                    || !(be.getValue() instanceof net.minecraft.world.Container ct)) continue;
+                    || !(be.getValue() instanceof net.minecraft.world.Container ct) || ct.getContainerSize() == 0) continue;
                 Map<String, Integer> sum = new HashMap<>();
                 int total = 0, used = 0;
                 for (int i = 0; i < ct.getContainerSize(); i++) {
@@ -1269,7 +1269,7 @@ public final class Plots extends SavedData {
                     var ch = ol.getChunk(cx, cz);
                     for (var be : ch.getBlockEntities().values()) {
                         BlockPos bp = be.getBlockPos();
-                        if (bp.getX() < x0 || bp.getX() >= x0 + LOT || bp.getZ() < z0 || bp.getZ() >= z0 + LOT || !(be instanceof Container c)) continue;
+                        if (bp.getX() < x0 || bp.getX() >= x0 + LOT || bp.getZ() < z0 || bp.getZ() >= z0 + LOT || !(be instanceof Container c) || c.getContainerSize() == 0) continue;
                         for (int i = 0; i < c.getContainerSize(); i++) n += diamonds(c.getItem(i), 0);
                     }
                 } catch (Exception ex) { NetworkMod.LOG.warn("refund scan failed at {},{}: {}", cx, cz, ex.toString()); }

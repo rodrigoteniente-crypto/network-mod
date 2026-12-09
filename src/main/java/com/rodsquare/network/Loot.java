@@ -329,7 +329,7 @@ public final class Loot extends SavedData {
                 if (ch == null) { f.accept(k, null); continue; }   // not loaded: the last count stands
                 for (var be : ch.getBlockEntities().values()) {
                     var bp = be.getBlockPos();
-                    if (bp.getX() < x0 || bp.getX() >= x0 + Plots.LOT || bp.getZ() < z0 || bp.getZ() >= z0 + Plots.LOT || !(be instanceof net.minecraft.world.Container c)) continue;
+                    if (bp.getX() < x0 || bp.getX() >= x0 + Plots.LOT || bp.getZ() < z0 || bp.getZ() >= z0 + Plots.LOT || !(be instanceof net.minecraft.world.Container c) || c.getContainerSize() == 0) continue;   // (a piece of furniture with no room inside is not a chest)
                     var pd = be.getPersistentData();
                     boolean own = pd.hasUUID(Plots.CHEST) ? pd.getUUID(Plots.CHEST).equals(me) : mine;
                     if (own) f.accept(k, c);
