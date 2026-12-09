@@ -558,10 +558,11 @@ public class RoomScreen extends DeckScreen {
         boolean big = !entry && !NetClient.b(NetClient.roomPc, "inRoom") && NetClient.i(me(), "house", -1) >= 0 && minecraft.level != null && minecraft.level.dimension() == Plots.WORLD;
         if (big) {   // nothing to press here: your life, your hunger and what you carry in hand, large
             g.pose().pushPose();
-            g.pose().translate(204, 202, 0); g.pose().scale(1.9f, 1.9f, 1);
+            float bx = 204 + (VW - 16 - 204 - BAR_W * 1.9f) / 2;   // centred under the cards
+            g.pose().translate(bx, 202, 0); g.pose().scale(1.9f, 1.9f, 1);
             bar(g, 0, 0, a5);
             g.pose().popPose();
-            barX = 204; barY = 202; barS = 1.9f;
+            barX = bx; barY = 202; barS = 1.9f;
         } else { bar(g, 204, 180, a5); barX = 204; barY = 180; barS = 1; }
         JsonArray stock = NetClient.arr(NetClient.roomPc, "chest");   // what is in your house, sliding past in a row of its own under the rest
         if (!stock.isEmpty() && a5 > 0.5f) {
@@ -581,9 +582,10 @@ public class RoomScreen extends DeckScreen {
             DeckScreen.unclip(g);
         }
         String stats = NetClient.i(me(), "deaths", 0) + " muertes  ·  " + NetClient.i(me(), "exp", 0) + " viajes completos";
-        body(g, stats, 204, 270, alpha(MUTED, a4));
+        body(g, stats, 204 + (VW - 16 - 204 - minecraft.font.width(ClientEvents.mono(stats))) / 2, VH - 20, alpha(MUTED, a4));   // (under the buttons, not on them)
     }
 
+    static final int BAR_W = 9 * 20;   // the bar of items' width (nine slots)
     /** Is it dark where you stand: night outside, or little light around you. */
     static boolean dark() {
         var mc = net.minecraft.client.Minecraft.getInstance();
@@ -743,7 +745,7 @@ public class RoomScreen extends DeckScreen {
             int x = 58 + i * 82;
             Object[][] sh = i == 1 ? StickerFx.SHIRTS.get(minecraft.player.getUUID()) : null;
             g.renderOutline(x, 258, 22, 22, alpha(sh != null && sh.length > 0 ? TEXT : LINE, ca));
-            if (sh != null && sh.length > 0) { StickerScreen.thumb(g, (String) sh[0][0], x + 2, 260, 18); label(g, "SACAR: CLICK", x + 27, 270, 0.8f, alpha(MUTED, ca)); continue; }
+            if (sh != null && sh.length > 0) { StickerScreen.thumb(g, (String) sh[0][0], x + 2, 260, 18); label(g, "SACAR: CLICK", x + 27, 270, 0.8f, alpha(MUTED, ca)); if (sh.length > 1) label(g, (sh.length - 1) + (sh.length == 2 ? " PARCHE" : " PARCHES"), x + 27, 279, 0.7f, alpha(SOFT, ca)); continue; }
             bitmap(g, marks[i], x + 5, 258 + (22 - marks[i].length) / 2, 1, alpha(0xFF4A4A48, ca));
             label(g, names[i], x + 27, 260, 0.8f, alpha(MUTED, ca));
             label(g, "—", x + 27, 270, 1f, alpha(0xFF4A4A48, ca));
@@ -895,7 +897,7 @@ public class RoomScreen extends DeckScreen {
             g.fill(bx, by, bx + 104, by + 112, 0xF0070707);
             g.renderOutline(bx, by, 104, 112, LINE);
             g.pose().popPose();
-            Uniform.floating(g, tcd.getUnsafe().getCompound(Stickers.STICKER).getString("k"), bx + 52, by + 56, 120, net.minecraft.Util.getMillis());
+            Uniform.floating(g, tcd.getUnsafe().getCompound(Stickers.STICKER).getString("k"), bx + 52, by + 56, 120, net.minecraft.Util.getMillis(), Uniform.patches(st));
         }
         List<String> lines = new ArrayList<>();
         if (st.getItem() instanceof ArmorItem ar) lines.add("armadura +" + ar.getDefense());
@@ -909,6 +911,8 @@ public class RoomScreen extends DeckScreen {
 // (no "SIN GUARDAR" line: asked)
         int nst = StickerScreen.count(st);
         if (nst > 0) lines.add(0, nst + (nst == 1 ? " sticker" : " stickers"));
+        int npa = StickerScreen.data(st).getList(Stickers.TEEDATA, 10).size();
+        if (npa > 0) lines.add(0, npa + (npa == 1 ? " parche" : " parches"));
         String name = st.getHoverName().getString().toUpperCase();
         int nameCol = nst > 0 ? 0xFF000000 | StickerScreen.tint(st) : INK;
         int w = width(name, 1.3f) + 12;

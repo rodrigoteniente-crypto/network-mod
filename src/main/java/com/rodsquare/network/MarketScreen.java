@@ -162,13 +162,15 @@ final class MarketScreen extends DeckScreen {
         g.fill(px, py, px + w, py + 2, alpha(RAR_OF(st), a));
         g.pose().popPose();
         if (StickerScreen.data(st).getInt(Stickers.BAGSKIN) > 0) { g.pose().pushPose(); g.pose().translate(0, 0, 200); Geo.icon(g, st, px + w / 2f, py + 62, 96); g.pose().popPose(); }   // a backpack: itself, its setups one after another
+        else if (StickerScreen.data(st).getCompound(Stickers.STICKER).getInt("t") == 3) Uniform.floating(g, StickerScreen.data(st).getCompound(Stickers.STICKER).getString("k"), px + w / 2f, py + 62, 110, now, Uniform.patches(st));   // a shirt: with its patches on
         else StickerScreen.turning(g, st, px + w / 2f, py + 64, 64, now);
         g.pose().pushPose(); g.pose().translate(0, 0, 700);
         String nm = st.getHoverName().getString().toUpperCase(java.util.Locale.ROOT);
         float ns = Math.min(1f, (w - 12f) / Math.max(1, width(nm, 1f)));
         label(g, nm, px + (w - Math.round(width(nm, ns))) / 2, py + 120, ns, alpha(TEXT, a));
-        int n = StickerScreen.data(st).getList(Stickers.TAG, 10).size();
-        String ps = n == 0 ? "SIN STICKERS" : n == 1 ? "1 STICKER" : n + " STICKERS";
+        int n = StickerScreen.data(st).getList(Stickers.TAG, 10).size(), np = StickerScreen.data(st).getList(Stickers.TEEDATA, 10).size();
+        boolean tee = StickerScreen.data(st).getCompound(Stickers.STICKER).getInt("t") == 3, bagT = StickerScreen.data(st).getInt(Stickers.BAGSKIN) > 0;
+        String ps = tee ? (np == 0 ? "SIN PARCHES" : np == 1 ? "1 PARCHE" : np + " PARCHES") : bagT ? "MOCHILA" : n == 0 ? "SIN STICKERS" : n == 1 ? "1 STICKER" : n + " STICKERS";   // (a shirt only takes patches)
         label(g, ps, px + (w - width(ps, 0.7f)) / 2, py + 132, 0.7f, alpha(RAR_OF(st), a));
         face(g, (String) x[5], (String) x[1], px + 8, py + 146, 20);
         label(g, (Boolean) x[2] ? "VENDÉS VOS" : "VENDE", px + 34, py + 146, 0.65f, alpha(MUTED, a));

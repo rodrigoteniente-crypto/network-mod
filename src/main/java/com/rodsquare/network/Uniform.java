@@ -197,7 +197,14 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
     static Uniform ONE;
 
     /** A shirt on its own, floating and turning (nobody inside it): for when the mouse is over one. */
-    static void floating(net.minecraft.client.gui.GuiGraphics g, String key, float cx, float cy, float s, long now) {
+    static void floating(net.minecraft.client.gui.GuiGraphics g, String key, float cx, float cy, float s, long now) { floating(g, key, cx, cy, s, now, null); }
+    /** A shirt thing's patches, as placed lists (null: none). */
+    static Object[][] patches(net.minecraft.world.item.ItemStack st) {
+        var l = StickerScreen.data(st).getList(Stickers.TEEDATA, 10);
+        return l.isEmpty() ? null : StickerScreen.placed(NetClient.G.toJsonTree(Stickers.plain(l)).getAsJsonArray());
+    }
+    /** With its patches on (l), when it has any. */
+    static void floating(net.minecraft.client.gui.GuiGraphics g, String key, float cx, float cy, float s, long now, Object[][] l) {
         Images.Img img = Images.get(key);
         int[] inf = img == null || ONE == null ? null : info(img);
         if (inf == null) return;
@@ -215,8 +222,8 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(180 + now / 18f % 360));
         ps.translate(0, -6f / 16, 0);
         com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();
-        var vc = g.bufferSource().getBuffer(RenderType.entityCutoutNoCull(rl));
-        for (ModelPart q : new ModelPart[]{b, ra, la}) q.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY);
+        if (l != null && l.length > 0) show3d(ps, g.bufferSource(), key, l);   // the patches on it, where they were put
+        else { var vc = g.bufferSource().getBuffer(RenderType.entityCutoutNoCull(rl)); for (ModelPart q : new ModelPart[]{b, ra, la}) q.render(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY); }
         g.flush();
         com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
         ps.popPose();
