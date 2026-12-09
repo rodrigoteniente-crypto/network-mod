@@ -92,7 +92,7 @@ public final class NetClient {
             case "stChests" -> StickerScreen.chests(o);
             case "stHome" -> StickerScreen.home(o);
             case "stWAll" -> { StickerFx.WORLD.clear(); StickerFx.DBL.clear(); for (var en : arr(o, "list")) StickerFx.put(en.getAsJsonObject()); }
-            case "craftSt" -> { CRAFT_ST.clear(); for (var e : arr(o, "l")) { var c = e.getAsJsonObject(); CRAFT_ST.add(new Object[]{s(c, "k", ""), i(c, "i", 0), (float) d(c, "r", 0)}); } }
+            case "craftSt" -> { CRAFT_ST.clear(); for (var ce : arr(o, "l")) { var c = ce.getAsJsonObject(); CRAFT_ST.add(new Object[]{s(c, "k", ""), i(c, "i", 0), (float) d(c, "r", 0)}); } }
             case "stSay" -> { StickerScreen.said = s(o, "text", ""); StickerScreen.saidOk = b(o, "ok"); StickerScreen.saidAt = now; }
             case "stOpen" -> { StickerScreen.from = i(o, "slot", -1); StickerScreen.tab = StickerScreen.PEGAR; mc.setScreen(new StickerScreen()); }
             case "stNb" -> { var u = java.util.UUID.fromString(s(o, "u", "")); StickerFx.NOTEBOOKS.put(u, StickerScreen.placed(arr(o, "list"))); StickerFx.BAGS.put(u, StickerScreen.placed(arr(o, "bag"))); StickerFx.SHIRTS.put(u, StickerScreen.placed(arr(o, "shirt"))); StickerFx.PANTS.put(u, StickerScreen.placed(arr(o, "pants"))); StickerFx.LOOKS.put(u, i(o, "look", 1)); StickerFx.BAGM.put(u, i(o, "bagm", 0)); }
