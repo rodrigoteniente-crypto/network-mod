@@ -29,6 +29,15 @@ final class Geo {
     /** Each quad: four corners (the body's space, sixteenths already divided), their picture's corners, its normal. */
     final List<float[]> quads = new ArrayList<>();
     final ResourceLocation tex;
+    float[] box;
+    /** {x0, y0, z0, x1, y1, z1} of all its corners. */
+    float[] bounds() {
+        if (box != null) return box;
+        float[] b = {1e9f, 1e9f, 1e9f, -1e9f, -1e9f, -1e9f};
+        for (float[] q : quads) for (int k = 0; k < 4; k++) for (int c = 0; c < 3; c++) { b[c] = Math.min(b[c], q[k * 5 + c]); b[c + 3] = Math.max(b[c + 3], q[k * 5 + c]); }
+        if (quads.isEmpty()) b = new float[]{0, 0, 0, 1, 1, 1};
+        return box = b;
+    }
 
     /** Model m (1..5), or null if it cannot be read. */
     static Geo get(int m) {
@@ -134,11 +143,13 @@ final class Geo {
         g.flush();
         var ps = g.pose();
         ps.pushPose();
+        float[] b = geo.bounds();   // fitted: every model as big as the box, whatever its own size, its middle in the middle
+        float ext = Math.max(b[4] - b[1], Math.max(b[3] - b[0], b[5] - b[2]) * 0.95f), k = size / Math.max(0.1f, ext);
         ps.translate(cx, cy, 300);
-        ps.scale(size, size, -size);
+        ps.scale(k, k, -k);
         ps.mulPose(com.mojang.math.Axis.XP.rotation(-0.25f));
         ps.mulPose(com.mojang.math.Axis.YP.rotation(net.minecraft.Util.getMillis() / 1500f + (float) Math.PI + 0.5f));
-        ps.translate(0, -6f / 16, -5f / 16);
+        ps.translate(-(b[0] + b[3]) / 2, -(b[1] + b[4]) / 2, -(b[2] + b[5]) / 2);
         com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();
         geo.render(ps, g.bufferSource(), 0xF000F0);
         g.flush();

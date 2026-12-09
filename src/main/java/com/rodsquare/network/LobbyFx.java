@@ -312,6 +312,23 @@ public final class LobbyFx {
             if (part.startsWith("H") || v.length < 3 || Integer.parseInt(v[2]) != 0 || (v.length > 4 ? Integer.parseInt(v[4]) : Plots.LOT) < Plots.LOT) continue;
             whole.add(Plots.key(Integer.parseInt(v[0]), Integer.parseInt(v[1])));
         }
+        java.util.Map<Long, Double> near = new java.util.HashMap<>();   // joined lots fade as one: by how far you are from the nearest of them
+        for (long k0 : whole) {
+            if (near.containsKey(k0)) continue;
+            java.util.List<Long> grp = new java.util.ArrayList<>(java.util.List.of(k0));
+            java.util.Set<Long> seen = new java.util.HashSet<>(grp);
+            for (int q = 0; q < grp.size(); q++) {
+                int gi = Plots.ki(grp.get(q)), gj = Plots.kj(grp.get(q));
+                for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    int ni = gi + dd[0], nj = gj + dd[1];
+                    long nk = Plots.key(ni, nj);
+                    if (whole.contains(nk) && Math.floorDiv(ni, Plots.PER) == Math.floorDiv(gi, Plots.PER) && Math.floorDiv(nj, Plots.PER) == Math.floorDiv(gj, Plots.PER) && seen.add(nk)) grp.add(nk);
+                }
+            }
+            double best = Double.MAX_VALUE;
+            for (long k : grp) { int gi = Plots.ki(k), gj = Plots.kj(k); best = Math.min(best, Math.hypot(Math.max(0, Math.max(Plots.lotX(gi) - me.x, me.x - Plots.lotX(gi) - Plots.LOT)), Math.max(0, Math.max(Plots.lotZ(gj) - me.z, me.z - Plots.lotZ(gj) - Plots.LOT)))); }
+            for (long k : grp) near.put(k, best);
+        }
         for (String part : csv.split(";")) {
             if (part.startsWith("H")) continue;
             String[] v = part.split(",");
@@ -322,7 +339,7 @@ public final class LobbyFx {
             float mine = 1;
             if (kind == 0) {   // how far you are from this lot, 0 on it .. 1 from eight blocks away
                 double dx = Math.max(0, Math.max(Plots.lotX(i) - me.x, me.x - Plots.lotX(i) - Plots.LOT)), dz = Math.max(0, Math.max(Plots.lotZ(j) - me.z, me.z - Plots.lotZ(j) - Plots.LOT));
-                float far = Ui.smooth((float) ((Math.hypot(dx, dz) - 1.5) / 6.5));
+                float far = Ui.smooth((float) ((near.getOrDefault(Plots.key(i, j), Math.hypot(dx, dz)) - 1.5) / 6.5));
                 mine = Math.max(far, 0.5f * still);
             }
             if (i == PlotHolo.growI && j == PlotHolo.growJ && Util.getMillis() - PlotHolo.growAt < 1400)   // the square grows after an upgrade

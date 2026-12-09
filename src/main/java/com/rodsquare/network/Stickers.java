@@ -851,13 +851,8 @@ public final class Stickers extends SavedData {
                 if (m < 1 || m > BAG_PRICE.length) return;
                 d.unpackBags(p);
                 if (d.bagsOf(me).contains(m)) { say(p, false, "Ya tenés esa mochila: está en INVENTARIO, arriba de los cofres."); return; }
-                int cost = BAG_PRICE[m - 1], have = p.getInventory().countItem(Items.DIAMOND) + Loot.chestDiamonds(p, true);
-                if (have < cost) { say(p, false, "Cuesta " + cost + " diamantes y tenés " + have + " (encima y en los cofres de tu parcela)."); return; }
-                int took = p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), Math.min(cost, p.getInventory().countItem(Items.DIAMOND)), p.inventoryMenu.getCraftSlots());
-                if (cost > took) took += Loot.takeChests(p, cost - took);
-                Loot.spent(p, cost);
-                Ledger.record(p, "pago", -cost, have, have - took, took == cost ? "ok" : "incompleto", "mochila " + BAG_NAME[m - 1].toLowerCase());
-                if (took != cost) Audit.alert(p, 3, "cobro-incompleto", "mochila: se cobraron " + took + " de " + cost);
+                int cost = BAG_PRICE[m - 1], have = Loot.safeDiamonds(p);
+                if (!Loot.paySafe(p, cost)) { say(p, false, "Cuesta " + cost + " diamantes y tenés " + have + " guardados (encima y en los cofres de tu casa; los del pozo no cuentan)."); return; }
                 CompoundTag own = new CompoundTag(); own.putInt("m", m); d.design(me, "bags").add(own);
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.6f);
                 say(p, true, "Mochila " + BAG_NAME[m - 1].toLowerCase() + ": ya la tenés puesta. La cambiás en INVENTARIO.");
@@ -874,14 +869,9 @@ public final class Stickers extends SavedData {
                 CompoundTag cap = d.capOf(Net.i(o, "id", 0));
                 if (cap == null || !cap.getBoolean("on")) return;
                 if (d.pool(cap.getInt("groups"), -1).isEmpty()) { say(p, false, "Esta cápsula todavía no tiene nada adentro."); return; }
-                int cost = Math.max(1, cap.getInt("price")), have = p.getInventory().countItem(Items.DIAMOND) + Loot.chestDiamonds(p, true);
-                if (p.getInventory().getFreeSlot() < 0) { say(p, false, "Tenés el inventario lleno: hacé lugar y volvé a comprar (no se te cobró nada)."); return; }
-                if (have < cost) { say(p, false, "Cuesta " + cost + " diamantes y tenés " + have + " (encima y en los cofres de tu parcela)."); return; }
-                int took = p.getInventory().clearOrCountMatchingItems(st -> st.is(Items.DIAMOND), Math.min(cost, p.getInventory().countItem(Items.DIAMOND)), p.inventoryMenu.getCraftSlots());
-                if (cost > took) took += Loot.takeChests(p, cost - took);
-                Loot.spent(p, cost);
-                Ledger.record(p, "pago", -cost, have, have - took, took == cost ? "ok" : "incompleto", cap.getString("name").toLowerCase());
-                if (took != cost) Audit.alert(p, 3, "cobro-incompleto", "cápsula: se cobraron " + took + " de " + cost);
+                int cost = Math.max(1, cap.getInt("price")), have = Loot.safeDiamonds(p);
+                if (p.getInventory().getFreeSlot() < 0) { say(p, false, "Tenés el inventario lleno: hacé un lugar y volvé a comprar (no se te cobró nada)."); return; }
+                if (!Loot.paySafe(p, cost)) { say(p, false, "Cuesta " + cost + " diamantes y tenés " + have + " guardados (encima y en los cofres de tu casa; los del pozo no cuentan)."); return; }   // (the same payment as lots and sizes)
                 int n = d.nextBuy++;
                 CompoundTag c = new CompoundTag();
                 c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", 0); c.putInt("price", cost); c.putString("coin", "minecraft:diamond"); c.putLong("at", System.currentTimeMillis()); c.putInt("cap", cap.getInt("id"));

@@ -297,7 +297,7 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
                 sk.addVertex(np, c[0], c[1], z).setColor(tone).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(np, 0, 0, q[5]);
         }
         ps.popPose();
-        if (own != null && own[1] == 1) {   // freckles over it
+        if (false) {   // (freckles: taken out)
             freckles();
             var fv = buf.getBuffer(RenderType.entityCutoutNoCull(FRECKLES));
             rightArm.render(ps, fv, light, OverlayTexture.NO_OVERLAY); leftArm.render(ps, fv, light, OverlayTexture.NO_OVERLAY);

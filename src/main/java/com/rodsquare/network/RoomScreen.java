@@ -133,7 +133,7 @@ public class RoomScreen extends DeckScreen {
                 StickerFx.SKINS.put(minecraft.player.getUUID(), new int[]{skinRgb(), cur[1]});   // (seen at once; the server confirms)
                 return true;
             }
-            for (int k = 0; k < 7; k++) if (mx >= SKX + k * 11 && mx < SKX + k * 11 + 9 && my >= SKY + 26 && my < SKY + 35) {
+            for (int k = 0; k < 6; k++) if (mx >= SKX + k * 11 && mx < SKX + k * 11 + 9 && my >= SKY + 26 && my < SKY + 35) {
                 click();
                 int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
                 if (k < 5) { NetClient.send("stLook", Map.of("v", look & ~7 | k)); NetClient.send("stSkin", Map.of("rgb", -1, "tex", cur[1])); StickerFx.SKINS.put(minecraft.player.getUUID(), new int[]{-1, cur[1]}); skinOpen = false; }
@@ -670,7 +670,6 @@ public class RoomScreen extends DeckScreen {
             boolean ov = mouseX >= SKX && mouseX < SKX + 22 && mouseY >= SKY && mouseY < SKY + 22;
             g.fill(SKX, SKY, SKX + 22, SKY + 22, alpha(0xFF0C0C0C, pa2));
             g.fill(SKX + 4, SKY + 4, SKX + 18, SKY + 18, alpha(col, pa2));
-            if (cur[1] == 1) for (int[] d : new int[][]{{7, 8}, {12, 7}, {9, 12}, {14, 13}, {6, 14}}) g.fill(SKX + d[0], SKY + d[1], SKX + d[0] + 1, SKY + d[1] + 1, alpha(0xFF6E4A2A, pa2));
             g.renderOutline(SKX, SKY, 22, 22, alpha(ov || skinOpen ? RED : TEXT, pa2));
             if (skinOpen) {
                 for (int i = 0; i < 64; i += 2) for (int j = 0; j < 22; j += 2)
@@ -680,9 +679,9 @@ public class RoomScreen extends DeckScreen {
                 g.renderOutline(SKX + 27, SKY, 64, 22, alpha(LINE, pa2));
             } else {
                 label(g, "PIEL", SKX + 27, SKY + 2, 0.8f, alpha(MUTED, pa2));
-                label(g, (cur[0] >= 0 ? "PROPIA" : "TONO " + (Math.min(4, look & 7) + 1)) + (cur[1] == 1 ? " · PECAS" : ""), SKX + 27, SKY + 12, 1f, alpha(TEXT, pa2));
+                label(g, (cur[0] >= 0 ? "PROPIA" : "TONO " + (Math.min(4, look & 7) + 1)) , SKX + 27, SKY + 12, 1f, alpha(TEXT, pa2));
             }
-            for (int k = 0; k < 7; k++) {   // the five tones, your own (+) and freckles
+            for (int k = 0; k < 6; k++) {   // the five tones and your own (+)
                 int x = SKX + k * 11, y = SKY + 26;
                 boolean on = k < 5 ? cur[0] < 0 && (look & 7) == k : k == 5 ? skinOpen || cur[0] >= 0 : cur[1] == 1;
                 g.fill(x, y, x + 9, y + 9, alpha(k < 5 ? 0xFF000000 | Uniform.TONES[k] : 0xFF0C0C0C, pa2));
@@ -757,7 +756,7 @@ public class RoomScreen extends DeckScreen {
             g.fill(x, FY, x + FS, FY + FS, alpha(0xFF0C0C0C, fa));
             g.renderOutline(x, FY, FS, FS, alpha(menuSlot == (k == 0 ? BAG : NB) ? RED : over ? TEXT : LINE, fa));
             int wornBag = StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0);
-            if (k == 0 && wornBag > 0) Geo.icon(g, wornBag, x + FS / 2f, FY + FS * 0.72f, 30); else fake(g, k, x, FY, fa);   // the backpack you have on
+            if (k == 0 && wornBag > 0) Geo.icon(g, wornBag, x + FS / 2f, FY + FS / 2f, FS * 0.8f); else fake(g, k, x, FY, fa);   // the backpack you have on
             label(g, k == 0 ? "MOCHILA" : "NOTEBOOK", x + (FS - width(k == 0 ? "MOCHILA" : "NOTEBOOK", 0.8f)) / 2, FY + FS + 3, 0.8f, alpha(MUTED, fa));
         }
         for (int i = 0; i < 36; i++) {
@@ -774,7 +773,7 @@ public class RoomScreen extends DeckScreen {
                 boolean over = mouseX >= r[0] && mouseX < r[0] + r[2] && mouseY >= r[1] && mouseY < r[1] + r[3];
                 g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(bags[i] == onBag ? 0xFF1A1418 : 0xFF0C0C0C, pa));
                 g.renderOutline(r[0], r[1], r[2], r[3], alpha(bags[i] == onBag ? RED : over ? TEXT : LINE, pa));
-                if (bags[i] == 0) fake(g, 0, r[0] + 3, r[1] + 1, pa); else Geo.icon(g, bags[i], r[0] + r[2] / 2f, r[1] + r[3] * 0.72f, 32);
+                if (bags[i] == 0) fake(g, 0, r[0] + 3, r[1] + 1, pa); else Geo.icon(g, bags[i], r[0] + r[2] / 2f, r[1] + r[3] / 2f, r[2] * 0.95f);
                 if (over) { String nm = bags[i] == 0 ? "LA TUYA" : Geo.NAMES[bags[i] - 1]; g.pose().pushPose(); g.pose().translate(0, 0, 400); label(g, nm + (bags[i] == onBag ? "  ·  PUESTA" : "  ·  CLICK: PONÉRMELA"), r[0], r[1] - 9, 0.7f, alpha(TEXT, pa)); g.pose().popPose(); }
             }
         }
@@ -935,7 +934,7 @@ public class RoomScreen extends DeckScreen {
     /** TIENDA: square windows, everything centred. What a window sells goes by in it, right to left; under the mouse each shows its rarity's colour. */
     void shop(GuiGraphics g, long now) {
         float a = t(now, 40, 300);
-        String have = "TENÉS " + NetClient.i(NetClient.roomPc, "have", 0);
+        String have = "TENÉS " + NetClient.i(NetClient.roomPc, "safe", 0);   // (encima y en los cofres: lo que se puede gastar)
         label(g, have, VW - 34 - width(have, 1.2f), 43, 1.2f, alpha(SOFT, a));
         if (a > 0.5f) ClientEvents.icon(g, Items.DIAMOND, VW - 30, 39, 1f);
         Object[][] tiles = {
@@ -1005,6 +1004,12 @@ public class RoomScreen extends DeckScreen {
             label(g, l1, 496, y + 21, 0.6f, alpha(SOFT, ra)); label(g, l2, 496, y + 28, 0.6f, alpha(SOFT, ra));
         }
         if (cs.isEmpty()) body(g, "Pronto.", 452, 62, alpha(MUTED, a));
+        if (now - StickerScreen.saidAt < 6000 && !StickerScreen.said.isEmpty()) {   // what the shop answered (no alcanza, inventario lleno...)
+            String sd = StickerScreen.said.toUpperCase(java.util.Locale.ROOT);
+            float ss = Math.min(0.9f, 560f / Math.max(1, width(sd, 1f)));
+            g.fill(14, 274, 18 + Math.round(width(sd, ss)) + 8, 290, alpha(StickerScreen.saidOk ? CYAN : Ui.DANGER, a));
+            label(g, sd, 20, 278, ss, alpha(INK, a));
+        }
     }
 
     // ------------------------------------------------------------------ MAPA

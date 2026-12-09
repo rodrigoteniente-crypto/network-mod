@@ -1451,8 +1451,8 @@ public class StickerScreen extends DeckScreen {
         {"BARCOS", Items.OAK_BOAT, Items.SPRUCE_BOAT, Items.BIRCH_BOAT, Items.JUNGLE_BOAT, Items.ACACIA_BOAT, Items.DARK_OAK_BOAT},
         {"MESA DE CRAFTEO", Items.CRAFTING_TABLE},
         {"VAGONETAS", Items.MINECART, Items.CHEST_MINECART, Items.HOPPER_MINECART, Items.FURNACE_MINECART, Items.TNT_MINECART}};
-    static int[] gRect(int k) { return new int[]{16 + k % 4 * 142, 70 + k / 4 * 36, 138, 34}; }
-    static int[] sRect(int k, int n) { int[] r = gRect(k); return new int[]{r[0] + 4 + n * 22, r[1] + 12, 20, 20}; }
+    static int[] gRect(int k) { return new int[]{16 + k % 4 * 142, 58 + k / 4 * 32, 138, 31}; }   // (five rows: they end above TUS SKINS)
+    static int[] sRect(int k, int n) { int[] r = gRect(k); return new int[]{r[0] + 4 + n * 22, r[1] + 10, 20, 20}; }
     static int[] kRect(int i) { return new int[]{16 + i % 26 * 22, 232 + i / 26 * 22, 20, 20}; }
     /** Where that kind of thing has its slot: {group, place}, or null. */
     static int[] slotOf(net.minecraft.world.item.Item it) {

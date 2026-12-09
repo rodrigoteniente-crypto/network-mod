@@ -23,6 +23,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
  */
 @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
 public final class ShotRunner {
+    static int DIA0;
     static final boolean ON = System.getenv("NETWORK_SHOTS") != null;
     static int stage, wait;
 
@@ -431,8 +432,8 @@ public final class ShotRunner {
         new Shot("44b3_mochila_viajera", 40, (s, p) -> { Stickers.msg(p, "stLook", com.google.gson.JsonParser.parseString("{\"v\":801}").getAsJsonObject()); client(() -> { StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 0; StickerScreen.target = StickerScreen.BAG; StickerScreen.yaw = 0.6f + (float) Math.PI; StickerScreen.pitch = 0.3f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
         new Shot("44b4_mochila_puesta", 40, (s, p) -> client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); })),
         new Shot("44b5_inventario_centrado", 70, (s, p) -> { client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),
-        new Shot("44c0_comprar_mochila", 30, (s, p) -> { p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 20)); NetworkMod.LOG.info("sec test compra-mochila: antes {}", p.getInventory().countItem(net.minecraft.world.item.Items.LEATHER)); client(() -> NetClient.send("bagBuy", java.util.Map.of("m", 1))); }),
-        new Shot("44c0b_comprar_mochila_ok", 20, (s, p) -> { boolean has = Stickers.get(p.server).bagsOf(p.getUUID()).contains(1); NetworkMod.LOG.info("click test compra-mochila: {}", has ? "PASS llegó al inventario" : "FAILED no llegó"); }),
+        new Shot("44c0_comprar_mochila", 30, (s, p) -> { p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 20)); DIA0 = Loot.safeDiamonds(p); client(() -> NetClient.send("bagBuy", java.util.Map.of("m", 1))); }),
+        new Shot("44c0b_comprar_mochila_ok", 20, (s, p) -> { boolean has = Stickers.get(p.server).bagsOf(p.getUUID()).contains(1); int paid = DIA0 - Loot.safeDiamonds(p); NetworkMod.LOG.info("click test compra-mochila: {} (cobró {})", has && paid == Stickers.BAG_PRICE[0] ? "PASS" : "FAILED", paid); }),
         new Shot("44c2_crear_varita", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CREAR; StickerScreen.admin = true; StickerScreen.Maker.kind = 0; StickerScreen.Maker.tryAt = 0;
             int w = 64; int[] px = new int[w * w]; for (int i = 0; i < px.length; i++) { int x = i % w, y = i / w; px[i] = (x - 32) * (x - 32) + (y - 32) * (y - 32) < 300 ? 0xFFE03050 : 0xFF2050E0; }
             StickerScreen.Maker.src = px; StickerScreen.Maker.orig = px.clone(); StickerScreen.Maker.sw = w; StickerScreen.Maker.sh = w; StickerScreen.Maker.shape = 0; StickerScreen.Maker.autoBg();
@@ -466,8 +467,8 @@ public final class ShotRunner {
         new Shot("44f2_piel_puesta", 30, (s, p) -> client(() -> { RoomScreen.skinOpen = false; Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT); })),
         new Shot("44f3_vuelta", 10, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON))),
         new Shot("44g1_tienda_capsulas", 50, (s, p) -> { client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); RoomScreen.tab = RoomScreen.TIENDA; }); Rooms.pc(p); }),
-        new Shot("44g2_capsula_azul", 170, (s, p) -> { int n = Stickers.get(s).log.size(); Stickers.msg(p, "capBuy", com.google.gson.JsonParser.parseString("{\"id\":1}").getAsJsonObject());
-            NetworkMod.LOG.info("click test capsula-azul: {}", Stickers.get(s).log.size() > n ? "PASS" : "FAILED"); }),
+        new Shot("44g2_capsula_azul", 170, (s, p) -> { int n = Stickers.get(s).log.size(), d0 = Loot.safeDiamonds(p); Stickers.msg(p, "capBuy", com.google.gson.JsonParser.parseString("{\"id\":1}").getAsJsonObject());
+            NetworkMod.LOG.info("click test capsula-azul: {} (cobró {})", Stickers.get(s).log.size() > n && d0 - Loot.safeDiamonds(p) == 10 ? "PASS" : "FAILED", d0 - Loot.safeDiamonds(p)); }),
         new Shot("44g3_capsula_roja", 170, (s, p) -> { int n = Stickers.get(s).log.size(); Stickers.msg(p, "capBuy", com.google.gson.JsonParser.parseString("{\"id\":2}").getAsJsonObject());
             NetworkMod.LOG.info("click test capsula-roja: {} ({})", Stickers.get(s).log.size() > n ? "PASS" : "FAILED", Stickers.get(s).log.get(Stickers.get(s).log.size() - 1).getString("prize")); }),
         new Shot("44g4_notebook_carcasa", 50, (s, p) -> { Stickers d = Stickers.get(s); d.own(p.getUUID(), "shells", 8); d.own(p.getUUID(), "shells", 5); d.own(p.getUUID(), "keyst", 4); d.own(p.getUUID(), "keyst", 6);
