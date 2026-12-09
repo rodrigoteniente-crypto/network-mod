@@ -422,7 +422,7 @@ public class StickerScreen extends DeckScreen {
                 EditBox nm = addRenderableWidget(new EditBox(font, 180, 72, 200, 14, Component.literal("nombre")));
                 nm.setMaxLength(24); nm.setValue(cName); nm.setResponder(v -> cName = v);
                 EditBox pr = addRenderableWidget(new EditBox(font, 392, 72, 50, 14, Component.literal("precio")));
-                pr.setMaxLength(4); pr.setValue(String.valueOf(e[1])); pr.setFilter(v -> v.matches("\\d*")); pr.setResponder(v -> { try { e[1] = Math.max(1, Math.min(5000, Integer.parseInt(v))); } catch (NumberFormatException x) { } });
+                pr.setMaxLength(4); pr.setValue(String.valueOf(e[1])); pr.setFilter(v -> v.matches("\\d*")); pr.setResponder(v -> { try { e[1] = Math.max(1, Math.min(5000, Integer.parseInt(v))); } catch (NumberFormatException nfe) { } });
                 for (int k = 0; k < CAP_COLS.length; k++) { int v = CAP_COLS[k];
                     addRenderableWidget(new EdgeSwatch(180 + k * 17, 104, 15, v, "#" + Integer.toHexString(v), e[2] == v, () -> { e[2] = v; rebuildWidgets(); }));
                     addRenderableWidget(new EdgeSwatch(180 + k * 17, 134, 15, v, "#" + Integer.toHexString(v), e[3] == v, () -> { e[3] = v; rebuildWidgets(); })); }
