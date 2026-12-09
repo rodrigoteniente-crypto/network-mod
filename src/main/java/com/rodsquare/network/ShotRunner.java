@@ -407,6 +407,8 @@ public final class ShotRunner {
         }),
         new Shot("44a3_hud_armadura_oculta", 40, (s, p) -> Stickers.msg(p, "stLook", com.google.gson.JsonParser.parseString("{\"v\":17}").getAsJsonObject())),
         new Shot("44a4_inventario_toggle", 70, (s, p) -> { client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p); }),
+        new Shot("44a4b_inventario_zoom", 40, (s, p) -> client(() -> RoomScreen.zoomTo = 2.6f)),
+        new Shot("44a4c_inventario_zoom_vuelta", 30, (s, p) -> client(() -> RoomScreen.zoomTo = 1)),
         new Shot("44a5_sin_armadura", 20, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.item.ItemStack.EMPTY); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY); Stickers.msg(p, "stLook", com.google.gson.JsonParser.parseString("{\"v\":1}").getAsJsonObject()); }),
         new Shot("44a6_remera_parches", 60, (s, p) -> client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 0; StickerScreen.target = StickerScreen.TEE; StickerScreen.yaw = 0.4f; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44a7_remera_parches_atras", 30, (s, p) -> client(() -> StickerScreen.yaw = 3.4f)),

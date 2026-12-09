@@ -544,7 +544,11 @@ public final class LobbyFx {
         for (int i = from; i < all.size(); i++) {
             String[] m = all.get(i);
             String name = m[0].isEmpty() ? "" : m[0] + ": ", txt = m[1];
-            if (name.length() + txt.length() > cols) txt = txt.substring(0, Math.max(0, cols - name.length() - 1)) + "…";
+            float room = (s.w() - 0.6f) / scale;   // measured in the font's own width, not counted in letters: a long message stops at the screen's edge, with "…"
+            if (font.width(ClientEvents.vt(name + txt)) > room) {
+                while (txt.length() > 1 && font.width(ClientEvents.vt(name + txt + "…")) > room) txt = txt.substring(0, txt.length() - 1);
+                txt = txt.stripTrailing() + "…";
+            }
             float vTop = s.h() - 0.3f - (i - from + 1) * 10 * scale - 2 * scale;
             Component c = ClientEvents.vt(name).copy().withStyle(st -> st.withColor(0xFFD23F)).append(ClientEvents.vt(txt).copy().withStyle(st -> st.withColor(0xF4F4F2)));
             line(ps, buf, font, s, 0.3f, vTop, scale, c, 0xFFF4F4F2);

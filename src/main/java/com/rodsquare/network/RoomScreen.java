@@ -108,7 +108,7 @@ public class RoomScreen extends DeckScreen {
             if (mx >= sx && mx < sx + 19 * barS && my >= sy && my < sy + 19 * barS) { minecraft.player.getInventory().selected = i; click(); return true; }
         }
         if (tab != INVENTARIO || b != 0 || minecraft.player == null) return false;
-        if (mx >= 140 && mx < 162 && my >= 258 && my < 280) { Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID()); if (sh != null && sh.length > 0) { click(); NetClient.send("stUnwear", null); return true; } }
+        if (zoomHide() < 0.5f && mx >= 140 && mx < 162 && my >= 258 && my < 280) { Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID()); if (sh != null && sh.length > 0) { click(); NetClient.send("stUnwear", null); return true; } }
         int was = menuSlot;
         menuSlot = -1;
         for (int k = 0; k < 2; k++) if (mx >= FX + k * (FS + 6) && mx < FX + k * (FS + 6) + FS && my >= FY && my < FY + FS) menuSlot = k == 0 ? BAG : NB;
@@ -136,7 +136,7 @@ public class RoomScreen extends DeckScreen {
     static net.minecraft.client.gui.screens.Screen dress() { StickerScreen.tab = StickerScreen.HUB; return new StickerScreen();
     }
 
-    RoomScreen() { super(Component.literal("TU PC")); viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA || tab == CIUDAD) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
+    RoomScreen() { super(Component.literal("TU PC")); zoomTo = zoomNow = 1; viaNotebook = false; warm = false; if (wasWarm) hum = 1; if (tab == MAPA || tab == CIUDAD) tab = INICIO; }   // (MAPA is the world map now: the PC never opens on the old page)
 
     @Override int mode() { return entry ? FLAT : SIDE; }
     @Override public void removed() { if (entry) entryLeftAt = Util.getMillis(); super.removed(); }
@@ -387,7 +387,7 @@ public class RoomScreen extends DeckScreen {
     /** Drag over yourself (INICIO, INVENTARIO) to turn the figure by hand. */
     @Override
     boolean dragged(double mx, double my, int b, double dx, double dy) {
-        boolean over = tab == INICIO ? mx >= 16 && mx < 186 && my >= 46 && my < 184 : tab == INVENTARIO && mx >= 130 && mx < 330 && my >= 46 && my < 250;
+        boolean over = tab == INICIO ? mx >= 16 && mx < 186 && my >= 46 && my < 184 : tab == INVENTARIO && (zoomNow > 1.05f ? mx >= ZX0 && mx < ZX1 && my >= ZY0 && my < ZY1 : mx >= 130 && mx < 330 && my >= 46 && my < 250);
         if (over) { spin += (float) dx * 0.03f; spinVel = Math.max(-14, Math.min(14, (float) dx * 1.8f)); return true; }
         return super.dragged(mx, my, b, dx, dy);
     }
@@ -402,7 +402,7 @@ public class RoomScreen extends DeckScreen {
         spin += spinVel * dt;
         float ang = tilt == 0 ? spin : spin - 0.45f * (float) Math.sin(2 * spin);
         boolean dark = dark();
-        if (dark) halo(g, cx, feet - size, size * 0.55f, 0x40FFFFFF, 1.8f);   // (narrow and tall, just you: wide, it went over the text beside)   // at night or in a cave: a soft light behind you, so you are not lost in black
+        halo(g, cx, feet - size, size * 0.55f, dark ? 0x40FFFFFF : 0x30FFFFFF, 1.8f);   // always (near a light it went away); a little softer where it is bright   // (narrow and tall, just you: wide, it went over the text beside)   // at night or in a cave: a soft light behind you, so you are not lost in black
         Laptop.gui = true;   // here your figure holds the notebook too
         try {   // as the game draws a figure in a screen, but lit our way: one light in front, one from behind that draws the outline. Only this drawing: nobody else sees it
             g.pose().pushPose();
@@ -589,20 +589,44 @@ public class RoomScreen extends DeckScreen {
     // ------------------------------------------------------------------ INVENTARIO
 
     /** What you have on, each piece in its box with a line to where it goes on you; your clothes (from the shop, soon); what you carry; your chests. */
+    /** INVENTARIO: the wheel over your figure brings you closer, smoothly; far in, everything around you steps aside. */
+    static float zoomTo = 1, zoomNow = 1;
+    static long zoomAt;
+    static final int ZX0 = 16, ZY0 = 46, ZX1 = 386, ZY1 = 308;   // where your figure can grow (left of the inventory's card)
+    /** How much the boxes around you have stepped aside: 0 shown .. 1 gone. */
+    static float zoomHide() { return Math.max(0, Math.min(1, (zoomNow - 1.35f) / 0.5f)); }
+
+    @Override
+    boolean wheeled(double mx, double my, double sx, double sy) {
+        if (tab == INVENTARIO && menuSlot == -1 && mx >= ZX0 && mx < ZX1 && my >= ZY0 && my < ZY1) { zoomTo = Math.max(1, Math.min(3.4f, zoomTo * (float) Math.pow(1.15, sy))); return true; }
+        return super.wheeled(mx, my, sx, sy);
+    }
+
     void inventory(GuiGraphics g, long now) {
         float a = t(now, 40, 300);
+        float zdt = zoomAt == 0 ? 0 : Math.min(0.1f, (now - zoomAt) / 1000f);
+        zoomAt = now;
+        zoomNow += (zoomTo - zoomNow) * (1 - (float) Math.exp(-9 * zdt));   // eased: it glides to where the wheel left it
+        if (Math.abs(zoomTo - zoomNow) < 0.002f) zoomNow = zoomTo;
+        float hide = zoomHide(), show = 1 - hide;
+        for (var w : children()) if (w instanceof net.minecraft.client.gui.components.AbstractWidget aw && aw.getY() > 250 && aw.getX() < ZX1) aw.visible = hide < 0.5f;   // (the toggles under you too)
         if (minecraft.player == null) return;
         var inv = minecraft.player.getInventory();
         boolean walk = tabFrom == INICIO && tabAt > openedAt;   // from INICIO you walk over to the middle of this page, and then the lines find you
         float mv = walk ? easeOut((now - tabAt) / 420f) : 1;
         int cx = Math.round(101 + 113 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
-        ring(g, cx, feet, 54, 8, alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
-        if (a > 0.5f || walk) avatar(g, cx, feet, 92 - 4 * mv, now, 0.28f);
+        float zs = 92 - 4 * mv, mid = feet - zs;   // the middle of you stays put as you come closer
+        int zcx = Math.round(cx + ((ZX0 + ZX1) / 2f - cx) * hide), zfeet = Math.round(mid + zs * zoomNow);
+        if (zoomNow > 1.001f) { g.flush(); scissor(g, ZX0, ZY0, ZX1, ZY1); }
+        ring(g, zcx, zfeet, Math.round(54 * zoomNow), Math.round(8 * zoomNow), alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
+        if (a > 0.5f || walk) avatar(g, zcx, zfeet, zs * zoomNow, now, 0.28f);
+        if (zoomNow > 1.001f) { g.flush(); unscissor(g); }
+        a *= show;
         ItemStack hot = ItemStack.EMPTY;
         int hx = 0, hy = 0;
         Object[][] worn = {{"CASCO", inv.getArmor(3), HELM, 58, 92}, {"PECHERA", inv.getArmor(2), CHEST, 104, 136}, {"PANTALONES", inv.getArmor(1), LEGS, 156, 182}, {"BOTAS", inv.getArmor(0), BOOTS, 202, 226}};
         for (int i = 0; i < worn.length; i++) {
-            float ra = t(now, 100 + late + i * 70, 260);
+            float ra = t(now, 100 + late + i * 70, 260) * show;
             ItemStack st = (ItemStack) worn[i][1];
             int y = (Integer) worn[i][3], by = (Integer) worn[i][4];
             boolean over = piece(g, (String) worn[i][0], st, (String[]) worn[i][2], 16, y, ra);
@@ -612,7 +636,7 @@ public class RoomScreen extends DeckScreen {
         }
         Object[][] hands = {{"EN LA MANO", minecraft.player.getMainHandItem(), 118, 150}, {"OTRA MANO", minecraft.player.getOffhandItem(), 164, 158}};
         for (int i = 0; i < hands.length; i++) {
-            float ra = t(now, 380 + late + i * 70, 260);
+            float ra = t(now, 380 + late + i * 70, 260) * show;
             ItemStack st = (ItemStack) hands[i][1];
             int y = (Integer) hands[i][2];
             boolean over = piece(g, (String) hands[i][0], st, HAND, 284, y, ra);
@@ -621,7 +645,7 @@ public class RoomScreen extends DeckScreen {
             if (over && !st.isEmpty()) { hot = st; hx = 284; hy = y + 26; }
         }
         // clothes: their own places, empty until the shop sells them
-        float ca = t(now, 520, 300);
+        float ca = t(now, 520, 300) * show;
         label(g, "ROPA", 16, 266, 1f, alpha(MUTED, ca));
         String[] names = {"GORRA", "REMERA", "PANTALÓN", "ZAPATILLAS"};
         String[][] marks = {CAP, SHIRT, LEGS, BOOTS};
