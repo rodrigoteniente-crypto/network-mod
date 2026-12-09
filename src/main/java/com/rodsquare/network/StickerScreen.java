@@ -94,7 +94,7 @@ public class StickerScreen extends DeckScreen {
         StickerFx.REVOKED.clear();
         NetClient.arr(o, "revoked").forEach(e -> StickerFx.REVOKED.add(e.getAsInt()));
         var mc = net.minecraft.client.Minecraft.getInstance();
-        if (mc.player != null) { StickerFx.NOTEBOOKS.put(mc.player.getUUID(), placed(NetClient.arr(o, "nb"))); StickerFx.BAGS.put(mc.player.getUUID(), placed(NetClient.arr(o, "bag"))); StickerFx.SHIRTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "shirt"))); StickerFx.PANTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "pants"))); StickerFx.LOOKS.put(mc.player.getUUID(), NetClient.i(o, "look", 1)); }
+        if (mc.player != null) { StickerFx.NOTEBOOKS.put(mc.player.getUUID(), placed(NetClient.arr(o, "nb"))); StickerFx.BAGS.put(mc.player.getUUID(), placed(NetClient.arr(o, "bag"))); StickerFx.SHIRTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "shirt"))); StickerFx.PANTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "pants"))); StickerFx.LOOKS.put(mc.player.getUUID(), NetClient.i(o, "look", 1)); StickerFx.BAGM.put(mc.player.getUUID(), NetClient.i(o, "bagm", 0)); }
     }
 
     /** {key, x, y, rot, id, face, kind} */

@@ -429,6 +429,23 @@ public final class ShotRunner {
         new Shot("44b3_mochila_viajera", 40, (s, p) -> { Stickers.msg(p, "stLook", com.google.gson.JsonParser.parseString("{\"v\":801}").getAsJsonObject()); client(() -> { StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.hubPick = 0; StickerScreen.target = StickerScreen.BAG; StickerScreen.yaw = 0.6f + (float) Math.PI; StickerScreen.pitch = 0.3f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
         new Shot("44b4_mochila_puesta", 40, (s, p) -> client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); })),
         new Shot("44b5_inventario_centrado", 70, (s, p) -> { client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),
+        new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
+        new Shot("44c_mochila_asalto", 50, (s, p) -> {
+            p.getInventory().setItem(20, Stickers.bagItem(5));
+            Stickers.msg(p, "bagWear", com.google.gson.JsonParser.parseString("{\"from\":20}").getAsJsonObject());
+            p.getInventory().setItem(20, net.minecraft.world.item.ItemStack.EMPTY);
+            client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); }); }),
+        new Shot("44c_mochila_dia", 50, (s, p) -> {
+            p.getInventory().setItem(20, Stickers.bagItem(1));
+            Stickers.msg(p, "bagWear", com.google.gson.JsonParser.parseString("{\"from\":20}").getAsJsonObject());
+            p.getInventory().setItem(20, net.minecraft.world.item.ItemStack.EMPTY);
+            client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); }); }),
+        new Shot("44c_mochila_montana", 50, (s, p) -> {
+            p.getInventory().setItem(20, Stickers.bagItem(3));
+            Stickers.msg(p, "bagWear", com.google.gson.JsonParser.parseString("{\"from\":20}").getAsJsonObject());
+            p.getInventory().setItem(20, net.minecraft.world.item.ItemStack.EMPTY);
+            client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); }); }),
+        new Shot("44c9_mochila_fuera", 20, (s, p) -> { Stickers.msg(p, "bagOff", new com.google.gson.JsonObject()); p.getInventory().setItem(20, net.minecraft.world.item.ItemStack.EMPTY); client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON)); }),
         new Shot("44a9_disenos", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.ITEMS; StickerScreen.pickFor = null; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44a9b_disenos_elegir", 30, (s, p) -> client(() -> { StickerScreen.pickFor = net.minecraft.world.item.Items.DIAMOND_PICKAXE; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44a8_fin", 5, (s, p) -> client(() -> Minecraft.getInstance().setScreen(null))),

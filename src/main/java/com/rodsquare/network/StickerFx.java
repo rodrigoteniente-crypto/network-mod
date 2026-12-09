@@ -68,6 +68,8 @@ public final class StickerFx extends RenderType {
     static int keyCol(UUID u) { return KEYCOLS[(LOOKS.getOrDefault(u, 1) >> 5) & 7]; }
     /** And how each looks under it: the tone of the arms, the hood up or down (see Stickers.look). */
     static final Map<UUID, Integer> LOOKS = new HashMap<>();
+    /** The bought backpack each player wears over their own (0: none). */
+    static final Map<UUID, Integer> BAGM = new HashMap<>();
     /** The ones on blocks of the world you are in: place -> {key, face, x, y, rot, wear, purchase}. */
     static final Map<Long, Object[][]> WORLD = new HashMap<>();
     /** A double chest's own stickers, by half (they show only while the two are joined; then the halves' own hide). */

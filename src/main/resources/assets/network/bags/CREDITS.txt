@@ -1,0 +1,4 @@
+The backpack models and textures in this folder (and in textures/bags) come from the mod
+"Modern Backpacks" by nokosse, version 0.2.5 for Minecraft 1.20.1, licensed GPL-3.0-only.
+They are used here unchanged (only the files were renamed), under that same licence:
+https://www.gnu.org/licenses/gpl-3.0.txt

@@ -67,6 +67,7 @@ public class RoomScreen extends DeckScreen {
         int slot = menuSlot;
         if (slot == BAG) {
             opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(BAG)});
+            if (StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0) > 0) opts.add(new Object[]{"SACARME LA COMPRADA", (Runnable) () -> NetClient.send("bagOff", null)});
             opts.add(new Object[]{"APLICAR PARCHES Y COLGANTES", (Runnable) () -> {
                 int from = -1;
                 for (int i = 0; i < 41 && from < 0; i++) { var c = StickerScreen.data(minecraft.player.getInventory().getItem(i)).getCompound(Stickers.STICKER); if (!c.isEmpty() && c.getInt("t") != 0) from = i; }
@@ -76,7 +77,8 @@ public class RoomScreen extends DeckScreen {
         }
         ItemStack st = slot == NB ? ItemStack.EMPTY : minecraft.player.getInventory().getItem(slot);
         var d = StickerScreen.data(st);
-        if (d.contains(Stickers.CAPSULE)) opts.add(new Object[]{"ABRIR", (Runnable) () -> NetClient.send("stOpenCap", Map.of("slot", slot))});
+        if (d.getInt(Stickers.BAGSKIN) > 0) opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("bagWear", Map.of("from", slot))});
+        else if (d.contains(Stickers.CAPSULE)) opts.add(new Object[]{"ABRIR", (Runnable) () -> NetClient.send("stOpenCap", Map.of("slot", slot))});
         else if (d.getCompound(Stickers.STICKER).getInt("t") == 3) { opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("stWear", Map.of("from", slot))}); opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(slot)}); }
         else if (d.contains(Stickers.STICKER)) opts.add(d.getCompound(Stickers.STICKER).getInt("t") == 0 ? new Object[]{"PEGAR ESTE STICKER", (Runnable) () -> stickers(slot, -1)} : new Object[]{"PONERLO EN LA MOCHILA", (Runnable) () -> stickers(slot, BAG)});
         else {
@@ -210,6 +212,7 @@ public class RoomScreen extends DeckScreen {
                 for (int k = 0; k < SELL.length; k++) {   // bought here, opened at once
                     int kind = SELL[k];
                     if (kind >= 0 && sells(kind)) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(priceOf(kind))), w -> NetClient.send("stBuy", Map.of("kind", kind)), false).primary(RED).icon(coinOf(kind)), 200 + k * 40);
+                    if (kind == -3) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt("VER"), w -> minecraft.setScreen(new BagShop()), false).primary(RED), 200 + k * 40);
                     if (kind == -2) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE))), w -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(RED).icon(Items.DIAMOND), 200 + k * 40);
                 }
             }
@@ -789,7 +792,7 @@ public class RoomScreen extends DeckScreen {
     // ------------------------------------------------------------------ TIENDA
 
     // the shop's windows: where each stands, and which kind each sells (-1: nothing yet)
-    static final int[] TX = {16, 102, 188, 274, 360, 16, 102, 188, 274}, TY = {58, 58, 58, 58, 58, 164, 164, 164, 164}, SELL = {1, 0, 2, -1, -2, -1, 3, -1, -1};   // (-2: the picture, the one thing with a fixed price)
+    static final int[] TX = {16, 102, 188, 274, 360, 16, 102, 188, 274, 360}, TY = {58, 58, 58, 58, 58, 164, 164, 164, 164, 164}, SELL = {1, 0, 2, -1, -2, -1, 3, -1, -1, -3};   // (-3: the backpacks, on a page of their own)   // (-2: the picture, the one thing with a fixed price)
 
     static int priceOf(int kind) { var a = NetClient.arr(StickerScreen.state, "prices"); return kind < a.size() ? a.get(kind).getAsInt() : NetClient.i(StickerScreen.state, "price", 1); }
     static Item coinOf(int kind) { var a = NetClient.arr(StickerScreen.state, "coins"); return kind < a.size() ? net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(a.get(kind).getAsString())) : Items.DIAMOND; }
@@ -809,13 +812,13 @@ public class RoomScreen extends DeckScreen {
         if (a > 0.5f) ClientEvents.icon(g, Items.DIAMOND, VW - 30, 39, 1f);
         Object[][] tiles = {
             {"PARCHES", "para la mochila", null}, {"STICKERS", "armas y bloques", null}, {"COLGANTES", "para la mochila", null}, {"NOTEBOOKS", "colores y teclados", null}, {"CUADROS", "con tu imagen", Items.PAINTING},
-            {"CABEZA", "gorras", Items.LEATHER_HELMET}, {"TORSO", "remeras", Items.LEATHER_CHESTPLATE}, {"PIERNAS", "pantalones", Items.LEATHER_LEGGINGS}, {"PIES", "zapatillas", Items.LEATHER_BOOTS}};
+            {"CABEZA", "gorras", Items.LEATHER_HELMET}, {"TORSO", "remeras", Items.LEATHER_CHESTPLATE}, {"PIERNAS", "pantalones", Items.LEATHER_LEGGINGS}, {"PIES", "zapatillas", Items.LEATHER_BOOTS}, {"MOCHILAS", "cinco modelos", null}};
         label(g, "ACCESORIOS", 16, 46, 1f, alpha(MUTED, a)); label(g, "ROPA", 16, 152, 1f, alpha(MUTED, a));
         for (int i = 0; i < tiles.length; i++) {
             float ra = t(now, 100 + i * 50, 260);
             int x = TX[i], y = TY[i];
             List<JsonObject> sale = SELL[i] < 0 ? List.of() : onSale(SELL[i]);
-            boolean on = !sale.isEmpty() || SELL[i] == -2;
+            boolean on = !sale.isEmpty() || SELL[i] == -2 || SELL[i] == -3;
             String nm = (String) tiles[i][0], ds = (String) tiles[i][1];
             card(g, x, y, 80, 80, ra);
             g.fill(x, y, x + 80, y + 2, alpha(on ? RED : LINE, ra));
@@ -842,6 +845,7 @@ public class RoomScreen extends DeckScreen {
             } else if (ra > 0.5f) {
                 if (tiles[i][2] != null) ClientEvents.icon(g, (Item) tiles[i][2], x + 28, y + 20, 1.5f);
                 else if (i == 3) fake(g, 1, x + 22, y + 14, ra);
+                else if (i == 9) fake(g, 0, x + 22, y + 14, ra);
             }
             label(g, ds, x + (80 - width(ds, 0.8f)) / 2, y + 50, 0.8f, alpha(SOFT, ra));
             if (!on) label(g, "PRONTO", x + (80 - width("PRONTO", 1f)) / 2, y + 64, 1f, alpha(0xFF4A4A48, ra));

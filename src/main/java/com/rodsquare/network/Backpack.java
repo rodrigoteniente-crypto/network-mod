@@ -192,6 +192,8 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         } else if (age < s[6]) s[6] = age;
         ps.pushPose();
         getParentModel().body.translateAndRotate(ps);
+        Geo over = Geo.get(StickerFx.BAGM.getOrDefault(p.getUUID(), 0));
+        if (over != null) { over.render(ps, buf, light); ps.popPose(); return; }   // a bought one over it: yours is under, with all it has on
         draw(ps, buf, light, p.getUUID());
         dress(ps, buf, light, StickerFx.BAGS.get(p.getUUID()), s[0], s[2], age);
         ps.popPose();
