@@ -85,7 +85,8 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     }
 
     /** The keyboard, as on the notebook you open with N: dark red keys in rows, W A S D lit (the pose is the base's). */
-    static void deck(PoseStack.Pose pose, MultiBufferSource buf, int light, int rgb) {   // as the big notebook draws them: W A S D lit in your colour, the rest dark and filling up with the radio's beat
+    static void deck(PoseStack.Pose pose, MultiBufferSource buf, int light, int rgb) { deck(pose, buf, light, rgb, 0); }
+    static void deck(PoseStack.Pose pose, MultiBufferSource buf, int light, int rgb, int style) {   // as the big notebook draws them: W A S D lit in your colour, the rest dark and filling up with the radio's beat
         Uniform.white();
         VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE));
         float x0 = -4.7f / 16, x1 = 4.7f / 16, z0 = -3.0f / 16, z1 = 3.2f / 16, y = -0.37f / 16;
@@ -96,11 +97,17 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
             boolean red = (r == 1 && c == 2) || (r == 2 && c >= 1 && c <= 3);
             float lvl = (c < cols / 2 ? RadioClient.bass : RadioClient.treble) * (0.75f + 0.25f * ((c * 17) % 7) / 6f);
             float beat = !RadioClient.on || red ? 0 : Math.max(0, Math.min(1, lvl * rows * 1.2f - (rows - 1 - r)));
-            int edge = red ? 0xFF000000 | rgb : DeckScreen.mixRgb(0xFF2A2A2A, 0xFF000000 | rgb, beat);
+            int edge = red ? 0xFF000000 | rgb : NbStyle.key(style, r, c, 0xFF000000 | rgb, beat, net.minecraft.Util.getMillis());
             float kx = x0 + c * kw + kw * 0.1f, kz = z0 + r * kd + kd * 0.1f;
             quad(vc, pose, kx, kz, kx + kw * 0.8f, kz + kd * 0.8f, y - 0.004f, edge, light);
             quad(vc, pose, kx + kw * 0.15f, kz + kd * 0.15f, kx + kw * 0.65f, kz + kd * 0.65f, y - 0.006f, red ? 0xFF000000 | rgb : 0xFF0A0A0A, light);
         }
+    }
+    /** The body: as painted (black, the colour's mark on it), or another shell's colour all over. */
+    static void body(ModelPart m, PoseStack ps, MultiBufferSource buf, int light, int col, int shell) {
+        if (shell == 0) { m.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(tex(col))), light, OverlayTexture.NO_OVERLAY); return; }
+        Uniform.white();
+        m.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE)), light, OverlayTexture.NO_OVERLAY, NbStyle.shell(shell, net.minecraft.Util.getMillis(), 0));
     }
     static void quad(VertexConsumer vc, PoseStack.Pose pose, float x0, float z0, float x1, float z1, float y, int col, int light) {
         for (float[] v : new float[][]{{x0, z0}, {x0, z1}, {x1, z1}, {x1, z0}}) vc.addVertex(pose, v[0], y, v[1]).setColor(col).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, -1, 0);
@@ -110,10 +117,12 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     static void show(PoseStack ps, MultiBufferSource buf, int light, Object[][] st) {
         paint();
         if (shown == null) shown = mesh();
-        shown.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(tex(Minecraft.getInstance().player == null ? 0 : colOf(Minecraft.getInstance().player.getUUID())))), light, OverlayTexture.NO_OVERLAY);
+        var me = Minecraft.getInstance().player;
+        int[] sty = me == null ? new int[]{0, 0} : StickerFx.nbStyle(me.getUUID());
+        body(shown, ps, buf, light, me == null ? 0 : colOf(me.getUUID()), sty[0]);
         ps.pushPose();
         shown.translateAndRotate(ps);
-        deck(ps.last(), buf, light, Minecraft.getInstance().player == null ? StickerFx.KEYCOLS[0] : StickerFx.keyCol(Minecraft.getInstance().player.getUUID()));
+        deck(ps.last(), buf, light, me == null ? StickerFx.KEYCOLS[0] : StickerFx.keyCol(me.getUUID()), sty[1]);
         shown.getChild("lid").translateAndRotate(ps);
         stickers(ps.last(), buf, light, st);
         ps.popPose();
@@ -178,9 +187,10 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
         m.body.translateAndRotate(ps);
         ps.translate(3.2f / 16, 6.2f / 16, -6.5f / 16);   // over the left forearm, level, a little turned towards you
         ps.mulPose(Axis.YP.rotation(-0.18f));
-        base.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(tex(colOf(p.getUUID())))), light, OverlayTexture.NO_OVERLAY);
+        int[] sty = StickerFx.nbStyle(p.getUUID());
+        body(base, ps, buf, light, colOf(p.getUUID()), sty[0]);
         base.translateAndRotate(ps);
-        deck(ps.last(), buf, light, StickerFx.keyCol(p.getUUID()));
+        deck(ps.last(), buf, light, StickerFx.keyCol(p.getUUID()), sty[1]);
         lid.translateAndRotate(ps);
         // the screen: a lit sheet a hair in front of the lid's inner face (a framebuffer's picture has its first row at the bottom)
         VertexConsumer vc = buf.getBuffer(RenderType.entityTranslucentEmissive(live ? LIVE : idle(colOf(p.getUUID()))));

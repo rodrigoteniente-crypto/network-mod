@@ -230,9 +230,13 @@ abstract class DeckScreen extends Screen {
         float lit = Math.max(0, (open - 0.5f) * 2);   // the screen's light comes on in the second half of the opening
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        xz(bb, deck, -BX, 0, BX, BZ, 0, 0xFF1C1C1C, 0xFF0C0C0C);
-        xz(bb, deck, -BX, 0, BX, 0.05f, 0, 0xFF3A3A3A, 0xFF2A2A2A);                       // the hinge's edge
-        xz(bb, deck, -BX, BZ - 0.06f, BX, BZ, 0, 0xFF2E2E2E, 0xFF3A3A3A);                 // the front edge
+        int[] sty = Minecraft.getInstance().player == null ? new int[]{0, 0} : StickerFx.nbStyle(Minecraft.getInstance().player.getUUID());
+        long tnow = net.minecraft.Util.getMillis();
+        int sh = NbStyle.shell(sty[0], tnow, 0), sh2 = NbStyle.shell(sty[0], tnow, 0.5f);   // its shell (the black one as it always was)
+        boolean plain = sty[0] == 0;
+        xz(bb, deck, -BX, 0, BX, BZ, 0, plain ? 0xFF1C1C1C : sh, plain ? 0xFF0C0C0C : NbStyle.dark(sh2, 0.55f));
+        xz(bb, deck, -BX, 0, BX, 0.05f, 0, plain ? 0xFF3A3A3A : NbStyle.mix(sh, 0xFFFFFFFF, 0.2f), plain ? 0xFF2A2A2A : sh);                       // the hinge's edge
+        xz(bb, deck, -BX, BZ - 0.06f, BX, BZ, 0, plain ? 0xFF2E2E2E : NbStyle.dark(sh, 0.8f), plain ? 0xFF3A3A3A : NbStyle.mix(sh, 0xFFFFFFFF, 0.15f));                 // the front edge
         int cols = 14, rows = 5;
         float kw = (2 * BX - 0.9f) / cols, kd = 0.44f;
         for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) {
@@ -243,7 +247,7 @@ abstract class DeckScreen extends Screen {
             int kc = mine();
             float lvl = (c < cols / 2 ? RadioClient.bass : RadioClient.treble) * (0.75f + 0.25f * ((c * 17) % 7) / 6f);
             float beat = !RadioClient.on || red ? 0 : Math.max(0, Math.min(1, lvl * rows * 1.2f - (rows - 1 - r)));   // each column fills from the row nearest you upwards, as the bars of a mixer
-            int edge = red ? Ui.alpha(kc, held ? 1 : 0.35f + 0.65f * lit) : mixRgb(0xFF2A2A2A, kc, beat);
+            int edge = red ? Ui.alpha(kc, held ? 1 : 0.35f + 0.65f * lit) : NbStyle.key(sty[1], r, c, kc, beat, tnow);
             float dn = held ? 0.003f : 0;
             xz(bb, deck, x, z, x + kw - 0.08f, z + kd, 0.004f - dn, edge, edge);
             xz(bb, deck, x + 0.03f, z + 0.03f, x + kw - 0.11f, z + kd - 0.03f, 0.006f - dn, held ? mixRgb(0xFF070707, kc, 0.5f) : 0xFF070707, held ? mixRgb(0xFF070707, kc, 0.36f) : 0xFF0A0A0A);   // (pressed: lit in your colour, not always red)
@@ -256,10 +260,10 @@ abstract class DeckScreen extends Screen {
         Vector3f n = LID.transformDirection(new Vector3f(0, 0, 1)), c = LID.transformPosition(new Vector3f(0, LTOP / 2, 0));
         boolean inside = -(n.x * c.x + n.y * c.y + n.z * c.z) > 0;
         if (!inside) {
-            xy(bb, LID, -LX, 0, LX, LTOP, 0xFF1A1A1A, 0xFF101010);
+            xy(bb, LID, -LX, 0, LX, LTOP, plain ? 0xFF1A1A1A : sh, plain ? 0xFF101010 : NbStyle.dark(sh2, 0.6f));
             xy(bb, LID, -0.22f, LTOP / 2 - 0.22f, 0.22f, LTOP / 2 + 0.22f, mine(), mine());
         } else {
-            xy(bb, LID, -LX, 0, LX, LTOP, 0xFF141414, 0xFF1C1C1C);
+            xy(bb, LID, -LX, 0, LX, LTOP, plain ? 0xFF141414 : NbStyle.dark(sh, 0.7f), plain ? 0xFF1C1C1C : sh2);
             xy(bb, LID, -SX - 0.03f, S0 - 0.03f, SX + 0.03f, S1 + 0.03f, 0xFF000000, 0xFF000000);
         }
         BufferUploader.drawWithShader(bb.buildOrThrow());

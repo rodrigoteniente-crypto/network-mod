@@ -69,6 +69,9 @@ public final class StickerFx extends RenderType {
     /** The clasp of your own backpack: a colour of its own, not the notebook's. */
     /** Each one's skin under the clothes: {colour or -1 (then the tone of their look), texture (0 plain, 1 freckles)}. */
     static final Map<UUID, int[]> SKINS = new HashMap<>();
+    /** Each one's notebook: {shell, keyboard} (NbStyle). */
+    static final Map<UUID, int[]> NBSTYLE = new HashMap<>();
+    static int[] nbStyle(UUID u) { return NBSTYLE.getOrDefault(u, new int[]{0, 0}); }
     static int claspCol(UUID u) { return KEYCOLS[(LOOKS.getOrDefault(u, 1) >> 10) & 7]; }
     /** The shop's backpacks each one owns, and the setup (1..5) on the one they wear. */
     static final Map<UUID, int[]> BAGS_OWNED = new HashMap<>();

@@ -18,6 +18,22 @@ public final class Ui {
     /** Red that stays red whatever colour you pick: deaths, what was lost. */
     static final int DANGER = 0xFFFF1F3D;
     /** Your colour: the notebook's keys, the interface's accent, the HUD's, the logo's. */
+    /** A capsule: a pill lying down, its left half in its colour and the right one white, a gleam along the top. */
+    static void pill(GuiGraphics g, float cx, float cy, int len, int r, int col, float a) {
+        int x0 = Math.round(cx - len / 2f), x1 = Math.round(cx + len / 2f), y0 = Math.round(cy);
+        int c = 0xFF000000 | col, mid = Math.round(cx);
+        for (int dy = -r; dy <= r; dy++) {
+            int w = (int) Math.round(Math.sqrt(Math.max(0, r * r - dy * dy)));
+            int l = x0 + r - w, rr = x1 - r + w;
+            float shade = 1 - 0.35f * Math.max(0, dy) / r;   // darker towards the bottom
+            g.fill(l, y0 + dy, mid, y0 + dy + 1, alpha(NbStyle.dark(c, shade), a));
+            g.fill(mid, y0 + dy, rr, y0 + dy + 1, alpha(NbStyle.dark(0xFFF2F4F4, shade), a));
+            g.fill(l - 1, y0 + dy, l, y0 + dy + 1, alpha(0xFF050505, a)); g.fill(rr, y0 + dy, rr + 1, y0 + dy + 1, alpha(0xFF050505, a));
+            if (dy == -r || dy == r) g.fill(l, y0 + dy + (dy < 0 ? -1 : 1), rr, y0 + dy + (dy < 0 ? 0 : 2), alpha(0xFF050505, a));
+        }
+        g.fill(mid, y0 - r, mid + 1, y0 + r + 1, alpha(0xFF050505, a));   // where the halves meet
+        g.fill(x0 + r, y0 - r + 2, x1 - r - 2, y0 - r + 3, alpha(0x99FFFFFF, a));   // the gleam
+    }
     /** Light enough that white text on it is hard to read (cyan, green, yellow, white): black text on it. */
     static boolean light(int c) { return ((c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114) / 1000 > 140; }
     static void accent(int col) { col |= 0xFF000000; Settings.keys = Settings.accent = col; RED = col; NHud.RED = col; Settings.save(); }

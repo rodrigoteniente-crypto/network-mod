@@ -249,6 +249,19 @@ public class RoomScreen extends DeckScreen {
                 for (int k = 0; k < SELL.length; k++) {   // bought here, opened at once
                     int kind = SELL[k];
                     if (kind >= 0 && sells(kind)) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(priceOf(kind))), w -> NetClient.send("stBuy", Map.of("kind", kind)), false).primary(RED).icon(coinOf(kind)), 200 + k * 40);
+                    if (k == 0) {   // the owner's capsules, at the right: bought here, opened at once
+                        List<JsonObject> cs = caps();
+                        capPage = Math.max(0, Math.min(capPage, (cs.size() - 1) / 3));
+                        for (int i = 0; i < 3 && capPage * 3 + i < cs.size(); i++) {
+                            JsonObject c = cs.get(capPage * 3 + i);
+                            int id = NetClient.i(c, "id", 0);
+                            add(new NButton(496, 58 + i * 64 + 40, 82, 14, ClientEvents.vt(String.valueOf(NetClient.i(c, "price", 10))), w -> NetClient.send("capBuy", Map.of("id", id)), false).primary(0xFF000000 | NetClient.i(c, "sign", 0xFFFFFF)).icon(Items.DIAMOND), 220 + i * 40);
+                        }
+                        if (cs.size() > 3) {
+                            add(new NButton(536, 252, 22, 12, ClientEvents.vt("▲"), w -> { capPage = Math.max(0, capPage - 1); rebuildWidgets(); }, false), 300);
+                            add(new NButton(562, 252, 22, 12, ClientEvents.vt("▼"), w -> { capPage = Math.min((cs.size() - 1) / 3, capPage + 1); rebuildWidgets(); }, false), 300);
+                        }
+                    }
                     if (kind == -3) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt("VER"), w -> minecraft.setScreen(new BagShop()), false).primary(RED), 200 + k * 40);
                     if (kind == -2) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE))), w -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(RED).icon(Items.DIAMOND), 200 + k * 40);
                 }
@@ -904,6 +917,11 @@ public class RoomScreen extends DeckScreen {
     // the shop's windows: where each stands, and which kind each sells (-1: nothing yet)
     static final int[] TX = {16, 102, 188, 274, 360, 16, 102, 188, 274, 360}, TY = {58, 58, 58, 58, 58, 164, 164, 164, 164, 164}, SELL = {1, 0, 2, -1, -2, -1, 3, -1, -1, -3};   // (-3: the backpacks, on a page of their own)   // (-2: the picture, the one thing with a fixed price)
 
+    static int capPage;
+    /** The owner's capsules on sale. */
+    static List<JsonObject> caps() { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(StickerScreen.state, "caps")) if (NetClient.b(e.getAsJsonObject(), "on")) l.add(e.getAsJsonObject()); return l; }
+    /** A capsule's name in the lettering the owner chose for it. */
+    static net.minecraft.network.chat.MutableComponent capText(String s, int font) { return font == 1 ? ClientEvents.mono(s) : font == 2 ? Component.literal(s) : ClientEvents.vt(s); }
     static int priceOf(int kind) { var a = NetClient.arr(StickerScreen.state, "prices"); return kind < a.size() ? a.get(kind).getAsInt() : NetClient.i(StickerScreen.state, "price", 1); }
     static Item coinOf(int kind) { var a = NetClient.arr(StickerScreen.state, "coins"); return kind < a.size() ? net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(a.get(kind).getAsString())) : Items.DIAMOND; }
 
@@ -961,6 +979,32 @@ public class RoomScreen extends DeckScreen {
             if (!on) label(g, "PRONTO", x + (80 - width("PRONTO", 1f)) / 2, y + 64, 1f, alpha(0xFF4A4A48, ra));
         }
         body(g, "Lo que comprás acá se abre en el momento: sale uno al azar, por rareza, y va a tu inventario.", 16, 260, alpha(MUTED, a));
+        List<JsonObject> cs = caps();   // CÁPSULAS: the owner's, at the right
+        label(g, "CÁPSULAS", 452, 46, 1f, alpha(MUTED, a));
+        for (int i = 0; i < 3 && capPage * 3 + i < cs.size(); i++) {
+            JsonObject c = cs.get(capPage * 3 + i);
+            float ra = t(now, 150 + i * 60, 260);
+            int y = 58 + i * 64, sign = 0xFF000000 | NetClient.i(c, "sign", 0xFFFFFF);
+            card(g, 452, y, 132, 60, ra);
+            g.fill(452, y, 584, y + 2, alpha(sign, ra));
+            boolean over = mouseX >= 452 && mouseX < 584 && mouseY >= y && mouseY < y + 60;
+            Ui.pill(g, 474, y + 28 + (float) Math.sin(now / 420.0 + i) * (over ? 2.5f : 1.2f), 30, 7, NetClient.i(c, "pill", 0xFFFFFF), ra);
+            String nm = NetClient.s(c, "name", "");
+            int font = NetClient.i(c, "font", 0);
+            var comp = capText(nm, font);
+            float ns = Math.min(1.1f, 84f / Math.max(1, minecraft.font.width(comp)));
+            g.pose().pushPose(); g.pose().translate(496, y + 7, 0); g.pose().scale(ns, ns, 1);
+            g.drawString(minecraft.font, comp, 0, 0, alpha(sign, ra), false);
+            g.pose().popPose();
+            StringBuilder gs = new StringBuilder();
+            for (int k = 0; k < NbStyle.GROUPS.length; k++) if ((NetClient.i(c, "groups", 0) >> k & 1) == 1) gs.append(gs.length() == 0 ? "" : " · ").append(NbStyle.GROUPS[k]);
+            String line = gs.toString();
+            while (line.length() > 3 && width(line, 0.6f) > 168) line = line.substring(0, line.length() - 1);   // two lines at most
+            String l1 = line, l2 = "";
+            if (width(line, 0.6f) > 84) { int cut = line.lastIndexOf(" · ", Math.min(line.length() - 1, line.length() * 84 / Math.max(1, width(line, 0.6f)))); if (cut > 0) { l1 = line.substring(0, cut); l2 = line.substring(cut + 3); } }
+            label(g, l1, 496, y + 21, 0.6f, alpha(SOFT, ra)); label(g, l2, 496, y + 28, 0.6f, alpha(SOFT, ra));
+        }
+        if (cs.isEmpty()) body(g, "Pronto.", 452, 62, alpha(MUTED, a));
     }
 
     // ------------------------------------------------------------------ MAPA
