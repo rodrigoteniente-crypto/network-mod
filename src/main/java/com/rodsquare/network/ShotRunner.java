@@ -461,6 +461,10 @@ public final class ShotRunner {
             boolean back = false; for (int i = 0; i < 36; i++) if (p.getInventory().getItem(i).is(net.minecraft.world.item.Items.GOLDEN_PICKAXE)) back = true;
             NetworkMod.LOG.info("click test mercado-retirar: {}", back ? "PASS volvió" : "FAILED"); }),
         new Shot("44e3_op_inventario", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.OPINV; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("44f1_piel", 40, (s, p) -> { Stickers.msg(p, "stSkin", com.google.gson.JsonParser.parseString("{\"rgb\":9263675,\"tex\":1}").getAsJsonObject());
+            client(() -> { RoomScreen.skinOpen = true; Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),
+        new Shot("44f2_piel_puesta", 30, (s, p) -> client(() -> { RoomScreen.skinOpen = false; Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT); })),
+        new Shot("44f3_vuelta", 10, (s, p) -> client(() -> Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON))),
         new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
         new Shot("44c_mochila_asalto", 50, (s, p) -> {
             p.getInventory().setItem(20, Stickers.bagItem(5));

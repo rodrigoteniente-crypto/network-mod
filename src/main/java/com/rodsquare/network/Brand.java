@@ -13,7 +13,7 @@ final class Brand {
     static int tintedFor;
     /** The wordmark with its red in your colour (painted again when you change it). */
     static ResourceLocation logo() {
-        if (Ui.RED == 0xFFFF1F3D) return NETWORK;
+        if (true) return NETWORK;   // (asked: the logo stays red whatever colour you pick)
         if (tintedFor == Ui.RED) return TINTED;
         try (var in = Minecraft.getInstance().getResourceManager().open(NETWORK)) {
             var img = com.mojang.blaze3d.platform.NativeImage.read(in);

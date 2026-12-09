@@ -96,6 +96,7 @@ public class StickerScreen extends DeckScreen {
         NetClient.arr(o, "revoked").forEach(e -> StickerFx.REVOKED.add(e.getAsInt()));
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player != null) { StickerFx.NOTEBOOKS.put(mc.player.getUUID(), placed(NetClient.arr(o, "nb"))); StickerFx.BAGS.put(mc.player.getUUID(), placed(NetClient.arr(o, "bag"))); StickerFx.SHIRTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "shirt"))); StickerFx.PANTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "pants"))); StickerFx.LOOKS.put(mc.player.getUUID(), NetClient.i(o, "look", 1)); StickerFx.BAGM.put(mc.player.getUUID(), NetClient.i(o, "bagm", 0)); StickerFx.bagPreset = NetClient.i(o, "bagp", 1);
+            JsonArray skn = NetClient.arr(o, "skin"); if (skn.size() == 2) StickerFx.SKINS.put(mc.player.getUUID(), new int[]{skn.get(0).getAsInt(), skn.get(1).getAsInt()});
             JsonArray ow = NetClient.arr(o, "bags"); int[] owned = new int[ow.size()]; for (int i = 0; i < owned.length; i++) owned[i] = ow.get(i).getAsInt(); StickerFx.BAGS_OWNED.put(mc.player.getUUID(), owned); }
     }
 

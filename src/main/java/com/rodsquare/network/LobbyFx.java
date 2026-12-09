@@ -306,6 +306,12 @@ public final class LobbyFx {
         long nowMs = Util.getMillis();
         if (lastAt == null || me.distanceToSqr(lastAt) > 0.0009) { lastAt = me; movedAt = nowMs; }
         float still = Ui.smooth((nowMs - movedAt - 900) / 700f);
+        java.util.Set<Long> full = new java.util.HashSet<>();   // your lots grown whole: two of them side by side are one big square, no line between
+        for (String part : csv.split(";")) {
+            String[] v = part.split(",");
+            if (part.startsWith("H") || v.length < 3 || Integer.parseInt(v[2]) != 0 || (v.length > 4 ? Integer.parseInt(v[4]) : Plots.LOT) < Plots.LOT) continue;
+            full.add(Plots.key(Integer.parseInt(v[0]), Integer.parseInt(v[1])));
+        }
         for (String part : csv.split(";")) {
             if (part.startsWith("H")) continue;
             String[] v = part.split(",");
@@ -332,17 +338,21 @@ public final class LobbyFx {
             int full = v.length > 4 ? Integer.parseInt(v[4]) : Plots.LOT;
             float mgx = v.length > 6 ? Integer.parseInt(v[5]) + (full - area) / 2f : (Plots.LOT - area) / 2f, mgz = v.length > 6 ? Integer.parseInt(v[6]) + (full - area) / 2f : (Plots.LOT - area) / 2f;
             float x0 = Plots.lotX(i) + mgx + 0.15f, z0 = Plots.lotZ(j) + mgz + 0.15f, x1 = x0 + area - 0.3f, z1 = z0 + area - 0.3f;
+            boolean whole = full.contains(Plots.key(i, j));
+            boolean jw = whole && Math.floorDiv(i - 1, Plots.PER) == Math.floorDiv(i, Plots.PER) && full.contains(Plots.key(i - 1, j)), je = whole && Math.floorDiv(i + 1, Plots.PER) == Math.floorDiv(i, Plots.PER) && full.contains(Plots.key(i + 1, j));
+            boolean jn = whole && Math.floorDiv(j - 1, Plots.PER) == Math.floorDiv(j, Plots.PER) && full.contains(Plots.key(i, j - 1)), js = whole && Math.floorDiv(j + 1, Plots.PER) == Math.floorDiv(j, Plots.PER) && full.contains(Plots.key(i, j + 1));
+            if (jw) x0 -= 0.15f; if (je) x1 += 0.15f; if (jn) z0 -= 0.15f; if (js) z1 += 0.15f;   // (out to the shared edge, so the lines meet the neighbour's)
             boolean first = NetworkMod.clientPlot.myLots() == 0;   // with no house yet every lot is for sale: show them quietly
             int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : kind == 3 ? Ui.RED & 0xFFFFFF : 0x9A9A96;
             float a = kind == 0 ? (0.65f + 0.25f * Mth.sin(t * 2)) * mine : kind == 1 ? (first ? 0.22f : 0.8f) : kind == 3 ? 0.8f : 0.25f;
             if (a < 0.01f) continue;
             float w = kind == 0 ? 0.3f : 0.2f;
-            for (float s = 0; s < area - 0.3f; s += 1f) {
+            float lx = x1 - x0, lz = z1 - z0;
+            for (float s = 0; s < Math.max(lx, lz); s += 1f) {
                 if ((kind == 1 && !first || kind == 3) && ((int) (s + t * 3)) % 2 == 0) continue;   // marching dashes
                 if (kind == 1 && first && ((int) s) % 2 == 0) continue;
-                float e1 = Math.min(s + 1, area - 0.3f);
-                flat(x0 + s, z0, x0 + e1, z0 + w, y, rgb, a); flat(x0 + s, z1 - w, x0 + e1, z1, y, rgb, a);
-                flat(x0, z0 + s, x0 + w, z0 + e1, y, rgb, a); flat(x1 - w, z0 + s, x1, z0 + e1, y, rgb, a);
+                if (s < lx) { float e1 = Math.min(s + 1, lx); if (!jn) flat(x0 + s, z0, x0 + e1, z0 + w, y, rgb, a); if (!js) flat(x0 + s, z1 - w, x0 + e1, z1, y, rgb, a); }
+                if (s < lz) { float e1 = Math.min(s + 1, lz); if (!jw) flat(x0, z0 + s, x0 + w, z0 + e1, y, rgb, a); if (!je) flat(x1 - w, z0 + s, x1, z0 + e1, y, rgb, a); }
             }
         }
         buf.endBatch(RenderType.lightning());

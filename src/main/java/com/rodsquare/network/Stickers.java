@@ -39,6 +39,7 @@ public final class Stickers extends SavedData {
         st.set(DataComponents.MAX_STACK_SIZE, 1);
         return st;
     }
+    java.util.List<Integer> skinOf(UUID u) { ListTag l = design(u, "skin"); return l.isEmpty() ? java.util.List.of(-1, 0) : java.util.List.of(l.getCompound(0).getInt("rgb"), l.getCompound(0).getInt("tex")); }
     int bagOn(UUID u) { ListTag l = design(u, BAGSKIN); return l.isEmpty() ? 0 : l.getCompound(0).getInt("m"); }
     /** The shop's backpacks you own (they are not things in the inventory: they show up beside it, and one is worn at a time). */
     java.util.List<Integer> bagsOf(UUID u) { java.util.List<Integer> out = new ArrayList<>(); for (var e : design(u, "bags")) out.add(((CompoundTag) e).getInt("m")); return out; }
@@ -484,6 +485,7 @@ public final class Stickers extends SavedData {
         m.put("bagm", d.bagOn(p.getUUID()));
         m.put("bags", d.bagsOf(p.getUUID()));
         m.put("bagp", d.presetOf(p.getUUID(), d.bagOn(p.getUUID())));
+        m.put("skin", d.skinOf(p.getUUID()));
         Map<String, String> items = new LinkedHashMap<>();   // what you gave stickers to, by kind of thing: the next ones you make come out like that
         d.designs.getOrDefault(p.getUUID(), Map.of()).forEach((k, l) -> { if (k.contains(":") && !l.isEmpty()) items.put(k, l.toString()); });
         m.put("items", items);
@@ -504,7 +506,7 @@ public final class Stickers extends SavedData {
         ListTag nb = d.design(owner.getUUID(), NOTEBOOK), bag = d.design(owner.getUUID(), BAG);
         ListTag shirt = d.design(owner.getUUID(), SHIRT), pants = d.design(owner.getUUID(), PANTS);
         d.strip(nb); d.strip(bag); d.strip(shirt); d.strip(pants);
-        Net.send(to, "stNb", Map.of("u", owner.getUUID().toString(), "list", plain(nb), "bag", plain(bag), "shirt", plain(shirt), "pants", plain(pants), "look", d.look(owner.getUUID()), "bagm", d.bagOn(owner.getUUID())));
+        Net.send(to, "stNb", Map.of("u", owner.getUUID().toString(), "list", plain(nb), "bag", plain(bag), "shirt", plain(shirt), "pants", plain(pants), "look", d.look(owner.getUUID()), "bagm", d.bagOn(owner.getUUID()), "skin", d.skinOf(owner.getUUID())));
     }
 
     static void login(ServerPlayer p) {
@@ -770,6 +772,17 @@ public final class Stickers extends SavedData {
                 if (m != 0 && !d.bagsOf(me).contains(m)) return;
                 if (m == d.bagOn(me)) return;
                 d.switchBag(p, m, d.presetOf(me, m));
+            }
+            case "stSkin" -> {   // the colour of your arms and neck under the clothes, and freckles or not
+                ListTag l = d.design(me, "skin");
+                l.clear();
+                CompoundTag c = new CompoundTag();
+                int rgb = Net.i(o, "rgb", -1);
+                c.putInt("rgb", rgb < 0 ? -1 : rgb & 0xFFFFFF); c.putInt("tex", Math.max(0, Math.min(1, Net.i(o, "tex", 0))));
+                l.add(c);
+                d.setDirty();
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
+                send(p);
             }
             case "bagPreset" -> {   // one of the five setups of the backpack you have on
                 int pre = Net.i(o, "p", 1);

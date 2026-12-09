@@ -67,6 +67,8 @@ public final class StickerFx extends RenderType {
     static final String[] KEYNAMES = {"ROJO", "AZUL", "VERDE", "VIOLETA", "AMARILLO", "CIAN", "BLANCO", "NARANJA"};
     static int keyCol(UUID u) { return KEYCOLS[(LOOKS.getOrDefault(u, 1) >> 5) & 7]; }
     /** The clasp of your own backpack: a colour of its own, not the notebook's. */
+    /** Each one's skin under the clothes: {colour or -1 (then the tone of their look), texture (0 plain, 1 freckles)}. */
+    static final Map<UUID, int[]> SKINS = new HashMap<>();
     static int claspCol(UUID u) { return KEYCOLS[(LOOKS.getOrDefault(u, 1) >> 10) & 7]; }
     /** The shop's backpacks each one owns, and the setup (1..5) on the one they wear. */
     static final Map<UUID, int[]> BAGS_OWNED = new HashMap<>();
@@ -384,13 +386,17 @@ public final class StickerFx extends RenderType {
         if (rt == null) return;
         float[] o = O[f], u = U[f], v = V[f], n = N[f];
         ps.pushPose();
-        float off = n[1] < -0.5f ? 0.005f : n[1] > 0.5f ? 0.005f : 0.04f;   // on a side: a little out from it, so it hangs clear
+        float off = n[1] < -0.5f ? 0.005f : 0.004f;   // under a block it hangs free; on top or on a side it lies against the block
         ps.translate(o[0] + u[0] * x + v[0] * y + n[0] * off, o[1] + u[1] * x + v[1] * y + n[1] * off, o[2] + u[2] * x + v[2] * y + n[2] * off);
-        if (n[1] > 0.5f) ps.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(180));   // on top: upright, the other way round
-        if (n[1] == 0) ps.mulPose(com.mojang.math.Axis.YP.rotation((float) Math.atan2(n[0], n[2])));   // on a side: facing out
-        else ps.mulPose(com.mojang.math.Axis.YP.rotation((float) Math.sin(age * 0.02f + i * 1.7f) * 0.7f));   // hanging free: it turns slowly
-        ps.mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.sin(age * 0.06f + i) * 0.09f));
-        ps.mulPose(com.mojang.math.Axis.XP.rotation((float) Math.cos(age * 0.05f + i * 2.3f) * (n[1] == 0 ? 0.03f : 0.08f)));
+        if (n[1] > 0.5f) {   // on top: lying on it, flat, as a charm put down on a table
+            ps.mulPose(com.mojang.math.Axis.YP.rotation(i * 1.9f + x * 3));
+            ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(90));
+        } else if (n[1] == 0) ps.mulPose(com.mojang.math.Axis.YP.rotation((float) Math.atan2(n[0], n[2])));   // on a side: hanging down against it, still
+        else {   // under: hanging free, turning slowly and swaying
+            ps.mulPose(com.mojang.math.Axis.YP.rotation((float) Math.sin(age * 0.02f + i * 1.7f) * 0.7f));
+            ps.mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.sin(age * 0.06f + i) * 0.09f));
+            ps.mulPose(com.mojang.math.Axis.XP.rotation((float) Math.cos(age * 0.05f + i * 2.3f) * 0.08f));
+        }
         var pose = ps.last();
         float w = 0.008f, len = n[1] < -0.5f ? 0.22f : 0.1f, h = 0.26f;
         var th = buf.getBuffer(RenderType.entityCutoutNoCull(Backpack.TEX));

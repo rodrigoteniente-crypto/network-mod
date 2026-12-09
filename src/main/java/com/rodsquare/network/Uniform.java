@@ -128,6 +128,16 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         }
         StickerFx.shine = false;
     }
+    static final ResourceLocation FRECKLES = ResourceLocation.fromNamespaceAndPath("network", "skin_freckles");
+    static boolean frecklesReady;
+    static void freckles() {
+        if (frecklesReady) return;
+        NativeImage f = new NativeImage(64, 32, true);
+        java.util.Random r = new java.util.Random(7);
+        for (int i = 0; i < 260; i++) f.setPixelRGBA(r.nextInt(64), r.nextInt(32), 0xFF2A4A6E);   // (ABGR: a soft brown)
+        Minecraft.getInstance().getTextureManager().register(FRECKLES, new DynamicTexture(f));
+        frecklesReady = true;
+    }
     static void white() { if (!whiteReady) { NativeImage w = new NativeImage(2, 2, true); w.fillRect(0, 0, 2, 2, -1); Minecraft.getInstance().getTextureManager().register(WHITE, new DynamicTexture(w)); whiteReady = true; } }
 
     /** The trousers on their own (dark, plain), with their stickers and charms: PERSONALIZAR → ROPA → PANTALÓN. */
@@ -275,8 +285,23 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         if (!whiteReady) { NativeImage w = new NativeImage(2, 2, true); w.fillRect(0, 0, 2, 2, -1); Minecraft.getInstance().getTextureManager().register(WHITE, new DynamicTexture(w)); whiteReady = true; }
         rightArm.copyFrom(m.rightArm); leftArm.copyFrom(m.leftArm);   // under the shirt your arms are bare, in your tone (not whatever your skin has painted there)
         var sk = buf.getBuffer(RenderType.entityCutoutNoCull(WHITE));
-        int tone = 0xFF000000 | TONES[Math.min(4, look & 7)];
+        int[] own = StickerFx.SKINS.get(p.getUUID());
+        int tone = 0xFF000000 | (own != null && own[0] >= 0 ? own[0] : TONES[Math.min(4, look & 7)]);   // your own colour, if you chose one
         rightArm.render(ps, sk, light, OverlayTexture.NO_OVERLAY, tone); leftArm.render(ps, sk, light, OverlayTexture.NO_OVERLAY, tone);
+        ps.pushPose();   // the neck, where the shirt opens: your skin, not whatever your own skin's picture has there
+        m.body.translateAndRotate(ps);
+        var np = ps.last();
+        for (float[] q : new float[][]{{-1.7f, 0, -2.12f, 1.7f, 1.5f, -1}, {-1.7f, 0, 2.12f, 1.7f, 0.9f, 1}}) {
+            float x0 = q[0] / 16, y0 = q[1] / 16, z = q[2] / 16, x1 = q[3] / 16, y1 = q[4] / 16;
+            for (float[] c : q[5] < 0 ? new float[][]{{x0, y0}, {x0, y1}, {x1, y1}, {x1, y0}} : new float[][]{{x1, y0}, {x1, y1}, {x0, y1}, {x0, y0}})
+                sk.addVertex(np, c[0], c[1], z).setColor(tone).setUv(0.5f, 0.5f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(np, 0, 0, q[5]);
+        }
+        ps.popPose();
+        if (own != null && own[1] == 1) {   // freckles over it
+            freckles();
+            var fv = buf.getBuffer(RenderType.entityCutoutNoCull(FRECKLES));
+            rightArm.render(ps, fv, light, OverlayTexture.NO_OVERLAY); leftArm.render(ps, fv, light, OverlayTexture.NO_OVERLAY);
+        }
         ModelPart b = inf[0] == 1 ? nBody : tBody, ra = inf[0] == 1 ? nRight : tRight, la = inf[0] == 1 ? nLeft : tLeft;
         b.copyFrom(m.body); ra.copyFrom(m.rightArm); la.copyFrom(m.leftArm);
         var vc = buf.getBuffer(RenderType.entityCutoutNoCull(rl));
