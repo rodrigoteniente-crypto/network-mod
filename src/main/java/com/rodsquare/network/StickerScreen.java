@@ -602,6 +602,18 @@ public class StickerScreen extends DeckScreen {
 
     static void thumb(GuiGraphics g, String key, int x, int y, int s) {
         var tee = StickerFx.tee(key);
+        if (tee != null && StickerFx.TEE_DARK.contains(key)) {   // a dark shirt on the dark page: a soft light behind it, so its outline shows
+            var gl = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
+            var m = g.pose().last().pose();
+            float c = s / 2f, r = s * 0.6f;
+            for (int k = 0; k < 20; k++) {
+                double a0 = k * Math.PI / 10, a1 = (k + 1) * Math.PI / 10;
+                gl.addVertex(m, x + c, y + c, 0).setColor(0x78FFFFFF); gl.addVertex(m, x + c, y + c, 0).setColor(0x78FFFFFF);
+                gl.addVertex(m, x + c + r * (float) Math.cos(a0), y + c + r * (float) Math.sin(a0), 0).setColor(0x00FFFFFF);
+                gl.addVertex(m, x + c + r * (float) Math.cos(a1), y + c + r * (float) Math.sin(a1), 0).setColor(0x00FFFFFF);
+            }
+            g.flush();
+        }
         if (tee != null) { int n = StickerFx.TEE_SIZE.get(key); com.mojang.blaze3d.systems.RenderSystem.enableBlend(); g.blit(tee, x, y, s, s, 0, 0, n, n, n, n); return; }   // a shirt: as a shirt, from the front
         StickerFx.type(key);   // (smoothed here too)
         g.pose().pushPose();
