@@ -222,17 +222,27 @@ public final class Loot extends SavedData {
     @SubscribeEvent
     public static void close(PlayerContainerEvent.Close e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || p.level().dimension() != Plots.WORLD || e.getContainer() instanceof InventoryMenu) return;
-        int back = 0;
+        Long here = Plots.lotAt(p.blockPosition());
+        boolean home = here != null && Plots.owns(p.server, p.getUUID(), Plots.get(p.server).lots.get(here));
+        int back = 0, kept = 0, dia = 0;
         for (Slot slot : e.getContainer().slots) {
             if (slot.container instanceof Inventory) continue;
             ItemStack s = slot.getItem();
             if (s.isEmpty() || !has(s, RISK)) continue;
+            if (home) { if (s.is(Items.DIAMOND)) dia += s.getCount(); mark(s, SAFE, RISK); kept++; slot.setChanged(); continue; }   // in a chest at home: it is saved, no button needed
             ItemStack out = s.copy();
             slot.set(ItemStack.EMPTY);
             if (!p.getInventory().add(out)) p.drop(out, false);
             back++;
         }
-        if (back > 0) Fx.err(p, "SIN GUARDAR", "Lo que traés del pozo no entra en cofres hasta que lo guardes: en tu casa, GUARDAR.");
+        if (kept > 0) {
+            Loot l = get(p.server);
+            int[] pr = l.of(p.getUUID());
+            pr[1] += kept; pr[3] += dia;
+            l.setDirty();
+            Fx.toast(p, Fx.BONE, "GUARDADO", kept + (kept == 1 ? " cosa guardada" : " cosas guardadas") + " en tu cofre: ya son tuyas.");
+        }
+        if (back > 0) Fx.err(p, "SIN GUARDAR", "Lo que traés del pozo se guarda en los cofres de tu parcela: este cofre no es de tu casa.");
     }
 
     @SubscribeEvent
