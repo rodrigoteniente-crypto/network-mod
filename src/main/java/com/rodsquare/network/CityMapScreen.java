@@ -125,12 +125,19 @@ public class CityMapScreen extends DeckScreen {
     boolean buyer() { return forClan ? ours == null : mine == null; }
     boolean touches(long key) {
         int i = Plots.ki(key), j = Plots.kj(key);
-        for (int di : new int[]{1, -1}) {   // (as the server: only right beside, same block)
-            if (Math.floorDiv(i + di, Plots.PER) != Math.floorDiv(i, Plots.PER)) continue;
-            long n = Plots.key(i + di, j);
+        return near(key, false);
+    }
+    /** (As the server.) A lot of yours beside, in front or behind, in the same block; whole: grown to 16×16. */
+    boolean near(long key, boolean whole) {
+        int i = Plots.ki(key), j = Plots.kj(key);
+        for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int ni = i + dd[0], nj = j + dd[1];
+            if (Math.floorDiv(ni, Plots.PER) != Math.floorDiv(i, Plots.PER) || Math.floorDiv(nj, Plots.PER) != Math.floorDiv(j, Plots.PER)) continue;
+            long n = Plots.key(ni, nj);
             Home h = byLot.get(n);
             Extra x = extra.get(n);
-            if (h != null && (forClan ? h.ours : h.me) || x != null && (forClan ? x.ours : x.mine && !x.ours)) return true;
+            boolean mine = h != null && (forClan ? h.ours : h.me) || x != null && (forClan ? x.ours : x.mine && !x.ours);
+            if (mine && (!whole || Plots.areaOf(h != null ? h.lvl : x.lvl) >= Plots.LOT)) return true;
         }
         return false;
     }
@@ -152,6 +159,7 @@ public class CityMapScreen extends DeckScreen {
             return new String[]{"COMPRAR", "DOBLE CLICK: TU CASA ACÁ · " + price + " DIAMANTES"};
         }
         if (!touches(key)) return new String[]{null, "SOLO SE SUMA EL LOTE DE AL LADO DEL TUYO"};
+        if (!near(key, true)) return new String[]{null, "PRIMERO AGRANDÁ EL LOTE DE AL LADO A 16×16"};
         int lot = NetClient.i(NetClient.cityMap, "lotPrice", Plots.LOT_PRICE);
         if (have < lot && !NetClient.b(NetClient.cityMap, "op")) return new String[]{null, "SUMAR ESTE LOTE CUESTA " + lot + " DIAMANTES · TENÉS " + have};
         return new String[]{"SUMAR", "DOBLE CLICK: SUMAR ESTE LOTE · " + lot + " DIAMANTES"};

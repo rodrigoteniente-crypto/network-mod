@@ -362,7 +362,21 @@ public final class LobbyFx {
             boolean first = NetworkMod.clientPlot.myLots() == 0;   // with no house yet every lot is for sale: show them quietly
             int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : kind == 3 ? Ui.RED & 0xFFFFFF : 0x9A9A96;
             float a = kind == 0 ? (0.65f + 0.25f * Mth.sin(t * 2)) * mine : kind == 1 ? (first ? 0.22f : 0.8f) : kind == 3 ? 0.8f : 0.25f;
-            if (a < 0.01f) continue;
+            if (a < 0.01f && kind != 0) continue;   // (yours: the fill and corners stay)
+            if (kind == 0) {   // yours, clearer: the square you build in softly filled yellow, what it hasn't grown into yet softly red, its corners always marked
+                float lx0 = Plots.lotX(i) + 0.15f, lz0 = Plots.lotZ(j) + 0.15f, lx1 = lx0 + Plots.LOT - 0.3f, lz1 = lz0 + Plots.LOT - 0.3f, fy = y - 0.012f;
+                flat(x0, z0, x1, z1, fy, 0xFFD23F, 0.075f * Math.max(mine, 0.5f));
+                if (area < Plots.LOT) {
+                    float ra = 0.07f * Math.max(mine, 0.5f);
+                    flat(lx0, lz0, lx1, z0, fy, 0xE11D3A, ra); flat(lx0, z1, lx1, lz1, fy, 0xE11D3A, ra);
+                    flat(lx0, z0, x0, z1, fy, 0xE11D3A, ra); flat(x1, z0, lx1, z1, fy, 0xE11D3A, ra);
+                }
+                float ca = Math.max(0.55f, a), cw = 0.36f, cl = Math.min(2f, (x1 - x0) / 3);
+                if (!jn && !jw) { flat(x0, z0, x0 + cl, z0 + cw, y + 0.004f, 0xFFD23F, ca); flat(x0, z0, x0 + cw, z0 + cl, y + 0.004f, 0xFFD23F, ca); }
+                if (!jn && !je) { flat(x1 - cl, z0, x1, z0 + cw, y + 0.004f, 0xFFD23F, ca); flat(x1 - cw, z0, x1, z0 + cl, y + 0.004f, 0xFFD23F, ca); }
+                if (!js && !jw) { flat(x0, z1 - cw, x0 + cl, z1, y + 0.004f, 0xFFD23F, ca); flat(x0, z1 - cl, x0 + cw, z1, y + 0.004f, 0xFFD23F, ca); }
+                if (!js && !je) { flat(x1 - cl, z1 - cw, x1, z1, y + 0.004f, 0xFFD23F, ca); flat(x1 - cw, z1 - cl, x1, z1, y + 0.004f, 0xFFD23F, ca); }
+            }
             float w = kind == 0 ? 0.3f : 0.2f;
             float lx = x1 - x0, lz = z1 - z0;
             for (float s = 0; s < Math.max(lx, lz); s += 1f) {
