@@ -90,7 +90,7 @@ public class MenuScreen extends DeckScreen {
         NHud.menuOpened(selected);
         if (selected == ADMIN && !op()) selected = INICIO;
         if (selected == RANKING && (NetClient.rank.isEmpty() || Util.getMillis() - rankAt > 10000)) { rankAt = Util.getMillis(); NetClient.send("rank", null); }
-        if (flat()) list(); else tabs(selected == AMIGOS ? (clanPage ? RoomScreen.CLAN : RoomScreen.AMIGOS) : selected == RANKING ? RoomScreen.RANKING : -1);
+        if (flat()) list(); else tabs(tabIndex());   // (CASA too: it was left unmarked)
         sections();
     }
 

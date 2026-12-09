@@ -266,7 +266,7 @@ public class StickerScreen extends DeckScreen {
 
     @Override
     void build() {
-        tabs(tab == CAPSULA ? RoomScreen.TIENDA : RoomScreen.INVENTARIO);   // (the capsule is the shop's: it has no tab here)
+        tabs(tabIndex());   // the one you are on, marked: PERSONALIZAR here, TIENDA for the capsule, INVENTARIO when inspecting   // (the capsule is the shop's: it has no tab here)
         if (tab > CAPSULA && tab != ITEMS && tab != HUB && !op()) tab = PEGAR;
         int x = 16;
         opTabX = 0;
@@ -475,7 +475,7 @@ public class StickerScreen extends DeckScreen {
 
     @Override
     boolean down(double mx, double my, int b) {
-        if (tab == HUB && wonAt <= 0 && b == 0) { int h = hubAt(mx, my); if (h >= 0) { click(); hubGo(h); return true; } }
+        if (tab == HUB && wonAt <= 0 && b == 0) { int h = hubAt(mx, my); if (h >= 0) { click(); hubGo(HUB_GO[h]); return true; } }
         if (wonAt > 0) {   // while it opens, only its two buttons
             if (Util.getMillis() - wonAt > 5000 + INTRO) for (int i = 0; i < 3; i++) if (mx >= OUT[i][0] && mx < OUT[i][0] + OUT[i][2] && my >= OUT[i][1] && my < OUT[i][1] + OUT[i][3]) {
                 click();
@@ -684,7 +684,7 @@ public class StickerScreen extends DeckScreen {
         if (inspect) { looking(g, a); body(g, "Arrastrá: girar · Botón derecho: mover · Rueda: zoom · Doble click: centrar", 104, 300, alpha(SOFT, a)); return; }
         body(g, "Arrastrá: girar · Rueda: girar el sticker " + Math.round(rot) + "° · Click: pegarlo", 104, 300, alpha(SOFT, a));
         body(g, "Despegado: un sticker se pierde; un parche o un colgante vuelve.", 104, 312, alpha(MUTED, a));
-        label(g, target == BAG ? "PARCHES Y COLGANTES" : "STICKERS PARA PEGAR", 226, 64, 1f, alpha(TEXT, a));
+        label(g, target == BAG ? "PARCHES Y COLGANTES" : target == TEE ? "PARCHES PARA LA REMERA" : cube() ? "STICKERS Y COLGANTES" : "STICKERS PARA PEGAR", 226, 64, 1f, alpha(TEXT, a));
         int n = 0;
         for (int i = 0; i < 41; i++) {
             CompoundTag c = sticker(i);
@@ -973,9 +973,10 @@ public class StickerScreen extends DeckScreen {
     }
 
     // ---- PERSONALIZAR: five squares, one for each kind of thing you can dress up
-    static final String[] HUB_NAME = {"MOCHILA", "NOTEBOOK", "ITEMS", "CUBOS", "COFRES"};
-    static final String[] HUB_SUB = {"parches y colgantes", "stickers en la tapa", "armas, herramientas, armaduras", "un bloque solo, único", "los de tus lotes, también dobles"};
-    static final net.minecraft.world.item.Item[] HUB_ICON = {Items.LEATHER, Items.BOOK, Items.DIAMOND_SWORD, Items.OAK_PLANKS, Items.CHEST};
+    static final String[] HUB_NAME = {"MOCHILA", "REMERA", "NOTEBOOK", "ITEMS", "CUBOS"};   // (in the order of the tabs above; the chests are in CUBOS)
+    static final String[] HUB_SUB = {"parches y colgantes", "parches chicos", "stickers en la tapa", "lo que usás con la mano", "bloques únicos y cofres"};
+    static final net.minecraft.world.item.Item[] HUB_ICON = {Items.LEATHER, Items.LEATHER_CHESTPLATE, Items.BOOK, Items.DIAMOND_SWORD, Items.CHEST};
+    static final int[] HUB_GO = {0, 5, 1, 2, 3};
     static int[] hubRect(int i) { return new int[]{16 + i * 115, 66, 108, 224}; }
     int hubAt(double mx, double my) {
         int[] c = hubRect(3);
@@ -1003,7 +1004,7 @@ public class StickerScreen extends DeckScreen {
             boolean hot = h == i;
             g.fill(r[0], r[1] + 8, r[0] + r[2], r[1] + r[3], alpha(hot ? 0xFF181818 : 0xFF101010, in));
             g.renderOutline(r[0], r[1] + 8, r[2], r[3] - 8, alpha(hot ? TEXT : LINE, in));
-            g.fill(r[0], r[1] + 8, r[0] + r[2], r[1] + 10, alpha(i == 4 ? YELLOW : RED, in));
+            g.fill(r[0], r[1] + 8, r[0] + r[2], r[1] + 10, alpha(RED, in));
             float bob = (float) Math.sin(now / 500.0 + i) * 3 * (hot ? 1.6f : 1);
             if (in > 0.5f) {
                 g.pose().pushPose();
