@@ -28,6 +28,12 @@ final class SecTests {
         try { downloads(s, p); } catch (Exception e) { check("descargas", false, e.toString()); }
         try { lots(s, p); } catch (Exception e) { check("parcela-ajena", false, e.toString()); }
         try { capsule(s, p); } catch (Exception e) { check("capsula", false, e.toString()); }
+        try {   // a fluid: inside a lot yes, from the lot to the street beside it no, along the street yes
+            var cl = s.getLevel(Plots.WORLD);
+            var in = new net.minecraft.core.BlockPos(Plots.lotX(0) + 15, 70, Plots.lotZ(0) + 63);
+            boolean inside = Plots.flows(cl, in, in.west()), out = Plots.flows(cl, in, in.south()), street = Plots.flows(cl, in.south(), in.south(2));
+            check("fluidos", inside && !out && street, "dentro del lote " + inside + ", del lote a la calle " + out + ", por la calle " + street);
+        } catch (Exception e) { check("fluidos", false, e.toString()); }
         try { kept(s, p); } catch (Exception e) { check("muerte-guardado", false, e.toString()); }
         try { ledger(s, p); } catch (Exception e) { check("ledger", false, e.toString()); }
         try { watch(s, p); } catch (Exception e) { check("vigilancia", false, e.toString()); }

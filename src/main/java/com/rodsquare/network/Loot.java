@@ -137,8 +137,32 @@ public final class Loot extends SavedData {
                 if (s.isEmpty() || has(s, SAFE) && !pozo || has(s, RISK)) continue;
                 if (pozo && !has(s, SAFE)) mark(s, RISK, SAFE);
                 else if (!pozo) mark(s, SAFE, RISK);
+                tidy = true;
+            }
+            if (tidy) merge(p.getInventory().items);   // just marked: now it is the same as the pile you had, so they join (it sat apart: "no stackea")
+            tidy = false;
+        }
+    }
+
+    static boolean tidy;
+    /** Piles of the very same thing, joined into the first that has room. */
+    static void merge(List<ItemStack> l) {
+        for (int i = 1; i < l.size(); i++) {
+            ItemStack s = l.get(i);
+            for (int j = 0; j < i && !s.isEmpty() && s.isStackable(); j++) {
+                ItemStack t = l.get(j);
+                if (t.isEmpty() || t.getCount() >= t.getMaxStackSize() || !ItemStack.isSameItemSameComponents(s, t)) continue;
+                int n = Math.min(s.getCount(), t.getMaxStackSize() - t.getCount());
+                t.grow(n); s.shrink(n);
             }
         }
+    }
+
+    /** In the city, what waits in a chest or an oven unmarked (smelted, come down a hopper) is marked as yours' is, so the two pile up. */
+    @SubscribeEvent
+    public static void open(PlayerContainerEvent.Open e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || inPozo(p.level()) || p.isCreative()) return;
+        for (var sl : e.getContainer().slots) { ItemStack s = sl.getItem(); if (sl.container != p.getInventory() && !s.isEmpty() && s.isStackable() && !has(s, SAFE) && !has(s, RISK)) mark(s, SAFE, RISK); }
     }
 
     /** What you pick up is marked before it lands in your inventory: unmarked, it would not merge with the stack you already carry (one log per slot). */

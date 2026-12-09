@@ -1102,6 +1102,17 @@ public final class Plots extends SavedData {
     }
     static final String CHEST = "network_owner";
 
+    /** Water and lava stay where they were poured: out of a lot only into another of the same owner, never onto the street (cobblestone was cast over one). */
+    public static boolean flows(LevelAccessor la, BlockPos from, BlockPos to) {
+        if (!(la instanceof ServerLevel l) || l.dimension() != WORLD) return true;
+        Long a = lotAt(from), b = lotAt(to);
+        if (java.util.Objects.equals(a, b)) return true;
+        if (a == null || b == null) return false;
+        Plots d = get(l.getServer());
+        UUID ha = d.lots.get(a);
+        return ha != null && ha.equals(d.lots.get(b));
+    }
+
     @SubscribeEvent
     public static void onUse(PlayerInteractEvent.RightClickBlock e) {
         Access a = access(e.getEntity(), e.getLevel(), e.getPos());
