@@ -381,11 +381,18 @@ abstract class DeckScreen extends Screen {
 
     /** The tabs of TU PC on a screen that is not theirs (a map): choosing one goes back to them. */
     void tabs(int on) {
-        int x = 112;
+        int x = 112, text = 0, n = 0;
+        for (int i : RoomScreen.ORDER) if (RoomScreen.shown(i)) { text += minecraft.font.width(ClientEvents.vt(RoomScreen.TABS[i])); n++; }
+        // they end clear of the diamonds: the room there is to the count's left (as header() lays it out), shared out; the letters shrink only if even tight they do not fit
+        java.time.LocalTime lt = java.time.LocalTime.now();
+        int right = VW - 16 - Ui.width(String.format("%02d:%02d", lt.getHour(), lt.getMinute()), 1.3f) - 12 - Ui.width(String.valueOf(NetClient.i(NetClient.roomPc, "city", 0)), 1.3f) - 20
+            - Ui.width(String.valueOf(NetClient.i(NetClient.roomPc, "safe", NetClient.i(NetClient.me, "safe", 0))), 1.3f) - 14 - 12;
+        int pad = Math.max(5, Math.min(10, (right - x - Math.round(text * RoomScreen.TAB)) / Math.max(1, n)));
+        float sc = Math.min(RoomScreen.TAB, (right - x - pad * n) / (float) Math.max(1, text));
         for (int i : RoomScreen.ORDER) {
             int idx = i;
             if (!RoomScreen.shown(i)) continue;
-            Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 11, RoomScreen.TABS[i], RoomScreen.TAB, i == on, b -> {
+            Ui.Tab t = addRenderableWidget(new Ui.Tab(x, 11, RoomScreen.TABS[i], sc, i == on, pad, b -> {
                 var j = RoomScreen.jump(idx);
                 if (j != null) { minecraft.setScreen(j); return; }
                 RoomScreen.tab = idx;

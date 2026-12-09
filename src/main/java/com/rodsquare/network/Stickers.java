@@ -407,7 +407,7 @@ public final class Stickers extends SavedData {
         ListTag l = m == null ? null : m.get(BuiltInRegistries.ITEM.getKey(st.getItem()).toString());
         if (l == null) return;
         if (d.strip(l)) d.setDirty();
-        if (!l.isEmpty()) write(st, l);
+        if (!l.isEmpty()) { write(st, l); CustomData.update(DataComponents.CUSTOM_DATA, st, t -> t.putString("network_owner", p.getGameProfile().getName())); }   // its maker's: others can use it, not change it
     }
 
     static List<Map<String, Object>> plain(ListTag l) {
@@ -564,20 +564,12 @@ public final class Stickers extends SavedData {
                     int cs = Net.i(o, "cs", -1);
                     if (c == null || cs < 0 || cs >= c.getContainerSize()) return;
                     pick = c.getItem(cs);
-                    if (!designable(pick)) return;
-                    var inv = p.getInventory();
-                    String id = BuiltInRegistries.ITEM.getKey(pick.getItem()).toString();
-                    ListTag cur = d.designs.getOrDefault(p.getUUID(), Map.of()).get(id);
-                    int mine = -1;   // yours of that kind: the one dressed as now, or any
-                    for (int i = 0; i < 36; i++) { ItemStack it = inv.getItem(i); if (it.is(pick.getItem())) { if (mine < 0 || cur != null && cur.equals(data(it).getList(TAG, 10))) mine = i; } }
-                    ItemStack taken = pick.copy();
-                    if (mine >= 0) { c.setItem(cs, inv.getItem(mine).copy()); inv.setItem(mine, taken); }
-                    else { int free = inv.getFreeSlot(); if (free < 0) { say(p, false, "Hacé lugar en tu inventario."); return; } c.setItem(cs, ItemStack.EMPTY); inv.setItem(free, taken); }
-                    c.setChanged();
-                    pick = taken;
-                    Fx.sound(p, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC.value(), 0.8f, 1.2f);
+                    // (from a chest at home it stays in the chest: only how it looks is taken, as a skin)
                 }
                 if (!designable(pick)) return;
+                String maker = data(pick).getString("network_owner");
+                if (!maker.isEmpty() && !maker.equals(p.getGameProfile().getName())) { say(p, false, "Eso lo hizo " + maker + ": podés usarlo, pero el diseño es suyo."); return; }
+                Fx.sound(p, net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC.value(), 0.8f, 1.2f);
                 d.designs.computeIfAbsent(p.getUUID(), k -> new HashMap<>()).put(BuiltInRegistries.ITEM.getKey(pick.getItem()).toString(), data(pick).getList(TAG, 10).copy());
                 d.setDirty();
                 p.inventoryMenu.broadcastChanges();
@@ -742,6 +734,10 @@ public final class Stickers extends SavedData {
                     return;
                 }
                 if (to >= size || to < -2 && to != -5 && to != -6 || to == -5 && i == 0) return;   // (the shirt itself comes off from INVENTARIO)
+                if (to >= 0) {   // somebody else's: used, never changed
+                    String maker = data(p.getInventory().getItem(to)).getString("network_owner");
+                    if (!maker.isEmpty() && !maker.equals(p.getGameProfile().getName())) { say(p, false, "Eso lo hizo " + maker + ": no se le sacan los stickers."); return; }
+                }
                 ListTag l = d.listOf(p, to);
                 if (i < 0 || i >= l.size()) return;
                 CompoundTag off = l.getCompound(i);

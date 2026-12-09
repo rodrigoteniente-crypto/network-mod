@@ -195,22 +195,34 @@ public final class Ui {
         /** Turns into the white block under the mouse too (the big list of the ESC menu). */
         Tab hover() { hover = true; return this; }
         Tab color(int c) { color = c; return this; }
-        Tab(int x, int y, String label, float scale, boolean on, OnPress press) {
-            super(x, y, Math.round(Minecraft.getInstance().font.width(ClientEvents.vt(label)) * scale) + 10, Math.round(9 * scale) + 5, ClientEvents.vt(label), press, DEFAULT_NARRATION);
-            this.on = on; this.scale = scale;
+        /** Which tab was last the marked one on each row, and since when: the new one comes in with a little move. */
+        static final java.util.Map<Integer, String> LAST = new java.util.HashMap<>();
+        static final java.util.Map<Integer, Long> SINCE = new java.util.HashMap<>();
+        Tab(int x, int y, String label, float scale, boolean on, OnPress press) { this(x, y, label, scale, on, 10, press); }
+        Tab(int x, int y, String label, float scale, boolean on, int pad, OnPress press) {
+            super(x, y, Math.round(Minecraft.getInstance().font.width(ClientEvents.vt(label)) * scale) + pad, Math.round(9 * scale) + 5, ClientEvents.vt(label), press, DEFAULT_NARRATION);
+            this.on = on; this.scale = scale; this.pad = pad;
+            if (on && !label.equals(LAST.put(y, label))) SINCE.put(y, net.minecraft.Util.getMillis());
         }
+        final int pad;
         @Override protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
             float A = this.alpha;
             if (A <= 0.01f) return;
             boolean hot = isHoveredOrFocused() && active, block = on || hover && hot;
-            if (block) g.fill(getX(), getY(), getX() + width, getY() + height, alpha(TEXT, A));
+            float in = on ? easeOut((net.minecraft.Util.getMillis() - SINCE.getOrDefault(getY(), 0L)) / 220f) : 1;   // just chosen: its block opens from the middle and its letters settle from below
+            int half = Math.round(width / 2f * in);
+            if (block) g.fill(getX() + width / 2 - half, getY(), getX() + width / 2 + half + (width & 1), getY() + height, alpha(TEXT, A));
             g.pose().pushPose();
-            g.pose().translate(getX() + 5, getY() + 3, 0);
+            g.pose().translate(getX() + pad / 2f, getY() + 3 + (1 - in) * 4, 0);
             g.pose().scale(scale, scale, 1);
             g.drawString(Minecraft.getInstance().font, getMessage(), 0, 0, alpha(block ? INK : !active ? 0xFF4A4A48 : hot ? TEXT : color, A), false);
             g.pose().popPose();
         }
-        @Override public void onClick(double mx, double my) { click(); super.onClick(mx, my); }
+        @Override public void onClick(double mx, double my) { soft(); super.onClick(mx, my); }
+    }
+    /** A tab's click: softer and lower than a button's. */
+    static void soft() {
+        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.WOODEN_BUTTON_CLICK_ON, 1.5f, 0.18f));
     }
 
     /** Little drawings made of squares ('#'), for places where an item's icon would say the wrong thing. */
