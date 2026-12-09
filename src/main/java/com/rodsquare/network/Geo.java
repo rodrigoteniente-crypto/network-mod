@@ -66,6 +66,31 @@ final class Geo {
             Matrix4f m = new Matrix4f(b.has("parent") && bones.containsKey(b.get("parent").getAsString()) ? bones.get(b.get("parent").getAsString()) : new Matrix4f());
             turn(m, f3(b.getAsJsonArray("pivot")), f3(b.getAsJsonArray("rotation")));
             bones.put(b.get("name").getAsString(), m);
+            if (b.has("poly_mesh")) {   // the rounded parts: free polygons (the top, the corners), left out before and so the backpacks had holes and lost their shape
+                JsonObject pm = b.getAsJsonObject("poly_mesh");
+                JsonArray pos = pm.getAsJsonArray("positions"), nor = pm.getAsJsonArray("normals"), uvs = pm.getAsJsonArray("uvs");
+                boolean norm = pm.has("normalized_uvs") && pm.get("normalized_uvs").getAsBoolean();
+                for (var pe : pm.getAsJsonArray("polys")) {
+                    JsonArray poly = pe.getAsJsonArray();
+                    if (poly.size() < 3) continue;
+                    float[] q = new float[4 * 5 + 3];
+                    Vector3f fn = new Vector3f();
+                    for (int k = 0; k < 4; k++) {
+                        JsonArray v = poly.get(Math.min(k, poly.size() - 1)).getAsJsonArray();   // (a triangle: its last corner twice)
+                        float[] pp = f3(pos.get(v.get(0).getAsInt()).getAsJsonArray()), uu = {uvs.get(v.get(2).getAsInt()).getAsJsonArray().get(0).getAsFloat(), uvs.get(v.get(2).getAsInt()).getAsJsonArray().get(1).getAsFloat()};
+                        Vector3f p = m.transformPosition(new Vector3f(-pp[0], pp[1], pp[2]));
+                        q[k * 5] = -p.x / 16; q[k * 5 + 1] = (24 - p.y) / 16; q[k * 5 + 2] = p.z / 16;
+                        q[k * 5 + 3] = norm ? uu[0] : uu[0] / tw; q[k * 5 + 4] = norm ? 1 - uu[1] : uu[1] / th;   // (normalized: counted from the bottom)
+                        if (nor != null && v.size() > 1 && v.get(1).getAsInt() < nor.size()) { float[] nn = f3(nor.get(v.get(1).getAsInt()).getAsJsonArray()); Vector3f t = m.transformDirection(new Vector3f(-nn[0], nn[1], nn[2])); fn.add(-t.x, -t.y, t.z); }
+                    }
+                    Vector3f a = new Vector3f(q[5] - q[0], q[6] - q[1], q[7] - q[2]), bb = new Vector3f(q[10] - q[0], q[11] - q[1], q[12] - q[2]);
+                    Vector3f n = bb.cross(a).normalize();
+                    if (!Float.isFinite(n.x)) continue;
+                    if (fn.lengthSquared() > 0 && n.dot(fn) < 0) n.negate();   // facing the way the file says
+                    q[20] = n.x; q[21] = n.y; q[22] = n.z;
+                    quads.add(q);
+                }
+            }
             if (b.has("cubes")) for (var ce : b.getAsJsonArray("cubes")) {
                 JsonObject c = ce.getAsJsonObject();
                 float[] o = f3(c.getAsJsonArray("origin")), s = f3(c.getAsJsonArray("size"));
