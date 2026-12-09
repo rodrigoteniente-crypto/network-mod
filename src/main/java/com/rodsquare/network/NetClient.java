@@ -128,6 +128,7 @@ public final class NetClient {
             case "bank" -> { bank.clear(); e.getAsJsonArray().forEach(x -> bank.add(x.getAsString())); }
             case "kickChat" -> say(s(o, "user", ""), s(o, "text", ""));
             case "chestDia" -> chestDia = i(o, "n", 0);
+            case "dia" -> { chestDia = i(o, "chest", chestDia); if (roomPc != null) { roomPc.addProperty("safe", i(o, "safe", 0)); roomPc.addProperty("have", i(o, "have", 0)); } if (me != null) me.addProperty("safe", i(o, "safe", 0)); }   // right after paying
             case "feed" -> { if (b(o, "all")) feed.clear(); arr(o, "l").forEach(x -> { if (x.isJsonObject()) feed.addLast(x.getAsJsonObject()); }); while (feed.size() > 40) feed.removeFirst(); feedVer++; }
             case "liftCall" -> { liftCallAt = now; liftLeaves = now + i(o, "ms", 5000); }
             case "liftUp" -> liftUpAt = now;

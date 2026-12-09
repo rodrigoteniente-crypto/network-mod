@@ -71,7 +71,7 @@ public final class Market extends SavedData {
     static void send(ServerPlayer p) {
         Market m = get(p.server);
         List<Object> out = new ArrayList<>();
-        for (Listing x : m.list.values()) out.add(Map.of("id", x.id(), "who", x.name(), "mine", x.seller().equals(p.getUUID()), "p", x.price(), "item", x.item().save(p.registryAccess()).toString()));
+        for (Listing x : m.list.values()) out.add(Map.of("id", x.id(), "u", x.seller().toString(), "who", x.name(), "mine", x.seller().equals(p.getUUID()), "p", x.price(), "item", x.item().save(p.registryAccess()).toString()));
         Net.send(p, "mk", Map.of("l", out, "max", MAX_EACH));
     }
 
@@ -122,6 +122,7 @@ public final class Market extends SavedData {
                 m.list.remove(x.id());
                 m.setDirty();
                 Loot.spent(p, took);
+                Loot.tell(p);
                 Ledger.record(p, "mercado-compra", -took, have, have - took, took == x.price() ? "ok" : "incompleto", "#" + x.id() + " de " + x.name() + ": " + x.item().getHoverName().getString());
                 Stickers.hand(p, x.item().copy());
                 ServerPlayer seller = p.server.getPlayerList().getPlayer(x.seller());

@@ -917,6 +917,53 @@ public class RoomScreen extends DeckScreen {
     static final int[] TX = {16, 102, 188, 274, 360, 16, 102, 188, 274, 360}, TY = {58, 58, 58, 58, 58, 164, 164, 164, 164, 164}, SELL = {1, 0, 2, -1, -2, -1, 3, -1, -1, -3};   // (-3: the backpacks, on a page of their own)   // (-2: the picture, the one thing with a fixed price)
 
     static int capPage;
+    static final int CW = 132, CH = 60;
+    /** One capsule as the shop shows it: its picture behind (placed by hand, a vignette if wanted), the pill, its name in its lettering, and some of what can come out going by. */
+    static void capCard(GuiGraphics g, JsonObject c, int x, int y, float ra, long now, boolean over) {
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+        card(g, x, y, CW, CH, ra);
+        String img = NetClient.s(c, "img", "");
+        if (!img.isEmpty() && ra > 0.05f) {
+            g.flush(); DeckScreen.scissor(g, x + 1, y + 1, x + CW - 1, y + CH - 1);
+            float z = NetClient.i(c, "iz", 1000) / 1000f, asp = Images.aspect(img), bw = CW - 2, bh = CH - 2, w, h;
+            if (asp > bw / bh) { h = bh * z; w = h * asp; } else { w = bw * z; h = w / asp; }
+            float px = x + 1 + (bw - w) / 2 + NetClient.i(c, "ix", 0) / 1000f * bw, py = y + 1 + (bh - h) / 2 + NetClient.i(c, "iy", 0) / 1000f * bh;
+            g.pose().pushPose(); g.pose().translate(px, py, 0);
+            Images.draw(g, img, w, h, 0, 1, 1, ra);
+            g.pose().popPose();
+            g.fill(x + 1, y + 1, x + CW - 1, y + CH - 1, alpha(0x40000000, ra));   // (a little darker: the words stay readable)
+            if (NetClient.i(c, "vig", 0) == 1) for (int k = 0; k < 14; k++) g.renderOutline(x + 1 + k, y + 1 + k, CW - 2 - k * 2, CH - 2 - k * 2, alpha(((int) (200 * (1 - k / 14f) * (1 - k / 14f)) << 24), ra));   // the vignette
+            g.flush(); DeckScreen.unscissor(g);
+        }
+        int sign = 0xFF000000 | NetClient.i(c, "sign", 0xFFFFFF);
+        g.fill(x, y, x + CW, y + 2, alpha(sign, ra));
+        Ui.pill(g, x + 22, y + 28 + (float) Math.sin(now / 420.0 + x) * (over ? 2.5f : 1.2f), 30, 7, NetClient.i(c, "pill", 0xFFFFFF), ra);
+        var comp = capText(NetClient.s(c, "name", ""), NetClient.i(c, "font", 0));
+        float ns = Math.min(1.1f, 84f / Math.max(1, font.width(comp)));
+        g.pose().pushPose(); g.pose().translate(x + 44, y + 7, 0); g.pose().scale(ns, ns, 1);
+        g.drawString(font, comp, 0, 0, alpha(sign, ra), true);
+        g.pose().popPose();
+        // some of what can come out, at random, going by
+        List<JsonObject> pool = StickerScreen.poolOf(NetClient.i(c, "groups", 0));
+        if (pool.isEmpty() || ra < 0.5f) return;
+        java.util.Random rnd = new java.util.Random(NetClient.i(c, "id", 0) * 7919L + now / 30000);
+        java.util.Collections.shuffle(pool, rnd);
+        int n = Math.min(6, pool.size()), span = Math.max(n * 20, 90);
+        float off = (now / 45f) % span;
+        g.flush(); DeckScreen.scissor(g, x + 44, y + 18, x + CW - 4, y + 38);
+        for (int rep = 0; rep < 2; rep++) for (int j = 0; j < n; j++) {
+            float ix = x + 44 + j * (span / (float) n) + rep * span - off;
+            if (ix < x + 26 || ix > x + CW) continue;
+            JsonObject f = pool.get(j);
+            int rc = StickerScreen.RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
+            g.fill(Math.round(ix), y + 36, Math.round(ix) + 18, y + 37, alpha(rc, ra));
+            g.pose().pushPose(); g.pose().translate(ix, y + 19, 0);
+            if (f.has("t")) StickerScreen.drawPrize(g, NetClient.i(f, "t", 0), NetClient.i(f, "n", 0), 9, 8, 16);
+            else StickerScreen.thumb(g, NetClient.s(f, "key", ""), 1, 0, 16);
+            g.pose().popPose();
+        }
+        g.flush(); DeckScreen.unscissor(g);
+    }
     /** The owner's capsules on sale. */
     static List<JsonObject> caps() { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(StickerScreen.state, "caps")) if (NetClient.b(e.getAsJsonObject(), "on")) l.add(e.getAsJsonObject()); return l; }
     /** A capsule's name in the lettering the owner chose for it. */
@@ -982,26 +1029,8 @@ public class RoomScreen extends DeckScreen {
         label(g, "CÁPSULAS", 452, 46, 1f, alpha(MUTED, a));
         for (int i = 0; i < 3 && capPage * 3 + i < cs.size(); i++) {
             JsonObject c = cs.get(capPage * 3 + i);
-            float ra = t(now, 150 + i * 60, 260);
-            int y = 58 + i * 64, sign = 0xFF000000 | NetClient.i(c, "sign", 0xFFFFFF);
-            card(g, 452, y, 132, 60, ra);
-            g.fill(452, y, 584, y + 2, alpha(sign, ra));
-            boolean over = mouseX >= 452 && mouseX < 584 && mouseY >= y && mouseY < y + 60;
-            Ui.pill(g, 474, y + 28 + (float) Math.sin(now / 420.0 + i) * (over ? 2.5f : 1.2f), 30, 7, NetClient.i(c, "pill", 0xFFFFFF), ra);
-            String nm = NetClient.s(c, "name", "");
-            int font = NetClient.i(c, "font", 0);
-            var comp = capText(nm, font);
-            float ns = Math.min(1.1f, 84f / Math.max(1, minecraft.font.width(comp)));
-            g.pose().pushPose(); g.pose().translate(496, y + 7, 0); g.pose().scale(ns, ns, 1);
-            g.drawString(minecraft.font, comp, 0, 0, alpha(sign, ra), false);
-            g.pose().popPose();
-            StringBuilder gs = new StringBuilder();
-            for (int k = 0; k < NbStyle.GROUPS.length; k++) if ((NetClient.i(c, "groups", 0) >> k & 1) == 1) gs.append(gs.length() == 0 ? "" : " · ").append(NbStyle.GROUPS[k]);
-            String line = gs.toString();
-            while (line.length() > 3 && width(line, 0.6f) > 168) line = line.substring(0, line.length() - 1);   // two lines at most
-            String l1 = line, l2 = "";
-            if (width(line, 0.6f) > 84) { int cut = line.lastIndexOf(" · ", Math.min(line.length() - 1, line.length() * 84 / Math.max(1, width(line, 0.6f)))); if (cut > 0) { l1 = line.substring(0, cut); l2 = line.substring(cut + 3); } }
-            label(g, l1, 496, y + 21, 0.6f, alpha(SOFT, ra)); label(g, l2, 496, y + 28, 0.6f, alpha(SOFT, ra));
+            int y = 58 + i * 64;
+            capCard(g, c, 452, y, t(now, 150 + i * 60, 260), now, mouseX >= 452 && mouseX < 584 && mouseY >= y && mouseY < y + 60);
         }
         if (cs.isEmpty()) body(g, "Pronto.", 452, 62, alpha(MUTED, a));
         if (now - StickerScreen.saidAt < 6000 && !StickerScreen.said.isEmpty()) {   // what the shop answered (no alcanza, inventario lleno...)

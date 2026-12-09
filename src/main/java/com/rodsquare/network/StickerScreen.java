@@ -416,7 +416,7 @@ public class StickerScreen extends DeckScreen {
                 if (cEdit == null) cEdit = cl.isEmpty() ? null : load(cl.get(0).getAsJsonObject());
                 for (int i = 0; i < cl.size() && i < 12; i++) { JsonObject c = cl.get(i).getAsJsonObject(); int id = NetClient.i(c, "id", 0);
                     addRenderableWidget(new NButton(16, 62 + i * 18, 150, 16, ClientEvents.vt(NetClient.s(c, "name", "")), b -> { cEdit = load(c); rebuildWidgets(); }, cEdit != null && cEdit[0] == id)).accent(0xFF000000 | NetClient.i(c, "pill", 0)); }
-                btn("+ NUEVA", 16, 62 + Math.min(12, cl.size()) * 18 + 4, 150, () -> { cEdit = new int[]{0, 10, 0xFFFFFF, 0xFFFFFF, 0, 0, 1}; cName = "CÁPSULA NUEVA"; rebuildWidgets(); });
+                btn("+ NUEVA", 16, 62 + Math.min(12, cl.size()) * 18 + 4, 150, () -> { cEdit = new int[]{0, 10, 0xFFFFFF, 0xFFFFFF, 0, 0, 1}; cName = "CÁPSULA NUEVA"; cImg = ""; cBg = new int[]{0, 0, 1000, 0}; rebuildWidgets(); });
                 if (cEdit == null) break;
                 int[] e = cEdit;
                 EditBox nm = addRenderableWidget(new EditBox(font, 180, 72, 200, 14, Component.literal("nombre")));
@@ -432,10 +432,12 @@ public class StickerScreen extends DeckScreen {
                 addRenderableWidget(new NButton(180, 244, 150, 16, ClientEvents.vt(e[6] == 1 ? "EN LA TIENDA: SÍ" : "EN LA TIENDA: NO"), b -> { e[6] ^= 1; rebuildWidgets(); }, e[6] == 1));
                 addRenderableWidget(new NButton(180, 270, 150, 20, ClientEvents.vt("GUARDAR"), b -> {
                     Map<String, Object> m = new java.util.HashMap<>(Map.of("id", e[0], "name", cName, "price", e[1], "pill", e[2], "sign", e[3], "font", e[4], "groups", e[5]));
-                    m.put("on", e[6] == 1);
+                    m.put("on", e[6] == 1); m.put("img", cImg); m.put("ix", cBg[0]); m.put("iy", cBg[1]); m.put("iz", cBg[2]); m.put("vig", cBg[3]);
                     NetClient.send("capSave", m);
                     if (e[0] == 0) cEdit = null;   // (the new one comes back with its number)
                 }, false).primary(RED));
+                addRenderableWidget(new NButton(452, 140, 64, 14, ClientEvents.vt(cBg[3] == 1 ? "VIÑETA: SÍ" : "VIÑETA: NO"), b -> { cBg[3] ^= 1; rebuildWidgets(); }, cBg[3] == 1));
+                if (!cImg.isEmpty()) addRenderableWidget(new NButton(520, 140, 64, 14, ClientEvents.vt("SIN IMAGEN"), b -> { cImg = ""; cBg = new int[]{0, 0, 1000, cBg[3]}; rebuildWidgets(); }, false));
                 if (e[0] > 0) btn(cDel == e[0] ? "¿BORRARLA? SÍ" : "BORRAR", 336, 270, 106, () -> { if (cDel == e[0]) { NetClient.send("capDel", Map.of("id", e[0])); cEdit = null; cDel = 0; } else cDel = e[0]; rebuildWidgets(); });
             }
             case OPINV -> {   // every thing: a search and pages
@@ -673,6 +675,11 @@ public class StickerScreen extends DeckScreen {
 
     @Override
     boolean dragged(double mx, double my, int b, double dx, double dy) {
+        if (tab == CAPS && cEdit != null && !cImg.isEmpty() && overCard(downX, downY)) {   // the picture behind the capsule, moved by hand
+            cBg[0] = Math.max(-1000, Math.min(1000, cBg[0] + (int) Math.round(dx / (RoomScreen.CW - 2) * 1000)));
+            cBg[1] = Math.max(-1000, Math.min(1000, cBg[1] + (int) Math.round(dy / (RoomScreen.CH - 2) * 1000)));
+            return true;
+        }
         if (tab == PEGAR && overView(downX, downY)) {
             if (Math.abs(mx - downX) + Math.abs(my - downY) > 3) moved = true;
             dragAt = Util.getMillis();
@@ -695,6 +702,7 @@ public class StickerScreen extends DeckScreen {
 
     @Override
     boolean wheeled(double mx, double my, double sx, double sy) {
+        if (tab == CAPS && cEdit != null && !cImg.isEmpty() && overCard(mx, my)) { cBg[2] = Math.max(1000, Math.min(4000, cBg[2] + (int) Math.round(sy * 100))); return true; }
         if (tab == CREAR && Maker.kind == 3) { TeeMaker.wheel(sy); TeeMaker.commit(); rebuildWidgets(); return true; }
         if (tab == CREAR && Maker.over(mx, my)) { Maker.zoom = Math.max(0.3f, Math.min(8, Maker.zoom * (sy > 0 ? 1.1f : 1 / 1.1f))); Maker.dirtyBase = true; return true; }
         if (tab == PEGAR && inspect) { tzoom = Math.max(0.6f, Math.min(4f, tzoom * (sy > 0 ? 1.15f : 1 / 1.15f))); return true; }
@@ -702,7 +710,13 @@ public class StickerScreen extends DeckScreen {
         return super.wheeled(mx, my, sx, sy);
     }
 
-    @Override public void onFilesDrop(List<java.nio.file.Path> files) { if (op() && !files.isEmpty()) { tab = CREAR; if (Maker.kind == 3) TeeMaker.add(files.get(0)); else Maker.open(files.get(0)); rebuildWidgets(); } }
+    @Override public void onFilesDrop(List<java.nio.file.Path> files) {
+        if (tab == CAPS && cEdit != null && owner() && !files.isEmpty()) {   // the capsule's picture: to the server, so everyone sees it in the shop
+            try { cImg = Images.importFile(files.get(0)); Images.upload(cImg); cBg = new int[]{0, 0, 1000, cBg[3]}; rebuildWidgets(); }
+            catch (Exception ex) { said = ex.getMessage() == null ? "No se pudo abrir la imagen." : ex.getMessage(); saidOk = false; saidAt = Util.getMillis(); }
+            return;
+        }
+        if (op() && !files.isEmpty()) { tab = CREAR; if (Maker.kind == 3) TeeMaker.add(files.get(0)); else Maker.open(files.get(0)); rebuildWidgets(); } }
 
     static void thumb(GuiGraphics g, String key, int x, int y, int s) {
         var tee = StickerFx.tee(key);
@@ -952,7 +966,17 @@ public class StickerScreen extends DeckScreen {
     static String cName = "";
     static int cDel;
     static final int[] CAP_COLS = {0xFF1F3D, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F, 0xFF5FA8, 0x8B5A2B, 0x3A3D42, 0x111111};
-    static int[] load(JsonObject c) { cName = NetClient.s(c, "name", ""); cDel = 0; return new int[]{NetClient.i(c, "id", 0), NetClient.i(c, "price", 10), NetClient.i(c, "pill", 0), NetClient.i(c, "sign", 0), NetClient.i(c, "font", 0), NetClient.i(c, "groups", 0), NetClient.b(c, "on") ? 1 : 0}; }
+    /** The picture behind: its key, and {x, y, zoom, vignette} (thousandths). */
+    static String cImg = "";
+    static int[] cBg = {0, 0, 1000, 0};
+    static boolean overCard(double mx, double my) { return mx >= 452 && mx < 452 + RoomScreen.CW && my >= 72 && my < 72 + RoomScreen.CH; }
+    static JsonObject editing() {
+        JsonObject c = new JsonObject();
+        c.addProperty("id", cEdit[0]); c.addProperty("name", cName); c.addProperty("pill", cEdit[2]); c.addProperty("sign", cEdit[3]); c.addProperty("font", cEdit[4]); c.addProperty("groups", cEdit[5]);
+        c.addProperty("img", cImg); c.addProperty("ix", cBg[0]); c.addProperty("iy", cBg[1]); c.addProperty("iz", cBg[2]); c.addProperty("vig", cBg[3]);
+        return c;
+    }
+    static int[] load(JsonObject c) { cName = NetClient.s(c, "name", ""); cDel = 0; cImg = NetClient.s(c, "img", ""); cBg = new int[]{NetClient.i(c, "ix", 0), NetClient.i(c, "iy", 0), NetClient.i(c, "iz", 1000), NetClient.i(c, "vig", 0)}; return new int[]{NetClient.i(c, "id", 0), NetClient.i(c, "price", 10), NetClient.i(c, "pill", 0), NetClient.i(c, "sign", 0), NetClient.i(c, "font", 0), NetClient.i(c, "groups", 0), NetClient.b(c, "on") ? 1 : 0}; }
 
     void capsEditor(GuiGraphics g, float a, long now) {
         if (cEdit == null) { body(g, "Elegí una cápsula o hacé una NUEVA.", 180, 70, alpha(MUTED, a)); return; }
@@ -963,25 +987,19 @@ public class StickerScreen extends DeckScreen {
         // as it shows in the shop
         int x = 452, y = 72, sign = 0xFF000000 | cEdit[3];
         label(g, "ASÍ SE VE EN LA TIENDA", x, 62, 0.8f, alpha(MUTED, a));
-        card(g, x, y, 132, 60, a);
-        g.fill(x, y, x + 132, y + 2, alpha(sign, a));
-        Ui.pill(g, x + 22, y + 28 + (float) Math.sin(now / 420.0) * 1.2f, 30, 7, cEdit[2], a);
-        var comp = RoomScreen.capText(cName, cEdit[4]);
-        float ns = Math.min(1.1f, 84f / Math.max(1, font.width(comp)));
-        g.pose().pushPose(); g.pose().translate(x + 44, y + 7, 0); g.pose().scale(ns, ns, 1);
-        g.drawString(font, comp, 0, 0, alpha(sign, a), false);
-        g.pose().popPose();
+        RoomScreen.capCard(g, editing(), x, y, a, now, false);
+        label(g, cImg.isEmpty() ? "SOLTÁ UNA IMAGEN EN LA PÁGINA PARA EL FONDO" : "ARRASTRÁ LA TARJETA: MOVER · RUEDA: TAMAÑO", x, y + 86, 0.6f, alpha(cImg.isEmpty() ? MUTED : SOFT, a));
         g.fill(x + 44, y + 40, x + 126, y + 54, alpha(sign, a));
         String pz = String.valueOf(cEdit[1]);
         label(g, pz, x + 85 - width(pz, 1f) / 2, y + 43, 1f, alpha(Ui.light(sign) ? INK : TEXT, a));
         int n = 0;
         for (int k = 0; k < 4; k++) n += capPoolCount(cEdit[5], k);
-        label(g, n + " COSAS PUEDEN SALIR", x, y + 68, 0.8f, alpha(n == 0 ? RED : SOFT, a));
+        label(g, n + " COSAS PUEDEN SALIR", x, y + 174, 0.8f, alpha(n == 0 ? RED : SOFT, a));
         JsonArray odds = NetClient.arr(state, "odds");
         int tot = 0;
         for (var o : odds) tot += o.getAsInt();
         for (int r = 0; r < 4; r++) { int c = capPoolCount(cEdit[5], r); String l = RAR_NAME[r] + "  " + c + (tot > 0 && r < odds.size() ? "  · " + Math.round(odds.get(r).getAsInt() * 100f / tot) + "%" : "");
-            label(g, l, x, y + 82 + r * 11, 0.8f, alpha(RAR[r], a)); }
+            label(g, l, x, y + 186 + r * 11, 0.8f, alpha(RAR[r], a)); }
     }
     /** How many things of rarity r the groups hold (as the server counts them). */
     static int capPoolCount(int gr, int r) {
@@ -996,10 +1014,9 @@ public class StickerScreen extends DeckScreen {
 
     static JsonObject capOf(int id) { for (var e : NetClient.arr(state, "caps")) if (NetClient.i(e.getAsJsonObject(), "id", 0) == id) return e.getAsJsonObject(); return null; }
     /** What one of the owner's capsules can give: the stickers of its groups, and the shells, keyboards and backpacks as cards of their own. */
-    static List<JsonObject> capPool(int id) {
+    static List<JsonObject> capPool(int id) { JsonObject c = capOf(id); return poolOf(c == null ? 0 : NetClient.i(c, "groups", 0)); }
+    static List<JsonObject> poolOf(int gr) {
         List<JsonObject> out = new ArrayList<>();
-        JsonObject c = capOf(id);
-        int gr = c == null ? 0 : NetClient.i(c, "groups", 0);
         int[] kindOf = {0, 1, 2, -1, -1, -1, -1, 3, -1, -1};
         for (var e : NetClient.arr(state, "defs")) { JsonObject f = e.getAsJsonObject(); int k = NetClient.i(f, "kind", 0); for (int g2 = 0; g2 < kindOf.length; g2++) if ((gr >> g2 & 1) == 1 && kindOf[g2] == k && NetClient.b(f, "on")) out.add(f); }
         if ((gr & 8) != 0) for (int n = 1; n < NbStyle.SHELL.length; n++) out.add(synth(1, n, "CARCASA " + NbStyle.SHELL[n], NbStyle.SHELL_RAR[n]));
@@ -1582,6 +1599,25 @@ public class StickerScreen extends DeckScreen {
     }
 
     /** A thing in 3D, turning, its stickers on it: size is how many units across it is drawn. */
+    /** Any thing turning in 3D with its stickers (as the bench shows it): a block as a cube, a sword flat. */
+    static void turning(GuiGraphics g, ItemStack st, float cx, float cy, float size, long now) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        var model = mc.getItemRenderer().getModel(st, mc.level, null, 0);
+        StickerFx.Surf sf = StickerFx.surf(st, model);
+        g.flush();
+        var ps = g.pose();
+        ps.pushPose();
+        ps.translate(cx, cy, 600);
+        float s = sf == null || sf.flat() ? size * 1.4f : size;
+        ps.scale(s, -s, s);
+        ps.mulPose(Axis.XP.rotation(0.35f));
+        ps.mulPose(Axis.YP.rotation(now / 900f));
+        if (sf == StickerFx.SHIELD) ps.translate(0.5f, 0.5f, 0.5f);
+        com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
+        mc.getItemRenderer().renderStatic(st, st.is(Items.TRIDENT) ? ItemDisplayContext.GUI : ItemDisplayContext.NONE, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), mc.level, 0);
+        g.flush();
+        ps.popPose();
+    }
     void spin(GuiGraphics g, ItemStack st, float cx, float cy, float size) {
         g.flush();
         var ps = g.pose();

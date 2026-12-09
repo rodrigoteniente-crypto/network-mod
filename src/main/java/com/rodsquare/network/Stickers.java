@@ -529,7 +529,9 @@ public final class Stickers extends SavedData {
         m.put("skin", d.skinOf(p.getUUID()));
         m.put("shells", d.shellsOf(p.getUUID())); m.put("keyst", d.keysOf(p.getUUID())); m.put("nbs", d.nbStyle(p.getUUID()));
         List<Object> cl = new ArrayList<>();
-        for (var e : d.caps) { CompoundTag c = (CompoundTag) e; cl.add(Map.of("id", c.getInt("id"), "name", c.getString("name"), "price", c.getInt("price"), "pill", c.getInt("pill"), "sign", c.getInt("sign"), "font", c.getInt("font"), "groups", c.getInt("groups"), "on", c.getBoolean("on"))); }
+        for (var e : d.caps) { CompoundTag c = (CompoundTag) e; Map<String, Object> cm = new LinkedHashMap<>(Map.of("id", c.getInt("id"), "name", c.getString("name"), "price", c.getInt("price"), "pill", c.getInt("pill"), "sign", c.getInt("sign"), "font", c.getInt("font"), "groups", c.getInt("groups"), "on", c.getBoolean("on")));
+            cm.put("img", c.getString("img")); cm.put("ix", c.getInt("ix")); cm.put("iy", c.getInt("iy")); cm.put("iz", c.contains("iz") ? c.getInt("iz") : 1000); cm.put("vig", c.getInt("vig"));
+            cl.add(cm); }
         m.put("caps", cl);
         Map<String, String> items = new LinkedHashMap<>();   // what you gave stickers to, by kind of thing: the next ones you make come out like that
         d.designs.getOrDefault(p.getUUID(), Map.of()).forEach((k, l) -> { if (k.contains(":") && !l.isEmpty()) items.put(k, l.toString()); });
@@ -753,6 +755,7 @@ public final class Stickers extends SavedData {
                 if (cost > took && coin == net.minecraft.world.item.Items.DIAMOND) took += Loot.takeChests(p, cost - took);
                 if (coin == net.minecraft.world.item.Items.DIAMOND) {
                     Loot.spent(p, cost);
+                    Loot.tell(p);
                     Ledger.record(p, "pago", -cost, beforeD, beforeD - took, took == cost ? "ok" : "incompleto", "cápsula de " + KIND[sort].toLowerCase());
                     if (took != cost) Audit.alert(p, 3, "cobro-incompleto", "cápsula: se cobraron " + took + " de " + cost);
                 }
@@ -892,6 +895,10 @@ public final class Stickers extends SavedData {
                     cur.putInt("font", Math.max(0, Math.min(NbStyle.FONTS.length - 1, Net.i(o, "font", cur.getInt("font")))));
                     cur.putInt("groups", Net.i(o, "groups", cur.getInt("groups")) & 1023);
                     cur.putBoolean("on", o.has("on") ? o.get("on").getAsBoolean() : cur.getBoolean("on"));
+                    String img = o.has("img") ? o.get("img").getAsString() : cur.getString("img");   // the picture behind it (one of the server's images) and how it sits
+                    cur.putString("img", img.isEmpty() || Media.valid(img) ? img : "");
+                    cur.putInt("ix", Math.max(-1000, Math.min(1000, Net.i(o, "ix", cur.getInt("ix"))))); cur.putInt("iy", Math.max(-1000, Math.min(1000, Net.i(o, "iy", cur.getInt("iy")))));
+                    cur.putInt("iz", Math.max(1000, Math.min(4000, Net.i(o, "iz", cur.contains("iz") ? cur.getInt("iz") : 1000)))); cur.putInt("vig", Net.i(o, "vig", cur.getInt("vig")) == 1 ? 1 : 0);
                     say(p, true, "Cápsula guardada: " + cur.getString("name") + ".");
                 }
                 d.setDirty();

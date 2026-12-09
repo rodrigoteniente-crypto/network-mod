@@ -390,6 +390,8 @@ public final class Loot extends SavedData {
         return n - left[0];
     }
 
+    /** The diamonds on screen, right after a payment (not at the next tab). */
+    static void tell(ServerPlayer p) { Net.send(p, "dia", java.util.Map.of("safe", safeDiamonds(p), "have", p.getInventory().countItem(Items.DIAMOND), "chest", chestDiamonds(p, false))); }
     /** Diamonds spent (lots, sizes, shop, capsules, flats, the clan): for the ranking. */
     static void spent(ServerPlayer p, int n) { if (n <= 0) return; Loot d = get(p.server); d.of(p.getUUID())[6] += n; d.setDirty(); }
 
@@ -404,6 +406,7 @@ public final class Loot extends SavedData {
         if (n > took) took += takeChests(p, n - took);
         Ledger.record(p, "pago", -n, before, before - took, took == n ? "ok" : "incompleto", took == n ? "guardados (encima y cofres)" : "se cobraron " + took + " de " + n);
         if (took != n) Audit.alert(p, 3, "cobro-incompleto", "se cobraron " + took + " de " + n + " diamantes guardados");
+        tell(p);
         return true;
     }
 }
