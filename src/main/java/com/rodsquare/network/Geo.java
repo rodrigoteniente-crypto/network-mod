@@ -165,12 +165,51 @@ final class Geo {
     static void icon(net.minecraft.client.gui.GuiGraphics g, int m, float cx, float cy, float size) { icon(g, m, cx, cy, size, null); }
     /** A backpack thing: the model with what it has on, one setup after another. */
     static void icon(net.minecraft.client.gui.GuiGraphics g, net.minecraft.world.item.ItemStack st, float cx, float cy, float size) {
-        var t = StickerScreen.data(st);
-        var bd = t.getCompound(Stickers.BAGDATA);
+        icon(g, StickerScreen.data(st).getInt(Stickers.BAGSKIN), cx, cy, size, on(st));
+    }
+    /** What a backpack thing has on: its setups, one after another. */
+    static Object[][] on(net.minecraft.world.item.ItemStack st) {
+        var bd = StickerScreen.data(st).getCompound(Stickers.BAGDATA);
         List<net.minecraft.nbt.ListTag> v = new ArrayList<>();
         for (int q = 1; q <= 5; q++) { var l = bd.getList("p" + q, 10); if (!l.isEmpty()) v.add(l); }
-        Object[][] on = v.isEmpty() ? null : StickerScreen.placed(NetClient.G.toJsonTree(Stickers.plain(v.get((int) (net.minecraft.Util.getMillis() / 2500 % v.size())))).getAsJsonArray());
-        icon(g, t.getInt(Stickers.BAGSKIN), cx, cy, size, on);
+        return v.isEmpty() ? null : StickerScreen.placed(NetClient.G.toJsonTree(Stickers.plain(v.get((int) (net.minecraft.Util.getMillis() / 2500 % v.size())))).getAsJsonArray());
+    }
+
+    /**
+     * A backpack taken out (leather underneath): the backpack itself wherever the game draws the thing. In a square of the
+     * inventory, turning, with a soft white glow behind it that stays inside its square.
+     */
+    static boolean item(net.minecraft.world.item.ItemStack st, net.minecraft.world.item.ItemDisplayContext ctx, boolean left, PoseStack ps, MultiBufferSource buf, int light, net.minecraft.client.resources.model.BakedModel model) {
+        Geo geo = get(StickerScreen.data(st).getInt(Stickers.BAGSKIN));
+        if (geo == null) return false;
+        boolean gui = ctx == net.minecraft.world.item.ItemDisplayContext.GUI;
+        ps.pushPose();
+        model.applyTransform(ctx, ps, left);
+        ps.translate(-0.5f, -0.5f, -0.5f);
+        if (gui) {
+            VertexConsumer gl = buf.getBuffer(RenderType.lightning());
+            Matrix4f m = ps.last().pose();
+            float c = 0.5f, r = 0.5f;
+            for (int k = 0; k < 16; k++) {
+                double a0 = k * Math.PI / 8, a1 = (k + 1) * Math.PI / 8;
+                gl.addVertex(m, c, c, 0).setColor(0x8CFFFFFF); gl.addVertex(m, c, c, 0).setColor(0x8CFFFFFF);
+                gl.addVertex(m, c + r * (float) Math.cos(a1), c + r * (float) Math.sin(a1), 0).setColor(0x00FFFFFF);
+                gl.addVertex(m, c + r * (float) Math.cos(a0), c + r * (float) Math.sin(a0), 0).setColor(0x00FFFFFF);
+            }
+            com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();   // (drawn when the square is done, before the game puts its own light back)
+        }
+        float[] b = geo.bounds();
+        float ext = Math.max(b[4] - b[1] + 0.25f * (b[5] - b[2]), (float) Math.hypot(b[3] - b[0], b[5] - b[2])), k = (gui ? 0.9f : 0.75f) / Math.max(0.1f, ext);
+        ps.translate(0.5f, 0.5f, 0.5f);
+        ps.scale(k, k, k);
+        if (gui) { ps.mulPose(com.mojang.math.Axis.XP.rotation(0.25f)); ps.mulPose(com.mojang.math.Axis.YP.rotation(net.minecraft.Util.getMillis() / 1500f)); }   // (turning only in a square; in the hand or on the ground it keeps still)
+        ps.translate(-(b[0] + b[3]) / 2, -(b[1] + b[4]) / 2, -(b[2] + b[5]) / 2);
+        int lt = gui ? 0xF000F0 : light;
+        geo.render(ps, buf, lt);
+        Object[][] on = on(st);
+        if (on != null && on.length > 0) Backpack.dress(ps, buf, lt, on, 0, 0, net.minecraft.Util.getMillis() / 50f, geo.surf, geo.side);
+        ps.popPose();
+        return true;
     }
     static void icon(net.minecraft.client.gui.GuiGraphics g, int m, float cx, float cy, float size, Object[][] on) {
         Geo geo = get(m);

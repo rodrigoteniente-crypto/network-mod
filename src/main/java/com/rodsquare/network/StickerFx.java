@@ -296,6 +296,7 @@ public final class StickerFx extends RenderType {
     /** A capsule and a loose sticker are drawn as themselves, not as the paper they are underneath. True when it did. */
     public static boolean icon(ItemStack st, ItemDisplayContext ctx, boolean left, PoseStack ps, MultiBufferSource buf, int light, BakedModel model) {
         CustomData cd = st.get(DataComponents.CUSTOM_DATA);
+        if (cd != null && cd.getUnsafe().getInt(Stickers.BAGSKIN) > 0 && Geo.item(st, ctx, left, ps, buf, light, model)) return true;   // a backpack taken out: the backpack, not its leather
         if (cd == null || !cd.contains(Stickers.STICKER) && !cd.contains(Stickers.CAPSULE)) return false;
         String sk = cd.getUnsafe().getCompound(Stickers.STICKER).getString("k");
         ResourceLocation teeRl = cd.contains(Stickers.CAPSULE) ? null : tee(sk);   // a shirt: drawn as a shirt

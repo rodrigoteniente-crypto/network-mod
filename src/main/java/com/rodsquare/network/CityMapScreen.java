@@ -69,10 +69,18 @@ public class CityMapScreen extends DeckScreen {
         if (nm > 0) addRenderableWidget(new NButton(x, height - 86, w, 18, ClientEvents.vt("SACAR " + (nm == 1 ? "LA MARCA" : "LAS " + nm + " MARCAS")), b -> { WorldMap.clearMarks(); rebuildWidgets(); }, false).accent(MUTED));   // the pins of the world map, here too
         addRenderableWidget(new NButton(x, height - 26, w / 2 - 2, 18, ClientEvents.vt("CÓMO ES"), b -> minecraft.setScreen(new TutorialScreen()), false));
         addRenderableWidget(new NButton(x + w / 2 + 2, height - 26, w / 2 - 2, 18, ClientEvents.vt("EL MUNDO"), b -> minecraft.setScreen(new MapScreen()), false));
+        Home ph = byLot.get(picked);
+        if (ph != null && !ph.me && !ph.ours) {   // someone else's house: a star for it (it shines on the map, and is listed to mark it)
+            boolean f = fav(ph.name);
+            addRenderableWidget(new NButton(x, height - 112, w, 20, ClientEvents.vt(f ? "★ QUITAR DE FAVORITAS" : "★ AGREGAR A FAVORITAS"), b -> {
+                favLoad();
+                if (!FAV.remove(ph.name.toLowerCase())) FAV.add(ph.name.toLowerCase());
+                favSave(); rebuildWidgets();
+            }, f).accent(YELLOW));
+        }
         String[] pa = action(picked);
         if (pa[0] != null) addRenderableWidget(new NButton(x, height - 112, w, 20, ClientEvents.vt(pa[0].equals("MEJORAR") ? "AGRANDAR ESTE LOTE" : pa[0].equals("COMPRAR") ? "COMPRAR ACÁ MI CASA" : "SUMAR ESTE LOTE"), b -> { act(picked, sx(pickWx), sy(pickWz)); picked = Long.MIN_VALUE; rebuildWidgets(); }, false).primary(YELLOW));
         NHud.menuOpened(MenuScreen.MAPA);
-        play(SoundEvents.BEACON_POWER_SELECT, 1.6f, 0.35f);
     }
 
     void play(net.minecraft.sounds.SoundEvent s, float pitch, float vol) { minecraft.getSoundManager().play(SimpleSoundInstance.forUI(s, pitch, vol)); }
@@ -233,6 +241,22 @@ public class CityMapScreen extends DeckScreen {
             g.fill(ox - 1, oy - 1, ox + 2, oy + 2, CYAN);
             label(g, pl.get(0).getAsString(), ox + 5, oy - 4, 0.75f, CYAN);
         }
+        for (JsonObject o : TvClient.live) {   // the TVs on now: a click on one marks it, to go and see it
+            if (!WorldMap.CITY.equals(NetClient.s(o, "d", ""))) continue;
+            int ox = Math.round(sx(NetClient.i(o, "x", 0) + 0.5)), oy = Math.round(sy(NetClient.i(o, "z", 0) + 0.5));
+            if (ox < -20 || ox > mapW() + 20 || oy < TOP - 20 || oy > height + 20) continue;
+            float p = (now % 1200) / 1200f;
+            int rr = 6 + Math.round(p * 10);
+            g.renderOutline(ox - rr, oy - rr, rr * 2 + 1, rr * 2 + 1, alpha(RED, 1 - p));
+            g.fill(ox - 8, oy - 6, ox + 9, oy + 7, 0xFF000000);
+            g.fill(ox - 7, oy - 5, ox + 8, oy + 6, RED);
+            label(g, "TV", ox - 5, oy - 3, 0.85f, TEXT);
+            String n = "TELE DE " + NetClient.s(o, "n", "?").toUpperCase(), t = NetClient.s(o, "t", "");
+            g.fill(ox + 11, oy - 6, ox + 15 + Math.max(width(n, 0.75f), t.isEmpty() ? 0 : width(t, 0.7f)), oy + (t.isEmpty() ? 5 : 13), 0xE0070707);
+            label(g, n, ox + 13, oy - 4, 0.75f, RED);
+            if (!t.isEmpty()) label(g, t.length() > 30 ? t.substring(0, 29) + "…" : t, ox + 13, oy + 5, 0.7f, SOFT);
+        }
+        favList(g, mx, my, now);
         // a slow scan line over the plan
         float scan = ((now - openedAt) % 5200) / 5200f;
         int sy = Math.round(scan * height);
@@ -302,6 +326,11 @@ public class CityMapScreen extends DeckScreen {
         g.fill(Math.round(qx), Math.round(qz), Math.round(qx + qs), Math.round(qz + qs), alpha(col, (mineH ? 0.35f : 0.28f) * rv));
         g.renderOutline(Math.round(qx), Math.round(qz), Math.max(1, Math.round(qs)), Math.max(1, Math.round(qs)), alpha(col, p * rv));
         if (hot) g.renderOutline(Math.round(qx) - 2, Math.round(qz) - 2, Math.round(qs) + 4, Math.round(qs) + 4, alpha(TEXT, 0.6f));
+        if (!mineH && fav(h.name)) {   // a favourite: it shines, with its star
+            float f = 0.5f + 0.5f * (float) Math.sin(now / 220.0);
+            g.renderOutline(Math.round(qx) - 3, Math.round(qz) - 3, Math.round(qs) + 6, Math.round(qs) + 6, alpha(0xFFFFF4C2, (0.45f + 0.55f * f) * rv));
+            label(g, "★", Math.round(qx + qs / 2) - 3, Math.round(qz) - 13, 1.2f, alpha(YELLOW, rv));
+        }
         if (mineH && h.me && now - newHomeAt < 1600) {   // a ring going out from a house you just bought
             float f = (now - newHomeAt) / 1600f;
             int rr = Math.round(qs / 2 + f * 60);
@@ -469,6 +498,7 @@ public class CityMapScreen extends DeckScreen {
     @Override
     boolean down(double mx, double my, int button) {
         if (super.down(mx, my, button)) return true;
+        if (button == 0 && marked(mx, my)) return true;   // a TV or a favourite: marked, to go there
         if (mx >= mapW() || my < TOP) return false;
         pressed = true; dragging = false; pressX = mx; pressY = my;
         return true;
@@ -511,6 +541,68 @@ public class CityMapScreen extends DeckScreen {
     }
 
     void say(String s, int color) { flash = s; flashAt = Util.getMillis(); flashColor = color; }
+    void rebuild() { rebuildWidgets(); }
+
+    // ------------------------------------------------------------------ favourites and TVs: a mark to go there
+
+    /** The houses you starred, by their owner's name (kept on this PC). */
+    static final java.util.Set<String> FAV = new java.util.LinkedHashSet<>();
+    static boolean favLoaded;
+    static java.nio.file.Path favFile() { return net.minecraft.client.Minecraft.getInstance().gameDirectory.toPath().resolve("network-favoritas.txt"); }
+    static void favLoad() {
+        if (favLoaded) return;
+        favLoaded = true;
+        try { for (String s : java.nio.file.Files.readAllLines(favFile())) if (!s.isBlank()) FAV.add(s.trim().toLowerCase()); } catch (Exception ignored) { }
+    }
+    static void favSave() { try { java.nio.file.Files.write(favFile(), FAV); } catch (Exception ignored) { } }
+    static boolean fav(String name) { favLoad(); return FAV.contains(name.toLowerCase()); }
+    List<Home> favs() { favLoad(); List<Home> out = new ArrayList<>(); for (Home h : homes) if (!h.me && !h.ours && FAV.contains(h.name.toLowerCase())) out.add(h); return out; }
+    static int[] favRow(int k) { return new int[]{10, TOP + 72 + k * 14, 180, 13}; }
+
+    /** Over the plan, top left: your favourites, each with MARCAR. */
+    void favList(GuiGraphics g, int mx, int my, long now) {
+        List<Home> f = favs();
+        if (f.isEmpty()) return;
+        int n = Math.min(6, f.size());
+        g.fill(6, TOP + 56, 194, TOP + 74 + n * 14, 0xE0070707);
+        g.renderOutline(6, TOP + 56, 188, 18 + n * 14, 0xFF2A2410);
+        label(g, "★ FAVORITAS", 10, TOP + 60, 1f, YELLOW);
+        for (int k = 0; k < n; k++) {
+            int[] r = favRow(k);
+            boolean over = mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3];
+            String nm = f.get(k).name.toUpperCase();
+            label(g, nm.length() > 16 ? nm.substring(0, 15) + "…" : nm, r[0] + 2, r[1] + 3, 0.85f, over ? TEXT : SOFT);
+            int bx = r[0] + r[2] - 50;
+            g.fill(bx, r[1], bx + 48, r[1] + r[3], over ? YELLOW : 0xFF2A2410);
+            label(g, "MARCAR", bx + 6, r[1] + 3, 0.75f, over ? 0xFF000000 : YELLOW);
+        }
+    }
+
+    /** A click on a TV of the plan, or on a favourite of the list: a mark there (seen in the world), to go. */
+    boolean marked(double mx, double my) {
+        List<Home> f = favs();
+        for (int k = 0; k < Math.min(6, f.size()); k++) {
+            int[] r = favRow(k);
+            if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) {
+                Home h = f.get(k);
+                WorldMap.addMark(WorldMap.CITY, Plots.lotX(h.i) + h.mx + h.area / 2, Plots.lotZ(h.j) + h.mz + h.area / 2, YELLOW, "CASA DE " + h.name.toUpperCase());
+                say("MARCADA: LA CASA DE " + h.name.toUpperCase(), YELLOW);
+                play(SoundEvents.NOTE_BLOCK_BELL, 1.4f, 0.4f);
+                return true;
+            }
+        }
+        for (JsonObject o : TvClient.live) {
+            if (!WorldMap.CITY.equals(NetClient.s(o, "d", ""))) continue;
+            float ox = sx(NetClient.i(o, "x", 0) + 0.5), oy = sy(NetClient.i(o, "z", 0) + 0.5);
+            if (Math.abs(mx - ox) > 9 || Math.abs(my - oy) > 8) continue;
+            String n = NetClient.s(o, "n", "?").toUpperCase();
+            WorldMap.addMark(WorldMap.CITY, NetClient.i(o, "x", 0), NetClient.i(o, "z", 0), RED, "TELE DE " + n);
+            say("MARCADA: LA TELE DE " + n, RED);
+            play(SoundEvents.NOTE_BLOCK_BELL, 1.4f, 0.4f);
+            return true;
+        }
+        return false;
+    }
 
     @Override
     boolean dragged(double mx, double my, int button, double dx, double dy) {

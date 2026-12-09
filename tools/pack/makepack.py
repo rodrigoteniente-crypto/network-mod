@@ -17,6 +17,9 @@ EXTRA = [
     # First Person Model: you see your own body and legs when you look down (it needs Not Enough Animations, already here)
     ("https://cdn.modrinth.com/data/H5XMjpHi/versions/eaj8cYpD/firstperson-neoforge-2.7.3-mc1.21.1.jar",
      "mods/firstperson-neoforge-2.7.3-mc1.21.1.jar", {"client": "required", "server": "unsupported"}),
+    # Chat Heads: each chat line with the face of who wrote it (client only; Cloth Config, above, for its settings)
+    ("https://cdn.modrinth.com/data/Wb5oqrBJ/versions/BBw4KFaY/chat_heads-0.15.3-neoforge-1.21.jar",
+     "mods/chat_heads-0.15.3-neoforge-1.21.jar", {"client": "required", "server": "unsupported"}),
 ]
 
 def entry(url, path, env):

@@ -70,6 +70,10 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
         go.primary(RED);
         go.active = can || on();
         addRenderableWidget(go);
+        if (!on()) {   // what it is: shown in TVS EN VIVO
+            var t = addRenderableWidget(new net.minecraft.client.gui.components.EditBox(font, x + 176, cy() + 48, 152, 16, Component.literal("título")));
+            t.setMaxLength(40); t.setValue(TvClient.title); t.setHint(ClientEvents.mono("título: qué vas a ver").withColor(MUTED)); t.setResponder(v -> TvClient.title = v);
+        }
     }
 
     @Override
@@ -89,7 +93,7 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
             g.fill(tx - 1, ty - 1, tx + TW + 1, ty + TH + 1, i == sel ? RED : LINE);
             g.blit(thumbs.get(i), tx, ty, 0, 0, TW, TH, TW, TH);
         }
-        body(g, "Los que estén cerca ven tu pantalla" + (audio ? " y escuchan tu PC." : "."), x + 12, cy() - 2, SOFT);
+        body(g, "Los que estén cerca (y el staff) ven tu pantalla" + (audio ? " y escuchan tu PC." : "."), x + 12, cy() - 2, SOFT);
         body(g, "Mirá qué mostrás." + (audio ? " Se escucha hasta " + (int) Tv.HEAR + " bloques: el círculo rojo del piso." : ""), x + 12, cy() + 9, MUTED);
         super.render(g, mx, my, dt);
     }

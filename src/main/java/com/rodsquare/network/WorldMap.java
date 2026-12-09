@@ -92,6 +92,14 @@ public final class WorldMap {
         save();
     }
 
+    /** One with its own name and colour, in a given world (a TV in the city, from wherever you are). */
+    static void addMark(String d, int x, int z, int color, String name) {
+        load();
+        MARKS.removeIf(m -> m.dim.equals(d) && m.name.equals(name));   // (marked again: it moves, not doubles)
+        MARKS.add(new Mark(d, x, z, color, name));
+        save();
+    }
+
     static boolean removeNear(int x, int z, double radius) {
         load();
         boolean hit = MARKS.removeIf(m -> m.dim.equals(dim) && Mth.square(m.x - x) + Mth.square(m.z - z) <= radius * radius);

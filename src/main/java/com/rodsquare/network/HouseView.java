@@ -57,15 +57,19 @@ final class HouseView {
     static int vx, vy, vw, vh;       // where the view was drawn last: the mouse is read against it
     static int px, py, pw, chipRows;  // and the chest chips of the panel
 
+    /** What it holds now is someone else's house (TVS EN VIVO): no chests, and MI CASA asks for yours again. */
+    static boolean foreign;
+
     static void ask(int n, boolean force) {
         long now = Util.getMillis();
-        if (!force && n == lot && data != null && now - gotAt < 15000 || now - askedAt < 700) return;
+        if (!force && !foreign && n == lot && data != null && now - gotAt < 15000 || now - askedAt < 700) return;
         askedAt = now;
         NetClient.send("houseView", java.util.Map.of("n", n));
     }
 
     static void onData(JsonObject o) {
         if (o == null) return;
+        foreign = false;
         int was = lot;
         data = o; gotAt = Util.getMillis(); stamp++;
         lot = NetClient.i(o, "n", 0);
@@ -134,7 +138,7 @@ final class HouseView {
         g.renderOutline(x, y, w, h, alpha(LINE, a));
         corners(g, x, y, w, h, alpha(RED, a));
         if (!has()) {
-            body(g, data == null ? "Leyendo tu casa…" : "Todavía no tenés casa.", x + 12, y + h / 2 - 4, alpha(MUTED, a));
+            body(g, data == null ? "Leyendo tu casa…" : foreign ? "Su tele no está en una casa." : "Todavía no tenés casa.", x + 12, y + h / 2 - 4, alpha(MUTED, a));
             return;
         }
         float dt = frameAt == 0 ? 0 : Math.min(0.1f, (now - frameAt) / 1000f);
@@ -163,7 +167,13 @@ final class HouseView {
             // (with RAYOS X the ground and the chests stay solid: only the house itself turns into a ghost)
             // lit from above, with a fill from the front-left: the top brightest, then the left wall, then the right one (the game's light for icons left every wall dark)
             RenderSystem.setShaderLights(new Vector3f(0, -1, 0.2f).normalize(), new Vector3f(-0.35f, 0, 0.94f).normalize());
-            for (int i : entities) { at(ps, i); br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null); ps.popPose(); }
+            for (int i : entities) {
+                at(ps, i);
+                if (cells[i].getBlock() instanceof TvBlock) TvRenderer.draw(ps, buf, cells[i].getValue(TvBlock.FACING),   // a TV: as in the world, with its picture when it comes
+                    new BlockPos(NetClient.i(data, "x0", 0) + i % W, NetClient.i(data, "g", 0) + i / (W * D), NetClient.i(data, "z0", 0) + i / W % D), "", 0xF000F0);
+                else br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+                ps.popPose();
+            }
             for (int i : models) if (!xray || boxAt[i] || i < W * D) { at(ps, i); br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null); ps.popPose(); }
             stickers(ps, buf);
             g.flush();
@@ -207,8 +217,8 @@ final class HouseView {
         tag(g, selected, TEXT, a);
         if (hover != selected) tag(g, hover, YELLOW, a);
         DeckScreen.unclip(g);
-        label(g, "LOTE " + (lot + 1) + " DE " + NetClient.i(data, "lots", 1) + (xray ? "  ·  RAYOS X" : ""), x + 6, y + 5, 1f, alpha(xray ? RED : SOFT, a));
-        body(g, "arrastrá: girar · rueda: acercar · click en un cofre", x + 6, y + h - 12, alpha(MUTED, a));
+        label(g, foreign ? "SU CASA" : "LOTE " + (lot + 1) + " DE " + NetClient.i(data, "lots", 1) + (xray ? "  ·  RAYOS X" : ""), x + 6, y + 5, 1f, alpha(xray ? RED : SOFT, a));
+        body(g, foreign ? "arrastrá: girar · rueda: acercar" : "arrastrá: girar · rueda: acercar · click en un cofre", x + 6, y + h - 12, alpha(MUTED, a));
     }
 
     /** Over a chest: its number and how many things it holds. */

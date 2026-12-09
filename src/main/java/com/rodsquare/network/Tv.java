@@ -40,7 +40,22 @@ final class Tv {
         Object channel;
         /** The one showing hears their TV too: only when what is taken from their PC leaves the game out (or it would go round and round). */
         volatile boolean self;
+        /** What they say it is (set before showing), since when, and how many pictures a second they send. */
+        String title = "";
+        long since;
+        int fps;
+        /** Staff watching it from their notebook, wherever they are. */
+        final java.util.Set<UUID> watch = new java.util.HashSet<>();
     }
+    /** Pictures a second: what the staff can choose, and what a new transmission starts with (kept in the world's folder). */
+    static final int[] FPS = {4, 8, 12, 16, 24, 30};
+    static int fpsDef = -1;
+    static java.nio.file.Path fpsFile(MinecraftServer s) { return s.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("network-tele.txt"); }
+    static int fpsDef(MinecraftServer s) {
+        if (fpsDef < 0) try { fpsDef = Integer.parseInt(java.nio.file.Files.readString(fpsFile(s)).trim()); } catch (Exception e) { fpsDef = 24; }
+        return fpsDef;
+    }
+    static int fps(int f) { int best = FPS[0]; for (int v : FPS) if (Math.abs(v - f) < Math.abs(best - f)) best = v; return best; }
     /** One at a time per person. */
     static final Map<UUID, Live> LIVE = new LinkedHashMap<>();
 
@@ -56,7 +71,36 @@ final class Tv {
     static void msg(ServerPlayer p, String kind, JsonObject o) {
         BlockPos pos = new BlockPos(Net.i(o, "x", 0), Net.i(o, "y", 0), Net.i(o, "z", 0));
         switch (kind) {
-            case "tvStart" -> start(p, pos, o.has("a") && o.get("a").getAsBoolean());
+            case "tvStart" -> start(p, pos, o.has("a") && o.get("a").getAsBoolean(), Net.s(o, "t", ""));
+            case "tvUse" -> { if (p.distanceToSqr(Vec3.atCenterOf(pos)) < 8 * 8) use(p, pos); }   // (touched anywhere on its screen, not only its foot)
+            case "tvFps" -> {   // staff: this one's pictures a second
+                if (!Plots.staff(p)) return;
+                Live v = byName(Net.s(o, "who", ""));
+                if (v == null) return;
+                v.fps = fps(Net.i(o, "f", 24));
+                ServerPlayer sp = p.server.getPlayerList().getPlayer(v.who);
+                if (sp != null) Net.send(sp, "tvFps", Map.of("f", v.fps));
+                broadcast(p.server);
+            }
+            case "tvFpsDef" -> {   // staff: what the next ones start with
+                if (!Plots.staff(p)) return;
+                fpsDef = fps(Net.i(o, "f", 24));
+                try { java.nio.file.Files.writeString(fpsFile(p.server), Integer.toString(fpsDef)); } catch (Exception ignored) { }
+                broadcast(p.server);
+            }
+            case "tvWatch" -> {   // staff: its pictures to your notebook too, from anywhere (one at a time)
+                for (Live v : LIVE.values()) v.watch.remove(p.getUUID());
+                Live v = byName(Net.s(o, "who", ""));
+                if (v != null && Plots.staff(p)) v.watch.add(p.getUUID());
+            }
+            case "tvUnwatch" -> { for (Live v : LIVE.values()) v.watch.remove(p.getUUID()); }
+            case "tvCut" -> {   // TVS EN VIVO: off, by the one showing or by the staff
+                Live v = byName(Net.s(o, "who", ""));
+                if (v == null) return;
+                if (v.who.equals(p.getUUID())) stop(v.who, null);
+                else if (Plots.staff(p)) { stop(v.who, "El staff cortó tu transmisión."); NetworkMod.LOG.info("[tele] {} cortó la transmisión de {}", p.getGameProfile().getName(), v.name); }
+            }
+            case "tvHouse" -> house(p, byName(Net.s(o, "who", "")));
             case "tvStop" -> stop(p.getUUID(), null);
             case "tvBuy" -> buy(p);
             case "tvSelf" -> { Live v = LIVE.get(p.getUUID()); if (v != null) v.self = o.has("on") && o.get("on").getAsBoolean(); }
@@ -65,21 +109,26 @@ final class Tv {
         }
     }
 
-    static void start(ServerPlayer p, BlockPos pos, boolean audio) {
+    static Live byName(String who) { for (Live v : LIVE.values()) if (v.who.toString().equals(who)) return v; return null; }
+
+    static void start(ServerPlayer p, BlockPos pos, boolean audio, String title) {
         if (!(p.level() instanceof ServerLevel l) || !(l.getBlockEntity(pos) instanceof TvBlockEntity be) || !p.getUUID().equals(be.owner)) return;
         if (p.distanceToSqr(Vec3.atCenterOf(pos)) > 12 * 12) { Fx.toast(p, Fx.CYAN, "TELEVISIÓN", "Acercate a tu tele para transmitir."); return; }
         stop(p.getUUID(), null);
         if (LIVE.size() >= MAX_LIVE) { Fx.toast(p, Fx.CYAN, "TELEVISIÓN", "Ya hay " + MAX_LIVE + " teles transmitiendo: probá en un rato."); return; }
         Live v = new Live();
-        v.level = l; v.pos = pos.immutable(); v.who = p.getUUID(); v.name = p.getGameProfile().getName(); v.last = System.currentTimeMillis();
+        v.level = l; v.pos = pos.immutable(); v.who = p.getUUID(); v.name = p.getGameProfile().getName(); v.last = v.since = System.currentTimeMillis();
+        v.title = title.replaceAll("[\\p{Cntrl}§]", "").trim();
+        if (v.title.length() > 40) v.title = v.title.substring(0, 40);
+        v.fps = fpsDef(p.server);
         v.audio = audio && SVC;
         if (v.audio) {
             try { v.channel = TvVoice.channel(l, v.pos, v.who, () -> v.self); } catch (Throwable t) { NetworkMod.LOG.warn("tele: sin audio ({})", t.toString()); }
             if (v.channel == null) v.audio = false;
         }
         LIVE.put(v.who, v);
-        Net.send(p, "tvGo", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "a", v.audio));
-        NetworkMod.LOG.info("[tele] {} transmite en {} {} {} (audio {})", v.name, pos.getX(), pos.getY(), pos.getZ(), v.audio);
+        Net.send(p, "tvGo", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "a", v.audio, "f", v.fps));
+        NetworkMod.LOG.info("[tele] {} transmite en {} {} {} (audio {}): {}", v.name, pos.getX(), pos.getY(), pos.getZ(), v.audio, v.title);
         broadcast(p.server);
     }
 
@@ -108,6 +157,10 @@ final class Tv {
         v.last = now;
         Vec3 c = Vec3.atCenterOf(v.pos);
         for (ServerPlayer t : v.level.players()) if (t != p && t.distanceToSqr(c) < SEE * SEE) PacketDistributor.sendToPlayer(t, f);
+        for (UUID u : v.watch) {   // and to the staff watching from their notebook (once: not twice to one who is also near)
+            ServerPlayer t = p.server.getPlayerList().getPlayer(u);
+            if (t != null && t != p && (t.level() != v.level || t.distanceToSqr(c) >= SEE * SEE)) PacketDistributor.sendToPlayer(t, f);
+        }
     }
 
     /** 20 ms of sound (Opus): into the voice chat, at the TV. */
@@ -127,18 +180,51 @@ final class Tv {
         NetworkMod.LOG.info("[tele] {} compró una tele", p.getGameProfile().getName());
     }
 
-    /** The TVs on now, to everyone (the one showing sees their badge; the owner sees them all). */
-    static void broadcast(MinecraftServer s) { for (ServerPlayer t : s.getPlayerList().getPlayers()) tell(t); }
-    static void tell(ServerPlayer t) {
+    /** The TVs on now, to everyone: where, whose, its title, since when, how many are near, and the one showing's numbers (for TVS EN VIVO). */
+    static void broadcast(MinecraftServer s) {
         List<Object> l = new ArrayList<>();
-        for (Live v : LIVE.values()) l.add(Map.of("x", v.pos.getX(), "y", v.pos.getY(), "z", v.pos.getZ(), "n", v.name, "a", v.audio, "d", v.level.dimension().location().toString()));
-        Net.send(t, "tvLive", Map.of("l", l));
+        long now = System.currentTimeMillis();
+        Plots pd = Plots.get(s);
+        Social so = Social.get(s);
+        for (Live v : LIVE.values()) {
+            Vec3 c = Vec3.atCenterOf(v.pos);
+            int near = 0;
+            for (ServerPlayer t : v.level.players()) if (!t.getUUID().equals(v.who) && t.distanceToSqr(c) < SEE * SEE) near++;
+            int[] pr = Loot.get(s).of(v.who);
+            Long home = pd.homes.get(v.who);
+            Social.Clan cl = so.clanOf(v.who);
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("x", v.pos.getX()); m.put("y", v.pos.getY()); m.put("z", v.pos.getZ()); m.put("n", v.name); m.put("u", v.who.toString()); m.put("a", v.audio);
+            m.put("d", v.level.dimension().location().toString()); m.put("t", v.title); m.put("ago", (now - v.since) / 1000); m.put("near", near); m.put("f", v.fps);
+            m.put("exp", pr[0]); m.put("dia", pr[3]); m.put("deaths", pr[4]); m.put("lots", pd.lotsOf(v.who)); m.put("size", pd.size(v.who)); m.put("lvl", home == null ? 0 : pd.lvl(home));
+            m.put("clan", cl == null ? "" : cl.name);
+            l.add(m);
+        }
+        Map<String, Object> out = Map.of("l", l, "fd", fpsDef(s));
+        for (ServerPlayer t : s.getPlayerList().getPlayers()) Net.send(t, "tvLive", out);
+    }
+    static void tell(ServerPlayer t) { broadcast(t.server); }
+
+    /** TVS EN VIVO: the house the TV stands in, as HouseView draws it (without what its chests hold), and where the TV is in it. */
+    static void house(ServerPlayer p, Live v) {
+        if (v == null) return;
+        Long k = Plots.lotAt(v.pos);
+        ServerLevel l = p.server.getLevel(Plots.WORLD);
+        UUID owner = k == null ? null : Plots.get(p.server).lots.get(k);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("who", v.who.toString());
+        if (k != null && l != null && v.level == l && owner != null) {
+            out.putAll(Plots.lotView(l, owner, k, false));
+            out.put("lots", 1); out.put("n", 0);
+        }
+        Net.send(p, "tvHouse", out);
     }
 
     /** No picture for a while, or gone: off. */
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post e) {
         if (e.getServer().getTickCount() % 20 != 3 || LIVE.isEmpty()) return;
+        if (e.getServer().getTickCount() % 100 == 3) broadcast(e.getServer());   // (how many are near, and for how long: fresh every 5 s)
         long now = System.currentTimeMillis();
         for (Live v : new ArrayList<>(LIVE.values())) {
             ServerPlayer p = e.getServer().getPlayerList().getPlayer(v.who);
@@ -148,7 +234,17 @@ final class Tv {
     }
 
     @SubscribeEvent
-    public static void out(PlayerEvent.PlayerLoggedOutEvent e) { if (e.getEntity() instanceof ServerPlayer p) stop(p.getUUID(), null); }
+    public static void out(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        for (Live v : LIVE.values()) v.watch.remove(p.getUUID());
+        stop(p.getUUID(), null);
+    }
+
+    /** Off the moment you leave the TV's world (the city): not a second later. */
+    @SubscribeEvent
+    public static void away(PlayerEvent.PlayerChangedDimensionEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && LIVE.containsKey(p.getUUID())) stop(p.getUUID(), "Te fuiste de la ciudad: se cortó la transmisión.");
+    }
 
     @SubscribeEvent
     public static void in(PlayerEvent.PlayerLoggedInEvent e) { if (e.getEntity() instanceof ServerPlayer p && !LIVE.isEmpty()) tell(p); }

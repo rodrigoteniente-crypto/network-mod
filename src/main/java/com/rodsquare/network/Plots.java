@@ -619,7 +619,15 @@ public final class Plots extends SavedData {
         out.put("lots", mine.size());
         if (l == null || mine.isEmpty()) { Net.send(p, "houseView", out); return; }
         n = Math.floorMod(n, mine.size());
-        long k = mine.get(n);
+        out.putAll(lotView(l, me, mine.get(n), true));
+        out.put("n", n);
+        Net.send(p, "houseView", out);
+    }
+
+    /** One lot as HouseView draws it: its blocks in runs, its stickers, and (only for its owner) its chests with what they hold. A double chest is one. */
+    static Map<String, Object> lotView(ServerLevel l, UUID me, long k, boolean withChests) {
+        Plots d = get(l.getServer());
+        Map<String, Object> out = new LinkedHashMap<>();
         int x0 = lotX(ki(k)), z0 = lotZ(kj(k)), lvl = d.lvl(k);
         int[] q = d.square(me, k);
         BlockPos.MutableBlockPos bp = new BlockPos.MutableBlockPos();
@@ -637,35 +645,46 @@ public final class Plots extends SavedData {
             else { if (count > 0) { runs.add(last); runs.add(count); } last = id; count = 1; }
         }
         if (count > 0) { runs.add(last); runs.add(count); }
-        List<Object> chests = new ArrayList<>();
-        int stored = 0;
+        // the containers: a double chest's two halves are one chest (its right half answers, with what both hold)
+        Map<Long, Object[]> found = new LinkedHashMap<>();   // place -> {where, block, slots, used, totals by item}
         for (int cx = x0 >> 4; cx <= (x0 + LOT - 1) >> 4; cx++) for (int cz = z0 >> 4; cz <= (z0 + LOT - 1) >> 4; cz++)
             for (var be : l.getChunk(cx, cz).getBlockEntities().entrySet()) {
                 BlockPos c = be.getKey();
-                if (chests.size() >= 64 || c.getX() < x0 || c.getX() >= x0 + LOT || c.getZ() < z0 || c.getZ() >= z0 + LOT || c.getY() < GROUND || c.getY() > top
+                if (found.size() >= 64 || c.getX() < x0 || c.getX() >= x0 + LOT || c.getZ() < z0 || c.getZ() >= z0 + LOT || c.getY() < GROUND || c.getY() > top
                     || !(be.getValue() instanceof net.minecraft.world.Container ct) || ct.getContainerSize() == 0) continue;
-                Map<String, Integer> sum = new HashMap<>();
-                int total = 0, used = 0;
+                BlockPos at = Stickers.canon(l, c);
+                Object[] e = found.computeIfAbsent(at.asLong(), kk -> new Object[]{at, l.getBlockState(at).getBlock(), 0, 0, new HashMap<String, Integer>()});
+                e[2] = (Integer) e[2] + ct.getContainerSize();
+                @SuppressWarnings("unchecked") Map<String, Integer> sum = (Map<String, Integer>) e[4];
                 for (int i = 0; i < ct.getContainerSize(); i++) {
                     ItemStack st = ct.getItem(i);
                     if (st.isEmpty()) continue;
                     sum.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString(), st.getCount(), Integer::sum);
-                    total += st.getCount(); used++;
+                    e[3] = (Integer) e[3] + 1;
                 }
-                List<Object> items = new ArrayList<>();
-                sum.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(60).forEach(e -> items.add(List.of(e.getKey(), e.getValue())));
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("x", c.getX() - x0); m.put("y", c.getY() - GROUND); m.put("z", c.getZ() - z0);
-                m.put("b", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(l.getBlockState(c).getBlock()).toString());
-                m.put("slots", ct.getContainerSize()); m.put("used", used); m.put("n", total); m.put("items", items);
-                chests.add(m);
-                stored += total;
             }
-        out.put("n", n); out.put("i", ki(k)); out.put("j", kj(k)); out.put("lvl", lvl); out.put("area", q[2]); out.put("mx", q[0]); out.put("mz", q[1]);
+        List<Object> chests = new ArrayList<>();
+        int stored = 0;
+        for (Object[] e : found.values()) {
+            @SuppressWarnings("unchecked") Map<String, Integer> sum = (Map<String, Integer>) e[4];
+            int total = sum.values().stream().mapToInt(Integer::intValue).sum();
+            stored += total;
+            if (!withChests) continue;   // (someone else's house: its chests are not shown)
+            BlockPos c = (BlockPos) e[0];
+            List<Object> items = new ArrayList<>();
+            sum.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(60).forEach(en -> items.add(List.of(en.getKey(), en.getValue())));
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("x", c.getX() - x0); m.put("y", c.getY() - GROUND); m.put("z", c.getZ() - z0);
+            m.put("b", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey((net.minecraft.world.level.block.Block) e[1]).toString());
+            m.put("slots", e[2]); m.put("used", e[3]); m.put("n", total); m.put("items", items);
+            chests.add(m);
+        }
+        out.put("i", ki(k)); out.put("j", kj(k)); out.put("lvl", lvl); out.put("area", q[2]); out.put("mx", q[0]); out.put("mz", q[1]);
+        out.put("x0", x0); out.put("z0", z0); out.put("g", GROUND);
         out.put("h", top - GROUND + 1); out.put("runs", runs); out.put("chests", chests); out.put("built", built); out.put("stored", stored);
         out.put("paid", paidFor(lvl)); out.put("sell", sellValue(lvl));
         List<Object> sts = new ArrayList<>();   // the stickers and charms on its blocks: the house in CASA as it is in the world
-        Stickers sd = Stickers.get(s);
+        Stickers sd = Stickers.get(l.getServer());
         java.util.Set<Long> ks = new java.util.HashSet<>(sd.at(l).keySet()); ks.addAll(sd.dblAt(l).keySet());
         for (long sk : ks) {
             BlockPos c = BlockPos.of(sk);
@@ -674,7 +693,7 @@ public final class Plots extends SavedData {
             sts.add(Map.of("x", c.getX() - x0, "y", c.getY() - GROUND, "z", c.getZ() - z0, "l", Stickers.plain(own == null ? new ListTag() : own), "d", Stickers.plain(dl == null ? new ListTag() : dl)));
         }
         out.put("st", sts);
-        Net.send(p, "houseView", out);
+        return out;
     }
 
     /** How many items sit in the containers on your lots. */

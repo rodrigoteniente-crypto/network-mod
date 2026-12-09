@@ -98,12 +98,30 @@ public final class NHud {
         g.pose().popPose();
     }
 
-    /** You, bottom right, like in the inventory. */
+    static float avYaw = 30;
+    static long avAt;
+    /** You, bottom right, like in the inventory: in profile while you walk, turning slowly while you stand. */
     static void avatar() {
         int bw = Math.max(48, p(150)), bh = Math.max(72, p(230));
         int x1 = g.guiWidth() - p(24), y1 = g.guiHeight() - p(24), x0 = x1 - bw, y0 = y1 - bh;
         RoomScreen.halo(g, x0 + bw / 2f, y0 + bh * 0.45f, bw * 0.6f, RoomScreen.dark() ? 0x50FFFFFF : 0x38FFFFFF, 1);   // in the dark, a soft light behind you
-        net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, x0 - p(20), y0, x1 + p(20), y1 - p(26), Math.max(24, p(90)), 0.0625f, x0 + bw / 2f, y0 + bh / 3f, mc.player);
+        var pl = mc.player;
+        long now = Util.getMillis();
+        double sp = Math.hypot(pl.getX() - pl.xo, pl.getZ() - pl.zo);
+        float target = sp > 0.03 ? (pl.isSprinting() ? 75 : 90) : 30 + 70 * (float) Math.sin(now / 2800.0);   // walking: in profile (the legs and the backpack show); still: turning slowly, front to back
+        float dt = avAt == 0 ? 0 : Math.min(0.1f, (now - avAt) / 1000f);
+        avAt = now;
+        avYaw += (target - avYaw) * (1 - (float) Math.exp(-3.5f * dt));
+        float yb = pl.yBodyRot, yr = pl.getYRot(), xr = pl.getXRot(), yh = pl.yHeadRot, yho = pl.yHeadRotO;
+        pl.yBodyRot = 180; pl.setYRot(180); pl.setXRot(sp > 0.03 ? 0 : 5 * (float) Math.sin(now / 1900.0)); pl.yHeadRot = 180; pl.yHeadRotO = 180;
+        g.enableScissor(x0 - p(20), y0, x1 + p(20), y1 - p(26));
+        try {
+            net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, x0 + bw / 2f, (y0 + y1 - p(26)) / 2f, Math.max(24, p(90)),
+                new org.joml.Vector3f(0, pl.getBbHeight() / 2f + 0.0625f * pl.getScale(), 0), new org.joml.Quaternionf().rotateZ((float) Math.PI).rotateY((float) Math.toRadians(avYaw)), null, pl);
+        } finally {
+            g.disableScissor();
+            pl.yBodyRot = yb; pl.setYRot(yr); pl.setXRot(xr); pl.yHeadRot = yh; pl.yHeadRotO = yho;
+        }
         String n = mc.player.getGameProfile().getName().toUpperCase();
         float nw = w(n, 18) + p(16);
         fill(x1 - bw / 2f - nw / 2, y1 - p(22), nw, p(22), a(INK, 0.72f));

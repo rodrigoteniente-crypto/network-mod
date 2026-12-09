@@ -513,6 +513,7 @@ public final class ClientEvents {
             while (INSPECT.consumeClick()) FirstPerson.inspectAt = Util.getMillis();   // [R]: look over what you hold
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
             EntryCam.tick(Minecraft.getInstance());
+            Minecraft.getInstance().options.pauseOnLostFocus = false;   // (alt-tab: the game stays as it was, no ESC menu)
             firstCity(Minecraft.getInstance());
             WorldMap.tick(Minecraft.getInstance());
             BillEdit.tick(Minecraft.getInstance());

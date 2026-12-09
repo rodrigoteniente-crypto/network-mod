@@ -352,6 +352,18 @@ public class StickerScreen extends DeckScreen {
                     for (int k = 0; k < 4; k++) { int v = k; addRenderableWidget(new NButton(VX + k * 50, VY + VS + 22, 48, 14, ClientEvents.vt(Backpack.MODELS[k]), b -> NetClient.send("stLook", Map.of("v", look & ~(3 << 8) | v << 8)), cur == k)).accent(RED); }
                     for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 114 + k * 11, VY + VS + 4, 10, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cc == k, () -> NetClient.send("stLook", Map.of("v", look & ~(7 << 10) | v << 10)))); }
                 }
+                if (target == WT && !inspect && wpos != null && wItem instanceof net.minecraft.world.item.BlockItem wbi && wbi.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) {   // a chest: its colour (free) and its skin (yours, from the TIENDA)
+                    int[] lk = ChestSkin.lookAt(wpos);
+                    int cs = lk == null ? 0 : lk[0], cc = lk == null ? 0 : lk[1];
+                    addRenderableWidget(new EdgeSwatch(VX, VY + VS + 4, 14, 0x2A2A2A, "SIN COLOR", cc == 0, () -> NetClient.send("ckSet", msg("s", cs, "c", 0))));
+                    for (int k = 0; k < ChestLooks.COLORS.length; k++) { int v = k + 1; addRenderableWidget(new EdgeSwatch(VX + 15 + k * 15, VY + VS + 4, 14, ChestLooks.COLORS[k], ChestLooks.COLOR_NAME[k], cc == v, () -> NetClient.send("ckSet", msg("s", cs, "c", v)))); }
+                    java.util.List<Integer> have = new java.util.ArrayList<>();
+                    for (int s = 0; s < ChestLooks.SKIN.length; s++) if (ChestSkin.owns(s) || s == cs) have.add(s);
+                    int at = Math.max(0, have.indexOf(cs)), prev = have.get((at + have.size() - 1) % have.size()), next = have.get((at + 1) % have.size());
+                    btn("◀", VX, VY + VS + 21, 16, () -> NetClient.send("ckSet", msg("s", prev, "c", cc)));
+                    addRenderableWidget(new NButton(VX + 18, VY + VS + 21, VS - 36, 16, ClientEvents.vt("SKIN: " + ChestLooks.SKIN[cs]), b -> { }, cs > 0)).accent(RED);
+                    btn("▶", VX + VS - 16, VY + VS + 21, 16, () -> NetClient.send("ckSet", msg("s", next, "c", cc)));
+                }
                 if ((target == TEE || target == PANTS) && !inspect) {   // ROPA: which piece
                     NButton re = addRenderableWidget(new NButton(VX, VY + VS + 4, VS / 2 - 1, 16, ClientEvents.vt("REMERA"), b -> { target = TEE; from = -1; rebuildWidgets(); }, false));   // as wide as the view between them, the name in the middle
                     NButton pa = addRenderableWidget(new NButton(VX + VS / 2 + 1, VY + VS + 4, VS / 2 - 1, 16, ClientEvents.vt("PANTALÓN"), b -> { target = PANTS; from = -1; rebuildWidgets(); }, false));
@@ -646,6 +658,7 @@ public class StickerScreen extends DeckScreen {
             for (int i = 0; i < sk.size(); i++) if (in(kRect(i), mx, my)) { drag = sk.get(i); Ui.soft(); return true; }
             for (int k = 0; k < GROUPS.length; k++) for (int n = 1; n < GROUPS[k].length; n++) if (in(sRect(k, n - 1), mx, my)) { click(); pickFor = (net.minecraft.world.item.Item) GROUPS[k][n]; rebuildWidgets(); return true; }
         }
+        if (tab == PEGAR && inspect && b == 1 && overView(mx, my)) return true;   // (the right button moves it: taken here, so the drag is ours)
         if (tab == PEGAR && b == 0) {
             int n = 0;
             for (int i : inspect ? new int[0] : shown()) {   // the ones you carry that go on this
@@ -860,10 +873,12 @@ public class StickerScreen extends DeckScreen {
                 try { net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, VX + vw() / 2f, VY + vh() - 16, 95, new Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(yaw), null, minecraft.player); }
                 finally { Uniform.preview = null; }
             } else
+            if (target == WT) ChestSkin.preview = ChestSkin.lookAt(wpos);   // the chest as it is now, with its colour and skin (live)
             if (target == WT && wDbl) dchest(ps, g, h);
             else if (target == NB) Laptop.show(ps, g.bufferSource(), 0xF000F0, nb);
             else if (target == BAG) Backpack.show(ps, g.bufferSource(), 0xF000F0, nb);
             else minecraft.getItemRenderer().renderStatic(st, st.is(Items.TRIDENT) ? ItemDisplayContext.GUI : ItemDisplayContext.NONE, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), minecraft.level, 0);
+            ChestSkin.preview = null;
             g.flush();
             ps.popPose();
             unscissor(g);

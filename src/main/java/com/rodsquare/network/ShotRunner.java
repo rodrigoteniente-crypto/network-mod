@@ -25,6 +25,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 public final class ShotRunner {
     static int DIA0, CN;
     static net.minecraft.core.BlockPos TV_AT = net.minecraft.core.BlockPos.ZERO;
+    static net.minecraft.core.BlockPos CHEST_AT = net.minecraft.core.BlockPos.ZERO;
     static final boolean ON = System.getenv("NETWORK_SHOTS") != null;
     static int stage, wait;
 
@@ -505,6 +506,40 @@ public final class ShotRunner {
             lv.addProperty("d", Minecraft.getInstance().level.dimension().location().toString()); TvClient.live = java.util.List.of(lv);
             Minecraft.getInstance().player.setXRot(14); })),
         new Shot("44j3b_tele_rango", 20, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); Minecraft.getInstance().player.setXRot(22); })),
+        new Shot("44j5_tvs_en_vivo", 50, (s, p) -> { Tv.broadcast(s); client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); TvClient.testPattern(TV_AT); TvLiveScreen.sel = ""; Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
+        new Shot("44j5b_tvs_imagen", 10, (s, p) -> client(() -> TvClient.testPattern(TV_AT))),
+        new Shot("44j6_mapa_tele", 50, (s, p) -> client(() -> { CityMapScreen.camX = TV_AT.getX(); CityMapScreen.camZ = TV_AT.getZ(); CityMapScreen.zoom = 2.2f; CityMapScreen.picked = Long.MIN_VALUE; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
+        new Shot("44j6b_mapa_favorita", 30, (s, p) -> client(() -> {
+            if (Minecraft.getInstance().screen instanceof CityMapScreen cm) for (CityMapScreen.Home h : cm.homes) if (!h.me()) { CityMapScreen.favLoad(); CityMapScreen.FAV.add(h.name().toLowerCase()); CityMapScreen.camX = Plots.lotX(h.i()) + 8; CityMapScreen.camZ = Plots.lotZ(h.j()) + 8; CityMapScreen.picked = Plots.key(h.i(), h.j()); cm.rebuild(); break; }
+        })),
+        new Shot("44k1_cofres_skins", 40, (s, p) -> {   // three chests in front: a skin, a double chest with another, and one painted red
+            var l = p.serverLevel();
+            net.minecraft.core.Direction d = p.getDirection(), r = d.getClockWise();
+            net.minecraft.core.BlockPos a = p.blockPosition().relative(d, 3).relative(r.getOpposite(), 2), b = a.relative(r, 2), c = b.relative(r, 3);
+            var cb = net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, d.getOpposite());
+            l.setBlock(a, cb, 3);
+            l.setBlock(b, cb.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT), 3);
+            l.setBlock(b.relative(r), cb.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT), 3);
+            l.setBlock(c, cb, 3);
+            ChestLooks cl = ChestLooks.get(s);
+            cl.owned.put(p.getUUID(), 0b1111110);
+            int[][] set = {{a.getX(), a.getY(), a.getZ(), 4, 0}, {b.getX(), b.getY(), b.getZ(), 1, 0}, {c.getX(), c.getY(), c.getZ(), 0, 1}};
+            for (int[] q : set) ChestLooks.set(p, com.google.gson.JsonParser.parseString("{\"wx\":" + q[0] + ",\"wy\":" + q[1] + ",\"wz\":" + q[2] + ",\"s\":" + q[3] + ",\"c\":" + q[4] + "}").getAsJsonObject());
+            NetworkMod.LOG.info("click test cofre-skin: {}", cl.at(l).size() >= 3 ? "PASS" : "FAILED " + cl.at(l).size());
+            CHEST_AT = b;
+            p.teleportTo(l, p.getX(), p.getY(), p.getZ(), d.toYRot(), 28f);
+            client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); });
+        }),
+        new Shot("44k2_cofre_personalizar", 30, (s, p) -> {
+            var l = p.serverLevel();
+            var st = l.getBlockState(CHEST_AT);
+            client(() -> { ChestSkin.opened = CHEST_AT; ChestSkin.openedAt = net.minecraft.Util.getMillis(); });
+            if (st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock cb) { var mp = cb.getMenuProvider(st, l, CHEST_AT); if (mp != null) p.openMenu(mp); }
+        }),
+        new Shot("44k3_cofre_cubos", 40, (s, p) -> { p.closeContainer(); client(() -> { StickerScreen.hubPick = 3; StickerScreen.openWorld(CHEST_AT); }); }),
+        new Shot("44k4_tienda_cofres", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new ChestShop()))),
+        new Shot("44k5_mochila_inventario", 30, (s, p) -> { p.getInventory().setItem(13, Stickers.bagItem(2)); client(() -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player))); }),
+        new Shot("44k6_vuelta", 10, (s, p) -> { p.getInventory().setItem(13, net.minecraft.world.item.ItemStack.EMPTY); client(() -> Minecraft.getInstance().setScreen(null)); }),
         new Shot("44j4_vuelta", 10, (s, p) -> { Tv.stop(p.getUUID(), null); client(() -> { TvClient.streaming = false; TvClient.live = java.util.List.of(); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().player.setXRot(0); }); }),
         new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
         new Shot("44c_mochila_asalto", 50, (s, p) -> {

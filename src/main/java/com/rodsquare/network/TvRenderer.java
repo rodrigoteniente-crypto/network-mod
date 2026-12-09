@@ -28,12 +28,16 @@ final class TvRenderer implements BlockEntityRenderer<TvBlockEntity> {
 
     @Override
     public void render(TvBlockEntity be, float partial, PoseStack ps, MultiBufferSource buf, int light, int overlay) {
-        Direction f = be.getBlockState().getValue(TvBlock.FACING);
+        draw(ps, buf, be.getBlockState().getValue(TvBlock.FACING), be.getBlockPos(), be.ownerName, light);
+    }
+
+    /** The TV at pos, facing f, from its block's corner: in the world, and in a house drawn in the notebook. */
+    static void draw(PoseStack ps, MultiBufferSource buf, Direction f, net.minecraft.core.BlockPos at, String ownerName, int light) {
         ps.pushPose();
         ps.translate(0.5, 0, 0.5);
         ps.mulPose(Axis.YP.rotationDegrees(-f.toYRot()));
-        TvClient.Scr s = TvClient.screen(be.getBlockPos());
-        JsonObject on = TvClient.liveAt(be.getBlockPos());
+        TvClient.Scr s = TvClient.screen(at);
+        JsonObject on = TvClient.liveAt(at);
         float x0 = -SW / 2, x1 = SW / 2, ya = Y0 + RIM, yb = Y0 + RIM + SH, z = BZ + 0.003f;
         Uniform.white();
         VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE));   // all of one kind first: asking for another kind ends this one
@@ -52,11 +56,12 @@ final class TvRenderer implements BlockEntityRenderer<TvBlockEntity> {
             tv.addVertex(pose, x0, yb, z).setColor(c).setUv(0, 0).setLight(fl);
         } else {   // whose it is
             Font font = Minecraft.getInstance().font;
-            String t = on != null ? "CONECTANDO…" : be.ownerName.isEmpty() ? "TELEVISIÓN" : "TELE DE " + be.ownerName.toUpperCase();
+            String tt = on == null ? "" : NetClient.s(on, "t", "");
+            String t = on != null ? (tt.isEmpty() ? "● EN VIVO" : "● " + (tt.length() > 26 ? tt.substring(0, 25) + "…" : tt).toUpperCase()) : ownerName.isEmpty() ? "TELEVISIÓN" : "TELE DE " + ownerName.toUpperCase();
             ps.pushPose();
             ps.translate(0, ya + SH / 2, z + 0.002f);
             ps.scale(0.012f, -0.012f, 0.012f);
-            font.drawInBatch(ClientEvents.vt(t), -font.width(ClientEvents.vt(t)) / 2f, -4, 0xFF3A3A3E, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+            font.drawInBatch(ClientEvents.vt(t), -font.width(ClientEvents.vt(t)) / 2f, -4, on != null ? 0xFFE11D3A : 0xFF3A3A3E, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
             ps.popPose();
         }
         ps.popPose();

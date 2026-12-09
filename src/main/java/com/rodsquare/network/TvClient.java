@@ -35,7 +35,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
 public final class TvClient {
-    static final int W = 640, H = 360, FPS = 24, PART = 30000;
+    static final int W = 640, H = 360, PART = 30000;
+    /** Pictures a second, as the server says (the staff choose it); and what the next ones start with. */
+    static volatile int fps = 24;
+    static int fpsDef = 24;
+    /** Your transmission's title (what you are watching), kept for the next time. */
+    static String title = "";
 
     /** What a TV shows: its texture and when its last picture came. */
     static final class Scr { DynamicTexture tex; ResourceLocation rl; long at; int w, h; }
@@ -108,9 +113,11 @@ public final class TvClient {
         BlockPos pos = o == null ? null : new BlockPos(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0));
         switch (kind) {
             case "tvOpen" -> Minecraft.getInstance().setScreen(new TvScreen(pos));
-            case "tvGo" -> go(pos, NetClient.b(o, "a"));
+            case "tvGo" -> { fps = Math.max(1, NetClient.i(o, "f", 24)); go(pos, NetClient.b(o, "a")); }
+            case "tvFps" -> fps = Math.max(1, NetClient.i(o, "f", 24));
+            case "tvHouse" -> TvLiveScreen.house(o);
             case "tvEnd" -> { streaming = false; String why = NetClient.s(o, "why", ""); if (!why.isEmpty()) NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", why)); }
-            case "tvLive" -> { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(o, "l")) l.add(e.getAsJsonObject()); live = l; }
+            case "tvLive" -> { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(o, "l")) { JsonObject j = e.getAsJsonObject(); j.addProperty("got", Util.getMillis()); l.add(j); } live = l; fpsDef = NetClient.i(o, "fd", 24); }
             default -> { }
         }
     }
@@ -118,7 +125,7 @@ public final class TvClient {
     /** TRANSMITIR: asked to the server; it answers tvGo. */
     static void start(BlockPos pos, int mon, boolean audio) {
         monitor = mon; wantAudio = audio;
-        NetClient.send("tvStart", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "a", audio && Tv.SVC));
+        NetClient.send("tvStart", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "a", audio && Tv.SVC, "t", title));
     }
     static void stop() { streaming = false; NetClient.send("tvStop", Map.of()); }
 
@@ -163,7 +170,7 @@ public final class TvClient {
                         Minecraft.getInstance().execute(() -> { if (streaming && Minecraft.getInstance().getConnection() != null) PacketDistributor.sendToServer(new NetworkMod.TvFrame(pos.asLong(), id, pi, parts, b)); });
                     }
                     Minecraft.getInstance().execute(() -> show(pos.asLong(), px, W, H));
-                    Thread.sleep(Math.max(5, 1000 / FPS - (System.currentTimeMillis() - t0)));
+                    Thread.sleep(Math.max(5, 1000 / fps - (System.currentTimeMillis() - t0)));
                 }
             }
         } catch (Throwable t) {
@@ -229,13 +236,12 @@ public final class TvClient {
             g.drawString(mc.font, ClientEvents.vt(t), sw / 2 - w / 2 + 7, y + 3, 0xFFFFFFFF, false);
             y += 16;
         }
-        if ("RodSquare_".equalsIgnoreCase(mc.player.getGameProfile().getName())) for (JsonObject o : live) {
-            String t = "EN VIVO · " + NetClient.s(o, "n", "?") + " · " + NetClient.i(o, "x", 0) + ", " + NetClient.i(o, "z", 0) + (NetClient.b(o, "a") ? " · CON SONIDO" : "");
+        if (!live.isEmpty() && (mc.player.hasPermissions(2) || "RodSquare_".equalsIgnoreCase(mc.player.getGameProfile().getName()))) {   // the staff: how many, no more (who and what: TVS EN VIVO)
+            String t = "● EN VIVO · " + live.size() + (live.size() == 1 ? " TRANSMITIENDO" : " TRANSMITIENDO");
             int w = mc.font.width(ClientEvents.vt(t)) + 10;
             g.fill(sw / 2 - w / 2, y, sw / 2 + w / 2, y + 11, 0xC0080808);
             g.fill(sw / 2 - w / 2, y, sw / 2 - w / 2 + 2, y + 11, 0xFFE11D3A);
             g.drawString(mc.font, ClientEvents.vt(t), sw / 2 - w / 2 + 6, y + 2, 0xFFF2F4F4, false);
-            y += 13;
         }
     }
 
@@ -272,6 +278,50 @@ public final class TvClient {
         }
         buf.endBatch(net.minecraft.client.renderer.RenderType.lightning());
         ps.popPose();
+    }
+
+    /** A click anywhere on a TV (its screen is three blocks wide, its block one): the server says whose it is, or opens its menu to its owner. */
+    @SubscribeEvent
+    static void click(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
+        if (!e.isUseItem()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.screen != null) return;
+        BlockPos hit = tvAt(mc);
+        if (hit == null) return;
+        e.setCanceled(true);
+        e.setSwingHand(false);
+        NetClient.send("tvUse", Map.of("x", hit.getX(), "y", hit.getY(), "z", hit.getZ()));
+    }
+
+    /** The TV you look at, if one is nearer than what else you look at. Its shape: the screen with its frame, the neck and the foot (the same each way it faces). */
+    static BlockPos tvAt(Minecraft mc) {
+        var eye = mc.player.getEyePosition();
+        var dir = mc.player.getViewVector(1);
+        double reach = mc.player.blockInteractionRange(), best = mc.hitResult != null && mc.hitResult.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? Math.min(reach, mc.hitResult.getLocation().distanceTo(eye) + 0.05) : reach;
+        BlockPos out = null;
+        int cx = mc.player.blockPosition().getX() >> 4, cz = mc.player.blockPosition().getZ() >> 4;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+            if (!mc.level.hasChunk(cx + i, cz + j)) continue;
+            for (var be : mc.level.getChunk(cx + i, cz + j).getBlockEntities().values()) {
+                if (!(be instanceof TvBlockEntity)) continue;
+                BlockPos p = be.getBlockPos();
+                double yr = Math.toRadians(be.getBlockState().getValue(TvBlock.FACING).toYRot()), c = Math.cos(yr), s = Math.sin(yr);
+                double ox = eye.x - (p.getX() + 0.5), oy = eye.y - p.getY(), oz = eye.z - (p.getZ() + 0.5);
+                double lx = ox * c + oz * s, lz = -ox * s + oz * c, dx = dir.x * c + dir.z * s, dz = -dir.x * s + dir.z * c;   // into the TV's own frame (its box is the same either way round)
+                double hx = TvRenderer.SW / 2 + TvRenderer.RIM, top = TvRenderer.Y0 + TvRenderer.SH + TvRenderer.RIM * 2;
+                double t0 = 0, t1 = best;
+                double[][] slab = {{lx, dx, -hx, hx}, {oy, dir.y, 0, top}, {lz, dz, -0.25, 0.25}};
+                boolean in = true;
+                for (double[] sl : slab) {
+                    if (Math.abs(sl[1]) < 1e-9) { if (sl[0] < sl[2] || sl[0] > sl[3]) { in = false; break; } continue; }
+                    double a = (sl[2] - sl[0]) / sl[1], b = (sl[3] - sl[0]) / sl[1];
+                    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+                    if (t0 > t1) { in = false; break; }
+                }
+                if (in && t0 < best) { best = t0; out = p; }
+            }
+        }
+        return out;
     }
 
     @SubscribeEvent

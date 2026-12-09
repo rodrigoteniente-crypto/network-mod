@@ -165,17 +165,17 @@ public class RoomScreen extends DeckScreen {
     }
 
     /** The order the tabs stand in (CASA beside INVENTARIO). */
-    static final int[] ORDER = {0, 1, 11, 9, 2, 12, 3, 4, 5, 6, 7, 10, 8};   // (MERCADO beside TIENDA)
-    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS", "AJUSTES", "CASA", "CLAN", "PERSONALIZAR", "MERCADO"};
-    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9, CLAN = 10, DRESS = 11, MERCADO = 12;   // (8 is the settings page of the ESC menu; 11 the stickers and the rest, next to INVENTARIO)
+    static final int[] ORDER = {0, 1, 11, 9, 2, 12, 3, 4, 5, 13, 6, 7, 10, 8};   // (MERCADO beside TIENDA)
+    static final String[] TABS = {"INICIO", "INVENTARIO", "TIENDA", "CIUDAD", "MAPA", "RADIO", "RANKING", "AMIGOS", "AJUSTES", "CASA", "CLAN", "PERSONALIZAR", "MERCADO", "TVS EN VIVO"};
+    static final int INICIO = 0, INVENTARIO = 1, TIENDA = 2, CIUDAD = 3, MAPA = 4, RADIO = 5, RANKING = 6, AMIGOS = 7, PERSONALIZAR = 8, CASA = 9, CLAN = 10, DRESS = 11, TELE = 13, MERCADO = 12;   // (8 is the settings page of the ESC menu; 11 the stickers and the rest, next to INVENTARIO)
     /** Ten tabs fit at this size. CASA shows once you have a house; neither of the last two on the entry menu. */
     static final float TAB = 1f;
-    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA || t == CLAN || t == DRESS || t == MERCADO; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
+    static boolean shown(int t) { return t < PERSONALIZAR || t == CASA || t == CLAN || t == DRESS || t == MERCADO || t == TELE; }   // (PERSONALIZAR is in the ESC menu only; CASA has the pictures even before the house)
 
     /** The tabs that are screens of their own: CIUDAD (the lots: buy, grow), MAPA (the place you are in), RANKING, AMIGOS. */
     static final int[] PAGES = {INICIO, INVENTARIO, TIENDA, RADIO};   // the ones Q and E walk
     static net.minecraft.client.gui.screens.Screen jump(int t) {
-        return t == MERCADO ? new MarketScreen() : t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == CLAN ? MenuScreen.open(MenuScreen.CLAN) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : t == DRESS ? dress() : null;
+        return t == TELE ? new TvLiveScreen() : t == MERCADO ? new MarketScreen() : t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == CLAN ? MenuScreen.open(MenuScreen.CLAN) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : t == DRESS ? dress() : null;
     }
     static net.minecraft.client.gui.screens.Screen dress() { StickerScreen.tab = StickerScreen.HUB; return new StickerScreen();
     }
@@ -270,6 +270,7 @@ public class RoomScreen extends DeckScreen {
                             add(new NButton(562, 184, 22, 12, ClientEvents.vt("▼"), w -> { capPage = Math.min((cs.size() - 1) / 2, capPage + 1); rebuildWidgets(); }, false), 300);
                         }
                         add(new NButton(496, 228, 82, 14, ClientEvents.vt(String.valueOf(Tv.PRICE)), w -> NetClient.send("tvBuy", Map.of()), false).primary(RED).icon(Items.DIAMOND), 340);   // PARA TU CASA: the TV
+                        add(new NButton(496, 276, 82, 14, ClientEvents.vt("VER"), w -> minecraft.setScreen(new ChestShop()), false).primary(RED), 360);   // and the chests' skins
                     }
                     if (kind == -3) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt("VER"), w -> minecraft.setScreen(new BagShop()), false).primary(RED), 200 + k * 40);
                     if (kind == -2) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE))), w -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(RED).icon(Items.DIAMOND), 200 + k * 40);
@@ -446,7 +447,12 @@ public class RoomScreen extends DeckScreen {
     /** Drag over yourself (INICIO, INVENTARIO) to turn the figure by hand. */
     @Override
     boolean dragged(double mx, double my, int b, double dx, double dy) {
-        boolean over = tab == INICIO ? mx >= 16 && mx < 186 && my >= 46 && my < 184 : tab == INVENTARIO && (zoomNow > 1.05f ? mx >= ZX0 && mx < ZX1 && my >= ZY0 && my < ZY1 : mx >= 130 && mx < 330 && my >= 46 && my < 250);
+        boolean over = tab == INICIO ? mx >= 16 && mx < 186 && my >= 46 && my < 184 : tab == INVENTARIO && menuSlot == -1 && (zoomNow > 1.05f || b == 1 ? mx >= ZX0 && mx < ZX1 && my >= ZY0 && my < ZY1 : mx >= 130 && mx < 330 && my >= 46 && my < 250);
+        if (over && tab == INVENTARIO && b == 1) {   // right button: moved by hand (up, down, aside), as when inspecting
+            float lim = 92 * zoomNow;
+            panX = Math.max(-lim, Math.min(lim, panX + (float) dx)); panY = Math.max(-lim * 1.4f, Math.min(lim * 1.4f, panY + (float) dy));
+            return true;
+        }
         if (over) { spin += (float) dx * 0.03f; spinVel = Math.max(-14, Math.min(14, (float) dx * 1.8f)); return true; }
         return super.dragged(mx, my, b, dx, dy);
     }
@@ -656,6 +662,8 @@ public class RoomScreen extends DeckScreen {
     /** What you have on, each piece in its box with a line to where it goes on you; your clothes (from the shop, soon); what you carry; your chests. */
     /** INVENTARIO: the wheel over your figure brings you closer, smoothly; far in, everything around you steps aside. */
     static float zoomTo = 1, zoomNow = 1;
+    /** Moved by hand with the right button (back to the middle as you zoom out). */
+    static float panX, panY;
     static long zoomAt;
     static final int ZX0 = 16, ZY0 = 46, ZX1 = 386, ZY1 = 308;   // where your figure can grow (left of the inventory's card)
     /** How much the boxes around you have stepped aside: 0 shown .. 1 gone. */
@@ -709,7 +717,8 @@ public class RoomScreen extends DeckScreen {
         float mv = walk ? easeOut((now - tabAt) / 420f) : 1;
         int cx = Math.round(101 + 113 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
         float zs = 92 - 4 * mv, mid = feet - zs * 1.3f;   // your chest stays put as you come closer (the face stays in view)
-        int zcx = Math.round(cx + ((ZX0 + ZX1) / 2f - cx) * hide), zfeet = Math.round(mid + zs * zoomNow);
+        if (zoomTo <= 1.001f) { panX *= 0.85f; panY *= 0.85f; }   // (all the way out: it comes back to its place)
+        int zcx = Math.round(cx + ((ZX0 + ZX1) / 2f - cx) * hide + panX), zfeet = Math.round(mid + zs * zoomNow + panY);
         if (zoomNow > 1.001f) { g.flush(); scissor(g, ZX0, ZY0, ZX1, ZY1); }
         ring(g, zcx, zfeet, Math.round(54 * zoomNow), Math.round(8 * zoomNow), alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
         if (a > 0.5f || walk) avatar(g, zcx, zfeet, zs * zoomNow, now, 0.28f);
@@ -1041,7 +1050,8 @@ public class RoomScreen extends DeckScreen {
             label(g, ds, x + (80 - width(ds, 0.8f)) / 2, y + 50, 0.8f, alpha(SOFT, ra));
             if (!on) label(g, "PRONTO", x + (80 - width("PRONTO", 1f)) / 2, y + 64, 1f, alpha(0xFF4A4A48, ra));
         }
-        body(g, "Lo que comprás acá se abre en el momento: sale uno al azar, por rareza, y va a tu inventario.", 16, 260, alpha(MUTED, a));
+        body(g, "Lo que comprás acá se abre en el momento: sale uno al azar,", 16, 254, alpha(MUTED, a));
+        body(g, "por rareza, y va a tu inventario.", 16, 264, alpha(MUTED, a));
         List<JsonObject> cs = caps();   // CÁPSULAS: the owner's, at the right
         label(g, "CÁPSULAS", 452, 46, 1f, alpha(MUTED, a));
         for (int i = 0; i < 2 && capPage * 2 + i < cs.size(); i++) {
@@ -1063,10 +1073,16 @@ public class RoomScreen extends DeckScreen {
             g.fill(sx + 13, sy + 18, sx + 17, sy + 22, alpha(0xFF1E1E1E, ra)); g.fill(sx + 8, sy + 22, sx + 22, sy + 24, alpha(0xFF161616, ra));
             label(g, "TELEVISIÓN", 496, ty + 7, 0.9f, alpha(TEXT, ra));
             label(g, "TU PANTALLA EN VIVO", 496, ty + 18, 0.6f, alpha(SOFT, ra));
+            int cy = 250;   // the chests' skins
+            card(g, 452, cy, 132, 44, ra);
+            g.fill(452, cy, 584, cy + 2, alpha(RED, ra));
+            ClientEvents.icon(g, Items.CHEST, 462, cy + 12, 1.5f);
+            label(g, "SKINS DE COFRE", 496, cy + 6, 0.9f, alpha(TEXT, ra));
+            label(g, ChestLooks.SKIN.length - 1 + " DISEÑOS · " + ChestLooks.PRICE + " ◆", 496, cy + 16, 0.6f, alpha(SOFT, ra));
         }
         if (now - StickerScreen.saidAt < 6000 && !StickerScreen.said.isEmpty()) {   // what the shop answered (no alcanza, inventario lleno...)
             String sd = StickerScreen.said.toUpperCase(java.util.Locale.ROOT);
-            float ss = Math.min(0.9f, 560f / Math.max(1, width(sd, 1f)));
+            float ss = Math.min(0.9f, 420f / Math.max(1, width(sd, 1f)));
             g.fill(14, 274, 18 + Math.round(width(sd, ss)) + 8, 290, alpha(StickerScreen.saidOk ? CYAN : Ui.DANGER, a));
             label(g, sd, 20, 278, ss, alpha(INK, a));
         }
