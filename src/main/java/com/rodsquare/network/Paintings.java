@@ -11,7 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
  * The admin's look at what players uploaded to Immersive Paintings: each one with its picture, its name and who made it,
  * and a way to delete it. Through reflection: that mod is in the pack, not in this build.
  */
-final class Paintings {
+public final class Paintings {
     static final String MGR = "net.conczin.immersive_paintings.ServerPaintingManager";
 
     /** What there is: {id, name, author, w, h, key (its picture in network-media)}. */
