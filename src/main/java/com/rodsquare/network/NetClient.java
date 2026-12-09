@@ -79,6 +79,7 @@ public final class NetClient {
         long now = Util.getMillis();
         switch (kind) {
             case "social" -> { social = o; MapData.track(o); }
+            case "tvOpen", "tvGo", "tvEnd", "tvLive" -> TvClient.msg(kind, o);
             case "me" -> me = o;
             case "radio" -> RadioClient.onList(o);
             case "radioNear" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); String st = s(o, "s", ""); if (st.isEmpty()) RadioClient.OTHERS.remove(u); else RadioClient.OTHERS.put(u, st); }

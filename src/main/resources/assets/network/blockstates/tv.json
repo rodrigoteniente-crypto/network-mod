@@ -1,0 +1,1 @@
+{"variants": {"facing=north": {"model": "network:block/tv", "y": 180}, "facing=east": {"model": "network:block/tv", "y": 270}, "facing=south": {"model": "network:block/tv", "y": 0}, "facing=west": {"model": "network:block/tv", "y": 90}}}

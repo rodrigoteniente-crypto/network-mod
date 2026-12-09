@@ -96,6 +96,20 @@ public class NetworkMod {
         @Override public Type<Blob> type() { return TYPE; }
     }
 
+    /** A piece of a television's picture (JPEG), from the one showing to the server and on to those near the TV. */
+    public record TvFrame(long pos, int frame, int part, int parts, byte[] data) implements CustomPacketPayload {
+        public static final Type<TvFrame> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "tvf"));
+        public static final StreamCodec<ByteBuf, TvFrame> CODEC = StreamCodec.composite(ByteBufCodecs.LONG, TvFrame::pos, ByteBufCodecs.VAR_INT, TvFrame::frame, ByteBufCodecs.VAR_INT, TvFrame::part,
+            ByteBufCodecs.VAR_INT, TvFrame::parts, ByteBufCodecs.byteArray(32000), TvFrame::data, TvFrame::new);
+        @Override public Type<TvFrame> type() { return TYPE; }
+    }
+    /** 20 ms of a television's sound (Opus), to the server (which plays it at the TV through the voice chat). */
+    public record TvAudio(long pos, byte[] data) implements CustomPacketPayload {
+        public static final Type<TvAudio> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "tva"));
+        public static final StreamCodec<ByteBuf, TvAudio> CODEC = StreamCodec.composite(ByteBufCodecs.LONG, TvAudio::pos, ByteBufCodecs.byteArray(4000), TvAudio::data, TvAudio::new);
+        @Override public Type<TvAudio> type() { return TYPE; }
+    }
+
     public static final net.neoforged.neoforge.registries.DeferredRegister.Blocks BLOCKS = net.neoforged.neoforge.registries.DeferredRegister.createBlocks("network");
     public static final net.neoforged.neoforge.registries.DeferredRegister.Items ITEMS = net.neoforged.neoforge.registries.DeferredRegister.createItems("network");
     public static final net.neoforged.neoforge.registries.DeferredBlock<ComputerBlock> COMPUTER = BLOCKS.register("computer",
@@ -103,6 +117,13 @@ public class NetworkMod {
             .sound(net.minecraft.world.level.block.SoundType.METAL).noLootTable().noOcclusion()
         .lightLevel(s -> s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT) ? 10 : 1)));
     static { ITEMS.registerSimpleBlockItem(COMPUTER); }
+    public static final net.neoforged.neoforge.registries.DeferredBlock<TvBlock> TV = BLOCKS.register("tv",
+        () -> new TvBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(1.2f, 6f).sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion()));
+    public static final net.neoforged.neoforge.registries.DeferredItem<net.minecraft.world.item.BlockItem> TV_ITEM = ITEMS.registerSimpleBlockItem(TV);
+    public static final net.neoforged.neoforge.registries.DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
+        net.neoforged.neoforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE, "network");
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>, net.minecraft.world.level.block.entity.BlockEntityType<TvBlockEntity>> TV_BE =
+        BLOCK_ENTITIES.register("tv", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(TvBlockEntity::new, TV.get()).build(null));
 
     /** Client UI queues; filled on the main thread by the payload handlers. */
     public static final java.util.ArrayDeque<Toast> toasts = new java.util.ArrayDeque<>();
@@ -139,9 +160,16 @@ public class NetworkMod {
             .playBidirectional(Blob.TYPE, Blob.CODEC, (b, ctx) -> {
                 if (ctx.flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) NetClient.blob(b);
                 else Media.blob((ServerPlayer) ctx.player(), b);
-            }));
+            })
+            .playBidirectional(TvFrame.TYPE, TvFrame.CODEC, (f, ctx) -> {
+                if (ctx.flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) TvClient.frame(f);
+                else Tv.frame((ServerPlayer) ctx.player(), f);
+            })
+            .playToServer(TvAudio.TYPE, TvAudio.CODEC, (a, ctx) -> Tv.audio((ServerPlayer) ctx.player(), a)));
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        BLOCK_ENTITIES.register(modBus);
+        NeoForge.EVENT_BUS.register(Tv.class);
         NeoForge.EVENT_BUS.register(Loot.class);
         NeoForge.EVENT_BUS.register(Computers.class);
         NeoForge.EVENT_BUS.register(Social.class);
