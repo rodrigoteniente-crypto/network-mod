@@ -87,7 +87,7 @@ final class Ledger {
             }
             seq++; prev = hash;
         } catch (Exception e) { Audit.alert(p, 3, "ledger-escritura", "no se pudo escribir el movimiento " + op + " " + amount + ": " + e); }
-        if (amount != 0 && "ok".equals(result)) Persist.soon(s);
+        if (amount != 0 && !"rechazado".equals(result)) Persist.soon(p);
         if (amount > 0 && "ok".equals(result)) Watch.explain(p.getUUID(), amount);   // what the server gave is not a mystery
     }
 

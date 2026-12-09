@@ -44,9 +44,9 @@ public final class Net {
                 case "spawnCancel" -> Computers.cancel(p);
                 case "pcExtract" -> Computers.extract(p);
                 case "pcFav" -> Computers.favorite(p, l(o, "key", 0));
-                case "ipList" -> { if (Plots.staff(p)) Paintings.list(p); }
-                case "ipDel" -> { if (Plots.staff(p)) Paintings.delete(p, s(o, "id", "")); }
-                case "pcsAll" -> { if (Plots.staff(p)) Computers.syncAll(p); }
+                case "ipList" -> { if (p.hasPermissions(2)) Paintings.list(p); else send(p, "ipList", java.util.Map.of("l", java.util.List.of(), "there", true, "denied", true)); }   // (an admin playing as a user is still an admin here: before, the page waited forever)
+                case "ipDel" -> { if (p.hasPermissions(2)) { Audit.alert(p, 1, "cuadro-borrado", s(o, "id", "")); Paintings.delete(p, s(o, "id", "")); } }
+                case "pcsAll" -> { if (p.hasPermissions(2)) Computers.syncAll(p); }
                 case "houseUp" -> Plots.levelUp(p, o.has("clan") && o.get("clan").getAsBoolean(), o.has("i") && o.has("j") ? Plots.key(i(o, "i", 0), i(o, "j", 0)) : null);
                 case "sellLot" -> Plots.sell(p, Plots.key(i(o, "i", 0), i(o, "j", 0)), o.has("clan") && o.get("clan").getAsBoolean());
                 case "buyLot" -> Plots.buy(p, Plots.key(i(o, "i", 0), i(o, "j", 0)), i(o, "x", 8), i(o, "z", 8), o.has("clan") && o.get("clan").getAsBoolean());

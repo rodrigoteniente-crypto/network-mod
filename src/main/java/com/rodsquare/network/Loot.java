@@ -189,7 +189,7 @@ public final class Loot extends SavedData {
         net.minecraft.nbt.ListTag l = d.kept.computeIfAbsent(p.getUUID(), k -> new net.minecraft.nbt.ListTag());   // (two deaths before coming back: both kept)
         for (ItemStack s : keep) l.add(s.save(p.registryAccess()));
         d.setDirty();
-        p.server.getPlayerList().saveAll(); p.server.overworld().getDataStorage().save();   // now, both: the body (already emptied) and the list. Saved apart, a crash between them gave the items twice
+        Persist.save(p); p.server.overworld().getDataStorage().save();   // now, both: the body (already emptied) and the list. Saved apart, a crash between them gave the items twice
     }
 
     @SubscribeEvent
@@ -213,7 +213,7 @@ public final class Loot extends SavedData {
         d.setDirty();
         for (int i = 0; i < keep.size(); i++) { ItemStack s = ItemStack.parseOptional(p.registryAccess(), keep.getCompound(i)); if (!s.isEmpty() && !p.getInventory().add(s)) p.drop(s, false); }
         var srv = p.server;   // given and taken off the list together, once the respawned player is in the list
-        srv.tell(new net.minecraft.server.TickTask(srv.getTickCount() + 1, () -> { srv.getPlayerList().saveAll(); srv.overworld().getDataStorage().save(); }));
+        srv.tell(new net.minecraft.server.TickTask(srv.getTickCount() + 1, () -> { ServerPlayer np = srv.getPlayerList().getPlayer(p.getUUID()); if (np != null) Persist.save(np); srv.overworld().getDataStorage().save(); }));
     }
 
     // ------------------------------------------------------------------ rules inside plots
@@ -346,6 +346,7 @@ public final class Loot extends SavedData {
             }
         });
         chestDiamonds(p, false);
+        if (left[0] < n) Persist.chests = true;   // (saved with the chunks, together with the purchase)
         return n - left[0];
     }
 

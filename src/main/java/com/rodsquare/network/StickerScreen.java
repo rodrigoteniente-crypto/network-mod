@@ -344,7 +344,7 @@ public class StickerScreen extends DeckScreen {
                 else pager(onDefs().size(), 5, 16, 304);
             }
             case PINTURAS -> {   // what players uploaded to Immersive Paintings: delete what should not be there (twice: no accidents)
-                if (paintings == null) { paintings = new JsonObject(); NetClient.send("ipList", null); }
+                if (paintings == null) { paintings = new JsonObject(); paintAsked = Util.getMillis(); NetClient.send("ipList", null); }
                 var l = NetClient.arr(paintings, "l");
                 for (int i = page * 8; i < Math.min(l.size(), page * 8 + 8); i++) {
                     JsonObject c = l.get(i).getAsJsonObject();
@@ -1023,8 +1023,10 @@ public class StickerScreen extends DeckScreen {
     /** CUADROS: the uploads, as the server last told; the one about to be deleted. */
     static JsonObject paintings;
     static String paintDel = "";
+    static long paintAsked;
     void paintings(GuiGraphics g, float a) {
-        if (paintings == null || !paintings.has("l")) { body(g, "Cargando…", 16, 70, alpha(MUTED, a)); return; }
+        if (paintings == null || !paintings.has("l")) { body(g, Util.getMillis() - paintAsked > 6000 ? "El servidor no respondió: tocá ACTUALIZAR." : "Cargando…", 16, 70, alpha(MUTED, a)); return; }
+        if (NetClient.b(paintings, "denied")) { body(g, "El servidor dice que no sos admin.", 16, 70, alpha(MUTED, a)); return; }
         if (!NetClient.b(paintings, "there")) { body(g, "Immersive Paintings no está en el servidor.", 16, 70, alpha(MUTED, a)); return; }
         var l = NetClient.arr(paintings, "l");
         if (l.isEmpty()) body(g, "Nadie subió cuadros todavía.", 16, 70, alpha(MUTED, a));
