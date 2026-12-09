@@ -233,7 +233,7 @@ abstract class DeckScreen extends Screen {
         int[] sty = Minecraft.getInstance().player == null ? new int[]{0, 0} : StickerFx.nbStyle(Minecraft.getInstance().player.getUUID());
         long tnow = net.minecraft.Util.getMillis();
         int sh = NbStyle.shell(sty[0], tnow, 0), sh2 = NbStyle.shell(sty[0], tnow, 0.5f);   // its shell (the black one as it always was)
-        boolean plain = sty[0] == 0;
+        boolean plain = sty[0] == 0 || NbStyle.gone(sty[0]);
         xz(bb, deck, -BX, 0, BX, BZ, 0, plain ? 0xFF1C1C1C : sh, plain ? 0xFF0C0C0C : NbStyle.dark(sh2, 0.55f));
         xz(bb, deck, -BX, 0, BX, 0.05f, 0, plain ? 0xFF3A3A3A : NbStyle.mix(sh, 0xFFFFFFFF, 0.2f), plain ? 0xFF2A2A2A : sh);                       // the hinge's edge
         xz(bb, deck, -BX, BZ - 0.06f, BX, BZ, 0, plain ? 0xFF2E2E2E : NbStyle.dark(sh, 0.8f), plain ? 0xFF3A3A3A : NbStyle.mix(sh, 0xFFFFFFFF, 0.15f));                 // the front edge

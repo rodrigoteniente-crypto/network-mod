@@ -51,9 +51,9 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
     static final int[] TONES = {0xF4D7BE, 0xDDAE86, 0xB58058, 0x73492B, 0x40281A};
     /** Where patches go on a shirt (each part's own space, y down): the chest, the back, each sleeve's outside. Small. */
     static final StickerFx.Surf TEE = new StickerFx.Surf(
-        new float[][]{{4f / 16, 0, -2.3f / 16}, {-4f / 16, 0, 2.3f / 16}, {-3.3f / 16, -2f / 16, 2f / 16}, {3.3f / 16, -2f / 16, -2f / 16},
+        new float[][]{{4f / 16, 0, -2.3f / 16}, {-4f / 16, 0, 2.3f / 16}, {-3.3f / 16, -2f / 16, -2f / 16}, {3.3f / 16, -2f / 16, 2f / 16},
             {1f / 16, -2f / 16, -2.3f / 16}, {-3f / 16, -2f / 16, 2.3f / 16}, {3f / 16, -2f / 16, -2.3f / 16}, {-1f / 16, -2f / 16, 2.3f / 16}},   // + each sleeve's front and back
-        new float[][]{{-8f / 16, 0, 0}, {8f / 16, 0, 0}, {0, 0, -4f / 16}, {0, 0, 4f / 16}, {-4f / 16, 0, 0}, {4f / 16, 0, 0}, {-4f / 16, 0, 0}, {4f / 16, 0, 0}},
+        new float[][]{{-8f / 16, 0, 0}, {8f / 16, 0, 0}, {0, 0, 4f / 16}, {0, 0, -4f / 16}, {-4f / 16, 0, 0}, {4f / 16, 0, 0}, {-4f / 16, 0, 0}, {4f / 16, 0, 0}},
         new float[][]{{0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}, {0, 12f / 16, 0}},
         new float[][]{{0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}, {0, 0, -1}, {0, 0, 1}, {0, 0, -1}, {0, 0, 1}}, StickerFx.FULL, 1.7f / 16, false);
     /** Which of you a face of the shirt is on: 0 the body, 1 the right arm, 2 the left. */

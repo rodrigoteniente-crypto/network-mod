@@ -105,7 +105,7 @@ public final class Laptop extends RenderLayer<AbstractClientPlayer, PlayerModel<
     }
     /** The body: as painted (black, the colour's mark on it), or another shell's colour all over. */
     static void body(ModelPart m, PoseStack ps, MultiBufferSource buf, int light, int col, int shell) {
-        if (shell == 0) { m.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(tex(col))), light, OverlayTexture.NO_OVERLAY); return; }
+        if (shell == 0 || NbStyle.gone(shell)) { m.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(tex(col))), light, OverlayTexture.NO_OVERLAY); return; }
         Uniform.white();
         m.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(Uniform.WHITE)), light, OverlayTexture.NO_OVERLAY, NbStyle.shell(shell, net.minecraft.Util.getMillis(), 0));
     }

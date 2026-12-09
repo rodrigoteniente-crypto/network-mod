@@ -50,7 +50,7 @@ public class RoomScreen extends DeckScreen {
     @Override void goTab(int idx) { go(idx); }
     void look(int target) { open(-1, target, true); }
     void stickers(int from, int target) { open(from, target, false); }
-    void open(int from, int target, boolean look) { menuSlot = -1; StickerScreen.inspect = look; StickerScreen.from = from; StickerScreen.target = target; StickerScreen.yaw = 0.5f; StickerScreen.pitch = 0.35f; StickerScreen.tzoom = StickerScreen.izoom = 1; StickerScreen.tpanX = StickerScreen.tpanY = StickerScreen.panX = StickerScreen.panY = StickerScreen.vyaw = 0; StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }
+    void open(int from, int target, boolean look) { menuSlot = -1; StickerScreen.teeItem = null; StickerScreen.inspect = look; StickerScreen.from = from; StickerScreen.target = target; StickerScreen.yaw = 0.5f; StickerScreen.pitch = 0.35f; StickerScreen.tzoom = StickerScreen.izoom = 1; StickerScreen.tpanX = StickerScreen.tpanY = StickerScreen.panX = StickerScreen.panY = StickerScreen.vyaw = 0; StickerScreen.tab = StickerScreen.PEGAR; minecraft.setScreen(new StickerScreen()); }
 
     /** Where INICIO's bar is, and how big: its nine slots can be clicked to take that thing in hand. */
     float barX, barY, barS = 1;
@@ -103,7 +103,7 @@ public class RoomScreen extends DeckScreen {
         var d = StickerScreen.data(st);
         if (d.getInt(Stickers.BAGSKIN) > 0) { opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("bagWear", Map.of("m", d.getInt(Stickers.BAGSKIN), "slot", slot))}); opts.add(new Object[]{"GUARDAR EN MOCHILAS", (Runnable) () -> NetClient.send("bagStore", Map.of("slot", slot))}); }
         else if (d.contains(Stickers.CAPSULE)) opts.add(new Object[]{"ABRIR", (Runnable) () -> NetClient.send("stOpenCap", Map.of("slot", slot))});
-        else if (d.getCompound(Stickers.STICKER).getInt("t") == 3) { opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("stWear", Map.of("from", slot))}); opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(slot)}); }
+        else if (d.getCompound(Stickers.STICKER).getInt("t") == 3) { opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("stWear", Map.of("from", slot))}); opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> { look(StickerScreen.TEE); StickerScreen.teeItem = minecraft.player.getInventory().getItem(slot).copy(); }}); }   // the shirt on its own (and its zoom), not on your figure
         else if (d.contains(Stickers.STICKER)) opts.add(d.getCompound(Stickers.STICKER).getInt("t") == 0 ? new Object[]{"PEGAR ESTE STICKER", (Runnable) () -> stickers(slot, -1)} : new Object[]{"PONERLO EN LA MOCHILA", (Runnable) () -> stickers(slot, BAG)});
         else {
             if (slot >= 0 && slot < 36) opts.add(new Object[]{st.getItem() instanceof ArmorItem || st.getItem() instanceof net.minecraft.world.item.ElytraItem ? "EQUIPAR" : "LLEVAR EN LA MANO", (Runnable) () -> NetClient.send("stEquip", Map.of("slot", slot))});

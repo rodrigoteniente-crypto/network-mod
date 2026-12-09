@@ -54,6 +54,8 @@ public class StickerScreen extends DeckScreen {
     static float rot, yaw = 0.5f, pitch = 0.35f;
     /** How big the next one goes on the notebook: 1 as big as they go, down to 0.3. */
     static float nbSize = 1;
+    /** A shirt thing in the inventory being looked at on its own (INSPECCIONAR), or null: the one you wear. */
+    static net.minecraft.world.item.ItemStack teeItem;
     /** The view follows these smoothly (and keeps turning a little after you let go): where the mouse took it. */
     static float tyaw = 0.5f, tpitch = 0.35f, vyaw, tzoom = 1, panX, panY, tpanX, tpanY, shownYaw = Float.NaN, shownPitch = Float.NaN;
     static long viewAt, lastDown;
@@ -179,6 +181,7 @@ public class StickerScreen extends DeckScreen {
     Object[][] stuck() {
         if (target == NB) return placed(NetClient.arr(state, "nb"));
         if (target == BAG) return placed(NetClient.arr(state, "bag"));
+        if (target == TEE && teeItem != null) { Object[][] p = Uniform.patches(teeItem); return p == null ? new Object[0][] : p; }
         if (target == TEE) { Object[][] a = placed(NetClient.arr(state, "shirt")); return a.length == 0 ? a : java.util.Arrays.copyOfRange(a, 1, a.length); }   // (the shirt itself is the first)
         else if (target == PANTS) return placed(NetClient.arr(state, "pants"));
         ListTag l = data(inv(target)).getList(Stickers.TAG, 10);
@@ -363,7 +366,7 @@ public class StickerScreen extends DeckScreen {
                     for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 52 + k * 17, VY + VS + 6, 15, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cur == k, () -> { NetClient.send("stLook", Map.of("v", look & ~(7 << 5) | v << 5)); Ui.accent(StickerFx.KEYCOLS[v]); rebuildWidgets(); })); }   // (yours lit up as you type, and everyone sees them)
                     int[] sty = StickerFx.nbStyle(minecraft.player.getUUID());   // its shell and its keyboard: the ones you got from capsules
                     var shells = NetClient.arr(state, "shells");
-                    for (int k = 0; k < shells.size(); k++) { int v = shells.get(k).getAsInt(); addRenderableWidget(new EdgeSwatch(VX + 52 + k * 13, VY + VS + 24, 11, NbStyle.SHELL_RGB[Math.max(0, Math.min(NbStyle.SHELL.length - 1, v))], NbStyle.SHELL[Math.max(0, Math.min(NbStyle.SHELL.length - 1, v))], sty[0] == v, () -> NetClient.send("stNbStyle", Map.of("s", v)))); }
+                    for (int k = 0, at = 0; k < shells.size(); k++) { int v = shells.get(k).getAsInt(); if (NbStyle.gone(v)) continue; int kk = at++; addRenderableWidget(new EdgeSwatch(VX + 52 + kk * 13, VY + VS + 24, 11, NbStyle.SHELL_RGB[Math.max(0, Math.min(NbStyle.SHELL.length - 1, v))], NbStyle.SHELL[Math.max(0, Math.min(NbStyle.SHELL.length - 1, v))], sty[0] == v, () -> NetClient.send("stNbStyle", Map.of("s", v)))); }
                     var kl = NetClient.arr(state, "keyst");
                     if (kl.size() > 1) {
                         int at = 0;
@@ -409,6 +412,12 @@ public class StickerScreen extends DeckScreen {
             case EXPO -> {
                 if (expoSel >= 0) btn("◀ VOLVER", 16, 304, 80, () -> { expoSel = -1; rebuildWidgets(); });
                 else pager(onDefs().size(), 5, 16, 304);
+                if (expoSel < 0) {   // filters: each kind, each rarity
+                    int fx = 130;
+                    for (int k = 0; k < EXPO_KINDS.length; k++) { int v = k - 1; int w = font.width(ClientEvents.vt(EXPO_KINDS[k])) + 12; addRenderableWidget(new NButton(fx, 54, w, 13, ClientEvents.vt(EXPO_KINDS[k]), b -> { expoKind = v; page = 0; rebuildWidgets(); }, expoKind == v)); fx += w + 3; }
+                    fx += 10;
+                    for (int k = 0; k < EXPO_RARS.length; k++) { int v = k; int w = font.width(ClientEvents.vt(EXPO_RARS[k])) + 12; addRenderableWidget(new NButton(fx, 54, w, 13, ClientEvents.vt(EXPO_RARS[k]), b -> { expoRar = expoRar == v ? -1 : v; page = 0; rebuildWidgets(); }, expoRar == v).accent(RAR[k])); fx += w + 3; }
+                }
             }
             case CAPS -> {   // the owner's capsules: one chosen on the left, what it is on the right
                 if (!owner()) { tab = PEGAR; break; }
@@ -546,7 +555,13 @@ public class StickerScreen extends DeckScreen {
         if (target == TEE) {   // a patch anywhere on the shirt: front, back, either sleeve
             Matrix4f inv = new Matrix4f(ps.last().pose()).invert();
             float[] h = StickerFx.pick(inv.transformPosition(new Vector3f((float) mx, (float) my, 5000)), inv.transformDirection(new Vector3f(0, 0, -1)), Uniform.TEE3);
-            if (h != null) StickerFx.fit(Uniform.TEE3, h, rot);
+            if (h != null) {   // it has to fit on that face whole: never half in the air off a sleeve's edge
+                int f = (int) h[0];
+                float reach = (float) (Math.abs(Math.cos(Math.toRadians(rot))) + Math.abs(Math.sin(Math.toRadians(rot)))) / 2;
+                float mu = Uniform.TEE3.su(f) * nbSize * reach, mv = Uniform.TEE3.sv(f) * nbSize * reach;
+                if (mu > 0.5f || mv > 0.5f) return null;
+                h[1] = Math.max(mu, Math.min(1 - mu, h[1])); h[2] = Math.max(mv, Math.min(1 - mv, h[2]));
+            }
             return h;
         }
         if (target == BAG) {
@@ -835,7 +850,7 @@ public class StickerScreen extends DeckScreen {
             Images.Img ti = tee.getInt("t") == 3 ? Images.get(tee.getString("k")) : null;
             if (target == PANTS) { com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory(); Uniform.showLegs(ps, g.bufferSource(), nb); g.flush(); com.mojang.blaze3d.platform.Lighting.setupFor3DItems(); }
             else if (target == TEE) {   // the one you wear, on its own and turning with the mouse: the patch goes where you click
-                Object[][] all = placed(NetClient.arr(state, "shirt"));
+                Object[][] all = teeItem != null ? new Object[][]{{data(teeItem).getCompound(Stickers.STICKER).getString("k")}} : placed(NetClient.arr(state, "shirt"));   // (a shirt thing looked at: that one)
                 if (all.length == 0) body(g, "Primero ponete una remera (INVENTARIO).", VX + 20, VY + 90, alpha(MUTED, a));
                 if (all.length > 0) { com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory(); Uniform.show3d(ps, g.bufferSource(), (String) all[0][0], nb); g.flush(); com.mojang.blaze3d.platform.Lighting.setupFor3DItems(); }
             } else
@@ -1006,7 +1021,7 @@ public class StickerScreen extends DeckScreen {
         int n = 0;
         int[] kindOf = {0, 1, 2, -1, -1, -1, -1, 3, -1, -1};
         for (var e : NetClient.arr(state, "defs")) { JsonObject f = e.getAsJsonObject(); if (!NetClient.b(f, "on") || NetClient.i(f, "rar", 0) != r) continue; for (int g2 = 0; g2 < kindOf.length; g2++) if ((gr >> g2 & 1) == 1 && kindOf[g2] == NetClient.i(f, "kind", 0)) n++; }
-        if ((gr & 8) != 0) for (int k = 1; k < NbStyle.SHELL.length; k++) if (NbStyle.SHELL_RAR[k] == r) n++;
+        if ((gr & 8) != 0) for (int k = 1; k < NbStyle.SHELL.length; k++) if (!NbStyle.gone(k) && NbStyle.SHELL_RAR[k] == r) n++;
         if ((gr & 16) != 0) for (int k = 1; k < NbStyle.KEYS.length; k++) if (NbStyle.KEYS_RAR[k] == r) n++;
         if ((gr & 32) != 0) for (int k = 0; k < NbStyle.BAG_RAR.length; k++) if (NbStyle.BAG_RAR[k] == r) n++;
         return n;
@@ -1019,7 +1034,7 @@ public class StickerScreen extends DeckScreen {
         List<JsonObject> out = new ArrayList<>();
         int[] kindOf = {0, 1, 2, -1, -1, -1, -1, 3, -1, -1};
         for (var e : NetClient.arr(state, "defs")) { JsonObject f = e.getAsJsonObject(); int k = NetClient.i(f, "kind", 0); for (int g2 = 0; g2 < kindOf.length; g2++) if ((gr >> g2 & 1) == 1 && kindOf[g2] == k && NetClient.b(f, "on")) out.add(f); }
-        if ((gr & 8) != 0) for (int n = 1; n < NbStyle.SHELL.length; n++) out.add(synth(1, n, "CARCASA " + NbStyle.SHELL[n], NbStyle.SHELL_RAR[n]));
+        if ((gr & 8) != 0) for (int n = 1; n < NbStyle.SHELL.length; n++) if (!NbStyle.gone(n)) out.add(synth(1, n, "CARCASA " + NbStyle.SHELL[n], NbStyle.SHELL_RAR[n]));
         if ((gr & 16) != 0) for (int n = 1; n < NbStyle.KEYS.length; n++) out.add(synth(2, n, "TECLADO " + NbStyle.KEYS[n], NbStyle.KEYS_RAR[n]));
         if ((gr & 32) != 0) for (int n = 1; n <= Stickers.BAG_NAME.length; n++) out.add(synth(3, n, "MOCHILA " + Stickers.BAG_NAME[n - 1], NbStyle.BAG_RAR[n - 1]));
         return out;
@@ -1208,12 +1223,15 @@ public class StickerScreen extends DeckScreen {
     static int expoSel = -1;
 
     /** What can come out of a capsule now. */
-    static List<JsonObject> onDefs() { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(state, "defs")) if (NetClient.b(e.getAsJsonObject(), "on")) l.add(e.getAsJsonObject()); return l; }
+    /** EXPOSITOR's filters: which kind (-1 all) and which rarity (-1 all). */
+    static int expoKind = -1, expoRar = -1;
+    static final String[] EXPO_KINDS = {"TODO", "STICKERS", "PARCHES", "COLGANTES", "REMERAS"}, EXPO_RARS = {"COMÚN", "RARO", "ÉPICO", "LEGEND."};
+    static List<JsonObject> onDefs() { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(state, "defs")) { JsonObject f = e.getAsJsonObject(); if (NetClient.b(f, "on") && (expoKind < 0 || NetClient.i(f, "kind", 0) == expoKind) && (expoRar < 0 || NetClient.i(f, "rar", 0) == expoRar)) l.add(f); } return l; }
 
     /** The admin's showcase: what can come out now, five big at a time like PERSONALIZAR; the chosen one big, turning in the light. */
     void expo(GuiGraphics g, float a, long now, int mx, int my) {
         List<JsonObject> defs = onDefs();
-        if (defs.isEmpty()) { body(g, "No hay nada saliendo ahora: activalo en AJUSTES DE LA CÁPSULA.", 16, 70, alpha(MUTED, a)); return; }
+        if (defs.isEmpty()) { body(g, expoKind >= 0 || expoRar >= 0 ? "Nada con ese filtro." : "No hay nada saliendo ahora: activalo en AJUSTES DE LA CÁPSULA.", 16, 80, alpha(MUTED, a)); return; }
         if (expoSel < 0 || expoSel >= defs.size()) {
             expoSel = -1;
             label(g, defs.size() + " DISPONIBLES", 16, 58, 0.8f, alpha(MUTED, a));

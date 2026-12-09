@@ -663,7 +663,7 @@ public final class Stickers extends SavedData {
         List<int[]> out = new ArrayList<>();
         int[] kindOf = {0, 1, 2, -1, -1, -1, -1, 3, -1, -1};   // which group is which kind of sticker (TORSO: the shirts)
         for (Def f : defs.values()) for (int g = 0; g < kindOf.length; g++) if ((groups >> g & 1) == 1 && kindOf[g] == f.kind && f.on && (r < 0 || f.rar == r)) out.add(new int[]{0, f.id});
-        if ((groups & 8) != 0) for (int n = 1; n < NbStyle.SHELL.length; n++) if (r < 0 || NbStyle.SHELL_RAR[n] == r) out.add(new int[]{1, n});
+        if ((groups & 8) != 0) for (int n = 1; n < NbStyle.SHELL.length; n++) if (!NbStyle.gone(n) && (r < 0 || NbStyle.SHELL_RAR[n] == r)) out.add(new int[]{1, n});
         if ((groups & 16) != 0) for (int n = 1; n < NbStyle.KEYS.length; n++) if (r < 0 || NbStyle.KEYS_RAR[n] == r) out.add(new int[]{2, n});
         if ((groups & 32) != 0) for (int n = 1; n <= BAG_PRICE.length; n++) if (r < 0 || NbStyle.BAG_RAR[n - 1] == r) out.add(new int[]{3, n});
         return out;   // (CABEZA, PIERNAS, PIES: nothing yet)
@@ -954,7 +954,7 @@ public final class Stickers extends SavedData {
             }
             case "stNbStyle" -> {   // the notebook's shell and keyboard: among the ones you have
                 int sh = Net.i(o, "s", d.nbStyle(me).get(0)), ks = Net.i(o, "k", d.nbStyle(me).get(1));
-                if (!d.shellsOf(me).contains(sh) || !d.keysOf(me).contains(ks)) return;
+                if (!d.shellsOf(me).contains(sh) || !d.keysOf(me).contains(ks) || NbStyle.gone(sh)) return;
                 ListTag l = d.design(me, "nbsel");
                 l.clear();
                 CompoundTag c = new CompoundTag(); c.putInt("s", sh); c.putInt("k", ks); l.add(c);

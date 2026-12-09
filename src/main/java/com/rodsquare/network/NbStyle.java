@@ -5,6 +5,8 @@ final class NbStyle {
     static final String[] SHELL = {"NEGRA", "GRAFITO", "BLANCA", "ARENA", "ROJA MATE", "AZUL METAL", "VERDE MILITAR", "CROMO", "DORADA", "CARBONO", "HOLOGRÁFICA"};
     static final int[] SHELL_RGB = {0x1C1C1C, 0x3A3D42, 0xE4E4DE, 0xC8B48A, 0x8E1B22, 0x1F4E8C, 0x4B5A2E, 0xB8BEC6, 0xD4A63A, 0x262626, 0xFFFFFF};
     static final int[] SHELL_RAR = {0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3};
+    /** Taken out (the golden one): it no longer comes out, and one you had shows as the black one. */
+    static boolean gone(int s) { return s == 8; }
     static final String[] KEYS = {"CLÁSICO", "OLA", "RESPIRACIÓN", "LLUVIA", "FUEGO", "ESTRELLAS", "ARCOÍRIS", "ESPECTRO"};
     static final int[] KEYS_RAR = {0, 0, 0, 1, 1, 1, 2, 3};
     /** The shop's backpacks (1..5) as prizes: by their price, 20 / 40 / 40 / 60 / 60. */
@@ -23,6 +25,7 @@ final class NbStyle {
     /** A shell's colour now, at x (0..1) across it: the holographic one runs through the colours. */
     static int shell(int s, long now, float x) {
         s = Math.max(0, Math.min(SHELL.length - 1, s));
+        if (gone(s)) s = 0;
         if (s == 10) return 0xFF000000 | java.awt.Color.HSBtoRGB((now / 4000f + x * 0.6f) % 1, 0.45f, 0.95f);
         return 0xFF000000 | SHELL_RGB[s];
     }
