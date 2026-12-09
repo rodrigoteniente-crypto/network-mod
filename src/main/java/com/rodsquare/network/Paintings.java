@@ -65,10 +65,19 @@ public final class Paintings {
     }
 
     /** Immersive Paintings edit, on the main thread: only on your own lot, and only with paintings you uploaded. Staff can do anything. */
+    /** Yours if its spot or the wall it hangs on is in your lot (a painting on the lot's edge sits half over the street). */
+    static boolean mine(ServerPlayer p, net.minecraft.world.entity.Entity e) {
+        if (Plots.access(p, e.level(), e.blockPosition()) == Plots.Access.OWNER) return true;
+        return e instanceof net.minecraft.world.entity.decoration.HangingEntity h && Plots.access(p, e.level(), h.getPos()) == Plots.Access.OWNER;
+    }
+
     public static boolean refuse(net.minecraft.world.entity.player.Player pl, int id, Map<?, ?> opts) {
         if (!(pl instanceof ServerPlayer p) || Plots.staff(p)) return false;
         var e = p.level().getEntity(id);
-        if (e != null && Plots.access(p, e.level(), e.blockPosition()) != Plots.Access.OWNER) { Plots.no(p, "Ese cuadro no es tuyo."); return true; }
+        if (e != null && e.level().dimension() == Plots.WORLD && !mine(p, e)) {   // only the city has lots; the other worlds keep the mod's own rules
+            NetworkMod.LOG.info("cuadro rechazado: {} en {} {}", p.getGameProfile().getName(), e.blockPosition(), e instanceof net.minecraft.world.entity.decoration.HangingEntity h ? h.getPos() : "");
+            Plots.no(p, "Ese cuadro no es tuyo."); return true;
+        }
         try {
             Map<?, ?> all = (Map<?, ?>) Class.forName(MGR).getMethod("getCustomPaintings", net.minecraft.server.MinecraftServer.class).invoke(null, p.server);
             for (Object v : opts.values()) {
