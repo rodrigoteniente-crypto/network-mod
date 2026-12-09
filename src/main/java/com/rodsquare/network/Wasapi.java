@@ -24,6 +24,50 @@ final class Wasapi implements AutoCloseable {
     Object[] keep;   // (the completion handler's pieces, alive while Windows may call them)
 
     /** Method i of a COM object's table, the object first. */
+    static final Guid.GUID IID_SM2 = new Guid.GUID("{77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F}"), IID_SC2 = new Guid.GUID("{BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D}"),
+        IID_SAV = new Guid.GUID("{87CE5498-68D6-44E5-9215-6DA47EF883D8}");
+    /** The programs muted here (by process): only these are given their sound back. */
+    static final java.util.Set<Integer> MUTED = new java.util.HashSet<>();
+
+    /**
+     * AISLAR SONIDO: on, every other program is muted in Windows' mixer (what they play still reaches the TV, taken per
+     * program); off, the ones muted here get their sound back. On the thread that captures (COM is set up there).
+     */
+    static void isolate(boolean on) {
+        Pointer en = null, dev = null, sm = null, se = null;
+        try {
+            PointerByReference p = new PointerByReference();
+            ok(Ole32.INSTANCE.CoCreateInstance(CLSID_ENUM, null, CLSCTX_ALL, IID_ENUM, p).intValue(), "enumerador"); en = p.getValue();
+            ok(call(en, 4, 0, 0, p), "salida"); dev = p.getValue();
+            ok(call(dev, 3, IID_SM2, CLSCTX_ALL, null, p), "sesiones"); sm = p.getValue();   // IAudioSessionManager2
+            ok(call(sm, 5, p), "lista"); se = p.getValue();   // GetSessionEnumerator
+            IntByReference n = new IntByReference();
+            call(se, 3, n);
+            int me = com.sun.jna.platform.win32.Kernel32.INSTANCE.GetCurrentProcessId();
+            for (int i = 0; i < n.getValue(); i++) {
+                PointerByReference c = new PointerByReference(), c2 = new PointerByReference(), v = new PointerByReference();
+                if (call(se, 4, i, c) < 0 || c.getValue() == null) continue;
+                Pointer ctl = c.getValue();
+                if (call(ctl, 0, IID_SC2, c2) >= 0 && c2.getValue() != null) {
+                    IntByReference pid = new IntByReference();
+                    call(c2.getValue(), 14, pid);   // GetProcessId
+                    int id = pid.getValue();
+                    if (id != me && id != 0 && call(ctl, 0, IID_SAV, v) >= 0 && v.getValue() != null) {
+                        IntByReference m = new IntByReference();
+                        call(v.getValue(), 6, m);   // GetMute
+                        if (on && m.getValue() == 0) { call(v.getValue(), 5, 1, null); MUTED.add(id); }
+                        else if (!on && MUTED.contains(id)) call(v.getValue(), 5, 0, null);
+                        call(v.getValue(), 2);
+                    }
+                    call(c2.getValue(), 2);
+                }
+                call(ctl, 2);
+            }
+            if (!on) MUTED.clear();
+        } catch (Throwable t) { NetworkMod.LOG.warn("tele, aislar sonido: {}", t.toString()); }
+        finally { for (Pointer q : new Pointer[]{se, sm, dev, en}) if (q != null) try { call(q, 2); } catch (Throwable ignored) { } }
+    }
+
     static int call(Pointer o, int i, Object... a) {
         Pointer vt = o.getPointer(0);
         Function f = Function.getFunction(vt.getPointer((long) i * Native.POINTER_SIZE), Function.ALT_CONVENTION);

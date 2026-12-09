@@ -41,6 +41,8 @@ public final class TvClient {
     static int fpsDef = 24;
     /** Your transmission's title (what you are watching), kept for the next time. */
     static String title = "";
+    /** AISLAR SONIDO: what you share is heard only from Minecraft (the other programs muted on your PC while you show). */
+    static volatile boolean isolate;
 
     /** What a TV shows: its texture and when its last picture came. */
     static final class Scr { DynamicTexture tex; ResourceLocation rl; long at; int w, h; }
@@ -199,7 +201,12 @@ public final class TvClient {
             float last = 0;
             short[] fr = new short[960];
             int n = 0;
+            long isoAt = 0;
+            boolean iso = false;
+            try {
             while (streaming && pos.equals(streamPos)) {
+                long nowIso = System.currentTimeMillis();
+                if (isolate != iso || isolate && nowIso - isoAt > 3000) { iso = isolate; isoAt = nowIso; Wasapi.isolate(iso); }   // (again every few seconds: a program opened meanwhile is muted too)
                 float[] in = w.read();
                 if (in.length == 0) { w.idle(); continue; }
                 while (at <= in.length - 1) {   // to 48 kHz, in a straight line between samples
@@ -218,6 +225,7 @@ public final class TvClient {
                 at -= in.length;
                 last = in[in.length - 1];
             }
+            } finally { if (iso) Wasapi.isolate(false); }   // their sound back as you stop
         } catch (Throwable t) {
             NetworkMod.LOG.warn("tele, sonido: {}", t.toString());
             Minecraft.getInstance().execute(() -> { soundOn = false; NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", "El sonido no se pudo compartir: sigue solo la imagen.")); });

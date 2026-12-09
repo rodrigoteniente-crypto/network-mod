@@ -43,9 +43,9 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
     int rows() { return Math.max(1, (thumbs.size() + 1) / 2); }
     /** Where the words and buttons go: under the monitors. */
     int cy() { return py() + 40 + rows() * (TH + 24); }
-    int ph() { return cy() - py() + 94; }
+    int ph() { return cy() - py() + 112; }
     int px() { return width / 2 - 170; }
-    int py() { return height / 2 - (40 + rows() * (TH + 24) + 94) / 2; }
+    int py() { return height / 2 - (40 + rows() * (TH + 24) + 112) / 2; }
 
     @Override
     protected void init() {
@@ -60,6 +60,7 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
                 addRenderableWidget(new NButton(x + 12, cy() + 44, 73, 14, ClientEvents.vt(TvFx.echo ? "ECO: SÍ" : "ECO: NO"), b -> { TvFx.echo = !TvFx.echo; rebuildWidgets(); }, TvFx.echo));
                 addRenderableWidget(new NButton(x + 89, cy() + 44, 73, 14, ClientEvents.vt(TvFx.bass ? "GRAVES: SÍ" : "GRAVES: NO"), b -> { TvFx.bass = !TvFx.bass; rebuildWidgets(); }, TvFx.bass));
                 addRenderableWidget(new Ui.Slider(x + 12, cy() + 64, 150, "VOLUMEN", 0, 2, TvFx.gain, v -> Math.round(v * 100) + "%", v -> TvFx.gain = (float) v));
+                addRenderableWidget(new NButton(x + 12, cy() + 90, 316, 16, ClientEvents.vt("AISLAR SONIDO (ESCUCHAR SOLO DESDE MINECRAFT): " + (TvClient.isolate ? "SÍ" : "NO")), b -> { TvClient.isolate = !TvClient.isolate; rebuildWidgets(); }, TvClient.isolate));
             }
         }
         boolean can = com.sun.jna.Platform.isWindows() && !mons.isEmpty();
