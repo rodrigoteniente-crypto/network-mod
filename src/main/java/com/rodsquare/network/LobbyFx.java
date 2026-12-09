@@ -306,11 +306,11 @@ public final class LobbyFx {
         long nowMs = Util.getMillis();
         if (lastAt == null || me.distanceToSqr(lastAt) > 0.0009) { lastAt = me; movedAt = nowMs; }
         float still = Ui.smooth((nowMs - movedAt - 900) / 700f);
-        java.util.Set<Long> full = new java.util.HashSet<>();   // your lots grown whole: two of them side by side are one big square, no line between
+        java.util.Set<Long> whole = new java.util.HashSet<>();   // your lots grown whole: two of them side by side are one big square, no line between
         for (String part : csv.split(";")) {
             String[] v = part.split(",");
             if (part.startsWith("H") || v.length < 3 || Integer.parseInt(v[2]) != 0 || (v.length > 4 ? Integer.parseInt(v[4]) : Plots.LOT) < Plots.LOT) continue;
-            full.add(Plots.key(Integer.parseInt(v[0]), Integer.parseInt(v[1])));
+            whole.add(Plots.key(Integer.parseInt(v[0]), Integer.parseInt(v[1])));
         }
         for (String part : csv.split(";")) {
             if (part.startsWith("H")) continue;
@@ -338,9 +338,9 @@ public final class LobbyFx {
             int full = v.length > 4 ? Integer.parseInt(v[4]) : Plots.LOT;
             float mgx = v.length > 6 ? Integer.parseInt(v[5]) + (full - area) / 2f : (Plots.LOT - area) / 2f, mgz = v.length > 6 ? Integer.parseInt(v[6]) + (full - area) / 2f : (Plots.LOT - area) / 2f;
             float x0 = Plots.lotX(i) + mgx + 0.15f, z0 = Plots.lotZ(j) + mgz + 0.15f, x1 = x0 + area - 0.3f, z1 = z0 + area - 0.3f;
-            boolean whole = full.contains(Plots.key(i, j));
-            boolean jw = whole && Math.floorDiv(i - 1, Plots.PER) == Math.floorDiv(i, Plots.PER) && full.contains(Plots.key(i - 1, j)), je = whole && Math.floorDiv(i + 1, Plots.PER) == Math.floorDiv(i, Plots.PER) && full.contains(Plots.key(i + 1, j));
-            boolean jn = whole && Math.floorDiv(j - 1, Plots.PER) == Math.floorDiv(j, Plots.PER) && full.contains(Plots.key(i, j - 1)), js = whole && Math.floorDiv(j + 1, Plots.PER) == Math.floorDiv(j, Plots.PER) && full.contains(Plots.key(i, j + 1));
+            boolean isWhole = whole.contains(Plots.key(i, j));
+            boolean jw = isWhole && Math.floorDiv(i - 1, Plots.PER) == Math.floorDiv(i, Plots.PER) && whole.contains(Plots.key(i - 1, j)), je = isWhole && Math.floorDiv(i + 1, Plots.PER) == Math.floorDiv(i, Plots.PER) && whole.contains(Plots.key(i + 1, j));
+            boolean jn = isWhole && Math.floorDiv(j - 1, Plots.PER) == Math.floorDiv(j, Plots.PER) && whole.contains(Plots.key(i, j - 1)), js = isWhole && Math.floorDiv(j + 1, Plots.PER) == Math.floorDiv(j, Plots.PER) && whole.contains(Plots.key(i, j + 1));
             if (jw) x0 -= 0.15f; if (je) x1 += 0.15f; if (jn) z0 -= 0.15f; if (js) z1 += 0.15f;   // (out to the shared edge, so the lines meet the neighbour's)
             boolean first = NetworkMod.clientPlot.myLots() == 0;   // with no house yet every lot is for sale: show them quietly
             int rgb = kind == 0 ? 0xFFD23F : kind == 1 ? 0xF4F4F2 : kind == 3 ? Ui.RED & 0xFFFFFF : 0x9A9A96;
