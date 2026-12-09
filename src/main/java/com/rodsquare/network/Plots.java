@@ -1102,6 +1102,12 @@ public final class Plots extends SavedData {
     }
     static final String CHEST = "network_owner";
 
+    /** Snow golems leave no snow in the city nor the lobby: carried about in boats they covered everything. */
+    @SubscribeEvent
+    public static void snow(net.neoforged.neoforge.event.entity.EntityMobGriefingEvent e) {
+        if (e.getEntity() instanceof net.minecraft.world.entity.animal.SnowGolem g && (g.level().dimension() == WORLD || g.level().dimension() == Lobby.WORLD)) e.setCanGrief(false);
+    }
+
     /** Water and lava stay where they were poured: out of a lot only into another of the same owner, never onto the street (cobblestone was cast over one). */
     public static boolean flows(LevelAccessor la, BlockPos from, BlockPos to) {
         if (!(la instanceof ServerLevel l) || l.dimension() != WORLD) return true;
