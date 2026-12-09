@@ -57,6 +57,7 @@ public class RoomScreen extends DeckScreen {
     static final int MW = 150;
     int[] menuAt() {
         if (menuSlot == BAG || menuSlot == NB) return new int[]{menuSlot == BAG ? FX : FX + FS + 6, FY + FS + 2};
+        if (menuSlot <= -100) { int[] r = bagRect(-100 - menuSlot); return new int[]{Math.min(r[0], 434), r[1] + r[3] + 2}; }
         int gi = menuSlot < 9 ? menuSlot + 27 : menuSlot - 9;
         return new int[]{Math.min(394 + (gi % 9) * 21, 434), 66 + (gi / 9) * 21 + (gi >= 27 ? 4 : 0) + 21};
     }
@@ -81,6 +82,13 @@ public class RoomScreen extends DeckScreen {
     List<Object[]> menu() {
         List<Object[]> opts = new ArrayList<>();
         int slot = menuSlot;
+        if (slot <= -100) {   // one of the backpacks in the row
+            int[] bags = bagRow();
+            int i = -100 - slot, m = i < bags.length ? bags[i] : 0;
+            if (m != StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0)) opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send(m == 0 ? "bagOff" : "bagWear", Map.of("m", m))});
+            if (m > 0) opts.add(new Object[]{"SACAR", (Runnable) () -> NetClient.send("bagPack", Map.of("m", m))});
+            return opts;
+        }
         if (slot == BAG) {
             opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(BAG)});
             if (StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0) > 0) opts.add(new Object[]{"SACARME LA COMPRADA", (Runnable) () -> NetClient.send("bagOff", null)});
@@ -93,7 +101,7 @@ public class RoomScreen extends DeckScreen {
         }
         ItemStack st = slot == NB ? ItemStack.EMPTY : minecraft.player.getInventory().getItem(slot);
         var d = StickerScreen.data(st);
-        if (d.getInt(Stickers.BAGSKIN) > 0) opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("bagWear", Map.of("m", d.getInt(Stickers.BAGSKIN)))});
+        if (d.getInt(Stickers.BAGSKIN) > 0) { opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("bagWear", Map.of("m", d.getInt(Stickers.BAGSKIN), "slot", slot))}); opts.add(new Object[]{"GUARDAR EN MOCHILAS", (Runnable) () -> NetClient.send("bagStore", Map.of("slot", slot))}); }
         else if (d.contains(Stickers.CAPSULE)) opts.add(new Object[]{"ABRIR", (Runnable) () -> NetClient.send("stOpenCap", Map.of("slot", slot))});
         else if (d.getCompound(Stickers.STICKER).getInt("t") == 3) { opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send("stWear", Map.of("from", slot))}); opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(slot)}); }
         else if (d.contains(Stickers.STICKER)) opts.add(d.getCompound(Stickers.STICKER).getInt("t") == 0 ? new Object[]{"PEGAR ESTE STICKER", (Runnable) () -> stickers(slot, -1)} : new Object[]{"PONERLO EN LA MOCHILA", (Runnable) () -> stickers(slot, BAG)});
@@ -144,7 +152,7 @@ public class RoomScreen extends DeckScreen {
         }
         if (zoomHide() < 0.5f && mx >= 140 && mx < 162 && my >= 258 && my < 280) { Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID()); if (sh != null && sh.length > 0) { click(); NetClient.send("stUnwear", null); return true; } }
         int[] bags = bagRow();
-        for (int i = 0; bags.length > 1 && i < bags.length; i++) { int[] r = bagRect(i); if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) { click(); NetClient.send(bags[i] == 0 ? "bagOff" : "bagWear", Map.of("m", bags[i])); return true; } }
+        for (int i = 0; bags.length > 1 && i < bags.length; i++) { int[] r = bagRect(i); if (mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3]) { click(); menuSlot = menuSlot == -100 - i ? -1 : -100 - i; return true; } }   // PONÉRMELA / SACAR
         int was = menuSlot;
         menuSlot = -1;
         for (int k = 0; k < 2 && zoomHide() < 0.5f; k++) if (mx >= FX + k * (FS + 6) && mx < FX + k * (FS + 6) + FS && my >= FY && my < FY + FS) menuSlot = k == 0 ? BAG : NB;
@@ -635,7 +643,8 @@ public class RoomScreen extends DeckScreen {
             g.fill(sx, sy, sx + 19, sy + 19, alpha(0xD00C0C0C, a));
             g.renderOutline(sx, sy, 19, 19, alpha(i == p.getInventory().selected ? TEXT : LINE, a));
             var st = p.getInventory().getItem(i);
-            if (!st.isEmpty()) { g.renderItem(st, sx + 1, sy + 1); g.renderItemDecorations(minecraft.font, st, sx + 1, sy + 1); }
+            if (!st.isEmpty() && StickerScreen.data(st).getInt(Stickers.BAGSKIN) > 0) { g.flush(); DeckScreen.scissor(g, sx, sy, sx + 20, sy + 20); Geo.icon(g, st, sx + 10, sy + 10, 19); g.flush(); DeckScreen.unscissor(g); }   // a backpack thing: the backpack itself, with what it has on
+            else if (!st.isEmpty()) { g.renderItem(st, sx + 1, sy + 1); g.renderItemDecorations(minecraft.font, st, sx + 1, sy + 1); }
         }
     }
 
@@ -906,7 +915,7 @@ public class RoomScreen extends DeckScreen {
         x = Math.max(4, Math.min(x, VW - w - 4));
         int h = 18 + lines.size() * 10 + 4;
         g.pose().pushPose();
-        g.pose().translate(0, 0, 300);
+        g.pose().translate(0, 0, 700);   // (over the backpacks turning in their boxes)
         g.fill(x, y, x + w, y + h, TEXT);
         label(g, name, x + 6, y + 5, 1.3f, nameCol);
         for (int i = 0; i < lines.size(); i++) body(g, lines.get(i), x + 6, y + 19 + i * 10, lines.get(i).startsWith("SIN GUARDAR") ? 0xFFB3122B : 0xFF2A2A2A);

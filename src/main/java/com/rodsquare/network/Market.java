@@ -66,7 +66,7 @@ public final class Market extends SavedData {
     }
 
     /** Only personalised things: with stickers on them. */
-    static boolean sellable(ItemStack st) { var t = Stickers.data(st); return !st.isEmpty() && !t.contains(Stickers.CAPSULE) && (!t.getList(Stickers.TAG, 10).isEmpty() || t.contains(Stickers.UNLOCK) || t.contains(Stickers.BAGSKIN)); }   // (a repeated backpack, shell or keyboard too)
+    static boolean sellable(ItemStack st) { var t = Stickers.data(st); return !st.isEmpty() && !t.contains(Stickers.CAPSULE) && (!t.getList(Stickers.TAG, 10).isEmpty() || t.contains(Stickers.UNLOCK) || t.contains(Stickers.BAGSKIN) || !t.getList(Stickers.TEEDATA, 10).isEmpty());   // (a shirt with its patches too) }   // (a repeated backpack, shell or keyboard too)
 
     static void send(ServerPlayer p) {
         Market m = get(p.server);

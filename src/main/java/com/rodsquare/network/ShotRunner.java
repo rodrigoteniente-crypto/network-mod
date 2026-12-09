@@ -478,6 +478,12 @@ public final class ShotRunner {
         new Shot("44g5_notebook_abierta", 30, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.INICIO; Minecraft.getInstance().setScreen(new RoomScreen()); })),
         new Shot("44g6_op_capsulas", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.shotOwner = true; StickerScreen.cEdit = null; StickerScreen.tab = StickerScreen.CAPS; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44g7_piel_inventario", 30, (s, p) -> { client(() -> { StickerScreen.admin = false; StickerScreen.shotOwner = false; RoomScreen.skinOpen = true; RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),
+        new Shot("44g8_mochila_sacada", 40, (s, p) -> { Stickers d = Stickers.get(s); if (!d.bagsOf(p.getUUID()).contains(3)) { net.minecraft.nbt.CompoundTag c3 = new net.minecraft.nbt.CompoundTag(); c3.putInt("m", 3); d.design(p.getUUID(), "bags").add(c3); }
+            Stickers.msg(p, "bagPack", com.google.gson.JsonParser.parseString("{\"m\":3}").getAsJsonObject());
+            int at = -1; for (int i = 0; i < 36; i++) if (Stickers.data(p.getInventory().getItem(i)).getInt(Stickers.BAGSKIN) == 3) at = i;
+            NetworkMod.LOG.info("click test mochila-sacar: {}", at >= 0 && !d.bagsOf(p.getUUID()).contains(3) ? "PASS" : "FAILED");
+            if (at >= 0) { Stickers.msg(p, "bagStore", com.google.gson.JsonParser.parseString("{\"slot\":" + at + "}").getAsJsonObject()); NetworkMod.LOG.info("click test mochila-guardar: {}", d.bagsOf(p.getUUID()).contains(3) ? "PASS" : "FAILED"); Stickers.msg(p, "bagPack", com.google.gson.JsonParser.parseString("{\"m\":3}").getAsJsonObject()); }
+            client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p); }),
         new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
         new Shot("44c_mochila_asalto", 50, (s, p) -> {
             p.getInventory().setItem(20, Stickers.bagItem(5));

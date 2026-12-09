@@ -162,7 +162,17 @@ final class Geo {
     }
 
     /** Model m small and turning, for a square of the inventory. */
-    static void icon(net.minecraft.client.gui.GuiGraphics g, int m, float cx, float cy, float size) {
+    static void icon(net.minecraft.client.gui.GuiGraphics g, int m, float cx, float cy, float size) { icon(g, m, cx, cy, size, null); }
+    /** A backpack thing: the model with what it has on, one setup after another. */
+    static void icon(net.minecraft.client.gui.GuiGraphics g, net.minecraft.world.item.ItemStack st, float cx, float cy, float size) {
+        var t = StickerScreen.data(st);
+        var bd = t.getCompound(Stickers.BAGDATA);
+        List<net.minecraft.nbt.ListTag> v = new ArrayList<>();
+        for (int q = 1; q <= 5; q++) { var l = bd.getList("p" + q, 10); if (!l.isEmpty()) v.add(l); }
+        Object[][] on = v.isEmpty() ? null : StickerScreen.placed(NetClient.G.toJsonTree(Stickers.plain(v.get((int) (net.minecraft.Util.getMillis() / 2500 % v.size())))).getAsJsonArray());
+        icon(g, t.getInt(Stickers.BAGSKIN), cx, cy, size, on);
+    }
+    static void icon(net.minecraft.client.gui.GuiGraphics g, int m, float cx, float cy, float size, Object[][] on) {
         Geo geo = get(m);
         if (geo == null) return;
         g.flush();
@@ -177,6 +187,7 @@ final class Geo {
         ps.translate(-(b[0] + b[3]) / 2, -(b[1] + b[4]) / 2, -(b[2] + b[5]) / 2);
         com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();
         geo.render(ps, g.bufferSource(), 0xF000F0);
+        if (on != null && on.length > 0) Backpack.dress(ps, g.bufferSource(), 0xF000F0, on, 0, 0, net.minecraft.Util.getMillis() / 50f, geo.surf, geo.side);
         g.flush();
         com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
         ps.popPose();

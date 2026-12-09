@@ -40,6 +40,39 @@ public final class Stickers extends SavedData {
         return st;
     }
     static final String UNLOCK = "network_unlock";
+    /** A backpack taken out to the inventory: its five setups (patches and charms), to sell or keep. */
+    static final String BAGDATA = "network_bagdata", TEEDATA = "network_tee";
+    /** Backpack m of yours out to a thing: off you if on, its setups inside it. */
+    ItemStack packBag(ServerPlayer p, int m) {
+        UUID u = p.getUUID();
+        if (bagOn(u) == m) switchBag(p, 0, presetOf(u, 0));
+        CompoundTag bd = new CompoundTag();
+        var mine = designs.computeIfAbsent(u, k -> new HashMap<>());
+        for (int q = 1; q <= 5; q++) { ListTag l = mine.remove("bag/" + m + "/" + q); if (l != null && !l.isEmpty()) bd.put("p" + q, l.copy()); }
+        bd.putInt("sel", presetOf(u, m));
+        ListTag bl = design(u, "bags");
+        for (int i = bl.size() - 1; i >= 0; i--) if (bl.getCompound(i).getInt("m") == m) bl.remove(i);
+        setDirty();
+        ItemStack st = bagItem(m);
+        CustomData.update(DataComponents.CUSTOM_DATA, st, t -> t.put(BAGDATA, bd));
+        return st;
+    }
+    /** A backpack thing in slot i back among yours, with its setups. False if it is none or you have that one. */
+    boolean unpackBag(ServerPlayer p, int i) {
+        ItemStack st = p.getInventory().getItem(i);
+        int m = data(st).getInt(BAGSKIN);
+        UUID u = p.getUUID();
+        if (m < 1 || m > BAG_PRICE.length) return false;
+        if (bagsOf(u).contains(m)) { say(p, false, "Ya tenés esa mochila: esta la podés vender en el MERCADO."); return false; }
+        CompoundTag bd = data(st).getCompound(BAGDATA);
+        p.getInventory().setItem(i, ItemStack.EMPTY);
+        CompoundTag c = new CompoundTag(); c.putInt("m", m); design(u, "bags").add(c);
+        var mine = designs.computeIfAbsent(u, k -> new HashMap<>());
+        for (int q = 1; q <= 5; q++) if (bd.contains("p" + q)) mine.put("bag/" + m + "/" + q, bd.getList("p" + q, 10).copy());
+        if (bd.contains("sel")) { ListTag sl = design(u, "bagsel"); if (sl.isEmpty()) sl.add(new CompoundTag()); sl.getCompound(0).putInt("p" + m, bd.getInt("sel")); }
+        setDirty();
+        return true;
+    }
     /** A notebook shell or keyboard you already had, out of a capsule again: a thing in the inventory, to sell or give (whoever lacks it gets it as soon as it is theirs). */
     static ItemStack unlockItem(String what, String name) {
         ItemStack st = new ItemStack(Items.PAPER);
@@ -95,7 +128,7 @@ public final class Stickers extends SavedData {
                 continue;
             }
             if (m < 1 || m > BAG_PRICE.length) continue;
-            if (bagsOf(p.getUUID()).contains(m)) continue;   // one you already have stays a thing in your inventory (to sell, or give)
+            if (bagsOf(p.getUUID()).contains(m) || data(p.getInventory().getItem(i)).contains(BAGDATA)) continue;   // one you already have, or one you took out, stays a thing in your inventory (to sell, or give)
             p.getInventory().setItem(i, ItemStack.EMPTY);
             CompoundTag c = new CompoundTag(); c.putInt("m", m); design(p.getUUID(), "bags").add(c); setDirty();
         }
@@ -236,6 +269,7 @@ public final class Stickers extends SavedData {
     /** What takes stickers: weapons, tools, armour, the elytra; and a whole block, when it is the only one of its stack. */
     static boolean allowed(ItemStack st) {
         var it = st.getItem();
+        if (it instanceof net.minecraft.world.item.MinecartItem) return false;   // (minecarts: not personalized)
         if (it instanceof net.minecraft.world.item.BlockItem bi) return st.getCount() == 1 && (full(bi.getBlock().defaultBlockState()) || bi.getBlock() instanceof net.minecraft.world.level.block.ChestBlock);
         return it instanceof net.minecraft.world.item.SwordItem || it instanceof net.minecraft.world.item.ProjectileWeaponItem || it instanceof net.minecraft.world.item.TridentItem || it instanceof net.minecraft.world.item.ShieldItem
             || it instanceof net.minecraft.world.item.MaceItem || it instanceof net.minecraft.world.item.DiggerItem || it instanceof net.minecraft.world.item.ArmorItem || it instanceof net.minecraft.world.item.ElytraItem
@@ -861,7 +895,21 @@ public final class Stickers extends SavedData {
                 say(p, true, "Mochila " + BAG_NAME[m - 1].toLowerCase() + ": ya la tenés puesta. La cambiás en INVENTARIO.");
                 d.switchBag(p, m, d.presetOf(me, m));   // (on at once)
             }
+            case "bagPack" -> {   // SACAR: one of yours out to your inventory, with all it had on
+                int m = Net.i(o, "m", 0);
+                if (m < 1 || !d.bagsOf(me).contains(m)) return;
+                if (p.getInventory().getFreeSlot() < 0) { say(p, false, "Tenés el inventario lleno: hacé un lugar."); return; }
+                p.getInventory().add(d.packBag(p, m));
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
+                send(p);
+            }
+            case "bagStore" -> {   // a backpack thing back among yours
+                int sl = Net.i(o, "slot", -1);
+                if (sl < 0 || sl >= size) return;
+                if (d.unpackBag(p, sl)) { say(p, true, "Guardada en tus mochilas."); send(p); }
+            }
             case "bagWear", "bagOff" -> {   // one you own on (yours, the default, under it keeps all it had): m 0 is yours
+                if (o.has("slot")) { int sl = Net.i(o, "slot", -1); if (sl >= 0 && sl < size && data(p.getInventory().getItem(sl)).getInt(BAGSKIN) > 0) d.unpackBag(p, sl); }   // a backpack thing: among yours first
                 d.unpackBags(p);
                 int m = kind.equals("bagOff") ? 0 : Net.i(o, "m", 0);
                 if (m != 0 && !d.bagsOf(me).contains(m)) return;
@@ -942,11 +990,20 @@ public final class Stickers extends SavedData {
                     CompoundTag sc = data(sk).getCompound(STICKER);
                     if (sc.isEmpty() || sc.getInt("t") != 3 || d.revoked.contains(sc.getInt("p"))) return;
                     on = sc.copy();
+                    ListTag back = data(sk).getList(TEEDATA, 10).copy();
                     sk.shrink(1);
+                    for (var e : back) { CompoundTag ec = ((CompoundTag) e).copy(); ec.putBoolean("nw", true); l.add(ec); }   // its patches, where they were (put after the shirt below)
                 }
-                for (var e : l) { Def f = d.defs.get(((CompoundTag) e).getInt("i")); if (f != null) hand(p, sticker(f, ((CompoundTag) e).getInt("p"))); }
+                CompoundTag old = null;   // the shirt taken off goes out whole; the new one's own patches (marked nw) stay on it
+                ListTag oldPatches = new ListTag(), kept = new ListTag();
+                for (int k = 0; k < l.size(); k++) { CompoundTag e = l.getCompound(k); if (e.contains("nw")) { CompoundTag ec = e.copy(); ec.remove("nw"); kept.add(ec); continue; } if (old == null && d.defs.containsKey(e.getInt("i")) && d.defs.get(e.getInt("i")).kind == 3) old = e.copy(); else oldPatches.add(e.copy()); }
+                if (old != null) {   // the shirt you had: one thing, its patches inside (to keep, or to sell in the MERCADO)
+                    ItemStack it = sticker(d.defs.get(old.getInt("i")), old.getInt("p"));
+                    if (!oldPatches.isEmpty()) { final ListTag op2 = oldPatches; CustomData.update(DataComponents.CUSTOM_DATA, it, t -> t.put(TEEDATA, op2)); it.set(DataComponents.MAX_STACK_SIZE, 1); }
+                    hand(p, it);
+                } else for (var e : oldPatches) { Def f = d.defs.get(((CompoundTag) e).getInt("i")); if (f != null) hand(p, sticker(f, ((CompoundTag) e).getInt("p"))); }
                 l.clear();
-                if (on != null) l.add(on);
+                if (on != null) { l.add(on); l.addAll(kept); }
                 d.setDirty();
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
                 send(p);
