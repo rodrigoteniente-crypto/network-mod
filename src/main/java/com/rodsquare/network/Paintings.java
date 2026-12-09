@@ -63,4 +63,19 @@ final class Paintings {
         }
         return "";
     }
+
+    /** Immersive Paintings edit, on the main thread: only on your own lot, and only with paintings you uploaded. Staff can do anything. */
+    public static boolean refuse(net.minecraft.world.entity.player.Player pl, int id, Map<?, ?> opts) {
+        if (!(pl instanceof ServerPlayer p) || Plots.staff(p)) return false;
+        var e = p.level().getEntity(id);
+        if (e != null && Plots.access(p, e.level(), e.blockPosition()) != Plots.Access.OWNER) { Plots.no(p, "Ese cuadro no es tuyo."); return true; }
+        try {
+            Map<?, ?> all = (Map<?, ?>) Class.forName(MGR).getMethod("getCustomPaintings", net.minecraft.server.MinecraftServer.class).invoke(null, p.server);
+            for (Object v : opts.values()) {
+                Object pt = all.get(ResourceLocation.tryParse(String.valueOf(v)));
+                if (pt != null && !p.getUUID().toString().equals(str(pt, "authorUUID"))) { Plots.no(p, "Solo podés usar tus pinturas."); return true; }
+            }
+        } catch (Exception ex) { return true; }   // can't check: refuse, never let it through
+        return false;
+    }
 }

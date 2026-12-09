@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "com.rodsquare.network.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ChunkDataMixin", "InventoryMixin", "SwapMixin"],
-  "client": ["ItemRendererMixin", "PlayerModelMixin", "NoCapeMixin", "NoArmorMixin"],
+  "mixins": ["ChunkDataMixin", "InventoryMixin", "SwapMixin", "PaintEditMixin"],
+  "client": ["ItemRendererMixin", "PlayerModelMixin", "NoCapeMixin", "NoArmorMixin", "PaintScreenMixin"],
   "injectors": { "defaultRequire": 1 }
 }
