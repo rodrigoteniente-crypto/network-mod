@@ -28,7 +28,7 @@ import org.joml.Matrix4f;
 public final class PlotHolo {
     record Opt(String label, String price, int color, boolean hold, Runnable act) {}
 
-    static final float S = 0.022f;   // blocks per panel pixel
+    static final float S = 0.014f;   // (smaller: it was in the way)   // blocks per panel pixel
     static final int W = 128, ROW = 16;
     static boolean visible;
     static int ownKey = Integer.MIN_VALUE;
@@ -111,9 +111,7 @@ public final class PlotHolo {
             head = "EN VENTA"; title = casa != null ? casa : first ? "LOTE LIBRE" : "LOTE VECINO"; accent = Ui.YELLOW;
             info.add(fromStreet ? "8×8 EN EL MEDIO DEL LOTE" : "8×8 DONDE ESTÁS PARADO");
             info.add("TENÉS " + have + " ◆");
-            opts.add(new Opt(first ? "COMPRAR" + (fromStreet ? "" : " ACÁ") : "SUMAR LOTE", String.valueOf(Plots.LOT_PRICE), Ui.YELLOW, true,
-                fromStreet ? () -> NetClient.send("buyLot", java.util.Map.of("i", li, "j", lj, "x", 8, "z", 8, "clan", false)) : () -> act(NetworkMod.BUY_LOT)));
-            opts.add(new Opt("ELEGIR EN EL MAPA", "", Ui.SOFT, false, () -> mc.setScreen(new CityMapScreen())));
+            opts.add(new Opt("COMPRAR EN CIUDAD", "", Ui.YELLOW, false, () -> mc.setScreen(new CityMapScreen())));   // lots are bought in CIUDAD only
         } else if (kind == 4) {   // free, but it does not touch your lots
             head = "EN VENTA"; title = "LOTE LIBRE"; accent = Ui.SOFT;
             info.add("NO TOCA TUS LOTES");
@@ -122,7 +120,7 @@ public final class PlotHolo {
         } else if (kind == 3) {   // a neighbour next to yours: they move, you grow
             head = "LOTE VECINO"; title = pi.host().isEmpty() ? "OCUPADO" : pi.host().toUpperCase(); accent = Ui.RED;
             info.add("SU CASA SE MUDA ENTERA");
-            opts.add(new Opt("MUDAR Y SUMAR", String.valueOf(Plots.LOT_PRICE), Ui.RED, true, () -> act(NetworkMod.BUY_LOT)));
+            opts.add(new Opt("VER EN CIUDAD", "", Ui.RED, false, () -> mc.setScreen(new CityMapScreen())));
         } else {   // someone else's
             head = "CASA DE"; title = pi.host().isEmpty() ? "UN VECINO" : pi.host().toUpperCase(); accent = Ui.SOFT;
             info.add(area + "×" + area + (casa != null ? " · " + casa : ""));

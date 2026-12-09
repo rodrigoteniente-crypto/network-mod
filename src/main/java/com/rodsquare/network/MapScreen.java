@@ -73,7 +73,7 @@ public class MapScreen extends DeckScreen {
     // ------------------------------------------------------------------ layout
 
     int bx() { return editing ? 128 : 0; }
-    int by() { return editing ? 40 : 0; }
+    int by() { return 40; }   // (under the notebook's header and tabs, which stay)
     int bw() { return width - bx() - (editing ? 8 : 0); }
     int bh() { return height - by() - (editing ? 8 : 0); }
 
@@ -99,11 +99,11 @@ public class MapScreen extends DeckScreen {
         }
         if (!hasClan()) clanLayer = false;
         if (!editing) {   // at the side: the map alone and two big words
-            addRenderableWidget(new Tab(8, 6, "◀ VOLVER", 1.5f, false, b -> { RoomScreen.warm = true; NetClient.send("roomPc", java.util.Map.of("quiet", 1)); }).hover().color(TEXT));
+            tabs(tabIndex());   // the notebook's tabs stay up: from the map straight to any of them
             addRenderableWidget(new Tab(8, VH - 32, "CENTRAR", 2f, false, b -> { follow = true; camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); }).hover().color(TEXT));
             addRenderableWidget(new Tab(VW - 8 - (width("EDITAR", 2f) + 10), VH - 32, "EDITAR", 2f, false, b -> { editing = true; follow = false; rebuildWidgets(); }).hover().color(TEXT));
             if (minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser)   // the admin only: every terminal anyone found
-                addRenderableWidget(new Tab(VW - 8 - (width("OP · TERMINALES", 1.5f) + 10), 6, "OP · TERMINALES", 1.5f, opAll, b -> { opAll = !opAll; if (opAll) NetClient.send("pcsAll", null); rebuildWidgets(); }).hover().color(RED));
+                addRenderableWidget(new Tab(VW - 8 - (width("OP · TERMINALES", 1.5f) + 10), 44, "OP · TERMINALES", 1.5f, opAll, b -> { opAll = !opAll; if (opAll) NetClient.send("pcsAll", null); rebuildWidgets(); }).hover().color(RED));
             return;
         }
         tabs(RoomScreen.MAPA);
@@ -255,8 +255,8 @@ public class MapScreen extends DeckScreen {
         }
         g.fill(0, 0, width, height, 0xFF070707);
         String place = dim().contains("overworld") ? "EL POZO" : dim().contains("ciudad") ? "LA CIUDAD" : dim().contains("nether") ? "NETHER" : dim().isEmpty() ? "—" : "OTRO";
+        header(g, in);
         if (editing) {
-            header(g, in);
             g.fill(0, 36, 124, height, SIDEBAR);
             g.fill(124, 36, 125, height, LINE);
             label(g, "HERRAMIENTA", 8, 40, 0.75f, MUTED);
@@ -304,15 +304,15 @@ public class MapScreen extends DeckScreen {
             label(g, z, bx + bw - 6 - width(z, 1), by + bh - 12, 1f, MUTED);
         } else {
             // at the side it is read from further away: few words, twice the size
-            int pw = width(place, 2f);
-            g.fill(0, 0, pw + 20, 28, 0xE6070707);
-            g.fill(0, 0, 4, 28, RED);
-            label(g, place, 12, editing ? 6 : 28, editing ? 2f : 1.5f, TEXT);   // (under VOLVER, smaller)
+            int pw = width(place, 1.5f);
+            g.fill(0, 40, pw + 20, 62, 0xE6070707);
+            g.fill(0, 40, 4, 62, RED);
+            label(g, place, 12, 45, 1.5f, TEXT);
             if (minecraft.player != null) {
                 String c = (int) Math.floor(minecraft.player.getX()) + ", " + (int) Math.floor(minecraft.player.getZ());
                 int cw = width(c, 2f);
-                g.fill(VW - cw - 20, 0, VW, 28, 0xE6070707);
-                label(g, c, VW - cw - 10, 6, 2f, gps ? TEXT : MUTED);
+                g.fill(VW - cw - 20, VH - 66, VW, VH - 40, 0xE6070707);
+                label(g, c, VW - cw - 10, VH - 61, 2f, gps ? TEXT : MUTED);
             }
             g.fill(0, VH - 38, VW, VH, 0xD0070707);   // the two words stand on a dark strip
             g.fill(0, VH - 39, VW, VH - 38, LINE);

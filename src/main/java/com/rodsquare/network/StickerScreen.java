@@ -673,7 +673,7 @@ public class StickerScreen extends DeckScreen {
             ps.popPose();
             unscissor(g);
             StickerFx.ghostOn = null;
-            if (!inspect && (target < 0 || takes(st))) label(g, "PEGADOS  " + on.length + "/" + Stickers.MAX, 226, 178, 1f, alpha(TEXT, a));
+            if (!inspect && (target < 0 || takes(st))) label(g, "PEGADOS  " + on.length + "/" + (target == TEE ? 4 : Stickers.MAX), 226, 178, 1f, alpha(TEXT, a));
             for (int i = 0; i < on.length && !inspect; i++) {
                 int y = 190 + i * 17;
                 thumb(g, (String) on[i][0], 226, y, 16);
@@ -711,10 +711,10 @@ public class StickerScreen extends DeckScreen {
         }
         String[][] help = {{"Parches y colgantes de tu inventario,", "en amarillo: tocá uno y después la mochila."}, {"Stickers de tu inventario, en amarillo:", "tocá uno y después la tapa de la notebook."},
             {"Lo que usás con la mano: picos, hachas,", "espadas, arcos, y también armaduras."}, {"Un bloque solo (sin número) o un cofre.", "Abajo, los cofres de tus lotes:"}};
-        String[] hl = hubPick >= 0 && hubPick < 4 ? help[hubPick] : new String[]{"Armas, herramientas, armaduras, cofres,", "y un bloque entero si es uno solo."};
+        String[] hl = target == TEE ? new String[]{"Parches de tu inventario, en amarillo:", "tocá uno y después un lugar de la remera."} : hubPick >= 0 && hubPick < 4 ? help[hubPick] : new String[]{"Armas, herramientas, armaduras, cofres,", "y un bloque entero si es uno solo."};
         body(g, hl[0], 396, 196, alpha(MUTED, a)); body(g, hl[1], 396, 208, alpha(MUTED, a));
         if (hubPick == 3) { if (CHESTS.isEmpty()) body(g, "(no tenés cofres puestos en tus lotes)", 396, 226, alpha(MUTED, a)); }
-        else { body(g, "Con el sticker en la mano también", 396, 226, alpha(MUTED, a)); body(g, "en un bloque o cofre: shift + click der.", 396, 238, alpha(MUTED, a)); }
+        else if (target != TEE && hubPick != 0) { body(g, "Con el sticker en la mano también", 396, 226, alpha(MUTED, a)); body(g, "en un bloque o cofre: shift + click der.", 396, 238, alpha(MUTED, a)); }
     }
 
     void capsule(GuiGraphics g, float a, long now) {

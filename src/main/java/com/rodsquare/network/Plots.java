@@ -271,7 +271,11 @@ public final class Plots extends SavedData {
 
     boolean touches(UUID u, long k) {
         int i = ki(k), j = kj(k);
-        for (long n : new long[]{key(i + 1, j), key(i - 1, j), key(i, j + 1), key(i, j - 1)}) if (u.equals(lots.get(n))) return true;
+        for (int di : new int[]{1, -1}) {   // only the lot right beside, in the same block: not the one in front or behind, not across the street
+            int ni = i + di;
+            if (Math.floorDiv(ni, PER) != Math.floorDiv(i, PER)) continue;
+            if (u.equals(lots.get(key(ni, j)))) return true;
+        }
         return false;
     }
 
@@ -628,6 +632,16 @@ public final class Plots extends SavedData {
         out.put("n", n); out.put("i", ki(k)); out.put("j", kj(k)); out.put("lvl", lvl); out.put("area", q[2]); out.put("mx", q[0]); out.put("mz", q[1]);
         out.put("h", top - GROUND + 1); out.put("runs", runs); out.put("chests", chests); out.put("built", built); out.put("stored", stored);
         out.put("paid", paidFor(lvl)); out.put("sell", sellValue(lvl));
+        List<Object> sts = new ArrayList<>();   // the stickers and charms on its blocks: the house in CASA as it is in the world
+        Stickers sd = Stickers.get(s);
+        java.util.Set<Long> ks = new java.util.HashSet<>(sd.at(l).keySet()); ks.addAll(sd.dblAt(l).keySet());
+        for (long sk : ks) {
+            BlockPos c = BlockPos.of(sk);
+            if (c.getX() < x0 || c.getX() >= x0 + LOT || c.getZ() < z0 || c.getZ() >= z0 + LOT || c.getY() < GROUND || c.getY() > top || sts.size() >= 200) continue;
+            ListTag own = sd.at(l).get(sk), dl = sd.dblAt(l).get(sk);
+            sts.add(Map.of("x", c.getX() - x0, "y", c.getY() - GROUND, "z", c.getZ() - z0, "l", Stickers.plain(own == null ? new ListTag() : own), "d", Stickers.plain(dl == null ? new ListTag() : dl)));
+        }
+        out.put("st", sts);
         Net.send(p, "houseView", out);
     }
 

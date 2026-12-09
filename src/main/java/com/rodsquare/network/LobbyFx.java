@@ -25,6 +25,14 @@ public final class LobbyFx {
     static final net.minecraft.resources.ResourceLocation LOGO = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "textures/network.png"),   // NETWORK alone: the presenta line has its own moment
         POSTER = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("network", "textures/poster.png");
 
+    /** The floating lot menu last of all: stickers and charms (drawn with the translucent blocks) no longer show through it. */
+    @SubscribeEvent
+    static void late(RenderLevelStageEvent e) {
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.dimension() == Plots.WORLD) PlotHolo.render(e);
+    }
+
     @SubscribeEvent
     static void render(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
@@ -35,8 +43,6 @@ public final class LobbyFx {
         target = -1;
         if (mc.level.dimension() != Plots.WORLD) return;
         lots(e);
-        PlotHolo.borders(e);
-        PlotHolo.render(e);
         Vec3 cam = e.getCamera().getPosition();
         if (cam.distanceToSqr(CityPlan.CX, cam.y, CityPlan.CZ) > 420 * 420) return;   // the centre is far: nothing of it to draw
         PoseStack ps = e.getPoseStack();
@@ -305,7 +311,7 @@ public final class LobbyFx {
             String[] v = part.split(",");
             if (v.length < 3) continue;
             int i = Integer.parseInt(v[0]), j = Integer.parseInt(v[1]), kind = Integer.parseInt(v[2]);
-            if (kind == 4) continue;   // free but not for you: no lines
+            if (kind != 0) continue;   // only your own lots are outlined: buying is done in CIUDAD
             float area = v.length > 4 ? Integer.parseInt(v[4]) : Plots.LOT;
             float mine = 1;
             if (kind == 0) {   // how far you are from this lot, 0 on it .. 1 from eight blocks away

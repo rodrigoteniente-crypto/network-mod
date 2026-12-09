@@ -79,6 +79,11 @@ final class HouseView {
             if (st != null && (st.isAir() || st.getRenderShape() == RenderShape.INVISIBLE)) st = null;
             for (int j = 0; j < c && at < cells.length; j++) cells[at++] = st;
         }
+        STUCK.clear();
+        for (JsonElement je : NetClient.arr(o, "st")) {
+            JsonObject t = je.getAsJsonObject();
+            STUCK.add(new Object[]{NetClient.i(t, "x", 0), NetClient.i(t, "y", 0), NetClient.i(t, "z", 0), StickerScreen.world(NetClient.arr(t, "l")), StickerScreen.world(NetClient.arr(t, "d"))});
+        }
         boxes.clear();
         boxAt = new boolean[cells.length];
         for (JsonElement je : NetClient.arr(o, "chests")) {
@@ -160,6 +165,7 @@ final class HouseView {
             RenderSystem.setShaderLights(new Vector3f(0, -1, 0.2f).normalize(), new Vector3f(-0.35f, 0, 0.94f).normalize());
             for (int i : entities) { at(ps, i); br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null); ps.popPose(); }
             for (int i : models) if (!xray || boxAt[i] || i < W * D) { at(ps, i); br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null); ps.popPose(); }
+            stickers(ps, buf);
             g.flush();
             if (xray) {   // the walls as a ghost: every layer shows through the ones in front (no depth written), the chests stay solid
                 RenderType ghost = RenderType.entityTranslucentEmissive(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS);
@@ -214,6 +220,33 @@ final class HouseView {
         int tw = width(tag, 1f), tx = Math.max(vx + 3, Math.min(vx + vw - tw - 7, Math.round(c.x) - tw / 2)), ty = Math.max(vy + 3, Math.round(c.y) - 11);
         g.fill(tx - 3, ty - 2, tx + tw + 3, ty + 9, alpha(0xF0070707, a));
         label(g, tag, tx, ty, 1f, alpha(color, a));
+    }
+
+    /** The stickers and charms on the house's blocks, as in the world: {x, y, z, own, the double chest's}. */
+    static final List<Object[]> STUCK = new ArrayList<>();
+    static void stickers(PoseStack ps, net.minecraft.client.renderer.MultiBufferSource buf) {
+        float age = Util.getMillis() / 50f;
+        for (Object[] e : STUCK) {
+            int x = (Integer) e[0], y = (Integer) e[1], z = (Integer) e[2];
+            if (x < 0 || z < 0 || y < 0 || x >= W || z >= D || y >= H) continue;
+            BlockState st = cells[(y * D + z) * W + x];
+            if (st == null) continue;
+            boolean chest = st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock;
+            Object[][] own = (Object[][]) e[3], dbl = (Object[][]) e[4];
+            ps.pushPose(); ps.translate(x, y, z);
+            if (chest && dbl.length > 0 && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) == net.minecraft.world.level.block.state.properties.ChestType.RIGHT) {
+                ps.pushPose(); StickerFx.dframe(ps, st.getValue(net.minecraft.world.level.block.ChestBlock.FACING)); StickerFx.dstickers(ps, buf, 0xF000F0, dbl, 0, null, null, null); ps.popPose();
+            }
+            if (chest) StickerFx.chestBox(ps);
+            for (int i = 0; i < own.length; i++) {
+                Object[] s = own[i];
+                int f = Math.max(0, Math.min(5, (Integer) s[1]));
+                if (s.length > 8 && (Integer) s[8] == 2) { StickerFx.shine = StickerFx.holo((Integer) s[7]); StickerFx.charm(ps, buf, 0xF000F0, (String) s[0], f, (Float) s[2], (Float) s[3], age, i); StickerFx.shine = false; continue; }
+                RenderType rt = StickerFx.type((String) s[0]);
+                if (rt != null) StickerFx.cube(ps.last(), buf.getBuffer(rt), StickerFx.six(0xF000F0), f, (Float) s[2], (Float) s[3], StickerFx.BIG, (Float) s[4], 0.004f + i * 0.0012f, (Float) s[5]);
+            }
+            ps.popPose();
+        }
     }
 
     static void at(PoseStack ps, int i) { ps.pushPose(); ps.translate(i % W, i / (W * D), i / W % D); }
