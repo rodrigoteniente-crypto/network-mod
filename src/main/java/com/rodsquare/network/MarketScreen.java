@@ -107,7 +107,7 @@ final class MarketScreen extends DeckScreen {
             g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(over || on ? 0xFF181818 : 0xFF101010, a));
             g.renderOutline(r[0], r[1], r[2], r[3], alpha(on ? RED : (Boolean) x[2] ? YELLOW : over ? TEXT : LINE, a));
             g.fill(r[0], r[1], r[0] + r[2], r[1] + 2, alpha(rar, a));
-            g.pose().pushPose(); g.pose().translate(r[0] + 5, r[1] + 7, 0); g.pose().scale(1.4f, 1.4f, 1); g.renderItem(st, 0, 0); g.renderItemDecorations(font, st, 0, 0); g.pose().popPose();   // (the bar shows how worn it is)
+            if (StickerScreen.data(st).getInt(Stickers.BAGSKIN) > 0) Geo.icon(g, st, r[0] + 16, r[1] + 19, 24); else { g.pose().pushPose(); g.pose().translate(r[0] + 5, r[1] + 7, 0); g.pose().scale(1.4f, 1.4f, 1); g.renderItem(st, 0, 0); g.renderItemDecorations(font, st, 0, 0); g.pose().popPose(); }   // (the bar shows how worn it is)
             String nm = st.getHoverName().getString().toUpperCase(java.util.Locale.ROOT);
             label(g, nm.length() > 12 ? nm.substring(0, 11) + "…" : nm, r[0] + 30, r[1] + 8, 0.7f, alpha(TEXT, a));
             ClientEvents.icon(g, net.minecraft.world.item.Items.DIAMOND, r[0] + 30, r[1] + 16, 0.6f);   // the price, with its diamond
@@ -126,7 +126,7 @@ final class MarketScreen extends DeckScreen {
             boolean sel = s.get(k) == pick, over = mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3];
             g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], sel ? 0xFF2A1418 : 0xFF0C0C0C);
             g.renderOutline(r[0], r[1], r[2], r[3], alpha(sel ? RED : over ? TEXT : LINE, a));
-            g.renderItem(st, r[0] + 2, r[1] + 2); g.renderItemDecorations(font, st, r[0] + 2, r[1] + 2);
+            if (StickerScreen.data(st).getInt(Stickers.BAGSKIN) > 0) Geo.icon(g, st, r[0] + 10, r[1] + 10, 18); else { g.renderItem(st, r[0] + 2, r[1] + 2); g.renderItemDecorations(font, st, r[0] + 2, r[1] + 2); }
             if (over) hover = st;
         }
         if (pick >= 0 && minecraft.player != null) {
@@ -161,7 +161,8 @@ final class MarketScreen extends DeckScreen {
         g.renderOutline(px, py, w, h, alpha(RAR_OF(st), a));
         g.fill(px, py, px + w, py + 2, alpha(RAR_OF(st), a));
         g.pose().popPose();
-        StickerScreen.turning(g, st, px + w / 2f, py + 64, 64, now);
+        if (StickerScreen.data(st).getInt(Stickers.BAGSKIN) > 0) { g.pose().pushPose(); g.pose().translate(0, 0, 200); Geo.icon(g, st, px + w / 2f, py + 62, 96); g.pose().popPose(); }   // a backpack: itself, its setups one after another
+        else StickerScreen.turning(g, st, px + w / 2f, py + 64, 64, now);
         g.pose().pushPose(); g.pose().translate(0, 0, 700);
         String nm = st.getHoverName().getString().toUpperCase(java.util.Locale.ROOT);
         float ns = Math.min(1f, (w - 12f) / Math.max(1, width(nm, 1f)));

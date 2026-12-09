@@ -880,6 +880,7 @@ public class RoomScreen extends DeckScreen {
         if (tn != 0) g.fill(x + 1, y + 1, x + 19, y + 19, alpha(tn, a));
         g.renderOutline(x, y, 20, 20, alpha(over && !st.isEmpty() ? TEXT : LINE, a));
         if (st.isEmpty() || a < 0.5f) return over;
+        if (StickerScreen.data(st).getInt(Stickers.BAGSKIN) > 0) { g.flush(); DeckScreen.scissor(g, x + 1, y + 1, x + 19, y + 19); Geo.icon(g, st, x + 10, y + 10, 18); g.flush(); DeckScreen.unscissor(g); return over; }   // a backpack thing: the backpack, with what it has on
         g.renderItem(st, x + 2, y + 2);
         if (count == null) g.renderItemDecorations(minecraft.font, st, x + 2, y + 2); else g.renderItemDecorations(minecraft.font, st, x + 2, y + 2, count);
         return over;
