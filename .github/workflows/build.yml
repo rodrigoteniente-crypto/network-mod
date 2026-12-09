@@ -54,8 +54,6 @@ jobs:
       - name: LittleTiles and its library in the test client (the same jars the pack ships)
         run: |
           mkdir -p run/mods
-          curl -fsSL -o run/mods/CreativeCore.jar "https://cdn.modrinth.com/data/OsZiaDHq/versions/LjSfJJpW/CreativeCore_NEOFORGE_v2.13.57_mc1.21.1.jar"
-          curl -fsSL -o run/mods/LittleTiles.jar "https://cdn.modrinth.com/data/RCRxC1tD/versions/TXpahHMr/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar"
           curl -fsSL -o run/mods/cloth-config.jar "https://cdn.modrinth.com/data/9s6osm5g/versions/izKINKFg/cloth-config-15.0.140-neoforge.jar"
           curl -fsSL -o run/mods/spatial-gui.jar "https://cdn.modrinth.com/data/zLBn2IE4/versions/AOtJWaA9/spatial-gui-1.7.2%2B1.21.1-neoforge.jar"
           curl -fsSL -o run/mods/nea.jar "https://cdn.modrinth.com/data/MPCX6s5C/versions/f9RkhlA0/notenoughanimations-neoforge-1.12.7-mc1.21.1.jar"

@@ -1,5 +1,4 @@
-# Rebuilds NETWORK.mrpack: the same mod list plus Not Enough Animations (client only), Simple Voice Chat and
-# LittleTiles with its library CreativeCore (both sides), the new version number, and our own jar in overrides.
+# Rebuilds NETWORK.mrpack: the same mod list plus Not Enough Animations (client only), Simple Voice Chat (both sides), the new version number, and our own jar in overrides.
 # Downloads the extra jars to hash them.
 import hashlib, json, re, sys, urllib.request, zipfile
 
@@ -9,10 +8,6 @@ EXTRA = [
      "mods/notenoughanimations-neoforge-1.12.7-mc1.21.1.jar", {"client": "required", "server": "unsupported"}),
     ("https://cdn.modrinth.com/data/9eGKb6K1/versions/dbzBkplC/voicechat-neoforge-1.21.1-2.6.21.jar",
      "mods/voicechat-neoforge-1.21.1-2.6.21.jar", {"client": "required", "server": "required"}),
-    ("https://cdn.modrinth.com/data/OsZiaDHq/versions/LjSfJJpW/CreativeCore_NEOFORGE_v2.13.57_mc1.21.1.jar",
-     "mods/CreativeCore_NEOFORGE_v2.13.57_mc1.21.1.jar", {"client": "required", "server": "required"}),
-    ("https://cdn.modrinth.com/data/RCRxC1tD/versions/TXpahHMr/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar",
-     "mods/LittleTiles_BETA_v1.6.0-pre243_mc1.21.1.jar", {"client": "required", "server": "required"}),
     # Spatial GUI (inventory as a 3D plane in front of you) and Cloth Config, which it needs: client only.
     # (1.7.2: the newer ones need YACL, whose bundled libraries clash with another mod's in the same game)
     ("https://cdn.modrinth.com/data/9s6osm5g/versions/izKINKFg/cloth-config-15.0.140-neoforge.jar",
@@ -33,7 +28,7 @@ z = zipfile.ZipFile(src)
 idx = json.loads(z.read('modrinth.index.json'))
 idx['versionId'] = version
 names = [re.split(r'[-_+](?=v?\d)', e[1].split('/')[-1])[0] for e in EXTRA]   # an older version of the same mod goes out
-names += ['yet_another_config_lib']   # tried in 0.36.0 and dropped: it clashes with another mod's libraries
+names += ['yet_another_config_lib', 'LittleTiles', 'CreativeCore']   # LittleTiles (and its library) out in 0.61.8: NETWORK does not use it   # tried in 0.36.0 and dropped: it clashes with another mod's libraries
 idx['files'] = [f for f in idx['files'] if not any(n in f['path'] for n in names)] + [entry(*e) for e in EXTRA]
 with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as o:
     o.writestr('modrinth.index.json', json.dumps(idx, indent=1))
