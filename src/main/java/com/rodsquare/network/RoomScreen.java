@@ -111,7 +111,7 @@ public class RoomScreen extends DeckScreen {
         if (zoomHide() < 0.5f && mx >= 140 && mx < 162 && my >= 258 && my < 280) { Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID()); if (sh != null && sh.length > 0) { click(); NetClient.send("stUnwear", null); return true; } }
         int was = menuSlot;
         menuSlot = -1;
-        for (int k = 0; k < 2; k++) if (mx >= FX + k * (FS + 6) && mx < FX + k * (FS + 6) + FS && my >= FY && my < FY + FS) menuSlot = k == 0 ? BAG : NB;
+        for (int k = 0; k < 2 && zoomHide() < 0.5f; k++) if (mx >= FX + k * (FS + 6) && mx < FX + k * (FS + 6) + FS && my >= FY && my < FY + FS) menuSlot = k == 0 ? BAG : NB;
         for (int i = 0; i < 36; i++) {
             int x = 394 + (i % 9) * 21, y = 66 + (i / 9) * 21 + (i >= 27 ? 4 : 0), slot = i < 27 ? i + 9 : i - 27;
             if (mx >= x && mx < x + 20 && my >= y && my < y + 20 && !minecraft.player.getInventory().getItem(slot).isEmpty()) menuSlot = slot;
@@ -615,7 +615,7 @@ public class RoomScreen extends DeckScreen {
         boolean walk = tabFrom == INICIO && tabAt > openedAt;   // from INICIO you walk over to the middle of this page, and then the lines find you
         float mv = walk ? easeOut((now - tabAt) / 420f) : 1;
         int cx = Math.round(101 + 113 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
-        float zs = 92 - 4 * mv, mid = feet - zs;   // the middle of you stays put as you come closer
+        float zs = 92 - 4 * mv, mid = feet - zs * 1.3f;   // your chest stays put as you come closer (the face stays in view)
         int zcx = Math.round(cx + ((ZX0 + ZX1) / 2f - cx) * hide), zfeet = Math.round(mid + zs * zoomNow);
         if (zoomNow > 1.001f) { g.flush(); scissor(g, ZX0, ZY0, ZX1, ZY1); }
         ring(g, zcx, zfeet, Math.round(54 * zoomNow), Math.round(8 * zoomNow), alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
@@ -670,10 +670,12 @@ public class RoomScreen extends DeckScreen {
             int x = FX + k * (FS + 6);
             boolean over = mouseX >= x && mouseX < x + FS && mouseY >= FY && mouseY < FY + FS;
             if (over) overFake = k;
-            g.fill(x, FY, x + FS, FY + FS, alpha(0xFF0C0C0C, pa));
-            g.renderOutline(x, FY, FS, FS, alpha(menuSlot == (k == 0 ? BAG : NB) ? RED : over ? TEXT : LINE, pa));
-            fake(g, k, x, FY, pa);
-            label(g, k == 0 ? "MOCHILA" : "NOTEBOOK", x + (FS - width(k == 0 ? "MOCHILA" : "NOTEBOOK", 0.8f)) / 2, FY + FS + 3, 0.8f, alpha(MUTED, pa));
+            float fa = pa * (1 - zoomHide());   // (they step aside too when you come close)
+            if (fa < 0.02f) continue;
+            g.fill(x, FY, x + FS, FY + FS, alpha(0xFF0C0C0C, fa));
+            g.renderOutline(x, FY, FS, FS, alpha(menuSlot == (k == 0 ? BAG : NB) ? RED : over ? TEXT : LINE, fa));
+            fake(g, k, x, FY, fa);
+            label(g, k == 0 ? "MOCHILA" : "NOTEBOOK", x + (FS - width(k == 0 ? "MOCHILA" : "NOTEBOOK", 0.8f)) / 2, FY + FS + 3, 0.8f, alpha(MUTED, fa));
         }
         for (int i = 0; i < 36; i++) {
             ItemStack st = inv.getItem(i < 27 ? i + 9 : i - 27);
