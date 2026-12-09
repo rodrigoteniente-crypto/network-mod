@@ -189,17 +189,19 @@ final class Geo {
         if (gui) {
             VertexConsumer gl = buf.getBuffer(RenderType.lightning());
             Matrix4f m = ps.last().pose();
-            float c = 0.5f, r = 0.5f;
+            float c = 0.5f, r = 0.54f;
             for (int k = 0; k < 16; k++) {
                 double a0 = k * Math.PI / 8, a1 = (k + 1) * Math.PI / 8;
-                gl.addVertex(m, c, c, 0).setColor(0x8CFFFFFF); gl.addVertex(m, c, c, 0).setColor(0x8CFFFFFF);
-                gl.addVertex(m, c + r * (float) Math.cos(a1), c + r * (float) Math.sin(a1), 0).setColor(0x00FFFFFF);
-                gl.addVertex(m, c + r * (float) Math.cos(a0), c + r * (float) Math.sin(a0), 0).setColor(0x00FFFFFF);
+                float x0 = c + r * (float) Math.cos(a0), y0 = c + r * (float) Math.sin(a0), x1 = c + r * (float) Math.cos(a1), y1 = c + r * (float) Math.sin(a1);
+                gl.addVertex(m, c, c, 0).setColor(0xD8FFFFFF); gl.addVertex(m, c, c, 0).setColor(0xD8FFFFFF);   // (both ways round: whichever way it faces after the square's mirror, it shows)
+                gl.addVertex(m, x1, y1, 0).setColor(0x00FFFFFF); gl.addVertex(m, x0, y0, 0).setColor(0x00FFFFFF);
+                gl.addVertex(m, c, c, 0).setColor(0xD8FFFFFF); gl.addVertex(m, x0, y0, 0).setColor(0x00FFFFFF);
+                gl.addVertex(m, x1, y1, 0).setColor(0x00FFFFFF); gl.addVertex(m, c, c, 0).setColor(0xD8FFFFFF);
             }
             com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();   // (drawn when the square is done, before the game puts its own light back)
         }
         float[] b = geo.bounds();
-        float ext = Math.max(b[4] - b[1] + 0.25f * (b[5] - b[2]), (float) Math.hypot(b[3] - b[0], b[5] - b[2])), k = (gui ? 0.9f : 0.75f) / Math.max(0.1f, ext);
+        float ext = Math.max(b[4] - b[1] + 0.25f * (b[5] - b[2]), (float) Math.hypot(b[3] - b[0], b[5] - b[2])), k = (gui ? 0.74f : 0.75f) / Math.max(0.1f, ext);
         ps.translate(0.5f, 0.5f, 0.5f);
         ps.scale(k, k, k);
         if (gui) { ps.mulPose(com.mojang.math.Axis.XP.rotation(0.25f)); ps.mulPose(com.mojang.math.Axis.YP.rotation(net.minecraft.Util.getMillis() / 1500f)); }   // (turning only in a square; in the hand or on the ground it keeps still)

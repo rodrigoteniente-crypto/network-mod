@@ -506,9 +506,10 @@ public final class ShotRunner {
             lv.addProperty("d", Minecraft.getInstance().level.dimension().location().toString()); TvClient.live = java.util.List.of(lv);
             Minecraft.getInstance().player.setXRot(14); })),
         new Shot("44j3b_tele_rango", 20, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK); Minecraft.getInstance().player.setXRot(22); })),
-        new Shot("44j5_tvs_en_vivo", 50, (s, p) -> { Tv.broadcast(s); client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); TvClient.testPattern(TV_AT); TvLiveScreen.sel = ""; Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
+        new Shot("44j5_tvs_en_vivo", 50, (s, p) -> { Tv.msg(p, "tvStart", com.google.gson.JsonParser.parseString("{\"x\":" + TV_AT.getX() + ",\"y\":" + TV_AT.getY() + ",\"z\":" + TV_AT.getZ() + ",\"t\":\"Mirando el partido\"}").getAsJsonObject()); client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); TvClient.testPattern(TV_AT); TvLiveScreen.sel = ""; Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
         new Shot("44j5b_tvs_imagen", 10, (s, p) -> client(() -> TvClient.testPattern(TV_AT))),
-        new Shot("44j6_mapa_tele", 50, (s, p) -> client(() -> { CityMapScreen.camX = TV_AT.getX(); CityMapScreen.camZ = TV_AT.getZ(); CityMapScreen.zoom = 2.2f; CityMapScreen.picked = Long.MIN_VALUE; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
+        new Shot("44j6_mapa_tele", 50, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) lv.last = System.currentTimeMillis(); Tv.broadcast(s); }),
+        new Shot("44j6a_mapa_tele2", 20, (s, p) -> client(() -> { CityMapScreen.camX = TV_AT.getX(); CityMapScreen.camZ = TV_AT.getZ(); CityMapScreen.zoom = 2.2f; CityMapScreen.picked = Long.MIN_VALUE; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
         new Shot("44j6b_mapa_favorita", 30, (s, p) -> client(() -> {
             if (Minecraft.getInstance().screen instanceof CityMapScreen cm) for (CityMapScreen.Home h : cm.homes) if (!h.me()) { CityMapScreen.favLoad(); CityMapScreen.FAV.add(h.name().toLowerCase()); CityMapScreen.camX = Plots.lotX(h.i()) + 8; CityMapScreen.camZ = Plots.lotZ(h.j()) + 8; CityMapScreen.picked = Plots.key(h.i(), h.j()); cm.rebuild(); break; }
         })),
@@ -518,8 +519,9 @@ public final class ShotRunner {
             net.minecraft.core.BlockPos a = p.blockPosition().relative(d, 3).relative(r.getOpposite(), 2), b = a.relative(r, 2), c = b.relative(r, 3);
             var cb = net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, d.getOpposite());
             l.setBlock(a, cb, 3);
-            l.setBlock(b, cb.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT), 3);
-            l.setBlock(b.relative(r), cb.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT), 3);
+            var left = cb.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.LEFT);
+            l.setBlock(b, left, 3);   // (a left half's other half is at its facing's clockwise side)
+            l.setBlock(b.relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(left)), cb.setValue(net.minecraft.world.level.block.ChestBlock.TYPE, net.minecraft.world.level.block.state.properties.ChestType.RIGHT), 3);
             l.setBlock(c, cb, 3);
             ChestLooks cl = ChestLooks.get(s);
             cl.owned.put(p.getUUID(), 0b1111110);
@@ -528,7 +530,7 @@ public final class ShotRunner {
             NetworkMod.LOG.info("click test cofre-skin: {}", cl.at(l).size() >= 3 ? "PASS" : "FAILED " + cl.at(l).size());
             CHEST_AT = b;
             p.teleportTo(l, p.getX(), p.getY(), p.getZ(), d.toYRot(), 28f);
-            client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); });
+            client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); ChestSkin.opened = b; ChestSkin.openedAt = net.minecraft.Util.getMillis() + 3000; });
         }),
         new Shot("44k2_cofre_personalizar", 30, (s, p) -> {
             var l = p.serverLevel();
