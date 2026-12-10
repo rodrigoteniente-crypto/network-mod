@@ -54,10 +54,10 @@ public final class Radios {
     static void open(ServerPlayer p, BlockPos pos) {
         if (pos != null) {
             if (!(p.level().getBlockEntity(pos) instanceof RadioBlockEntity be)) return;
-            Net.send(p, "rdOpen", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "s", be.station, "on", be.on, "b", true));
+            Net.send(p, "rdOpen", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "s", be.station, "on", be.on, "b", true, "v", be.vol));
         } else {
             CompoundTag r = of(p.getMainHandItem());
-            Net.send(p, "rdOpen", Map.of("s", r.getString("s"), "on", r.getBoolean("on"), "b", false));
+            Net.send(p, "rdOpen", Map.of("s", r.getString("s"), "on", r.getBoolean("on"), "b", false, "v", r.contains("v") ? r.getInt("v") : 100));
         }
     }
 
@@ -65,6 +65,7 @@ public final class Radios {
     static void set(ServerPlayer p, JsonObject o) {
         String s = Net.s(o, "s", "");
         boolean on = o.has("on") && o.get("on").getAsBoolean();
+        int vol = Math.max(0, Math.min(100, Net.i(o, "v", 100)));
         if (s.length() > 64) return;
         if (Net.b(o, "b")) {
             BlockPos pos = new BlockPos(Net.i(o, "x", 0), Net.i(o, "y", 0), Net.i(o, "z", 0));
@@ -74,12 +75,12 @@ public final class Radios {
                 p.level().destroyBlock(pos, true, p);
                 return;
             }
-            be.station = s; be.on = on; be.setChanged();
+            be.station = s; be.on = on; be.vol = vol; be.setChanged();
             p.level().sendBlockUpdated(pos, be.getBlockState(), be.getBlockState(), 3);
         } else {
             ItemStack st = p.getMainHandItem();
             if (!is(st)) return;
-            CustomData.update(DataComponents.CUSTOM_DATA, st, t -> { CompoundTag c = new CompoundTag(); c.putString("s", s); c.putBoolean("on", on); t.put(TAG, c); });
+            CustomData.update(DataComponents.CUSTOM_DATA, st, t -> { CompoundTag c = new CompoundTag(); c.putString("s", s); c.putBoolean("on", on); c.putInt("v", vol); t.put(TAG, c); });
         }
     }
 
@@ -92,14 +93,14 @@ public final class Radios {
             for (ItemStack st : new ItemStack[]{p.getMainHandItem(), p.getOffhandItem()}) {
                 if (!is(st)) continue;
                 CompoundTag r = of(st);
-                if (r.getBoolean("on") && !r.getString("s").isEmpty()) { all.add(new Object[]{l, p.getX(), p.getEyeY() - 0.5, p.getZ(), r.getString("s")}); break; }
+                if (r.getBoolean("on") && !r.getString("s").isEmpty()) { all.add(new Object[]{l, p.getX(), p.getEyeY() - 0.5, p.getZ(), r.getString("s"), r.contains("v") ? r.getInt("v") : 100}); break; }
             }
         for (RadioBlockEntity be : new ArrayList<>(PLACED))
             if (be.on && !be.station.isEmpty() && !be.isRemoved() && be.getLevel() instanceof ServerLevel l)
-                all.add(new Object[]{l, be.getBlockPos().getX() + 0.5, be.getBlockPos().getY() + 0.5, be.getBlockPos().getZ() + 0.5, be.station});
+                all.add(new Object[]{l, be.getBlockPos().getX() + 0.5, be.getBlockPos().getY() + 0.5, be.getBlockPos().getZ() + 0.5, be.station, be.vol});
         for (ServerLevel l : e.getServer().getAllLevels()) for (ServerPlayer p : l.players()) {
             List<Object> near = new ArrayList<>();
-            for (Object[] a : all) if (a[0] == l && p.distanceToSqr((Double) a[1], (Double) a[2], (Double) a[3]) < (HEAR + 8) * (HEAR + 8)) near.add(List.of(a[1], a[2], a[3], a[4]));
+            for (Object[] a : all) if (a[0] == l && p.distanceToSqr((Double) a[1], (Double) a[2], (Double) a[3]) < (HEAR + 8) * (HEAR + 8)) near.add(List.of(a[1], a[2], a[3], a[4], a[5]));
             if (!near.isEmpty() || p.getPersistentData().getBoolean("network_rdheard")) {
                 Net.send(p, "rdSrc", Map.of("l", near));
                 p.getPersistentData().putBoolean("network_rdheard", !near.isEmpty());

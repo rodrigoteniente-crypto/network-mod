@@ -12,6 +12,7 @@ final class RadioMenu extends net.minecraft.client.gui.screens.Screen {
     final BlockPos pos;   // null: the one in your hand
     String station;
     boolean on;
+    int vol = 100, sentVol = 100;
 
     RadioMenu(BlockPos pos, String station, boolean on) { super(Component.literal("RADIO")); this.pos = pos; this.station = station; this.on = on; }
 
@@ -19,14 +20,16 @@ final class RadioMenu extends net.minecraft.client.gui.screens.Screen {
         BlockPos p = NetClient.b(o, "b") ? new BlockPos(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0)) : null;
         String s = NetClient.s(o, "s", "");
         if (s.isEmpty() && !RadioClient.stations.isEmpty()) s = RadioClient.stations.get(0).id;
-        net.minecraft.client.Minecraft.getInstance().setScreen(new RadioMenu(p, s, NetClient.b(o, "on")));
+        RadioMenu m = new RadioMenu(p, s, NetClient.b(o, "on"));
+        m.vol = m.sentVol = NetClient.i(o, "v", 100);
+        net.minecraft.client.Minecraft.getInstance().setScreen(m);
     }
 
     int px() { return width / 2 - 130; }
     int py() { return height / 2 - 80; }
 
     void send(boolean take) {
-        Map<String, Object> m = new java.util.HashMap<>(Map.of("s", station, "on", on, "b", pos != null, "take", take));
+        Map<String, Object> m = new java.util.HashMap<>(Map.of("s", station, "on", on, "b", pos != null, "take", take, "v", vol));
         if (pos != null) { m.put("x", pos.getX()); m.put("y", pos.getY()); m.put("z", pos.getZ()); }
         NetClient.send("rdSet", m);
     }
@@ -35,10 +38,11 @@ final class RadioMenu extends net.minecraft.client.gui.screens.Screen {
     protected void init() {
         int x = px(), y = py();
         var st = RadioClient.stations;
-        for (int i = 0; i < Math.min(6, st.size()); i++) {
+        for (int i = 0; i < Math.min(5, st.size()); i++) {
             String id = st.get(i).id;
             addRenderableWidget(new NButton(x + 12, y + 34 + i * 18, 236, 16, ClientEvents.vt(id.toUpperCase()), b -> { station = id; send(false); rebuildWidgets(); }, id.equals(station)));
         }
+        addRenderableWidget(new Ui.Slider(x + 12, y + 122, 236, "VOLUMEN", 0, 100, vol, v -> Math.round(v) + "%", v -> { vol = (int) Math.round(v); if (Math.abs(vol - sentVol) >= 5 || vol == 0 || vol == 100) { sentVol = vol; send(false); } }));
         NButton pw = new NButton(x + 12, y + 146, pos != null ? 116 : 236, 18, ClientEvents.vt(on ? "PRENDIDA · APAGAR" : "APAGADA · PRENDER"), b -> { on = !on; send(false); rebuildWidgets(); }, false);
         if (!on) pw.primary(RED);
         addRenderableWidget(pw);

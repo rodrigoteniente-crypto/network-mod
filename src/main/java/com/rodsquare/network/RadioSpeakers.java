@@ -27,13 +27,13 @@ import org.lwjgl.openal.AL10;
 final class RadioSpeakers {
     private RadioSpeakers() { }
 
-    record Src(double x, double y, double z, String station) { }
+    record Src(double x, double y, double z, String station, float vol) { }
     static volatile List<Src> SRC = List.of();
     static long srcAt;
 
     static void sources(JsonObject o) {
         List<Src> l = new ArrayList<>();
-        for (var e : NetClient.arr(o, "l")) { var a = e.getAsJsonArray(); l.add(new Src(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble(), a.get(3).getAsString())); }
+        for (var e : NetClient.arr(o, "l")) { var a = e.getAsJsonArray(); l.add(new Src(a.get(0).getAsDouble(), a.get(1).getAsDouble(), a.get(2).getAsDouble(), a.get(3).getAsString(), a.size() > 4 ? a.get(4).getAsInt() / 100f : 1)); }
         SRC = l;
         srcAt = net.minecraft.Util.getMillis();
     }
@@ -67,7 +67,7 @@ final class RadioSpeakers {
         for (Src s : SRC) {
             if (station(s.station()) == null) continue;
             double d = ear.distanceTo(new Vec3(s.x(), s.y(), s.z()));
-            float k = (float) Math.max(0, 1 - d / Radios.HEAR), g = k * k;
+            float k = (float) Math.max(0, 1 - d / Radios.HEAR), g = k * k * s.vol;   // (its own volume)
             if (g <= 0) continue;
             float[] w = want.computeIfAbsent(s.station(), x -> new float[]{0, 0, 0, 0, 0});
             w[0] = 1 - (1 - w[0]) * (1 - g);   // more radios on it: louder, never twice

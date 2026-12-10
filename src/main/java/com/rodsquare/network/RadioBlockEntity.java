@@ -16,12 +16,13 @@ import net.minecraft.world.level.block.state.BlockState;
 public class RadioBlockEntity extends BlockEntity {
     String station = "";
     boolean on;
+    int vol = 100;
 
     public RadioBlockEntity(BlockPos pos, BlockState state) { super(NetworkMod.RADIO_BE.get(), pos, state); }
 
     void from(ItemStack st) {
         CompoundTag r = st.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompound(Radios.TAG);
-        station = r.getString("s"); on = r.getBoolean("on");
+        station = r.getString("s"); on = r.getBoolean("on"); vol = r.contains("v") ? r.getInt("v") : 100;
         setChanged();
     }
 
@@ -29,7 +30,7 @@ public class RadioBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.saveAdditional(t, r);
         CompoundTag c = new CompoundTag();
-        c.putString("s", station); c.putBoolean("on", on);
+        c.putString("s", station); c.putBoolean("on", on); c.putInt("v", vol);
         t.put(Radios.TAG, c);   // (the loot table copies it back into the item)
     }
 
@@ -37,7 +38,7 @@ public class RadioBlockEntity extends BlockEntity {
     protected void loadAdditional(CompoundTag t, HolderLookup.Provider r) {
         super.loadAdditional(t, r);
         CompoundTag c = t.getCompound(Radios.TAG);
-        station = c.getString("s"); on = c.getBoolean("on");
+        station = c.getString("s"); on = c.getBoolean("on"); vol = c.contains("v") ? c.getInt("v") : 100;
     }
 
     @Override
