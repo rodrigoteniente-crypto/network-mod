@@ -83,6 +83,14 @@ public final class ShotRunner {
         } catch (Exception e) { NetworkMod.LOG.warn("test picture failed: {}", e.toString()); return null; }
     }
 
+    /** Highest block within 8 of b, like the client's roof(). */
+    static int top(ServerPlayer p, net.minecraft.core.BlockPos b) {
+        int t = b.getY() + 3;
+        for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++)
+            t = Math.max(t, Math.min(b.getY() + 48, p.serverLevel().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, b.getX() + dx, b.getZ() + dz)));
+        return t;
+    }
+
     static final Shot[] SHOTS = {
         new Shot("01_intro", 70, (s, p) -> { neighbours(s); Lobby.intro(p); }),
         new Shot("02_intro_network", 110, (s, p) -> { }),
@@ -513,9 +521,9 @@ public final class ShotRunner {
             Tv.broadcast(s);
             client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); TvClient.testPattern(TV_AT); TvLiveScreen.sel = ""; Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
         new Shot("44j5c_cartel", 40, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv == null) return; lv.game = 4; lv.last = System.currentTimeMillis(); Tv.broadcast(s); var b = lv.pos;
-            p.setGameMode(GameType.SPECTATOR); p.teleportTo(p.serverLevel(), b.getX() + 14.5, b.getY() + 11, b.getZ() + 0.5, 90, 8); client(() -> Minecraft.getInstance().setScreen(null)); }),   // outside, level with the sign
+            p.setGameMode(GameType.SPECTATOR); int top = top(p, b); p.teleportTo(p.serverLevel(), b.getX() + 0.5, top + 13, b.getZ() + 16.5, 180, 4); client(() -> Minecraft.getInstance().setScreen(null)); }),   // outside, level with the sign
         new Shot("44j5c2_cartel_abajo", 30, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv == null) return; var b = lv.pos;
-            p.teleportTo(p.serverLevel(), b.getX() + 18.5, b.getY() + 14, b.getZ() + 10.5, 120, -12); }),   // from above, to see the beam reach it
+            int top = top(p, b); p.teleportTo(p.serverLevel(), b.getX() + 0.5, top + 26, b.getZ() + 14.5, 180, 42); }),   // from above, to see the beam reach it
         new Shot("44j5d_cartel_vuelta", 5, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) { lv.game = 0; p.teleportTo(p.serverLevel(), lv.pos.getX() + 0.5, lv.pos.getY(), lv.pos.getZ() + 2.5, 180, 0); } p.setGameMode(GameType.CREATIVE); }),
         new Shot("44j5b_tvs_imagen", 10, (s, p) -> client(() -> TvClient.testPattern(TV_AT))),
         new Shot("44j6_mapa_tele", 50, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) lv.last = System.currentTimeMillis(); Tv.broadcast(s); }),
