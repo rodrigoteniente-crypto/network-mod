@@ -537,7 +537,7 @@ public final class ShotRunner {
         new Shot("45w0_vivos", 5, (s, p) -> {
             for (int k = 0; k < 2; k++) {   // two more on (as if two others were showing): each screen down the ways shows one
                 Tv.Live v = new Tv.Live();
-                v.level = p.serverLevel(); v.pos = TV_AT.offset(3 + k * 3, 0, 0); v.who = java.util.UUID.nameUUIDFromBytes(("vivo" + k).getBytes());
+                v.level = p.serverLevel(); v.pos = TV_AT.offset(3 + k * 3, 0, 0); v.who = java.util.UUID.nameUUIDFromBytes(("vivo" + k).getBytes()); v.shot = true;
                 v.name = k == 0 ? "Lucho" : "Maia"; v.title = k == 0 ? "Bajando al pozo" : "Construyendo"; v.since = System.currentTimeMillis() - 300_000; v.last = System.currentTimeMillis(); v.fps = 24;
                 Tv.LIVE.put(v.who, v);
             }
@@ -742,7 +742,7 @@ public final class ShotRunner {
             Tv.Live v = Tv.LIVE.get(u);
             if (v == null) {
                 v = new Tv.Live();
-                v.level = city; v.pos = TV_AT.offset(3 + k * 3, 0, 0); v.who = u;
+                v.level = city; v.pos = TV_AT.offset(3 + k * 3, 0, 0); v.who = u; v.shot = true;
                 v.name = k == 0 ? "Lucho" : "Maia"; v.title = k == 0 ? "Bajando al pozo" : "Construyendo"; v.since = System.currentTimeMillis() - 300_000; v.fps = 24;
                 Tv.LIVE.put(u, v); added = true;
             }

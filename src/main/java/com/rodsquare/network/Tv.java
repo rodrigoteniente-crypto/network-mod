@@ -55,6 +55,8 @@ final class Tv {
         int fpsWas;
         /** Staff watching it from their notebook, wherever they are. */
         final java.util.Set<UUID> watch = new java.util.HashSet<>();
+        /** Only the CI's photos set it: one made up for them, kept on with nobody behind it. */
+        boolean shot;
     }
     /** Pictures a second: what the staff can choose, and what a new transmission starts with (kept in the world's folder). */
     static final int[] FPS = {4, 8, 12, 16, 24, 30};
@@ -385,6 +387,7 @@ final class Tv {
         if (e.getServer().getTickCount() % 100 == 3) broadcast(e.getServer());   // (how many are near, and for how long: fresh every 5 s)
         long now = System.currentTimeMillis();
         for (Live v : new ArrayList<>(LIVE.values())) {
+            if (v.shot) continue;
             ServerPlayer p = e.getServer().getPlayerList().getPlayer(v.who);
             if (p == null || p.level() != v.level) stop(v.who, "Te fuiste de donde está la tele.");
             else if (now - v.last > 8000) stop(v.who, "Se cortó la imagen.");
