@@ -503,20 +503,10 @@ public final class LobbyFx {
                 float band = h - (t * 3f) % (h + 3);
                 for (int u = 0; u < w; u++) cell(s, u, Math.max(0, band), u + 1, Math.min(h, band + 1.5f), 0xF4F4F2, 0.18f);
             }
-            default -> {   // DEST: pulsing frame + chevrons falling toward the door
+            default -> {   // DEST: a pulsing frame round its name (0.70: no more chevrons over the letters)
                 float pulse = 0.6f + 0.4f * Mth.sin(t * 3);
                 for (int u = 0; u < w; u++) { cell(s, u, 0, u + 1, 0.7f, s.rgb(), pulse); cell(s, u, h - 0.7f, u + 1, h, s.rgb(), pulse); }
                 cell(s, 0, 0.7f, 0.7f, h - 0.7f, s.rgb(), pulse); cell(s, w - 0.7f, 0.7f, w, h - 0.7f, s.rgb(), pulse);   // the sides, between the two bars
-                float mid = w / 2f;
-                for (int k = 0; k < 3; k++) {
-                    float y = (t * 2.5f + k * 1.3f) % 4f, vy = 3.2f - y * 0.7f, a = 1 - y / 4f;
-                    for (int d = 0; d < 3; d++) {   // a "v" shape, kept between the frame's bars
-                        float c0 = Math.max(0.7f, vy + 1.2f - d * 0.6f), c1 = Math.min(h - 0.7f, vy + 1.8f - d * 0.6f);
-                        if (c1 <= c0) continue;
-                        cell(s, mid - 2.5f + d * 0.9f, c0, mid - 1.7f + d * 0.9f, c1, s.rgb(), a);
-                        cell(s, mid + 1.7f - d * 0.9f, c0, mid + 2.5f - d * 0.9f, c1, s.rgb(), a);
-                    }
-                }
             }
         }
     }

@@ -579,7 +579,7 @@ public final class ShotRunner {
         new Shot("45w9b_parcelas_puerta", 60, (s, p) -> lway(s, p, 2, 0, 266, 0, false, -10)),
         new Shot("45w10_parcelas_adentro", 40, (s, p) -> lway(s, p, 2, 0, 295, 0, false, 12)),
         new Shot("45w11_parcelas_mapa", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new CityMapScreen()))),
-        new Shot("45w11b_mapa_avenidas", 50, (s, p) -> client(() -> { CityMapScreen.camX = CityPlan.CX; CityMapScreen.camZ = CityPlan.CZ; CityMapScreen.zoom = 0.6f; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
+        new Shot("45w11b_mapa_avenidas", 60, (s, p) -> { way(s, p, 0.5, 8.5, 180, 0); client(() -> { CityMapScreen.zoom = 0.6f; Minecraft.getInstance().setScreen(new CityMapScreen()); }); }),   // (it opens on you: from the square, the whole city)
         new Shot("45w12_tvs_cine", 40, (s, p) -> { way(s, p, 0.5, 18.5, 180, 0); client(() -> { TvLiveScreen.sel = java.util.UUID.nameUUIDFromBytes("vivo0".getBytes()).toString(); Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
         new Shot("45w13_vuelta", 10, (s, p) -> {
             Tv.cine(s, null);
@@ -588,8 +588,8 @@ public final class ShotRunner {
             if (TV_AT != null) p.teleportTo(p.serverLevel(), TV_AT.getX() + 0.5, TV_AT.getY(), TV_AT.getZ() + 3.5, 180, 0);
             client(() -> Minecraft.getInstance().setScreen(null));
         }),
-        new Shot("45x_aerea", 220, (s, p) -> { client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.renderDistance().set(16); }); p.setGameMode(GameType.SPECTATOR); p.teleportTo(s.getLevel(Plots.WORLD), CX + 150.5, G + 130, CZ + 150.5, 135, 32); }),
-        new Shot("45x2_aerea_arriba", 160, (s, p) -> p.teleportTo(s.getLevel(Plots.WORLD), CX + 0.5, G + 240, CZ + 90.5, 180, 62)),
+        new Shot("45x_aerea", 300, (s, p) -> { client(() -> { CityMapScreen.zoom = 1.7f; Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.renderDistance().set(22); }); p.setGameMode(GameType.SPECTATOR); p.teleportTo(s.getLevel(Plots.WORLD), CX + 230.5, G + 190, CZ + 230.5, 135, 33); }),
+        new Shot("45x2_aerea_avenida", 200, (s, p) -> p.teleportTo(s.getLevel(Plots.WORLD), CX - 0.5, G + 70, CZ + 330.5, 180, 16)),   // from over the plots' office, down its avenue to the square
         new Shot("45x3_fin", 5, (s, p) -> { client(() -> Minecraft.getInstance().options.renderDistance().set(10)); p.setGameMode(GameType.CREATIVE); }),
         new Shot("44j6_mapa_tele", 50, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) lv.last = System.currentTimeMillis(); Tv.broadcast(s); }),
         new Shot("44j6a_mapa_tele2", 20, (s, p) -> client(() -> { CityMapScreen.camX = TV_AT.getX(); CityMapScreen.camZ = TV_AT.getZ(); CityMapScreen.zoom = 2.2f; CityMapScreen.picked = Long.MIN_VALUE; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
@@ -772,7 +772,7 @@ public final class ShotRunner {
         d.lots.put(k, MOVER); d.homes.put(MOVER, k); d.lotLevel.put(k, 3); d.kept.add(kept);
         if (s.getProfileCache() != null) s.getProfileCache().add(new com.mojang.authlib.GameProfile(MOVER, "mudanza"));
         int x = Plots.lotX(1), z = Plots.lotZ(5);
-        for (int a = 0; a < 16; a++) for (int c = 0; c < 16; c++) for (int y = 1; y <= 12; y++) l.setBlock(new net.minecraft.core.BlockPos(x + a, G + y, z + c), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (int a = 0; a < 16; a++) for (int c = 0; c < 16; c++) for (int y = 1; y <= 48; y++) l.setBlock(new net.minecraft.core.BlockPos(x + a, G + y, z + c), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
         for (int a = 2; a <= 12; a++) for (int c = 2; c <= 12; c++) {
             l.setBlock(new net.minecraft.core.BlockPos(x + a, G, z + c), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
             if (a == 2 || a == 12 || c == 2 || c == 12) for (int y = 1; y <= 4; y++) l.setBlock(new net.minecraft.core.BlockPos(x + a, G + y, z + c), (y == 4 ? net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS : net.minecraft.world.level.block.Blocks.WHITE_CONCRETE).defaultBlockState(), 3);
