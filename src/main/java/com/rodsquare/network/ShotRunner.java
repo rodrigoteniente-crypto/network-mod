@@ -208,8 +208,6 @@ public final class ShotRunner {
             NetworkMod.LOG.info("sec test stackeo: {} (guardado viejo, nuevo y asegurado del pozo apilan con uno sin marca)", ok ? "PASS" : "FAIL"); }),
         new Shot("15b_terreno_aparte", 40, (s, p) -> { Plots.giveSafe(p, 20); Plots.buy(p, Plots.key(10, 9), 4, 4, false);
             NetworkMod.LOG.info("sec test terreno aparte: {} lotes {}", p.getUUID().equals(Plots.get(s).lots.get(Plots.key(10, 9))) ? "PASS" : "FAIL", Plots.get(s).lotsOf(p.getUUID())); }),
-        new Shot("15c_lote_avenida", 5, (s, p) -> { Plots.buy(p, Plots.key(0, -7), 4, 4, false);   // a lot where the PVP's avenue goes: not for sale
-            NetworkMod.LOG.info("sec test avenida no se vende: {}", !Plots.get(s).lots.containsKey(Plots.key(0, -7)) && Plots.city(Plots.key(0, -7)) && !Plots.city(Plots.key(4, 4)) ? "PASS" : "FAIL"); }),
         new Shot("16_casa_menu_flotante", 120, (s, p) -> {
             client(() -> Minecraft.getInstance().setScreen(null));
             Long k = Plots.get(s).homes.get(p.getUUID());
@@ -555,29 +553,27 @@ public final class ShotRunner {
         }),
         new Shot("45w1_plaza_pvp", 70, (s, p) -> way(s, p, 0.5, 14.5, 180, -16)),   // from the square's south side: the PVP's mouth, its giant screen and its name
         new Shot("45w1b_plaza_cine", 30, (s, p) -> way(s, p, 14.5, 0.5, 90, -14)),
-        new Shot("45w2_avenida_pvp", 60, (s, p) -> lway(s, p, 0, 0, 30, 0, false, -4)),
-        new Shot("45w2b_avenida_pvp_cruce", 40, (s, p) -> lway(s, p, 0, 0, 62, 0, false, -6)),
-        new Shot("45w2c_avenida_pvp_lejos", 60, (s, p) -> lway(s, p, 0, 0, 150, 0, false, -4)),
-        new Shot("45w2d_portal_plaza", 40, (s, p) -> lway(s, p, 0, 0, 162, 0, true, -10)),   // looking back: the gate says PLAZA
-        new Shot("45w2e_avenida_alto", 60, (s, p) -> lway(s, p, 0, 0, 90, 22, false, 14)),
-        new Shot("45w3_pvp_puerta", 60, (s, p) -> lway(s, p, 0, 0, 262, 0, false, -10)),
-        new Shot("45w3b_pvp_empuja", 20, (s, p) -> lway(s, p, 0, 0, 293, 0, false, 0)),
-        new Shot("45w3c_pvp_empujado", 5, (s, p) -> NetworkMod.LOG.info("click test pvp-puerta: {}", !CityPlan.in(CityPlan.PVP_GATE, p.getX(), p.getY(), p.getZ()) ? "PASS" : "FAILED")),
-        new Shot("45w4_avenida_mercado", 60, (s, p) -> lway(s, p, 1, 0, 100, 0, false, -4)),
-        new Shot("45w4b_mercado_puerta", 60, (s, p) -> lway(s, p, 1, 0, 266, 0, false, -10)),
-        new Shot("45w5_mercado_adentro", 40, (s, p) -> lway(s, p, 1, 0, 296, 0, false, 6)),
+        new Shot("45w2_pasillo_pvp", 60, (s, p) -> lway(s, p, 0, 0, 28, 0, false, -4)),
+        new Shot("45w2b_pasillo_pvp_vuelta", 40, (s, p) -> lway(s, p, 0, 0, 64, 0, true, -6)),   // from its end, back to the square
+        new Shot("45w2e_pasillo_alto", 50, (s, p) -> lway(s, p, 0, 0, 34, 16, false, 10)),
+        new Shot("45w3_pvp_puerta", 40, (s, p) -> way(s, p, 1.5, -56.5, -90, -6)),
+        new Shot("45w3b_pvp_empuja", 20, (s, p) -> way(s, p, 7.5, -56.5, -90, 0)),
+        new Shot("45w3c_pvp_empujado", 5, (s, p) -> NetworkMod.LOG.info("click test pvp-puerta-2: {}", p.getX() - CityPlan.CX < 5 ? "PASS" : "FAILED")),
+        new Shot("45w4_pasillo_mercado", 50, (s, p) -> lway(s, p, 1, 0, 28, 0, false, -4)),
+        new Shot("45w4b_mercado_puerta", 40, (s, p) -> way(s, p, 57.5, 3.5, 180, -12)),
+        new Shot("45w5_mercado_adentro", 40, (s, p) -> way(s, p, 58.5, -11.5, 120, 14)),
         new Shot("45w6_mercado_mostrador", 30, (s, p) -> {
             int[] d = CityPlan.MARKET_DESK;
             NetworkMod.LOG.info("click test mostrador-mercado: {}", Halls.desk(d[0], d[2], d[3]) == 1 && Halls.desk(d[1], d[2], d[4]) == 1 && Halls.desk(CityPlan.PLOTS_DESK[0], CityPlan.PLOTS_DESK[2], CityPlan.PLOTS_DESK[3]) == 2 ? "PASS" : "FAILED");
             client(() -> Minecraft.getInstance().setScreen(new MarketScreen()));
         }),
-        new Shot("45w7_avenida_cine", 60, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); lway(s, p, 3, 0, 200, 0, false, -4); }),
-        new Shot("45w7b_cine_puerta", 60, (s, p) -> lway(s, p, 3, 0, 266, 0, false, -10)),
-        new Shot("45w8_cine_adentro", 60, (s, p) -> { Tv.cine(s, java.util.UUID.nameUUIDFromBytes("vivo0".getBytes())); lway(s, p, 3, 0, 306, 3, false, 2); }),
-        new Shot("45w8b_cine_pantalla", 30, (s, p) -> lway(s, p, 3, 0, 326, 0, false, -2)),
-        new Shot("45w9_avenida_parcelas", 60, (s, p) -> lway(s, p, 2, 0, 40, 0, false, -6)),
-        new Shot("45w9b_parcelas_puerta", 60, (s, p) -> lway(s, p, 2, 0, 266, 0, false, -10)),
-        new Shot("45w10_parcelas_adentro", 40, (s, p) -> lway(s, p, 2, 0, 295, 0, false, 12)),
+        new Shot("45w7_pasillo_cine", 50, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); lway(s, p, 3, 0, 28, 0, false, -4); }),
+        new Shot("45w7b_cine_puerta", 40, (s, p) -> way(s, p, -51.5, -3.5, 0, -12)),
+        new Shot("45w8_cine_adentro", 50, (s, p) -> { way(s, p, -57.5, 15.5, -90, 4); Tv.cine(s, java.util.UUID.nameUUIDFromBytes("vivo0".getBytes())); p.teleportTo(p.serverLevel(), CityPlan.CX - 57.5, CityPlan.G + 4, CityPlan.CZ + 15.5, -90, 4); }),
+        new Shot("45w8b_cine_pantalla", 25, (s, p) -> way(s, p, -39.5, 15.5, -90, -2)),
+        new Shot("45w9_pasillo_parcelas", 50, (s, p) -> lway(s, p, 2, 0, 28, 0, false, -6)),
+        new Shot("45w9b_parcelas_puerta", 40, (s, p) -> way(s, p, 2.5, 48.5, -90, -4)),
+        new Shot("45w10_parcelas_adentro", 40, (s, p) -> way(s, p, 9.5, 42.5, -50, 14)),
         new Shot("45w11_parcelas_mapa", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new CityMapScreen()))),
         new Shot("45w11b_mapa_avenidas", 60, (s, p) -> { way(s, p, 0.5, 8.5, 180, 0); client(() -> { CityMapScreen.zoom = 0.6f; Minecraft.getInstance().setScreen(new CityMapScreen()); }); }),   // (it opens on you: from the square, the whole city)
         new Shot("45w12_tvs_cine", 40, (s, p) -> { way(s, p, 0.5, 18.5, 180, 0); client(() -> { TvLiveScreen.sel = java.util.UUID.nameUUIDFromBytes("vivo0".getBytes()).toString(); Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
@@ -588,9 +584,6 @@ public final class ShotRunner {
             if (TV_AT != null) p.teleportTo(p.serverLevel(), TV_AT.getX() + 0.5, TV_AT.getY(), TV_AT.getZ() + 3.5, 180, 0);
             client(() -> Minecraft.getInstance().setScreen(null));
         }),
-        new Shot("45x_aerea", 300, (s, p) -> { client(() -> { CityMapScreen.zoom = 1.7f; Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.renderDistance().set(22); }); p.setGameMode(GameType.SPECTATOR); p.teleportTo(s.getLevel(Plots.WORLD), CX + 230.5, G + 190, CZ + 230.5, 135, 33); }),
-        new Shot("45x2_aerea_avenida", 200, (s, p) -> p.teleportTo(s.getLevel(Plots.WORLD), CX - 0.5, G + 70, CZ + 330.5, 180, 16)),   // from over the plots' office, down its avenue to the square
-        new Shot("45x3_fin", 5, (s, p) -> { client(() -> Minecraft.getInstance().options.renderDistance().set(10)); p.setGameMode(GameType.CREATIVE); }),
         new Shot("44j6_mapa_tele", 50, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) lv.last = System.currentTimeMillis(); Tv.broadcast(s); }),
         new Shot("44j6a_mapa_tele2", 20, (s, p) -> client(() -> { CityMapScreen.camX = TV_AT.getX(); CityMapScreen.camZ = TV_AT.getZ(); CityMapScreen.zoom = 2.2f; CityMapScreen.picked = Long.MIN_VALUE; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
         new Shot("44j6b_mapa_favorita", 30, (s, p) -> client(() -> {
@@ -680,9 +673,6 @@ public final class ShotRunner {
         new Shot("44k_pestana_deptos", 60, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.sel = 1; AptView.data = null; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
         new Shot("45c_clan_sin", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CLAN)))),
         new Shot("45d_clan_con", 60, (s, p) -> { com.google.gson.JsonObject o = new com.google.gson.JsonObject(); o.addProperty("name", "PRUEBA"); o.addProperty("color", 0); Social.msg(p, "clanCreate", o); com.google.gson.JsonObject f = new com.google.gson.JsonObject(); f.addProperty("n", 10); Social.msg(p, "clanFund", f); Social.sync(p); }),
-        new Shot("46m1_mudanza", 10, (s, p) -> mudanza(s, p)),
-        new Shot("46m2_mudanza_espera", 160, (s, p) -> tp(p, Plots.WORLD, Plots.lotX(5) + 8.5, G + 14, Plots.lotZ(9) - 6.5, 0, 48)),
-        new Shot("46m3_mudanza", 60, (s, p) -> mudanzaCheck(s, p)),
         new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); MapScreen.editing = true; m.importPanel = true; Minecraft.getInstance().setScreen(m); })),
     };
 
@@ -707,7 +697,7 @@ public final class ShotRunner {
         MinecraftServer s = mc.getSingleplayerServer();
         if (stage < 1 || s == null || mc.player == null) return;
         if (stage == 1) {   // wait for the builds to finish, then a little more for chunks to render
-            if (!Lobby.PENDING.isEmpty() || !Plots.MOVES.isEmpty() || Lobby.of(s.getLevel(Lobby.WORLD)).center < Lobby.CENTER) { wait = 0; return; }
+            if (!Lobby.PENDING.isEmpty() || Lobby.of(s.getLevel(Lobby.WORLD)).center < Lobby.CENTER) { wait = 0; return; }
             if (++wait < 200) return;
             stage = 2; wait = 0; run(s, 0);
             return;
@@ -753,64 +743,13 @@ public final class ShotRunner {
     static void client(Runnable r) { Minecraft.getInstance().execute(r); }
 
     /** 0.69's ways: to x, z from the pozo (in the city, on its ground), looking yaw, pitch; the three lives' pictures fresh. */
-    /** Which way each avenue goes out (yaw), 0 north to 3 west. */
+    /** Which way each corridor goes out (yaw), 0 north to 3 west. */
     static final float[] OUT_YAW = {180, -90, 0, 90};
-    /** Like way, in avenue d's own frame (u across, v out from the pozo), dy over the ground, looking out (or back). */
+    /** Like way, in corridor d's own frame (u across, v out from the pozo), dy over the ground, looking out (or back). */
     static void lway(MinecraftServer s, ServerPlayer p, int d, int u, int v, double dy, boolean back, float pitch) {
         way(s, p, CityPlan.ldx(d, u, v) + 0.5, CityPlan.ldz(d, u, v) + 0.5, OUT_YAW[d] + (back ? 180 : 0), pitch);
         p.getAbilities().flying = dy > 0; p.onUpdateAbilities();
         if (dy > 0) p.teleportTo(p.getX(), p.getY() + dy, p.getZ());
-    }
-
-    /** 0.70's move, tested: a little house on a lot of the plots' avenue (a chest with 7 diamonds, a sign, a frame, a chest look, a sticker), then the move. */
-    static final java.util.UUID MOVER = java.util.UUID.nameUUIDFromBytes("mudanza".getBytes());
-    static net.minecraft.core.BlockPos MOVE_CHEST = net.minecraft.core.BlockPos.ZERO;
-    static void mudanza(MinecraftServer s, ServerPlayer p) {
-        ServerLevel l = s.getLevel(Plots.WORLD);
-        Plots d = Plots.get(s);
-        long k = Plots.key(1, 5), kept = Plots.key(2, 5);   // block 0,1: the first of the plots' avenue
-        d.lots.put(k, MOVER); d.homes.put(MOVER, k); d.lotLevel.put(k, 3); d.kept.add(kept);
-        if (s.getProfileCache() != null) s.getProfileCache().add(new com.mojang.authlib.GameProfile(MOVER, "mudanza"));
-        int x = Plots.lotX(1), z = Plots.lotZ(5);
-        for (int a = 0; a < 16; a++) for (int c = 0; c < 16; c++) for (int y = 1; y <= 48; y++) l.setBlock(new net.minecraft.core.BlockPos(x + a, G + y, z + c), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
-        for (int a = 2; a <= 12; a++) for (int c = 2; c <= 12; c++) {
-            l.setBlock(new net.minecraft.core.BlockPos(x + a, G, z + c), net.minecraft.world.level.block.Blocks.SMOOTH_STONE.defaultBlockState(), 3);
-            if (a == 2 || a == 12 || c == 2 || c == 12) for (int y = 1; y <= 4; y++) l.setBlock(new net.minecraft.core.BlockPos(x + a, G + y, z + c), (y == 4 ? net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS : net.minecraft.world.level.block.Blocks.WHITE_CONCRETE).defaultBlockState(), 3);
-        }
-        MOVE_CHEST = new net.minecraft.core.BlockPos(x + 6, G + 1, z + 6);
-        l.setBlock(MOVE_CHEST, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
-        if (l.getBlockEntity(MOVE_CHEST) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 7));
-        var sign = MOVE_CHEST.east(2);
-        l.setBlock(sign, net.minecraft.world.level.block.Blocks.OAK_SIGN.defaultBlockState(), 3);
-        if (l.getBlockEntity(sign) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sb) sb.setText(sb.getFrontText().setMessage(0, net.minecraft.network.chat.Component.literal("MUDANZA")), true);
-        var frame = new net.minecraft.world.entity.decoration.ItemFrame(l, new net.minecraft.core.BlockPos(x + 3, G + 2, z + 7), net.minecraft.core.Direction.EAST);
-        frame.setItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND));
-        l.addFreshEntity(frame);
-        ChestLooks.get(s).at(l).put(MOVE_CHEST.asLong(), new int[]{2, 3});
-        net.minecraft.nbt.ListTag st = new net.minecraft.nbt.ListTag(); net.minecraft.nbt.CompoundTag c = new net.minecraft.nbt.CompoundTag(); c.putString("k", "prueba"); st.add(c);
-        Stickers.get(s).at(l).put(MOVE_CHEST.above().asLong(), st);
-        d.setDirty();
-        Plots.planMoves(l, () -> NetworkMod.LOG.info("mudanza: lista"));
-    }
-
-    static void mudanzaCheck(MinecraftServer s, ServerPlayer p) {
-        ServerLevel l = s.getLevel(Plots.WORLD);
-        Plots d = Plots.get(s);
-        long k = Plots.key(1, 5), k2 = Plots.key(5, 9), kept = Plots.key(2, 5), kept2 = Plots.key(6, 9);   // its block goes one out and away from the avenue: 1, 2
-        int ox = Plots.lotX(5) - Plots.lotX(1), oz = Plots.lotZ(9) - Plots.lotZ(5);
-        var chest = MOVE_CHEST.offset(ox, 0, oz);
-        boolean owner = MOVER.equals(d.lots.get(k2)) && !d.lots.containsKey(k) && Long.valueOf(k2).equals(d.homes.get(MOVER)) && d.lvl(k2) == 3 && d.kept.contains(kept2) && !d.kept.contains(kept);
-        boolean box = l.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch && ch.getItem(0).is(net.minecraft.world.item.Items.DIAMOND) && ch.getItem(0).getCount() == 7;
-        boolean sign = l.getBlockEntity(chest.east(2)) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sb && sb.getFrontText().getMessage(0, false).getString().equals("MUDANZA");
-        var aabb = new net.minecraft.world.phys.AABB(chest).inflate(8);
-        boolean frame = !l.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, aabb, f -> f.getItem().is(net.minecraft.world.item.Items.DIAMOND)).isEmpty();
-        boolean look = ChestLooks.get(s).at(l).containsKey(chest.asLong()) && !ChestLooks.get(s).at(l).containsKey(MOVE_CHEST.asLong());
-        boolean sticker = Stickers.get(s).at(l).containsKey(chest.above().asLong()) && !Stickers.get(s).at(l).containsKey(MOVE_CHEST.above().asLong());
-        boolean left = l.getBlockState(MOVE_CHEST).isAir() && l.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(MOVE_CHEST).inflate(12)).isEmpty();
-        boolean all = owner && box && sign && frame && look && sticker && left && Plots.MOVES.isEmpty();
-        NetworkMod.LOG.info("sec test mudanza: {} (dueño {}, cofre {}, cartel {}, cuadro {}, look {}, sticker {}, origen vacío {})", all ? "PASS" : "FAIL", owner, box, sign, frame, look, sticker, left);
-        int[] t = Plots.blockTarget(-1, -2, new java.util.HashSet<>()), t2 = Plots.blockTarget(2, -1, new java.util.HashSet<>()), t3 = Plots.blockTarget(-4, 0, new java.util.HashSet<>());
-        NetworkMod.LOG.info("sec test mudanza destino: {} ({},{} {},{} {},{})", t[0] == -2 && t[1] == -3 && t2[0] == 3 && t2[1] == -2 && t3[0] == -5 && t3[1] == 1 ? "PASS" : "FAIL", t[0], t[1], t2[0], t2[1], t3[0], t3[1]);
     }
 
     static void way(MinecraftServer s, ServerPlayer p, double dx, double dz, float yaw, float pitch) {

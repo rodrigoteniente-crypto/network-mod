@@ -85,9 +85,6 @@ public final class Plots extends SavedData {
     /** Diamonds owed to players from the old parcel world, paid on their next login. */
     final Map<UUID, Integer> refund = new HashMap<>();
     boolean migrated;
-    /** 0.70: lots still to be moved out of the avenues {from, to} (kept across a restart), and owners to tell about it. */
-    final List<long[]> moving = new ArrayList<>();
-    final Set<UUID> moved = new HashSet<>();
     static final UUID CITY = UUID.nameUUIDFromBytes("network-city".getBytes());
 
     /** Every lot grows on its own, in three sizes: 8×8, 12×12 and the whole 16×16. */
@@ -184,9 +181,6 @@ public final class Plots extends SavedData {
     /** The four city blocks around the pozo. */
     static boolean centralBlock(int bi, int bj) { return (bi == -1 || bi == 0) && (bj == -1 || bj == 0); }
     static boolean central(long k) { return centralBlock(Math.floorDiv(ki(k), PER), Math.floorDiv(kj(k), PER)); }
-    /** The city's own land (0.70): the centre and the four avenues' blocks. Not for sale, built by CityPlan. */
-    static boolean cityBlock(int bi, int bj) { return CityPlan.cityBlock(bi, bj); }
-    static boolean city(long k) { return cityBlock(Math.floorDiv(ki(k), PER), Math.floorDiv(kj(k), PER)); }
 
     static Plots get(MinecraftServer s) {
         return s.overworld().getDataStorage().computeIfAbsent(new Factory<>(Plots::new, Plots::load, null), "network_city");
@@ -216,9 +210,6 @@ public final class Plots extends SavedData {
         for (String k : co.getAllKeys()) d.clanOwners.put(UUID.fromString(k), co.getString(k));
         for (String k : rf.getAllKeys()) d.refund.put(UUID.fromString(k), rf.getInt(k));
         d.migrated = t.getBoolean("migrated");
-        long[] mv = t.getLongArray("moving");
-        for (int i = 0; i + 1 < mv.length; i += 2) d.moving.add(new long[]{mv[i], mv[i + 1]});
-        for (Tag e : t.getList("moved", Tag.TAG_STRING)) d.moved.add(UUID.fromString(e.getAsString()));
         CompoundTag lb = t.getCompound("lotBox");
         for (String k2 : lb.getAllKeys()) d.lotBox.put(Long.parseLong(k2), lb.getInt(k2));
         for (long k2 : t.getLongArray("kept")) d.kept.add(k2);
@@ -255,12 +246,6 @@ public final class Plots extends SavedData {
         refund.forEach((k, v) -> rf.putInt(k.toString(), v));
         t.put("level", lv); t.put("houses", hs); t.put("spot", sp); t.put("clanOwners", co); t.put("refund", rf);
         t.putBoolean("migrated", migrated);
-        long[] mv = new long[moving.size() * 2];
-        for (int i = 0; i < moving.size(); i++) { mv[i * 2] = moving.get(i)[0]; mv[i * 2 + 1] = moving.get(i)[1]; }
-        t.putLongArray("moving", mv);
-        ListTag mo = new ListTag();
-        moved.forEach(u -> mo.add(StringTag.valueOf(u.toString())));
-        t.put("moved", mo);
         t.putLongArray("built", builtBlocks.stream().mapToLong(Long::longValue).toArray());
         t.putInt("streets", streets);
         CompoundTag ll = new CompoundTag();
@@ -494,7 +479,7 @@ public final class Plots extends SavedData {
         Plots d = get(s);
         ServerLevel l = s.getLevel(WORLD);
         if (l == null) return;
-        if (city(k)) { no(p, central(k) ? "Ese lote es del centro de la ciudad: no se vende." : "Por ahí pasa una avenida: no se vende."); return; }
+        if (central(k)) { no(p, "Ese lote es del centro de la ciudad: no se vende."); return; }
         UUID buyer = p.getUUID();
         if (forClan) {
             buyer = clanOf(s, p.getUUID());
@@ -789,7 +774,7 @@ public final class Plots extends SavedData {
         for (int r = 1; r < 40; r++) for (int i = i0 - r; i <= i0 + r; i++) for (int j = j0 - r; j <= j0 + r; j++) {
             if (Math.max(Math.abs(i - i0), Math.abs(j - j0)) != r) continue;
             long k = key(i, j);
-            if (lots.containsKey(k) || city(k)) continue;
+            if (lots.containsKey(k) || central(k)) continue;
             if (touches(owner, k)) return k;
             if (any == null) any = k;
             if (r > 2 && any != null) return any;
@@ -831,160 +816,6 @@ public final class Plots extends SavedData {
         if (Long.valueOf(from).equals(homes.get(owner))) homes.put(owner, to);
         setDirty();
         return to;
-    }
-
-    // ------------------------------------------------------------------ 0.70: the avenues go where some blocks were
-
-    /** Lots being moved {from, to}, one a tick; the chunks kept loaded for them; what runs once they are all done. */
-    static final java.util.ArrayDeque<long[]> MOVES = new java.util.ArrayDeque<>();
-    static final Set<Long> FORCED = new HashSet<>();
-    static Runnable afterMoves;
-
-    /** A block that can take one moved out of an avenue: in the city, not the city's own, with nothing owned or kept on it. */
-    static boolean free(int bi, int bj, Set<Long> busy) { return Math.abs(bi) <= R && Math.abs(bj) <= R && !cityBlock(bi, bj) && !busy.contains(key(bi, bj)); }
-
-    /** Where an avenue's block goes: one block further out along its avenue and one away from it; if that one is taken or off the city, the nearest free one. */
-    static int[] blockTarget(int bi, int bj, Set<Long> busy) {
-        int ti = bi, tj = bj;
-        switch (CityPlan.wayOfBlock(bi, bj)) {
-            case 0 -> { ti = bi == -1 ? -2 : 1; tj = bj - 1; }
-            case 2 -> { ti = bi == -1 ? -2 : 1; tj = bj + 1; }
-            case 1 -> { ti = bi + 1; tj = bj == -1 ? -2 : 1; }
-            case 3 -> { ti = bi - 1; tj = bj == -1 ? -2 : 1; }
-            default -> { }
-        }
-        if (free(ti, tj, busy)) return new int[]{ti, tj};
-        for (int r = 1; r <= 2 * R; r++) for (int a = -r; a <= r; a++) for (int b = -r; b <= r; b++)
-            if (Math.max(Math.abs(a), Math.abs(b)) == r && free(bi + a, bj + b, busy)) return new int[]{bi + a, bj + b};
-        return null;
-    }
-
-    /**
-     * Once (0.70): every block of the avenues with something on it (a lot owned, or sold with its house on it) goes whole
-     * to a free block, every lot where it was in it: houses, chests and what is in them, frames, paintings, stickers,
-     * chest looks. Kept across a restart until done. Then `after` (the avenues' build) runs.
-     */
-    static void planMoves(ServerLevel l, Runnable after) {
-        Plots d = get(l.getServer());
-        if (d.moving.isEmpty()) {
-            Set<Long> busy = new HashSet<>();
-            for (long k : d.lots.keySet()) busy.add(key(Math.floorDiv(ki(k), PER), Math.floorDiv(kj(k), PER)));
-            for (long k : d.kept) busy.add(key(Math.floorDiv(ki(k), PER), Math.floorDiv(kj(k), PER)));
-            for (long b : new java.util.TreeSet<>(busy)) {
-                int bi = ki(b), bj = kj(b);
-                if (!cityBlock(bi, bj) || centralBlock(bi, bj)) continue;
-                int[] t = blockTarget(bi, bj, busy);
-                if (t == null) { NetworkMod.LOG.error("0.70: no free block for block {},{}: its lots stay", bi, bj); continue; }
-                busy.add(key(t[0], t[1]));
-                for (int i = 0; i < PER; i++) for (int j = 0; j < PER; j++) d.moving.add(new long[]{key(bi * PER + i, bj * PER + j), key(t[0] * PER + i, t[1] * PER + j)});
-                NetworkMod.LOG.info("0.70: block {},{} moves whole to {},{}", bi, bj, t[0], t[1]);
-            }
-            d.setDirty();
-        }
-        MOVES.clear();
-        MOVES.addAll(d.moving);
-        for (long[] m : d.moving) for (long k : m) {
-            int x0 = lotX(ki(k)), z0 = lotZ(kj(k));
-            for (int cx = x0 >> 4; cx <= (x0 + LOT - 1) >> 4; cx++) for (int cz = z0 >> 4; cz <= (z0 + LOT - 1) >> 4; cz++)
-                if (FORCED.add(net.minecraft.world.level.ChunkPos.asLong(cx, cz))) l.setChunkForced(cx, cz, true);
-        }
-        afterMoves = after;
-        if (MOVES.isEmpty()) finishMoves(l);
-    }
-
-    /** Its chunks are in, with what stands in them (frames, paintings, stands come in a little after the blocks). */
-    static boolean loaded(ServerLevel l, long k) {
-        int x0 = lotX(ki(k)), z0 = lotZ(kj(k));
-        for (int cx = x0 >> 4; cx <= (x0 + LOT - 1) >> 4; cx++) for (int cz = z0 >> 4; cz <= (z0 + LOT - 1) >> 4; cz++)
-            if (!l.hasChunk(cx, cz) || !l.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(cx, cz))) return false;
-        return true;
-    }
-
-    /** A tick: the next lot, once both places are loaded. */
-    static void moving(ServerLevel l) {
-        if (MOVES.isEmpty()) return;
-        long[] m = MOVES.peek();
-        if (!loaded(l, m[0]) || !loaded(l, m[1])) return;
-        MOVES.poll();
-        Plots d = get(l.getServer());
-        try { d.moveLot(l, m[0], m[1]); } catch (Exception ex) { NetworkMod.LOG.error("0.70: moving lot {} failed", m[0], ex); }
-        d.moving.removeIf(x -> x[0] == m[0] && x[1] == m[1]);
-        d.setDirty();
-        if (MOVES.isEmpty()) finishMoves(l);
-    }
-
-    static void finishMoves(ServerLevel l) {
-        for (long c : FORCED) l.setChunkForced(net.minecraft.world.level.ChunkPos.getX(c), net.minecraft.world.level.ChunkPos.getZ(c), false);
-        FORCED.clear();
-        Runnable a = afterMoves;
-        afterMoves = null;
-        if (a != null) a.run();
-        Plots d = get(l.getServer());
-        for (ServerPlayer p : l.getServer().getPlayerList().getPlayers())
-            if (d.moved.remove(p.getUUID()) | d.moved.remove(clanOf(p.server, p.getUUID()))) { d.setDirty(); movedToast(p); }
-        refreshAll(l.getServer());
-    }
-
-    static void movedToast(ServerPlayer p) {
-        Fx.toast(p, Fx.YELLOW, "TU CASA SE MUDÓ", "ENTERA, CON TODO ADENTRO|Por donde estaba pasa una avenida nueva: tu manzana se corrió una más afuera. Mirala en el mapa [M].");
-    }
-
-    /**
-     * Lot `from` onto lot `to`, as it is: blocks from under the ground up to the highest thing on it, what is in its
-     * chests, its frames, paintings and stands (and whoever is standing there), its stickers and chest looks; then `from`
-     * is left as lawn and its owner, size and house go with it.
-     */
-    void moveLot(ServerLevel l, long from, long to) {
-        ensureBuilt(l, to);
-        int fx = lotX(ki(from)), fz = lotZ(kj(from)), tx = lotX(ki(to)), tz = lotZ(kj(to)), ox = tx - fx, oz = tz - fz;
-        int top = GROUND + 1;
-        for (int a = 0; a < LOT; a++) for (int c = 0; c < LOT; c++) {
-            top = Math.max(top, l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, fx + a, fz + c));
-            top = Math.max(top, l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, tx + a, tz + c));
-        }
-        var reg = l.registryAccess();
-        BlockPos.MutableBlockPos a = new BlockPos.MutableBlockPos(), b = new BlockPos.MutableBlockPos();
-        for (int y = GROUND - 8; y <= top; y++) for (int dx = 0; dx < LOT; dx++) for (int dz = 0; dz < LOT; dz++) {
-            a.set(fx + dx, y, fz + dz); b.set(tx + dx, y, tz + dz);
-            var old = l.getBlockEntity(b);
-            if (old != null) net.minecraft.world.Clearable.tryClear(old);   // (nothing of the empty lot's drops)
-            l.setBlock(b, l.getBlockState(a), 2 | 16);
-            var be = l.getBlockEntity(a);
-            if (be != null) {
-                var tag = be.saveWithFullMetadata(reg);
-                var nb = l.getBlockEntity(b);
-                if (nb != null) { nb.loadWithComponents(tag, reg); nb.setChanged(); }
-            }
-        }
-        for (var e : l.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(fx, GROUND - 8, fz, fx + LOT, top + 3, fz + LOT), en -> en.getVehicle() == null))
-            e.teleportTo(e.getX() + ox, e.getY(), e.getZ() + oz);
-        final int topY = top;
-        java.util.function.Consumer<Map<Long, ?>> shift = m -> {
-            @SuppressWarnings("unchecked") Map<Long, Object> mm = (Map<Long, Object>) m;
-            for (Long k : List.copyOf(mm.keySet())) {
-                BlockPos p = BlockPos.of(k);
-                if (p.getX() >= fx && p.getX() < fx + LOT && p.getZ() >= fz && p.getZ() < fz + LOT && p.getY() >= GROUND - 8 && p.getY() <= topY) mm.put(p.offset(ox, 0, oz).asLong(), mm.remove(k));
-            }
-        };
-        ChestLooks cl = ChestLooks.get(l.getServer());
-        shift.accept(cl.at(l)); cl.setDirty();
-        Stickers st = Stickers.get(l.getServer());
-        shift.accept(st.at(l)); shift.accept(st.dblAt(l)); st.setDirty();
-        for (int y = top; y >= GROUND - 8; y--) for (int dx = 0; dx < LOT; dx++) for (int dz = 0; dz < LOT; dz++) {
-            a.set(fx + dx, y, fz + dz);
-            var be = l.getBlockEntity(a);
-            if (be != null) net.minecraft.world.Clearable.tryClear(be);   // empty containers first so nothing drops
-            l.setBlock(a, y == GROUND ? Blocks.GRASS_BLOCK.defaultBlockState() : y < GROUND ? Blocks.DIRT.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16);
-        }
-        UUID owner = lots.remove(from);
-        if (owner != null) { lots.put(to, owner); moved.add(owner); }
-        Integer lv = lotLevel.remove(from), box = lotBox.remove(from), hn = houses.remove(from);
-        if (lv != null) lotLevel.put(to, lv);
-        if (box != null) lotBox.put(to, box);
-        if (hn != null) houses.put(to, hn);
-        if (kept.remove(from)) kept.add(to);
-        for (var en : homes.entrySet()) if (en.getValue() == from) en.setValue(to);
-        setDirty();
     }
 
     /** The lot MEJORAR would grow: the one asked for; else the one you stand on if it is yours; else the house; else your smallest lot that is not whole. */
@@ -1078,7 +909,7 @@ public final class Plots extends SavedData {
         Plots d = get(l.getServer());
         if (d.streets < 5) { d.builtBlocks.clear(); d.streets = 5; d.setDirty(); }   // the streets (or the sale signs) changed: lay them again
         for (int bi = -R; bi <= R; bi++) for (int bj = -R; bj <= R; bj++) {
-            if (cityBlock(bi, bj)) continue;
+            if (centralBlock(bi, bj)) continue;
             int fbi = bi, fbj = bj;
             Lobby.PENDING.add(() -> d.ensureBuilt(l, key(fbi * PER, fbj * PER)));
         }
@@ -1088,7 +919,7 @@ public final class Plots extends SavedData {
     void ensureBuilt(ServerLevel l, long lot) {
         if (l == null) return;
         int bi = Math.floorDiv(ki(lot), PER), bj = Math.floorDiv(kj(lot), PER);
-        if (cityBlock(bi, bj)) return;   // the centre and the avenues are CityPlan's
+        if (centralBlock(bi, bj)) return;   // the centre is CityPlan's
         long bk = key(bi, bj);
         if (!builtBlocks.add(bk)) return;
         setDirty();
@@ -1143,7 +974,7 @@ public final class Plots extends SavedData {
         if (l.dimension() != WORLD) return;
         Plots d = get(l.getServer());
         Long at = lotAt(BlockPos.containing(e.getExplosion().center()));
-        e.getAffectedBlocks().removeIf(bp -> { Long k = lotAt(bp); return at == null || k == null || !k.equals(at) || city(k) || !d.lots.containsKey(k) || bp.getY() <= GROUND || Apartments.at(bp) != null; });
+        e.getAffectedBlocks().removeIf(bp -> { Long k = lotAt(bp); return at == null || k == null || !k.equals(at) || central(k) || !d.lots.containsKey(k) || bp.getY() <= GROUND || Apartments.at(bp) != null; });
     }
 
     /** Sends HUD/menu state: lot under the player, their lots and guest lists, their house and the city's sizes. */
@@ -1157,7 +988,7 @@ public final class Plots extends SavedData {
         int here = NetworkMod.PlotInfo.HERE_NONE, guestsN = 0, lim = d.limit(me);
         if (p.level().dimension() == WORLD) {
             Long k = lotAt(p.blockPosition());
-            if (k != null && !city(k)) {
+            if (k != null && !central(k)) {
                 UUID h = d.lots.get(k);
                 boolean home = d.homes.containsKey(me);
                 if (h == null) here = NetworkMod.PlotInfo.HERE_BUYABLE;
@@ -1256,7 +1087,7 @@ public final class Plots extends SavedData {
         Plots d = get(l.getServer());
         Optional<UUID> h = d.hostAt(pos);
         Long lot = lotAt(pos);
-        if (h.isEmpty()) return lot == null || city(lot) ? Access.GUEST : Access.NONE;   // streets, the centre and the avenues: seats yes, building no
+        if (h.isEmpty()) return lot == null || central(lot) ? Access.GUEST : Access.NONE;   // streets and the centre: seats yes, building no
         Long k = lotAt(pos);
         if (k != null && !d.inArea(h.get(), k, pos)) return Access.NONE;   // outside the house's square until it grows
         if (owns(l.getServer(), pl.getUUID(), h.get())) return Access.OWNER;
@@ -1481,7 +1312,7 @@ public final class Plots extends SavedData {
         StringBuilder b = new StringBuilder();
         for (int i = bi - 6; i <= bi + 6; i++) for (int j = bj - 6; j <= bj + 6; j++) {
             long k = key(i, j);
-            if (city(k)) continue;
+            if (central(k)) continue;
             UUID o = d.lots.get(k);
             int kind = o == null ? 1 : owns(s, me, o) ? 0 : home && d.touchesWhole(me, k) && !d.clanOwners.containsKey(o) ? 3 : 2;
             if (kind == 4 && (Math.abs(i - bi) > 1 || Math.abs(j - bj) > 1)) continue;   // free but not touching yours: only the ones right by you, for the floating sign
@@ -1564,7 +1395,6 @@ public final class Plots extends SavedData {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         Plots d = get(p.server);
-        if (d.moved.remove(p.getUUID()) | d.moved.remove(clanOf(p.server, p.getUUID()))) { d.setDirty(); movedToast(p); }
         Integer n = d.refund.remove(p.getUUID());
         if (n == null || n <= 0) return;
         d.setDirty();

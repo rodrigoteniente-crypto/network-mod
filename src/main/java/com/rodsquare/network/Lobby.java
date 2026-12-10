@@ -468,13 +468,23 @@ public final class Lobby extends SavedData {
     @SubscribeEvent
     public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) { if (e.getEntity() instanceof ServerPlayer p && p.level().dimension() == WORLD) e.setCanceled(true); }
 
-    /** The PVP's gate, at the end of its avenue: closed until the arenas are built. Whoever walks into it is put back in front. */
-    static void pvpGate(ServerPlayer p, long now) {
-        if (!CityPlan.in(CityPlan.PVP_GATE, p.getX(), p.getY(), p.getZ()) || p.getY() > CityPlan.G + 6 || p.isSpectator()) return;
+    static void pvpDoor(ServerPlayer p, long now) {
+        double dx = Math.abs(p.getX() - (CityPlan.PVP[0] + 0.5)), dz = CityPlan.PVP[1] + 0.5 - p.getZ();
+        if (dx > 3.5 || dz < 0.2 || dz > 4 || p.getY() > CityPlan.G + 6) return;
         if (COOLDOWN.getOrDefault(p.getUUID(), 0L) > now) return;
         COOLDOWN.put(p.getUUID(), now + 60);
         Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto.");
-        p.teleportTo(CityPlan.PVP_BACK[0] + 0.5, CityPlan.G + 1, CityPlan.PVP_BACK[1] + 0.5);
+        p.teleportTo(p.getX(), CityPlan.G + 1, CityPlan.PVP[1] + 3.5);
+    }
+
+    /** The PVP's second door, near the end of its corridor: as closed as the first one. */
+    static void pvpGate(ServerPlayer p, long now) {
+        double rx = p.getX() - CityPlan.CX, rz = p.getZ() - CityPlan.CZ;
+        if (rz < -61 || rz > -52 || rx < 5.6 || rx > 10 || p.getY() > CityPlan.G + 6) return;
+        if (COOLDOWN.getOrDefault(p.getUUID(), 0L) > now) return;
+        COOLDOWN.put(p.getUUID(), now + 60);
+        Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto.");
+        p.teleportTo(CityPlan.CX + 3.5, CityPlan.G + 1, p.getZ());
     }
 
     @SubscribeEvent
@@ -540,23 +550,19 @@ public final class Lobby extends SavedData {
         Plots.migrate(s);
         if (d.center < CENTER) {
             Plots.prefill(city);
-            // 0.70: first the blocks with houses where the avenues go move out whole; then the centre and the avenues are
-            // cleared and built new. The top flat, if it is there, is its owner's: left as it is.
+            // 0.70: the centre is cleared and built new. The top flat, if it is there, is its owner's: left as it is.
             boolean keepFlat = !city.getBlockState(new BlockPos(CityPlan.LIFT_X, CityPlan.FLAT_Y, CityPlan.LIFT_Z)).isAir();
-            Plots.planMoves(city, () -> {
-                int[] flat = keepFlat ? new int[]{CityPlan.CX + 4, CityPlan.FLAT_Y - 2, CityPlan.CZ - 68, CityPlan.CX + 67, CityPlan.CZ - 25} : null;
-                wipeBox(city, CityPlan.CX - 68, CityPlan.CZ - 68, CityPlan.CX + 67, CityPlan.CZ + 67, CityPlan.G, flat);
-                for (int w = 0; w < 4; w++) { int[] b = CityPlan.lbox(w, -68, CityPlan.ARM + 1, CityPlan.ARM, CityPlan.FAR); wipeBox(city, b[0], b[1], b[2], b[3], CityPlan.G, null); }
-                queue(city, sink -> CityPlan.build(sink, keepFlat));
-                Social so = Social.get(s);   // the admin's pictures stay on the giant screens and the ticker (0-7); the rest were on screens that are gone
-                StringBuilder was = new StringBuilder();
-                so.screens.forEach((k, v) -> { if (k >= 8) was.append(k).append('=').append(v).append('\n'); });
-                if (was.length() > 0) so.cfg.put("screens069", was.toString());
-                so.screens.keySet().removeIf(k -> k >= 8);
-                so.cfg.keySet().removeIf(k -> k.startsWith("aptEmpty"));   // the flats not sold are emptied again once built
-                so.setDirty();
-                d.center = CENTER; d.ways = WAYS; d.setDirty();
-            });
+            int[] flat = keepFlat ? new int[]{CityPlan.CX + 4, CityPlan.FLAT_Y - 2, CityPlan.CZ - 68, CityPlan.CX + 67, CityPlan.CZ - 25} : null;
+            wipeBox(city, CityPlan.CX - 68, CityPlan.CZ - 68, CityPlan.CX + 67, CityPlan.CZ + 67, CityPlan.G, flat);
+            queue(city, sink -> CityPlan.build(sink, keepFlat));
+            Social so = Social.get(s);   // the admin's pictures stay on the giant screens and the ticker (0-7); the rest were on screens that are gone
+            StringBuilder was = new StringBuilder();
+            so.screens.forEach((k, v) -> { if (k >= 8) was.append(k).append('=').append(v).append('\n'); });
+            if (was.length() > 0) so.cfg.put("screens069", was.toString());
+            so.screens.keySet().removeIf(k -> k >= 8);
+            so.cfg.keySet().removeIf(k -> k.startsWith("aptEmpty"));   // the flats not sold are emptied again once built
+            so.setDirty();
+            d.center = CENTER; d.ways = WAYS; d.setDirty();
         }
         for (int cx = -13; cx <= 12; cx++) city.setChunkForced(cx, (CAR_Z + 3) >> 4, true);   // the cars' street
     }
@@ -569,13 +575,12 @@ public final class Lobby extends SavedData {
         }
         MinecraftServer s = e.getServer();
         long now = s.getTickCount();
-        if (!Plots.MOVES.isEmpty() && s.getLevel(Plots.WORLD) instanceof ServerLevel mc) Plots.moving(mc);
         Rooms.tick(s);
         if (s.getLevel(WORLD) instanceof ServerLevel l && now % 20 == 3)
             for (ServerPlayer p : List.copyOf(l.players())) if (p.getY() < Rooms.Y - 30 && !FALLING.containsKey(p.getUUID())) send(p);   // fell out of the room somehow
         if (s.getLevel(Plots.WORLD) instanceof ServerLevel city) {
             lift(s, city, now);
-            if (now % 2 == 0) for (ServerPlayer p : List.copyOf(city.players())) pvpGate(p, now);
+            if (now % 2 == 0) for (ServerPlayer p : List.copyOf(city.players())) { pvpDoor(p, now); pvpGate(p, now); }
             boolean cars = !"off".equals(Social.get(s).cfg.get("cars"));   // admin switch
             if (!cars && !TRAIN.isEmpty()) { TRAIN.forEach(Entity::discard); TRAIN.clear(); OFFSETS.clear(); CARS.clear(); }
             if (PENDING.isEmpty() && !city.players().isEmpty()) {

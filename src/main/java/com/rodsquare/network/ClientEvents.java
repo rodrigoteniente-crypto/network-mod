@@ -124,17 +124,17 @@ public final class ClientEvents {
     static int place = -1;
     static long placeAt;
 
-    /** Names places without floating text: a card fades in near the pozo and at the four avenues' ends. */
+    /** Names places without floating text: a card fades in near the pozo and at the four corridors' places. */
     static void placeCard(GuiGraphics g, Minecraft mc, long now) {
         int near = -1;
         if (mc.level.dimension() == Plots.WORLD && mc.player.getY() > CityPlan.G - 1 && appear(now) > 0.9f) {
             double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
             double dp = Math.hypot(x - CityPlan.CX - 0.5, z - CityPlan.CZ - 0.5);
             if (dp < 10) near = 0;
-            else if (Math.hypot(x - CityPlan.PVP[0] - 0.5, z - CityPlan.PVP[1] - 0.5) < 9) near = 1;   // the avenues' ends (0.70)
-            else if (CityPlan.in(CityPlan.MARKET_BOX, x, y, z) || Math.hypot(x - CityPlan.MARKET_DOOR[0] - 0.5, z - CityPlan.MARKET_DOOR[1] - 0.5) < 6) near = 2;
-            else if (CityPlan.in(CityPlan.PLOTS_BOX, x, y, z) || Math.hypot(x - CityPlan.PLOTS_DOOR[0] - 0.5, z - CityPlan.PLOTS_DOOR[1] - 0.5) < 6) near = 3;
-            else if (CityPlan.in(CityPlan.CINE_BOX, x, y, z) || Math.hypot(x - CityPlan.CINE_DOOR[0] - 0.5, z - CityPlan.CINE_DOOR[1] - 0.5) < 6) near = 4;
+            else if (Math.hypot(x - CityPlan.PVP[0] - 0.5, z - CityPlan.PVP[1] - 2) < 7 || Math.hypot(x - CityPlan.PVP2[0] + 1.5, z - CityPlan.PVP2[1] - 0.5) < 6) near = 1;
+            else if (CityPlan.in(CityPlan.MARKET_BOX, x, y, z) || Math.hypot(x - CityPlan.MARKET_DOOR[0] - 0.5, z - CityPlan.MARKET_DOOR[1] - 0.5) < 4) near = 2;
+            else if (CityPlan.in(CityPlan.PLOTS_BOX, x, y, z) || Math.hypot(x - CityPlan.PLOTS_DOOR[0] - 0.5, z - CityPlan.PLOTS_DOOR[1] - 0.5) < 4) near = 3;
+            else if (CityPlan.in(CityPlan.CINE_BOX, x, y, z) || Math.hypot(x - CityPlan.CINE_DOOR[0] - 0.5, z - CityPlan.CINE_DOOR[1] - 0.5) < 4) near = 4;
         }
         if (now < NetClient.liftLeaves) near = -1;   // the lift's countdown has the screen
         if (near != place) { place = near; placeAt = now; }
@@ -148,7 +148,7 @@ public final class ClientEvents {
             : place == 3 ? new String[]{"PARCELAS", "Elegí tu lote en el mapa de la ciudad", "CLICK DERECHO EN EL MOSTRADOR"}
             : place == 4 ? (cine != null ? new String[]{"CINE", "En pantalla: " + cine[0] + (cine[1].isEmpty() ? "" : " · " + cine[1]), "EN VIVO"} : new String[]{"CINE", "Sin función por ahora", "CUANDO HAYA, SE VE ACÁ"})
             : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
-        int accent = place == 0 ? RED : 0xFF000000 | CityPlan.WAY_RGB[place == 2 ? 1 : place == 3 ? 2 : place == 4 ? 3 : 0];   // each place in its avenue's colour
+        int accent = place == 0 ? RED : 0xFF000000 | CityPlan.WAY_RGB[place == 2 ? 1 : place == 3 ? 2 : place == 4 ? 3 : 0];   // each place in its corridor's colour
         centered(g, mc, vt(t[0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(t[1]), y + 24, 1f, alpha(BONE, a));
         centered(g, mc, vt(t[2]), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));

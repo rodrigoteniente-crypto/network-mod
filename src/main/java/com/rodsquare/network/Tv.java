@@ -101,7 +101,7 @@ final class Tv {
         Live v = who == null ? null : LIVE.get(who);
         ServerLevel city = s.getLevel(Plots.WORLD);
         if (v != null && v.audio && city != null) {
-            try { cineCh = TvVoice.channel(city, new BlockPos(CityPlan.CINE_SOUND[0], CityPlan.CINE_SOUND[1], CityPlan.CINE_SOUND[2]), v.who, () -> v.self, 44); } catch (Throwable t) { cineCh = null; }
+            try { cineCh = TvVoice.channel(city, new BlockPos(CityPlan.CINE_SOUND[0], CityPlan.CINE_SOUND[1], CityPlan.CINE_SOUND[2]), v.who, () -> v.self, 30); } catch (Throwable t) { cineCh = null; }
         }
         broadcast(s);
     }

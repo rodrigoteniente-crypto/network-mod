@@ -61,7 +61,7 @@ public final class PlotHolo {
             if (i == null || j == null) return null;
             fromStreet = true;
         }
-        if (Plots.city(Plots.key(i, j))) return null;
+        if (Plots.central(Plots.key(i, j))) return null;
         for (String part : NetworkMod.clientLots.split(";")) {
             String[] v = part.split(",");
             if (v.length >= 3 && v[0].equals(i.toString()) && v[1].equals(j.toString())) {

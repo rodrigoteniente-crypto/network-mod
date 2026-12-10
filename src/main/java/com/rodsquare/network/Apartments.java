@@ -60,7 +60,7 @@ public final class Apartments {
     @SubscribeEvent
     public static void emptying(ServerTickEvent.Post e) {
         var s = e.getServer();
-        if (!queued && s.getTickCount() > 200 && Lobby.PENDING.isEmpty() && Plots.MOVES.isEmpty()) { /* (after the city is built: the flats are built furnished) */ queued = true; Social d = Social.get(s); for (Apt a : ALL) if (owner(s, a).isEmpty() && !"1".equals(d.cfg.get("aptEmpty" + a.id()))) EMPTY.add(a.id()); }
+        if (!queued && s.getTickCount() > 200 && Lobby.PENDING.isEmpty()) { /* (after the city is built: the flats are built furnished) */ queued = true; Social d = Social.get(s); for (Apt a : ALL) if (owner(s, a).isEmpty() && !"1".equals(d.cfg.get("aptEmpty" + a.id()))) EMPTY.add(a.id()); }
         if (EMPTY.isEmpty() || s.getTickCount() % 20 != 0) return;
         ServerLevel city = s.getLevel(Plots.WORLD);
         if (city == null) return;
