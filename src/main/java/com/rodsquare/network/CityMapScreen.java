@@ -256,6 +256,19 @@ public class CityMapScreen extends DeckScreen {
             label(g, n, ox + 13, oy - 4, 0.75f, RED);
             if (!t.isEmpty()) label(g, t.length() > 30 ? t.substring(0, 29) + "…" : t, ox + 13, oy + 5, 0.7f, SOFT);
         }
+        WorldMap.load();
+        for (WorldMap.Mark m : WorldMap.MARKS) {   // your marks: a pin each, with its name (and in the world, a pin to walk to)
+            if (!m.dim().equals(WorldMap.CITY)) continue;
+            int ox = Math.round(sx(m.x() + 0.5)), oy = Math.round(sy(m.z() + 0.5));
+            if (ox < -40 || ox > mapW() + 40 || oy < TOP - 40 || oy > height + 40) continue;
+            float bob = (float) Math.sin(now / 250.0) * 2;
+            g.fill(ox - 1, Math.round(oy - 14 + bob), ox + 2, oy, m.color());
+            g.fill(ox - 5, Math.round(oy - 22 + bob), ox + 6, Math.round(oy - 12 + bob), m.color());
+            g.renderOutline(ox - 6, Math.round(oy - 23 + bob), 12, 12, 0xFF000000);
+            int tw = width(m.name(), 0.75f);
+            g.fill(ox + 8, Math.round(oy - 22 + bob), ox + 12 + tw, Math.round(oy - 13 + bob), 0xE0070707);
+            label(g, m.name(), ox + 10, Math.round(oy - 21 + bob), 0.75f, m.color());
+        }
         favList(g, mx, my, now);
         // a slow scan line over the plan
         float scan = ((now - openedAt) % 5200) / 5200f;
@@ -593,7 +606,7 @@ public class CityMapScreen extends DeckScreen {
             if (Math.abs(mx - ox) > 9 || Math.abs(my - oy) > 8) continue;
             String n = NetClient.s(o, "n", "?").toUpperCase();
             WorldMap.addMark(WorldMap.CITY, NetClient.i(o, "x", 0), NetClient.i(o, "z", 0), RED, "TELE DE " + n);
-            say("MARCADA: LA TELE DE " + n, RED);
+            say("MARCADA: LA TELE DE " + n + " · SEGUÍ EL PIN", RED);
             play(SoundEvents.NOTE_BLOCK_BELL, 1.4f, 0.4f);
             return true;
         }

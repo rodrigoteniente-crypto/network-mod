@@ -190,7 +190,18 @@ public final class Loot extends SavedData {
         if (k == null || !Plots.owns(p.server, p.getUUID(), d.lots.get(k))) { Fx.err(p, "GUARDAR", "Para guardar tenés que estar dentro de tu parcela."); return; }
         int n = atRisk(p);
         if (n == 0) { Fx.err(p, "GUARDAR", "No tenés nada sin guardar: todo lo que llevás ya es tuyo."); return; }
-        // (it used to cost FEE diamonds: free now)
+        keep(p, n);
+    }
+
+    /** Back in the city: what you brought from the pozo is yours at once (it stacks with the rest, goes in your chests, builds). */
+    @SubscribeEvent
+    public static void home(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || p.tickCount % 20 != 11 || p.level().dimension() != Plots.WORLD) return;
+        int n = atRisk(p);
+        if (n > 0) keep(p, n);
+    }
+
+    static void keep(ServerPlayer p, int n) {
         int dia = 0;
         for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && has(s, RISK)) { if (s.is(net.minecraft.world.item.Items.DIAMOND)) dia += s.getCount(); mark(s, SAFE, RISK); }
         Loot l = get(p.server);
