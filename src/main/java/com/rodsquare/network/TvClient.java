@@ -52,6 +52,9 @@ public final class TvClient {
     static String title = "";
     /** AISLAR SONIDO: what you share is heard only from Minecraft (the other programs muted on your PC while you show). */
     static volatile boolean isolate;
+    /** MANDAR A LA TELE: the program (by its process) sent to the virtual cable while you show; 0 none. */
+    static volatile int sendPid;
+    static volatile String sendName = "";
 
     /** What a TV shows: its texture and when its last picture came. */
     static final class Scr { DynamicTexture tex; ResourceLocation rl; long at; int w, h; }
@@ -213,6 +216,14 @@ public final class TvClient {
             int n = 0;
             long isoAt = 0;
             boolean iso = false;
+            int routed = 0;
+            if (apart && sendPid > 0) {   // that program to the cable: out of your speakers, still taken for the TV
+                String cab = Wasapi.cable();
+                String nm = sendName;
+                if (cab == null) Minecraft.getInstance().execute(() -> NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", "Para MANDAR A LA TELE hace falta un cable de audio virtual (por ejemplo VB-CABLE).")));
+                else if (Wasapi.route(sendPid, cab)) routed = sendPid;
+                else Minecraft.getInstance().execute(() -> NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", "Windows no dejó mover " + nm + ": ponelo en el cable desde el mezclador de volumen.")));
+            }
             try {
             while (streaming && pos.equals(streamPos)) {
                 long nowIso = System.currentTimeMillis();
@@ -235,7 +246,7 @@ public final class TvClient {
                 at -= in.length;
                 last = in[in.length - 1];
             }
-            } finally { if (iso) Wasapi.isolate(false); }   // their sound back as you stop
+            } finally { if (iso) Wasapi.isolate(false); if (routed > 0) Wasapi.route(routed, null); }   // their sound back as you stop
         } catch (Throwable t) {
             NetworkMod.LOG.warn("tele, sonido: {}", t.toString());
             Minecraft.getInstance().execute(() -> { soundOn = false; NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", "El sonido no se pudo compartir: sigue solo la imagen.")); });

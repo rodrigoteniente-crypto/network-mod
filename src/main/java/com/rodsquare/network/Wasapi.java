@@ -68,6 +68,122 @@ final class Wasapi implements AutoCloseable {
         finally { for (Pointer q : new Pointer[]{se, sm, dev, en}) if (q != null) try { call(q, 2); } catch (Throwable ignored) { } }
     }
 
+    // ---------------------------------------------------------------- MANDAR A LA TELE: a program to a speaker nobody hears (a virtual cable)
+
+    /** The programs playing sound now (not this game): {pid, name}. On a thread of its own (COM). */
+    static java.util.List<Object[]> programs() {
+        java.util.List<Object[]> out = new java.util.ArrayList<>();
+        Ole32.INSTANCE.CoInitializeEx(null, 0);
+        Pointer en = null, dev = null, sm = null, se = null;
+        try {
+            PointerByReference p = new PointerByReference();
+            ok(Ole32.INSTANCE.CoCreateInstance(CLSID_ENUM, null, CLSCTX_ALL, IID_ENUM, p).intValue(), "enumerador"); en = p.getValue();
+            ok(call(en, 4, 0, 0, p), "salida"); dev = p.getValue();
+            ok(call(dev, 3, IID_SM2, CLSCTX_ALL, null, p), "sesiones"); sm = p.getValue();
+            ok(call(sm, 5, p), "lista"); se = p.getValue();
+            IntByReference n = new IntByReference();
+            call(se, 3, n);
+            int me = com.sun.jna.platform.win32.Kernel32.INSTANCE.GetCurrentProcessId();
+            java.util.Set<Integer> seen = new java.util.HashSet<>();
+            for (int i = 0; i < n.getValue(); i++) {
+                PointerByReference c = new PointerByReference(), c2 = new PointerByReference();
+                if (call(se, 4, i, c) < 0 || c.getValue() == null) continue;
+                if (call(c.getValue(), 0, IID_SC2, c2) >= 0 && c2.getValue() != null) {
+                    IntByReference pid = new IntByReference();
+                    call(c2.getValue(), 14, pid);
+                    int id = pid.getValue();
+                    if (id != me && id != 0 && seen.add(id)) out.add(new Object[]{id, name(id)});
+                    call(c2.getValue(), 2);
+                }
+                call(c.getValue(), 2);
+            }
+        } catch (Throwable t) { NetworkMod.LOG.warn("tele, programas: {}", t.toString()); }
+        finally { for (Pointer q : new Pointer[]{se, sm, dev, en}) if (q != null) try { call(q, 2); } catch (Throwable ignored) { } }
+        return out;
+    }
+
+    static String name(int pid) {
+        var k = com.sun.jna.platform.win32.Kernel32.INSTANCE;
+        var h = k.OpenProcess(0x1000, false, pid);
+        if (h == null) return "programa " + pid;
+        try {
+            String f = com.sun.jna.platform.win32.Kernel32Util.QueryFullProcessImageName(h, 0);
+            f = f.substring(Math.max(f.lastIndexOf('\\'), f.lastIndexOf('/')) + 1);
+            return f.toLowerCase().endsWith(".exe") ? f.substring(0, f.length() - 4) : f;
+        } catch (Throwable t) { return "programa " + pid; }
+        finally { k.CloseHandle(h); }
+    }
+
+    static final Guid.GUID PKEY_NAME = new Guid.GUID("{A45C254E-DF1C-4EFD-8020-67D146A850E0}");
+    /** The virtual cable's speaker ("CABLE Input" and the like), as Windows names it: its id, or null if there is none. */
+    static String cable() {
+        Pointer en = null, col = null;
+        try {
+            PointerByReference p = new PointerByReference();
+            ok(Ole32.INSTANCE.CoCreateInstance(CLSID_ENUM, null, CLSCTX_ALL, IID_ENUM, p).intValue(), "enumerador"); en = p.getValue();
+            ok(call(en, 3, 0, 1, p), "salidas"); col = p.getValue();   // EnumAudioEndpoints(eRender, ACTIVE)
+            IntByReference n = new IntByReference();
+            call(col, 3, n);
+            for (int i = 0; i < n.getValue(); i++) {
+                PointerByReference d = new PointerByReference(), ps = new PointerByReference(), id = new PointerByReference();
+                if (call(col, 4, i, d) < 0 || d.getValue() == null) continue;
+                Pointer dev = d.getValue();
+                String nm = "";
+                if (call(dev, 4, 0, ps) >= 0 && ps.getValue() != null) {   // its name, from its property store
+                    com.sun.jna.Memory key = new com.sun.jna.Memory(20);
+                    key.write(0, PKEY_NAME.toByteArray(), 0, 16); key.setInt(16, 14);
+                    com.sun.jna.Memory pv = new com.sun.jna.Memory(24);
+                    pv.clear();
+                    if (call(ps.getValue(), 5, key, pv) >= 0 && pv.getShort(0) == 31 && pv.getPointer(8) != null) nm = pv.getPointer(8).getWideString(0);
+                    call(ps.getValue(), 2);
+                }
+                String low = nm.toLowerCase();
+                if ((low.contains("cable") || low.contains("vb-audio")) && call(dev, 5, id) >= 0 && id.getValue() != null) {
+                    String s = id.getValue().getWideString(0);
+                    Ole32.INSTANCE.CoTaskMemFree(id.getValue());
+                    call(dev, 2);
+                    return s;
+                }
+                call(dev, 2);
+            }
+        } catch (Throwable t) { NetworkMod.LOG.warn("tele, cable: {}", t.toString()); }
+        finally { for (Pointer q : new Pointer[]{col, en}) if (q != null) try { call(q, 2); } catch (Throwable ignored) { } }
+        return null;
+    }
+
+    interface Combase extends com.sun.jna.win32.StdCallLibrary {
+        Combase I = Native.load("combase", Combase.class);
+        int WindowsCreateString(com.sun.jna.WString s, int n, PointerByReference out);
+        int WindowsDeleteString(Pointer s);
+        int RoGetActivationFactory(Pointer cls, Guid.GUID iid, PointerByReference out);
+    }
+    static final String[] POLICY_IID = {"{AB3D4648-E242-459F-B02F-541C70306324}", "{2A59116D-6C4F-45E0-A74F-707E3FEF9258}"};   // (Windows 11 / Windows 10)
+
+    /** Program pid to the speaker id (null: back to the PC's own), as Windows' per-app setting does. False where Windows will not. */
+    static boolean route(int pid, String devId) {
+        PointerByReference cls = new PointerByReference(), dev = new PointerByReference(), f = new PointerByReference();
+        try {
+            String cn = "Windows.Media.Internal.AudioPolicyConfig";
+            if (Combase.I.WindowsCreateString(new com.sun.jna.WString(cn), cn.length(), cls) < 0) return false;
+            Pointer factory = null;
+            for (String iid : POLICY_IID) if (Combase.I.RoGetActivationFactory(cls.getValue(), new Guid.GUID(iid), f) >= 0 && f.getValue() != null) { factory = f.getValue(); break; }
+            if (factory == null) return false;
+            Pointer hs = null;
+            if (devId != null) {
+                String full = "\\\\?\\SWD#MMDEVAPI#" + devId + "#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
+                if (Combase.I.WindowsCreateString(new com.sun.jna.WString(full), full.length(), dev) < 0) return false;
+                hs = dev.getValue();
+            }
+            boolean ok = call(factory, 25, pid, 0, 0, hs) >= 0 & call(factory, 25, pid, 0, 1, hs) >= 0;   // SetPersistedDefaultAudioEndpoint: console and multimedia
+            call(factory, 2);
+            return ok;
+        } catch (Throwable t) { NetworkMod.LOG.warn("tele, mandar a la tele: {}", t.toString()); return false; }
+        finally {
+            if (dev.getValue() != null) Combase.I.WindowsDeleteString(dev.getValue());
+            if (cls.getValue() != null) Combase.I.WindowsDeleteString(cls.getValue());
+        }
+    }
+
     static int call(Pointer o, int i, Object... a) {
         Pointer vt = o.getPointer(0);
         Function f = Function.getFunction(vt.getPointer((long) i * Native.POINTER_SIZE), Function.ALT_CONVENTION);
