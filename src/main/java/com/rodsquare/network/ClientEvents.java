@@ -518,7 +518,7 @@ public final class ClientEvents {
             WorldMap.tick(Minecraft.getInstance());
             BillEdit.tick(Minecraft.getInstance());
             RadioClient.tick(Minecraft.getInstance());
-            RadioSpeakers.tick(Minecraft.getInstance());
+            if (!Radios.OFF) RadioSpeakers.tick(Minecraft.getInstance());
             TvRay.tick(Minecraft.getInstance());
             // the others see you holding the notebook: the server is told when it opens and shuts (not on every change of page)
             Minecraft nmc = Minecraft.getInstance();

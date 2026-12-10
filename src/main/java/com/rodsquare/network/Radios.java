@@ -26,6 +26,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Radios {
     static final String TAG = "network_radio";
     static final int PRICE = 20;
+    /** Off since 0.68.1: players dropped (timed out) right after one was bought; the code stays for when it is fixed. */
+    static final boolean OFF = true;
     static final double HEAR = 28;
     static final Set<RadioBlockEntity> PLACED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
@@ -41,6 +43,7 @@ public final class Radios {
     }
 
     static void buy(ServerPlayer p) {
+        if (OFF) { Stickers.say(p, false, "La radio portátil está apagada por un arreglo."); return; }
         int have = Loot.safeDiamonds(p);
         if (p.getInventory().getFreeSlot() < 0) { Stickers.say(p, false, "Tenés el inventario lleno: hacé un lugar."); return; }
         if (!Loot.paySafe(p, PRICE)) { Stickers.say(p, false, "La radio cuesta " + PRICE + " diamantes y tenés " + have + " guardados (encima y en los cofres de tu casa)."); return; }
@@ -52,6 +55,7 @@ public final class Radios {
 
     /** Its menu: the one in your hand, or one on the floor near you. */
     static void open(ServerPlayer p, BlockPos pos) {
+        if (OFF) { Stickers.say(p, false, "La radio portátil está apagada por un arreglo."); return; }
         if (pos != null) {
             if (!(p.level().getBlockEntity(pos) instanceof RadioBlockEntity be)) return;
             Net.send(p, "rdOpen", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "s", be.station, "on", be.on, "b", true, "v", be.vol));
@@ -87,7 +91,7 @@ public final class Radios {
     /** Every half second: where the radios on are (in hands and on floors), to each player near them. */
     @SubscribeEvent
     public static void tick(ServerTickEvent.Post e) {
-        if (e.getServer().getTickCount() % 10 != 5) return;
+        if (OFF || e.getServer().getTickCount() % 10 != 5) return;
         List<Object[]> all = new ArrayList<>();   // {level, x, y, z, station}
         for (ServerLevel l : e.getServer().getAllLevels()) for (ServerPlayer p : l.players())
             for (ItemStack st : new ItemStack[]{p.getMainHandItem(), p.getOffhandItem()}) {

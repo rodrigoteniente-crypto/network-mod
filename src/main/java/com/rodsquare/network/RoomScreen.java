@@ -278,7 +278,7 @@ public class RoomScreen extends DeckScreen {
                         }
                         add(new NButton(496, 228, 82, 14, ClientEvents.vt(String.valueOf(Tv.PRICE)), w -> NetClient.send("tvBuy", Map.of()), false).primary(RED).icon(Items.DIAMOND), 340);   // PARA TU CASA: the TV
                         add(new NButton(496, 276, 82, 14, ClientEvents.vt("VER"), w -> minecraft.setScreen(new ChestShop()), false).primary(RED), 360);   // and the chests' skins
-                        add(new NButton(496, 318, 82, 14, ClientEvents.vt(String.valueOf(Radios.PRICE)), w -> NetClient.send("rdBuy", Map.of()), false).primary(RED).icon(Items.DIAMOND), 380);   // and the radio
+                        if (!Radios.OFF) add(new NButton(496, 318, 82, 14, ClientEvents.vt(String.valueOf(Radios.PRICE)), w -> NetClient.send("rdBuy", Map.of()), false).primary(RED).icon(Items.DIAMOND), 380);   // and the radio
                     }
                     if (kind == -3) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt("VER"), w -> minecraft.setScreen(new BagShop()), false).primary(RED), 200 + k * 40);
                     if (kind == -2) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE))), w -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(RED).icon(Items.DIAMOND), 200 + k * 40);
@@ -1115,11 +1115,13 @@ public class RoomScreen extends DeckScreen {
             label(g, "SKINS DE COFRE", 496, cy + 6, 0.9f, alpha(TEXT, ra));
             label(g, ChestLooks.SKIN.length - 1 + " DISEÑOS · " + ChestLooks.PRICE + " ◆", 496, cy + 16, 0.6f, alpha(SOFT, ra));
             int ry = 296;   // the portable radio
+            if (!Radios.OFF) {
             card(g, 452, ry, 132, 40, ra);
             g.fill(452, ry, 584, ry + 2, alpha(RED, ra));
             ClientEvents.icon(g, NetworkMod.RADIO_ITEM.get(), 462, ry + 10, 1.4f);
             label(g, "RADIO PORTÁTIL", 496, ry + 6, 0.9f, alpha(TEXT, ra));
             label(g, "SUENA PARA TODOS", 496, ry + 15, 0.6f, alpha(SOFT, ra));
+            }
         }
         if (now - StickerScreen.saidAt < 6000 && !StickerScreen.said.isEmpty()) {   // what the shop answered (no alcanza, inventario lleno...)
             String sd = StickerScreen.said.toUpperCase(java.util.Locale.ROOT);
