@@ -366,7 +366,7 @@ public final class CityPlan {
 
     /** Lamps round the lift and in the corners, benches looking at the pozo, the lift's name on its roof, the closed PVP door. */
     void square() {
-        for (int[] c : new int[][]{{-18, -6}, {-18, 5}, {17, -6}, {17, 5}, {-6, -18}, {5, -18}, {-6, 17}, {5, 17}, {-22, -22}, {21, -22}, {-22, 21}, {21, 21}}) lamp(c[0], c[1]);
+        for (int[] c : new int[][]{{-18, -6}, {-18, 5}, {17, -6}, {17, 5}, {-6, -18}, {5, -18}, {-6, 17}, {5, 17}, {-22, -22}, {-22, 21}, {21, 21}}) lamp(c[0], c[1]);   // (none at 21,-22: the hall's door is there)
         for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "smooth_quartz_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
         named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 2, 'S', TEXT, 0xFF0000, "EL POZO  ·  ASCENSOR");
         named("ASCENSOR N", CX - 3, G + 6, CZ - 3, 7, 2, 'N', TEXT, 0xF4F4F2, "NETWORK");
