@@ -766,7 +766,7 @@ if (t.contains("network_owner")) e.getToolTip().add(1, vt("CRAFTEADO POR " + t.g
                 g.drawString(font, vt("INVENTARIO"), 8, 72, SOFT, false);
             } else if (s instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen) {
                 int h = s.getYSize();
-                g.fill(7, 4, s.getXSize() - 7, 15, 0xFF101010);
+                g.fill(7, 4, s.getXSize() - 7 - (ChestSkin.button == s ? 82 : 0), 15, 0xFF101010);   // (PERSONALIZAR sits at its right)
                 g.drawString(font, vt(s.getTitle().getString().toUpperCase()), 8, 6, TEXT, false);
                 g.fill(7, h - 96, s.getXSize() - 7, h - 85, 0xFF101010);
                 g.drawString(font, vt("TU INVENTARIO"), 8, h - 94, SOFT, false);

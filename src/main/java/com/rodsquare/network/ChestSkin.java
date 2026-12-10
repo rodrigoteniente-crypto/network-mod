@@ -50,6 +50,8 @@ public final class ChestSkin {
 
     /** The chest you just opened (its screen does not say which). */
     static BlockPos opened;
+    /** The chest screen that has PERSONALIZAR (its title bar leaves it room). */
+    static net.minecraft.client.gui.screens.Screen button;
     static long openedAt;
     @net.neoforged.bus.api.SubscribeEvent
     static void clicked(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
@@ -64,6 +66,7 @@ public final class ChestSkin {
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.level.dimension() != Plots.WORLD || !PaintGuard.mine(opened) && !mc.player.hasPermissions(2)) return;
         BlockPos at = opened;
+        button = cs;
         e.addListener(new Ui.NButton(cs.getGuiLeft() + cs.getXSize() - 7 - 78, cs.getGuiTop() + 3, 78, 12, ClientEvents.vt("PERSONALIZAR"), b -> {
             mc.player.closeContainer();
             StickerScreen.hubPick = 3;
