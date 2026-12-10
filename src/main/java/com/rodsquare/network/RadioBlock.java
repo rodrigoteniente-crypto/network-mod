@@ -39,7 +39,7 @@ public class RadioBlock extends Block implements EntityBlock {
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof RadioBlockEntity be) { be.from(stack); level.sendBlockUpdated(pos, state, state, 3); }
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof RadioBlockEntity be) { be.from(stack); Radios.PLACED.add(be); level.sendBlockUpdated(pos, state, state, 3); }
     }
 
     @Override
