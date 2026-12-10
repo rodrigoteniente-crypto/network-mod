@@ -512,6 +512,8 @@ public final class ShotRunner {
             Tv.LIVE.put(v.who, v);
             Tv.broadcast(s);
             client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); TvClient.testPattern(TV_AT); TvLiveScreen.sel = ""; Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
+        new Shot("44j5c_cartel", 30, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) { lv.game = 4; lv.last = System.currentTimeMillis(); } Tv.broadcast(s); client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().player.setXRot(-32); }); }),
+        new Shot("44j5d_cartel_vuelta", 5, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) lv.game = 0; client(() -> Minecraft.getInstance().player.setXRot(0)); }),
         new Shot("44j5b_tvs_imagen", 10, (s, p) -> client(() -> TvClient.testPattern(TV_AT))),
         new Shot("44j6_mapa_tele", 50, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) lv.last = System.currentTimeMillis(); Tv.broadcast(s); }),
         new Shot("44j6a_mapa_tele2", 20, (s, p) -> client(() -> { CityMapScreen.camX = TV_AT.getX(); CityMapScreen.camZ = TV_AT.getZ(); CityMapScreen.zoom = 2.2f; CityMapScreen.picked = Long.MIN_VALUE; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
