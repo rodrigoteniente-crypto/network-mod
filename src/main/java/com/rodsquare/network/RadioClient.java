@@ -154,7 +154,7 @@ final class RadioClient {
         if (b.key().endsWith("|logo")) { logo(b.key().substring(2, b.key().length() - 5), all); return; }
         synchronized (FILES) {
             FILES.put(b.key(), all);
-            while (FILES.size() > 3) { var it = FILES.keySet().iterator(); String old = it.next(); it.remove(); ASKED.remove(old); }
+            while (FILES.size() > 8) { var it = FILES.keySet().iterator(); String old = it.next(); it.remove(); ASKED.remove(old); }
         }
     }
 

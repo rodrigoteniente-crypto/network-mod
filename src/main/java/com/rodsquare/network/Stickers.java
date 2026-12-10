@@ -405,6 +405,7 @@ public final class Stickers extends SavedData {
         if (own.isEmpty()) return;
         ItemStack it = new ItemStack(e.getState().getBlock().asItem());
         if (it.isEmpty()) return;
+        if (e.getLevel().getBlockEntity(pos) instanceof RadioBlockEntity rb) CustomData.update(DataComponents.CUSTOM_DATA, it, t -> { CompoundTag c = new CompoundTag(); c.putString("s", rb.station); c.putBoolean("on", rb.on); t.put(Radios.TAG, c); });   // (a radio keeps its station)
         write(it, own);
         e.setCanceled(true);   // (no loose drop: it goes to your hands)
         hand(p, it);

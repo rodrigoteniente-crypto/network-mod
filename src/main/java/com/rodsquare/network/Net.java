@@ -19,6 +19,7 @@ public final class Net {
 
     static int i(JsonObject o, String k, int def) { return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsInt() : def; }
     static long l(JsonObject o, String k, long def) { return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsLong() : def; }
+    static boolean b(JsonObject o, String k) { return o.has(k) && o.get(k).isJsonPrimitive() && o.get(k).getAsBoolean(); }
     static String s(JsonObject o, String k, String def) { return o.has(k) && o.get(k).isJsonPrimitive() ? o.get(k).getAsString() : def; }
 
     /** Per-player budget: 200 messages per 5 s window (a long brush stroke sends a handful of tiles). */
@@ -63,7 +64,7 @@ public final class Net {
                 case "houseView" -> Plots.houseView(p, i(o, "n", 0));
                 case "aptList", "aptBuy", "aptGo" -> Apartments.msg(p, m.kind(), o);
                 case "nb" -> Social.notebook(p, i(o, "on", 0) == 1);
-                default -> { if (m.kind().startsWith("st") && m.kind().length() > 2 && Character.isUpperCase(m.kind().charAt(2)) || m.kind().startsWith("bag") || m.kind().startsWith("cap") || m.kind().equals("opGive")) Stickers.msg(p, m.kind(), o); else if (m.kind().startsWith("tv")) Tv.msg(p, m.kind(), o); else if (m.kind().startsWith("ck")) ChestLooks.msg(p, m.kind(), o); else if (m.kind().startsWith("mk")) Market.msg(p, m.kind(), o); else Social.msg(p, m.kind(), o); }   // (bag…: the backpacks; buying one did nothing)
+                default -> { if (m.kind().startsWith("st") && m.kind().length() > 2 && Character.isUpperCase(m.kind().charAt(2)) || m.kind().startsWith("bag") || m.kind().startsWith("cap") || m.kind().equals("opGive")) Stickers.msg(p, m.kind(), o); else if (m.kind().startsWith("tv")) Tv.msg(p, m.kind(), o); else if (m.kind().startsWith("ck")) ChestLooks.msg(p, m.kind(), o); else if (m.kind().startsWith("rd")) Radios.msg(p, m.kind(), o); else if (m.kind().startsWith("mk")) Market.msg(p, m.kind(), o); else Social.msg(p, m.kind(), o); }   // (bag…: the backpacks; buying one did nothing)
             }
         } catch (Exception e) {
             NetworkMod.LOG.warn("bad message {} from {}: {}", m.kind(), p.getGameProfile().getName(), e.toString());

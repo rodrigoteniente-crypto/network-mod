@@ -1,1 +1,9 @@
-{"key.network.menu": "Menú NETWORK", "key.network.map": "Mapa NETWORK", "key.categories.network": "NETWORK", "block.network.computer": "Terminal", "key.network.craft": "Craft (NETWORK)", "block.network.tv": "Television"}
+{
+ "key.network.menu": "Menú NETWORK",
+ "key.network.map": "Mapa NETWORK",
+ "key.categories.network": "NETWORK",
+ "block.network.computer": "Terminal",
+ "key.network.craft": "Craft (NETWORK)",
+ "block.network.tv": "Television",
+ "block.network.radio": "Portable radio"
+}

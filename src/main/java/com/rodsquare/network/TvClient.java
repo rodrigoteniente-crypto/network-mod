@@ -334,6 +334,7 @@ public final class TvClient {
         streaming = false;
         live = List.of();
         ASM.clear();
+        RadioSpeakers.clear();
         var tm = Minecraft.getInstance().getTextureManager();
         for (Scr s : SCREENS.values()) tm.release(s.rl);
         SCREENS.clear();

@@ -35,6 +35,12 @@ public class TvVoice implements VoicechatPlugin {
             try { server.registerVolumeCategory(server.volumeCategoryBuilder().setId("network_tv").setName("Televisiones").setDescription("El sonido de las teles de NETWORK").build()); }   // (its own volume in the voice chat's settings)
             catch (Throwable t) { NetworkMod.LOG.warn("tele: sin categoría de volumen ({})", t.toString()); }
         });
+        try {   // (players' side) a TV's sound through the walls between you and it, with your room's echo
+            r.registerEvent(de.maxhenkel.voicechat.api.events.ClientReceiveSoundEvent.LocationalSound.class, e -> {
+                var at = e.getPosition();
+                e.setRawAudio(TvRay.sound(e.getId(), at.getX(), at.getY(), at.getZ(), e.getRawAudio()));
+            });
+        } catch (Throwable t) { NetworkMod.LOG.warn("tele: sin sonido por rayos ({})", t.toString()); }
     }
 
     /** Where a TV's sound comes from; null if the voice chat is not up. Not sent back to the one showing (they hear their PC). */

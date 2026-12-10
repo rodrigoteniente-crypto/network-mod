@@ -1,0 +1,1 @@
+{"parent": "minecraft:block/orientable", "textures": {"front": "network:block/radio_front", "side": "network:block/radio_side", "top": "network:block/radio_top", "particle": "network:block/radio_side"}}

@@ -1,0 +1,1 @@
+{"variants": {"facing=north": {"model": "network:block/radio"}, "facing=east": {"model": "network:block/radio", "y": 90}, "facing=south": {"model": "network:block/radio", "y": 180}, "facing=west": {"model": "network:block/radio", "y": 270}}}

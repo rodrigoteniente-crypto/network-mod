@@ -120,10 +120,15 @@ public class NetworkMod {
     public static final net.neoforged.neoforge.registries.DeferredBlock<TvBlock> TV = BLOCKS.register("tv",
         () -> new TvBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(1.2f, 6f).sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion()));
     public static final net.neoforged.neoforge.registries.DeferredItem<net.minecraft.world.item.BlockItem> TV_ITEM = ITEMS.registerSimpleBlockItem(TV);
+    public static final net.neoforged.neoforge.registries.DeferredBlock<RadioBlock> RADIO = BLOCKS.register("radio",
+        () -> new RadioBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().strength(0.6f, 3f).sound(net.minecraft.world.level.block.SoundType.WOOD).noOcclusion()));
+    public static final net.neoforged.neoforge.registries.DeferredItem<RadioItem> RADIO_ITEM = ITEMS.register("radio", () -> new RadioItem(RADIO.get(), new net.minecraft.world.item.Item.Properties().stacksTo(1)));
     public static final net.neoforged.neoforge.registries.DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> BLOCK_ENTITIES =
         net.neoforged.neoforge.registries.DeferredRegister.create(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE, "network");
     public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>, net.minecraft.world.level.block.entity.BlockEntityType<TvBlockEntity>> TV_BE =
         BLOCK_ENTITIES.register("tv", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(TvBlockEntity::new, TV.get()).build(null));
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>, net.minecraft.world.level.block.entity.BlockEntityType<RadioBlockEntity>> RADIO_BE =
+        BLOCK_ENTITIES.register("radio", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(RadioBlockEntity::new, RADIO.get()).build(null));
 
     /** Client UI queues; filled on the main thread by the payload handlers. */
     public static final java.util.ArrayDeque<Toast> toasts = new java.util.ArrayDeque<>();
