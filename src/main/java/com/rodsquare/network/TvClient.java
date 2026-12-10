@@ -61,7 +61,7 @@ public final class TvClient {
     static volatile String sendName = "";
 
     /** What a TV shows: its texture and when its last picture came. */
-    static final class Scr { DynamicTexture tex; ResourceLocation rl; long at; int w, h; }
+    static final class Scr { DynamicTexture tex; ResourceLocation rl; long at; int w, h, avg = 0xFFFFFF; }
     static final Map<Long, Scr> SCREENS = new HashMap<>();
     static final class Asm { int frame = Integer.MIN_VALUE; byte[][] parts = new byte[0][]; int got; }
     static final Map<Long, Asm> ASM = new HashMap<>();
@@ -149,6 +149,11 @@ public final class TvClient {
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int c = px[y * w + x]; im.setPixelRGBA(x, y, 0xFF000000 | (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF)); }
         s.tex.upload();
         s.at = Util.getMillis();
+        long r = 0, g = 0, b = 0;   // its colour (8 by 8 points), brightened keeping the hue: what it throws on the corridor
+        for (int gy = 0; gy < 8; gy++) for (int gx = 0; gx < 8; gx++) { int c = px[Math.min(h - 1, gy * h / 8 + h / 16) * w + Math.min(w - 1, gx * w / 8 + w / 16)]; r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255; }
+        int rr = (int) (r / 64), gg = (int) (g / 64), bb = (int) (b / 64), mx = Math.max(1, Math.max(rr, Math.max(gg, bb)));
+        float up = Math.min(2.2f, 200f / mx);
+        s.avg = Math.min(255, Math.round(rr * up)) << 16 | Math.min(255, Math.round(gg * up)) << 8 | Math.min(255, Math.round(bb * up));
     }
 
     static void msg(String kind, JsonObject o) {

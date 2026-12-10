@@ -65,6 +65,8 @@ public final class CityPlan {
     /** Lit shaft windows of the intro (x, y, z, inward dx, inward dz) and lamp heads, for the client's glows. */
     public static final List<int[]> GLOWS = new ArrayList<>();
     public static final List<int[]> LAMPS = new ArrayList<>();
+    /** The small lights in the corridors' walls, under the screens: x, y, z and the way they look (dx, dz). */
+    public static final List<int[]> SPOTS = new ArrayList<>();
     /** Heights of the red rings down the pozo. */
     public static final List<Integer> RINGS = new ArrayList<>();
 
@@ -123,7 +125,7 @@ public final class CityPlan {
     boolean real, keepFlat;
     void build(boolean real) {
         this.real = real;
-        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); RINGS.clear(); NAMES.clear(); HALL.clear(); }
+        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); SPOTS.clear(); RINGS.clear(); NAMES.clear(); HALL.clear(); }
         giants();      // first: the four giant screens are numbers 0-3 and the ticker 4-7, as before (the admin's pictures on them stay)
         ground();
         towers();
@@ -469,8 +471,9 @@ public final class CityPlan {
         }
         int n = 0;
         for (int[] sl : SLOTS[d]) {
-            int uf = sl[0] < 0 ? -7 : 6;
-            l(d, uf, G + 3, (sl[1] + sl[2]) / 2, "ochre_froglight");   // the small light under it
+            int uf = sl[0] < 0 ? -7 : 6, vm = (sl[1] + sl[2]) / 2, side = sl[0] < 0 ? 1 : -1;
+            l(d, uf, G + 3, vm, "ochre_froglight");   // the small light under it, looking across the corridor
+            if (!real) SPOTS.add(new int[]{CX + ldx(d, uf, vm), G + 3, CZ + ldz(d, uf, vm), side * (ldx(d, 1, 0) - ldx(d, 0, 0)), side * (ldz(d, 1, 0) - ldz(d, 0, 0))});
             if (!real) HALL.add(SCREENS.size());
             lscreen("PASILLO " + WAYS[d] + " " + ++n, d, sl[0] < 0 ? 2 : 3, sl[1], sl[2], uf, G + 5, 7, n % 2 == 0 ? MOSAIC : WAVE, TINT[(n + d) % 5], "");
         }

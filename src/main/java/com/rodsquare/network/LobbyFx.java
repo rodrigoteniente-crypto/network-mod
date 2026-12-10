@@ -104,6 +104,9 @@ public final class LobbyFx {
         VC = buf.getBuffer(RenderType.lightning());
         glows(cam, t);
         buf.endBatch(RenderType.lightning());
+        VC = buf.getBuffer(Through.GLOW);
+        softLights(cam, t);
+        buf.endBatch(Through.GLOW);
         // the admin's edit mode: every screen outlined with its number and name, the one you look at in white
         target = -1;
         if (edit && mc.player != null && mc.player.hasPermissions(2)) {
@@ -189,6 +192,81 @@ public final class LobbyFx {
             cell(s, 0, -below, s.w(), 0, c, 0.07f); cell(s, 0, s.h(), s.w(), s.h() + above, c, 0.07f);
             lift = 0;
         }
+    }
+
+    /**
+     * The light Minecraft does not make (0.70, like the reference): a warm pool under each lamp and a glow round its
+     * head, the small wall lights glowing on their wall, and each corridor screen throwing what it shows (its colour)
+     * round itself, down its wall and onto the ground; the roofs' neon with a glow too. Added light, no depth written.
+     */
+    static void softLights(Vec3 cam, float t) {
+        var c = Minecraft.getInstance().gameRenderer.getMainCamera();
+        org.joml.Vector3f lv = c.getLeftVector(), uv = c.getUpVector();
+        for (int[] l : CityPlan.LAMPS) {
+            if (cam.distanceToSqr(l[0] + 0.5, l[1] + 0.5, l[2] + 0.5) > 96 * 96) continue;
+            float x = l[0] + 0.5f, z = l[2] + 0.5f;
+            disc(x, CityPlan.G + 1.01f, z, 1, 0, 0, 0, 0, 1, 4.6f, 0xFFC27A, 0.17f);   // on the ground
+            disc(x, l[1] + 0.5f, z, lv.x(), lv.y(), lv.z(), uv.x(), uv.y(), uv.z(), 1.8f, 0xFFD9A0, 0.32f);   // round its head, facing you
+        }
+        for (int[] p : CityPlan.SPOTS) {
+            if (cam.distanceToSqr(p[0] + 0.5, p[1] + 0.5, p[2] + 0.5) > 96 * 96) continue;
+            float x = p[0] + 0.5f + p[3] * 0.53f, y = p[1] + 0.5f, z = p[2] + 0.5f + p[4] * 0.53f;
+            disc(x, y, z, Math.abs(p[4]), 0, Math.abs(p[3]), 0, 1, 0, 1.7f, 0xFFD9A0, 0.30f);   // on its wall
+            disc(x + p[3] * 0.5f, y, z + p[4] * 0.5f, lv.x(), lv.y(), lv.z(), uv.x(), uv.y(), uv.z(), 1.0f, 0xFFD9A0, 0.18f);
+        }
+        for (int i : CityPlan.HALL) {
+            if (i >= CityPlan.SCREENS.size()) continue;
+            CityPlan.Screen s = CityPlan.SCREENS.get(i);
+            if (dist2(cam, s) > 110 * 110) continue;
+            TvClient.Scr sc = Halls.tex(i);
+            int col = sc != null ? sc.avg : screenColor(i, s, t);
+            lift = layer(cam, s, 0);
+            float p = 1.8f, a = 0.17f, w = s.w(), h = s.h();
+            fade(s, 0, 0, w, 0, -p, -p, w + p, -p, col, a);   // its glow, all round
+            fade(s, 0, h, w, h, -p, h + p, w + p, h + p, col, a);
+            fade(s, 0, 0, 0, h, -p, -p, -p, h + p, col, a);
+            fade(s, w, 0, w, h, w + p, -p, w + p, h + p, col, a);
+            fade(s, -0.5f, 0, w + 0.5f, 0, -0.5f, CityPlan.G + 1 - s.y0(), w + 0.5f, CityPlan.G + 1 - s.y0(), col, 0.08f);   // down its wall
+            float[] b0 = at(s, -1, CityPlan.G + 1.012f - s.y0()), b1 = at(s, w + 1, CityPlan.G + 1.012f - s.y0());
+            float nx = 0, nz = 0, reach = 6.5f;
+            switch (s.face()) { case 'S' -> nz = 1; case 'N' -> nz = -1; case 'E' -> nx = 1; default -> nx = -1; }
+            vtx(b0[0], b0[1], b0[2], col, 0.10f); vtx(b1[0], b1[1], b1[2], col, 0.10f);   // and on the ground in front
+            vtx(b1[0] + nx * reach, b1[1], b1[2] + nz * reach, col, 0); vtx(b0[0] + nx * reach, b0[1], b0[2] + nz * reach, col, 0);
+        }
+        lift = 0;
+        for (int[] tw : CityPlan.TOWERS) {   // the neon's glow, above and below its line
+            float x0 = tw[0] - 0.08f, z0 = tw[1] - 0.08f, x1 = tw[2] + 1.08f, z1 = tw[3] + 1.08f, y = tw[4] + 1.05f, g = 1.1f, a = 0.20f;
+            if (cam.distanceToSqr(Mth.clamp(cam.x, x0, x1), y, Mth.clamp(cam.z, z0, z1)) > 300 * 300) continue;
+            int col = tw.length > 5 ? tw[5] : 0xFF0000;
+            for (float d : new float[]{-g, g}) {
+                vtx(x0, y, z0, col, a); vtx(x1, y, z0, col, a); vtx(x1, y + d, z0, col, 0); vtx(x0, y + d, z0, col, 0);
+                vtx(x0, y, z1, col, a); vtx(x1, y, z1, col, a); vtx(x1, y + d, z1, col, 0); vtx(x0, y + d, z1, col, 0);
+                vtx(x0, y, z0, col, a); vtx(x0, y, z1, col, a); vtx(x0, y + d, z1, col, 0); vtx(x0, y + d, z0, col, 0);
+                vtx(x1, y, z0, col, a); vtx(x1, y, z1, col, a); vtx(x1, y + d, z1, col, 0); vtx(x1, y + d, z0, col, 0);
+            }
+        }
+    }
+
+    /** A soft round light: brightest in the middle, nothing at radius r; in the plane of the two axes (a and b). */
+    static void disc(float x, float y, float z, float ax, float ay, float az, float bx, float by, float bz, float r, int rgb, float a) {
+        int n = 14;
+        float r1 = r * 0.38f, a1 = a * 0.55f;
+        for (int k = 0; k < n; k++) {
+            double t0 = k * Math.PI * 2 / n, t1 = (k + 1) * Math.PI * 2 / n;
+            float c0 = (float) Math.cos(t0), s0 = (float) Math.sin(t0), c1 = (float) Math.cos(t1), s1 = (float) Math.sin(t1);
+            float ix0 = x + (ax * c0 + bx * s0) * r1, iy0 = y + (ay * c0 + by * s0) * r1, iz0 = z + (az * c0 + bz * s0) * r1;
+            float ix1 = x + (ax * c1 + bx * s1) * r1, iy1 = y + (ay * c1 + by * s1) * r1, iz1 = z + (az * c1 + bz * s1) * r1;
+            float ox0 = x + (ax * c0 + bx * s0) * r, oy0 = y + (ay * c0 + by * s0) * r, oz0 = z + (az * c0 + bz * s0) * r;
+            float ox1 = x + (ax * c1 + bx * s1) * r, oy1 = y + (ay * c1 + by * s1) * r, oz1 = z + (az * c1 + bz * s1) * r;
+            vtx(x, y, z, rgb, a); vtx(x, y, z, rgb, a); vtx(ix1, iy1, iz1, rgb, a1); vtx(ix0, iy0, iz0, rgb, a1);
+            vtx(ix0, iy0, iz0, rgb, a1); vtx(ix1, iy1, iz1, rgb, a1); vtx(ox1, oy1, oz1, rgb, 0); vtx(ox0, oy0, oz0, rgb, 0);
+        }
+    }
+
+    /** On a screen's plane: a band from the edge (u0, v0)-(u1, v1), lit, out to (u2, v2)-(u3, v3), dark. */
+    static void fade(CityPlan.Screen s, float u0, float v0, float u1, float v1, float u2, float v2, float u3, float v3, int rgb, float a) {
+        float[] p0 = at(s, u0, v0), p1 = at(s, u1, v1), p3 = at(s, u3, v3), p2 = at(s, u2, v2);
+        vtx(p0[0], p0[1], p0[2], rgb, a); vtx(p1[0], p1[1], p1[2], rgb, a); vtx(p3[0], p3[1], p3[2], rgb, 0); vtx(p2[0], p2[1], p2[2], rgb, 0);
     }
 
     /** Your room: the pictures you bought on the walls (and faint frames where more can go). */
@@ -792,19 +870,8 @@ public final class LobbyFx {
         ps.popPose();
     }
 
-    /** Light play: window glows down the shaft, warm cones under the alley lamps, a red breath from the pozo, halos on the signs. */
+    /** Light play: a red breath from the pozo, its rings, halos on the signs. (The lamps' light: softLights.) */
     static void glows(Vec3 cam, float t) {
-        for (int[] l : CityPlan.LAMPS) {   // a soft cone of light under each lamp
-            if (cam.distanceToSqr(l[0], l[1], l[2]) > 110 * 110) continue;
-            float x = l[0] + 0.5f, y = l[1] + 0.3f, z = l[2] + 0.5f, a = 0.10f + 0.03f * Mth.sin(t * 2 + l[2]);
-            int n = 10;
-            for (int i = 0; i < n; i++) {
-                double a0 = i * Math.PI * 2 / n, a1 = (i + 1) * Math.PI * 2 / n;
-                float r = 2.6f, x0 = x + (float) Math.cos(a0) * r, z0 = z + (float) Math.sin(a0) * r, x1 = x + (float) Math.cos(a1) * r, z1 = z + (float) Math.sin(a1) * r;
-                vtx(x, y, z, 0xFFC27A, a); vtx(x, y, z, 0xFFC27A, a); vtx(x1, CityPlan.G + 1.02f, z1, 0xFFC27A, 0); vtx(x0, CityPlan.G + 1.02f, z0, 0xFFC27A, 0);
-                vtx(x0, CityPlan.G + 1.02f, z0, 0xFFC27A, 0); vtx(x1, CityPlan.G + 1.02f, z1, 0xFFC27A, 0); vtx(x, y, z, 0xFFC27A, a); vtx(x, y, z, 0xFFC27A, a);
-            }
-        }
         float px = CityPlan.CX + 0.5f, pz = CityPlan.CZ + 0.5f, breath = 0.25f + 0.2f * Mth.sin(t * 1.8f), r0 = CityPlan.POZO_R + 0.5f;
         for (int k = 1; k <= 5; k++) {   // stacked red squares rising out of the pozo
             float y = CityPlan.G + 0.2f + k * 1.1f, s = r0 + k * 0.6f, a = breath / k;
