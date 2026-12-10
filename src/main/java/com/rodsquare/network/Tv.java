@@ -77,7 +77,7 @@ final class Tv {
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < CFG_KEY.length; i++) b.append(CFG_KEY[i]).append('=').append(cfg[i]).append('\n');
         try { java.nio.file.Files.writeString(fpsFile(s), b); } catch (Exception ignored) { }
-        if (k == 1) for (Live v : LIVE.values()) { TvVoice.distance(v.channel, cfg[1]); for (Object c : v.mirrorCh) TvVoice.distance(c, cfg[1]); }   // (the ones on now hear it too)
+        if (k == 1) for (Live lv : LIVE.values()) { TvVoice.distance(lv.channel, cfg[1]); for (Object c : lv.mirrorCh) TvVoice.distance(c, cfg[1]); }   // (the ones on now hear it too)
     }
     static int fpsDef(MinecraftServer s) { return cfg(s, 0); }
     /** Every TV in the worlds now, to find a person's others. */
