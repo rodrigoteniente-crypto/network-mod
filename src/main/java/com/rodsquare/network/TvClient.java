@@ -316,6 +316,20 @@ public final class TvClient {
         ps.popPose();
     }
 
+    static final java.util.Map<Long, long[]> ROOF = new java.util.HashMap<>();
+    /** The top of the house around the TV (highest block within 8 of it, at most 48 up), looked again every 2 s. */
+    static int roof(int x, int y, int z, long now) {
+        long[] c = ROOF.computeIfAbsent(BlockPos.asLong(x, y, z), k -> new long[]{y + 3, 0});
+        if (now - c[1] > 2000) {
+            var l = Minecraft.getInstance().level;
+            int top = y + 3;
+            for (int dx = -8; dx <= 8; dx++) for (int dz = -8; dz <= 8; dz++)
+                top = Math.max(top, Math.min(y + 48, l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x + dx, z + dz)));
+            c[0] = top; c[1] = now;
+        }
+        return (int) c[0];
+    }
+
     /** MODO JUEGO: over the house, a big sign turning and going up and down, "1/4 JUGADORES", lit by a beam from below. */
     static void sign(com.mojang.blaze3d.vertex.PoseStack ps, net.minecraft.client.renderer.MultiBufferSource.BufferSource buf, net.minecraft.world.phys.Vec3 cam, String dim) {
         Minecraft mc = Minecraft.getInstance();
@@ -327,12 +341,13 @@ public final class TvClient {
             if (cam.distanceToSqr(x, y0, z) > 160 * 160) continue;
             int in = 1;
             for (var e : NetClient.arr(o, "seats")) if (!e.getAsString().isEmpty()) in++;
-            float bob = (float) Math.sin(now / 900.0) * 0.6f, y = (float) y0 + 9 + bob;
+            int roof = roof(NetClient.i(o, "x", 0), (int) y0, NetClient.i(o, "z", 0), now);
+            float bob = (float) Math.sin(now / 900.0) * 0.6f, y = roof + 12 + bob;
             org.joml.Matrix4f m = ps.last().pose();
             var vc = buf.getBuffer(net.minecraft.client.renderer.RenderType.lightning());
             for (int k = 0; k < 2; k++) {   // the beam: two crossed sheets, bright at the bottom, fading up to the sign
                 float a = (float) (now / 2000.0 + k * Math.PI / 2), cx = (float) Math.cos(a) * 0.9f, cz = (float) Math.sin(a) * 0.9f;
-                float yb = (float) y0 + 2.4f, yt = y - 1.3f;
+                float yb = roof + 1, yt = y - 1.3f;
                 vc.addVertex(m, (float) x - cx, yb, (float) z - cz).setColor(1f, 0.15f, 0.25f, 0.55f);
                 vc.addVertex(m, (float) x + cx, yb, (float) z + cz).setColor(1f, 0.15f, 0.25f, 0.55f);
                 vc.addVertex(m, (float) x + cx * 1.8f, yt, (float) z + cz * 1.8f).setColor(1f, 0.15f, 0.25f, 0f);
@@ -343,7 +358,7 @@ public final class TvClient {
                 vc.addVertex(m, (float) x - cx, yb, (float) z - cz).setColor(1f, 0.15f, 0.25f, 0.55f);
             }
             for (int k = 0; k < 6; k++) {   // sparks of light going up it
-                float t = ((now / 1400f) + k / 6f) % 1f, sy = (float) y0 + 2.4f + t * (y - 1.3f - (float) y0 - 2.4f), s = 0.08f;
+                float t = ((now / 1400f) + k / 6f) % 1f, sy = roof + 1 + t * (y - 2.3f - roof), s = 0.08f;
                 float ang = k * 1.7f, sx = (float) x + (float) Math.cos(ang) * 0.5f, sz = (float) z + (float) Math.sin(ang) * 0.5f;
                 for (int w = 0; w < 2; w++) {
                     float ex = w == 0 ? s : 0, ez = w == 0 ? 0 : s;

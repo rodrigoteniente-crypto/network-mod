@@ -515,7 +515,7 @@ public final class ShotRunner {
         new Shot("44j5c_cartel", 40, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv == null) return; lv.game = 4; lv.last = System.currentTimeMillis(); Tv.broadcast(s); var b = lv.pos;
             p.setGameMode(GameType.SPECTATOR); p.teleportTo(p.serverLevel(), b.getX() + 14.5, b.getY() + 11, b.getZ() + 0.5, 90, 8); client(() -> Minecraft.getInstance().setScreen(null)); }),   // outside, level with the sign
         new Shot("44j5c2_cartel_abajo", 30, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv == null) return; var b = lv.pos;
-            p.teleportTo(p.serverLevel(), b.getX() + 10.5, b.getY() + 15, b.getZ() + 6.5, 125, 30); }),   // from above, to see the beam reach it
+            p.teleportTo(p.serverLevel(), b.getX() + 18.5, b.getY() + 14, b.getZ() + 10.5, 120, -12); }),   // from above, to see the beam reach it
         new Shot("44j5d_cartel_vuelta", 5, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) { lv.game = 0; p.teleportTo(p.serverLevel(), lv.pos.getX() + 0.5, lv.pos.getY(), lv.pos.getZ() + 2.5, 180, 0); } p.setGameMode(GameType.CREATIVE); }),
         new Shot("44j5b_tvs_imagen", 10, (s, p) -> client(() -> TvClient.testPattern(TV_AT))),
         new Shot("44j6_mapa_tele", 50, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) lv.last = System.currentTimeMillis(); Tv.broadcast(s); }),
