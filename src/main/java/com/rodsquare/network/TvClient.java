@@ -36,6 +36,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
 public final class TvClient {
     static final int W = 640, H = 360, PART = 30000;
+    /** The small copy for the screens down the ways (0.69): this size, about 6 a second. */
+    static final int TW = 256, TH = 144;
     /** Pictures a second, as the server says (the staff choose it); and what the next ones start with. */
     static volatile int fps = 24;
     static int fpsDef = 24;
@@ -79,10 +81,30 @@ public final class TvClient {
         if (s == null) { JsonObject o = liveAt(pos); if (o != null) s = SCREENS.get(BlockPos.asLong(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0))); }   // (another of its TVs: the same picture)
         return s != null && Util.getMillis() - s.at < 4000 ? s : null;
     }
+    /** For the screens down the ways: a live's whole picture when it is here (yours, or you are near its TV), else its small copy; null when neither is fresh. */
+    static Scr hall(BlockPos pos) {
+        Scr s = screen(pos);
+        if (s != null) return s;
+        Scr t = SCREENS.get(~pos.asLong());
+        return t != null && Util.getMillis() - t.at < 4000 ? t : null;
+    }
+
+    /** The small copy: every 4 pixels of the picture made one, 2.5 times smaller each way. */
+    static int[] small(int[] px) {
+        int[] o = new int[TW * TH];
+        for (int y = 0; y < TH; y++) for (int x = 0; x < TW; x++) {
+            int sx = x * W / TW, sy = y * H / TH, r = 0, g = 0, b = 0;
+            for (int k = 0; k < 4; k++) { int c = px[Math.min(H - 1, sy + (k >> 1)) * W + Math.min(W - 1, sx + (k & 1))]; r += c >> 16 & 255; g += c >> 8 & 255; b += c & 255; }
+            o[y * TW + x] = (r / 4) << 16 | (g / 4) << 8 | b / 4;
+        }
+        return o;
+    }
+
     static JsonObject liveAt(BlockPos pos) { for (JsonObject o : live) if (at(o).contains(pos)) return o; return null; }
 
     /** A piece of someone's picture (main thread): when all its pieces are here, decoded aside and shown. */
     static void frame(NetworkMod.TvFrame f) {
+        if (f.frame() < 0) { frame(new NetworkMod.TvFrame(~f.pos(), -f.frame() - 1, f.part(), f.parts(), f.data())); return; }   // a small copy: kept apart, under its own key
         Asm a = ASM.computeIfAbsent(f.pos(), k -> new Asm());
         if (f.frame() != a.frame) {
             if (a.frame != Integer.MIN_VALUE && f.frame() - a.frame < 0 && a.frame - f.frame() < 1000) return;   // an older one, late
@@ -175,7 +197,7 @@ public final class TvClient {
     /** Your monitor, 8 times a second: to the server in pieces, and onto your own TV straight. */
     static void videoLoop() {
         BlockPos pos = streamPos;
-        int frame = 0;
+        int frame = 0, copies = 0;
         try {
             List<Gdi.Mon> ms = Gdi.monitors();
             if (ms.isEmpty()) throw new Exception("sin monitores");
@@ -190,6 +212,11 @@ public final class TvClient {
                         byte[] b = java.util.Arrays.copyOfRange(jpg, i * PART, Math.min(jpg.length, (i + 1) * PART));
                         int pi = i;
                         Minecraft.getInstance().execute(() -> { if (streaming && Minecraft.getInstance().getConnection() != null) PacketDistributor.sendToServer(new NetworkMod.TvFrame(pos.asLong(), id, pi, parts, b)); });
+                    }
+                    if (id % Math.max(1, Math.round(fps / 6f)) == 0) {   // and the small copy, about 6 a second, for the screens down the ways
+                        byte[] sj = jpeg(small(px), TW, TH, 0.55f);
+                        int sid = -(1 + copies++);
+                        if (sj.length < PART) Minecraft.getInstance().execute(() -> { if (streaming && Minecraft.getInstance().getConnection() != null) PacketDistributor.sendToServer(new NetworkMod.TvFrame(pos.asLong(), sid, 0, 1, sj)); });
                     }
                     Minecraft.getInstance().execute(() -> show(pos.asLong(), px, W, H));
                     Thread.sleep(Math.max(5, 1000 / fps - (System.currentTimeMillis() - t0)));

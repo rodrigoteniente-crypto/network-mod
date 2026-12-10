@@ -130,16 +130,26 @@ public final class ClientEvents {
         if (mc.level.dimension() == Plots.WORLD && mc.player.getY() > CityPlan.G - 1 && appear(now) > 0.9f) {
             double dp = Math.hypot(mc.player.getX() - CityPlan.CX - 0.5, mc.player.getZ() - CityPlan.CZ - 0.5);
             double dv = Math.hypot(mc.player.getX() - CityPlan.PVP[0] - 0.5, mc.player.getZ() - CityPlan.PVP[1] - 2);
-            if (dp < 10) near = 0; else if (dv < 7) near = 1;
+            double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ(), cx = CityPlan.CX, cz = CityPlan.CZ;
+            if (dp < 10) near = 0;
+            else if (dv < 7 || Math.hypot(x - CityPlan.PVP2[0] + 1.5, z - CityPlan.PVP2[1] - 0.5) < 6) near = 1;
+            else if (CityPlan.in(CityPlan.MARKET_BOX, x, y, z) || Math.hypot(x - cx - 57.5, z - cz + 5.5) < 4) near = 2;   // the four ways' places (0.69)
+            else if (CityPlan.in(CityPlan.PLOTS_BOX, x, y, z) || Math.hypot(x - cx - 2.5, z - cz - 48.5) < 4) near = 3;
+            else if (CityPlan.in(CityPlan.CINE_BOX, x, y, z) || Math.hypot(x - cx + 51.5, z - cz - 4.5) < 4) near = 4;
         }
         if (now < NetClient.liftLeaves) near = -1;   // the lift's countdown has the screen
         if (near != place) { place = near; placeAt = now; }
-        if (place < 0) return;
-        float a = easeOut((now - placeAt) / 350f);
+        if (place < 0 || place >= 2 && now - placeAt > 6000) return;   // (the places' cards go away after a while: you came to buy or to watch)
+        float a = easeOut((now - placeAt) / 350f) * (place >= 2 ? Math.min(1, (6000 - (now - placeAt)) / 600f) : 1);
         int y = g.guiHeight() - 92 - Math.round((1 - a) * 8);
         boolean away = NetClient.liftState >= 2 && now < NetClient.liftUntil;
-        String[] t = place == 0 ? (away ? new String[]{"ASCENSOR EN VIAJE", "Se fue con gente: mirá cómo vuelve", "VUELVE EN " + Math.max(1, (NetClient.liftUntil - now + 999) / 1000) + " S"} : new String[]{"EL POZO", "El ascensor baja con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"}) : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
-        int accent = place == 0 ? RED : RED;
+        String[] cine = Halls.cinema();
+        String[] t = place == 0 ? (away ? new String[]{"ASCENSOR EN VIAJE", "Se fue con gente: mirá cómo vuelve", "VUELVE EN " + Math.max(1, (NetClient.liftUntil - now + 999) / 1000) + " S"} : new String[]{"EL POZO", "El ascensor baja con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"})
+            : place == 2 ? new String[]{"MERCADO", "Comprá y vendé con los demás jugadores", "CLICK DERECHO EN EL MOSTRADOR"}
+            : place == 3 ? new String[]{"PARCELAS", "Elegí tu lote en el mapa de la ciudad", "CLICK DERECHO EN EL MOSTRADOR"}
+            : place == 4 ? (cine != null ? new String[]{"CINE", "En pantalla: " + cine[0] + (cine[1].isEmpty() ? "" : " · " + cine[1]), "EN VIVO"} : new String[]{"CINE", "Sin función por ahora", "CUANDO HAYA, SE VE ACÁ"})
+            : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
+        int accent = place == 2 ? CYAN : place == 3 ? YELLOW : place == 4 ? TEXT : RED;
         centered(g, mc, vt(t[0]), y, 2.4f, alpha(accent, a));
         centered(g, mc, mono(t[1]), y + 24, 1f, alpha(BONE, a));
         centered(g, mc, vt(t[2]), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
@@ -637,7 +647,12 @@ public final class ClientEvents {
         @SubscribeEvent
         static void clicks(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered e) {
             long now = Util.getMillis();
-            if (inShaft || falling || roomLocked(now) || rising(now) || Suck.active()) { e.setCanceled(true); e.setSwingHand(false); }
+            if (inShaft || falling || roomLocked(now) || rising(now) || Suck.active()) { e.setCanceled(true); e.setSwingHand(false); return; }
+            Minecraft mc = Minecraft.getInstance();   // the counters at the ends of the ways (0.69): the market and the city map
+            if (e.isUseItem() && mc.level != null && mc.level.dimension() == Plots.WORLD && mc.screen == null && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult bh && bh.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                int d = Halls.desk(bh.getBlockPos().getX(), bh.getBlockPos().getY(), bh.getBlockPos().getZ());
+                if (d != 0) { e.setCanceled(true); e.setSwingHand(false); mc.setScreen(d == 1 ? new MarketScreen() : new CityMapScreen()); }
+            }
         }
 
         /** What players say goes to the screens that show the chat. */

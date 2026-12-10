@@ -533,6 +533,47 @@ public final class ShotRunner {
             int top = top(p, b); p.teleportTo(p.serverLevel(), b.getX() + 0.5, top + 26, b.getZ() + 14.5, 180, 42); }),   // from above, to see the beam reach it
         new Shot("44j5d_cartel_vuelta", 5, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) { lv.game = 0; p.teleportTo(p.serverLevel(), lv.pos.getX() + 0.5, lv.pos.getY(), lv.pos.getZ() + 2.5, 180, 0); } p.setGameMode(GameType.CREATIVE); }),
         new Shot("44j5b_tvs_imagen", 10, (s, p) -> client(() -> TvClient.testPattern(TV_AT))),
+        // 0.69: the four ways out of the square, their screens with the lives, and what is at their ends
+        new Shot("45w0_vivos", 5, (s, p) -> {
+            for (int k = 0; k < 2; k++) {   // two more on (as if two others were showing): each screen down the ways shows one
+                Tv.Live v = new Tv.Live();
+                v.level = p.serverLevel(); v.pos = TV_AT.offset(3 + k * 3, 0, 0); v.who = java.util.UUID.nameUUIDFromBytes(("vivo" + k).getBytes());
+                v.name = k == 0 ? "Lucho" : "Maia"; v.title = k == 0 ? "Bajando al pozo" : "Construyendo"; v.since = System.currentTimeMillis() - 300_000; v.last = System.currentTimeMillis(); v.fps = 24;
+                Tv.LIVE.put(v.who, v);
+            }
+            Tv.broadcast(s);
+        }),
+        new Shot("45w1_plaza_caminos", 70, (s, p) -> way(s, p, 0.5, 18.5, 180, -9)),
+        new Shot("45w1b_plaza_caminos", 25, (s, p) -> way(s, p, 0.5, 18.5, 180, -9)),
+        new Shot("45w2_pasillo_pvp", 50, (s, p) -> way(s, p, -0.5, -29.5, 180, -4)),
+        new Shot("45w2b_pasillo_pvp", 25, (s, p) -> way(s, p, -0.5, -29.5, 180, -4)),
+        new Shot("45w3_pvp_puerta", 40, (s, p) -> way(s, p, 1.5, -56.5, -90, -6)),
+        new Shot("45w3b_pvp_empuja", 20, (s, p) -> way(s, p, 7.5, -56.5, -90, 0)),
+        new Shot("45w3c_pvp_empujado", 5, (s, p) -> NetworkMod.LOG.info("click test pvp-puerta-2: {}", p.getX() - CityPlan.CX < 5 ? "PASS" : "FAILED")),
+        new Shot("45w4_pasillo_mercado", 50, (s, p) -> way(s, p, 28.5, 0.5, -90, -4)),
+        new Shot("45w4b_mercado_puerta", 40, (s, p) -> way(s, p, 57.5, 3.5, 180, -12)),
+        new Shot("45w5_mercado_adentro", 40, (s, p) -> way(s, p, 58.5, -11.5, 120, 14)),
+        new Shot("45w6_mercado_mostrador", 30, (s, p) -> {
+            int[] d = CityPlan.MARKET_DESK;
+            NetworkMod.LOG.info("click test mostrador-mercado: {}", Halls.desk(d[0] + 1, d[2], d[3]) == 1 && Halls.desk(CityPlan.PLOTS_DESK[0], CityPlan.PLOTS_DESK[2], CityPlan.PLOTS_DESK[3]) == 2 ? "PASS" : "FAILED");
+            client(() -> Minecraft.getInstance().setScreen(new MarketScreen()));
+        }),
+        new Shot("45w7_pasillo_cine", 50, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); way(s, p, -28.5, 0.5, 90, -4); }),
+        new Shot("45w7b_cine_puerta", 40, (s, p) -> way(s, p, -51.5, -3.5, 0, -12)),
+        new Shot("45w8_cine_adentro", 50, (s, p) -> { Tv.cine(s, p.getUUID()); way(s, p, -57.5, 15.5, -90, 4); p.teleportTo(p.serverLevel(), CityPlan.CX - 57.5, CityPlan.G + 4, CityPlan.CZ + 15.5, -90, 4); }),
+        new Shot("45w8b_cine_pantalla", 25, (s, p) -> way(s, p, -39.5, 15.5, -90, -2)),
+        new Shot("45w9_pasillo_parcelas", 50, (s, p) -> way(s, p, -0.5, 30.5, 0, -6)),
+        new Shot("45w9b_parcelas_puerta", 40, (s, p) -> way(s, p, -1.5, 48.5, -90, -4)),
+        new Shot("45w10_parcelas_adentro", 40, (s, p) -> way(s, p, 8.5, 44.5, -60, 18)),
+        new Shot("45w11_parcelas_mapa", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new CityMapScreen()))),
+        new Shot("45w12_tvs_cine", 40, (s, p) -> client(() -> { TvClient.testPattern(TV_AT); TvLiveScreen.sel = p.getUUID().toString(); Minecraft.getInstance().setScreen(new TvLiveScreen()); })),
+        new Shot("45w13_vuelta", 10, (s, p) -> {
+            Tv.cine(s, null);
+            for (int k = 0; k < 2; k++) Tv.LIVE.remove(java.util.UUID.nameUUIDFromBytes(("vivo" + k).getBytes()));
+            Tv.broadcast(s);
+            if (TV_AT != null) p.teleportTo(p.serverLevel(), TV_AT.getX() + 0.5, TV_AT.getY(), TV_AT.getZ() + 3.5, 180, 0);
+            client(() -> Minecraft.getInstance().setScreen(null));
+        }),
         new Shot("44j6_mapa_tele", 50, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) lv.last = System.currentTimeMillis(); Tv.broadcast(s); }),
         new Shot("44j6a_mapa_tele2", 20, (s, p) -> client(() -> { CityMapScreen.camX = TV_AT.getX(); CityMapScreen.camZ = TV_AT.getZ(); CityMapScreen.zoom = 2.2f; CityMapScreen.picked = Long.MIN_VALUE; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
         new Shot("44j6b_mapa_favorita", 30, (s, p) -> client(() -> {
@@ -689,6 +730,30 @@ public final class ShotRunner {
     }
 
     static void client(Runnable r) { Minecraft.getInstance().execute(r); }
+
+    /** 0.69's ways: to x, z from the pozo (in the city, on its ground), looking yaw, pitch; the three lives' pictures fresh. */
+    static void way(MinecraftServer s, ServerPlayer p, double dx, double dz, float yaw, float pitch) {
+        net.minecraft.server.level.ServerLevel city = s.getLevel(Plots.WORLD);
+        if (city == null) return;
+        p.teleportTo(city, CityPlan.CX + dx, CityPlan.G + 1, CityPlan.CZ + dz, yaw, pitch);
+        client(() -> {
+            Minecraft.getInstance().setScreen(null);
+            Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            TvClient.testPattern(TV_AT);
+            for (int k = 0; k < 2; k++) {   // the other two: a picture of their own, so each screen shows whose it is
+                int w = TvClient.W, h = TvClient.H;
+                int[] px = new int[w * h];
+                int base = k == 0 ? 0x2F7BFF : 0xFF7A2F;
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+                    float f = 0.45f + 0.55f * (float) Math.sin((x + y * (k + 1)) / 37.0 + k);
+                    int r = (int) ((base >> 16 & 255) * f), g = (int) ((base >> 8 & 255) * f), b = (int) ((base & 255) * f);
+                    boolean block = (x / 64 + y / 64) % 3 == 0 && y > h / 3;
+                    px[y * w + x] = block ? 0xF2F2F2 : r << 16 | g << 8 | b;
+                }
+                TvClient.show(TV_AT.offset(3 + k * 3, 0, 0).asLong(), px, w, h);
+            }
+        });
+    }
 
     /**
      * Clicks the notebook's word `label` as a mouse would: the window point over it is worked out with the lens the

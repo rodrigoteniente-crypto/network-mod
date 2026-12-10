@@ -27,6 +27,24 @@ public final class CityPlan {
     public static final int[] PVP = {CX - 16, CZ - 27};
     public static final int[] RGB = {0xD8C8A8, 0xFF1F3D, 0xFFD23F};   // palette: hueso POZO, rojo PVP, obra CASAS
 
+    /** The four ways out of the square (0.69): north to the PVP, east to the market, south (the metro's alley) to the plots, west to the cinema. */
+    public static final String[] WAYS = {"PVP", "MERCADO", "PARCELAS", "CINE"};
+    /** The screens down the ways (and the alley's four): they show the lives going on, by turns; with none, their own animation or the admin's image. */
+    public static final java.util.Set<Integer> HALL = new java.util.LinkedHashSet<>();
+    /** The cinema's screen: the live the staff chose; with none, its own text or the admin's image. */
+    public static int CINE_SCREEN = -1;
+    /** The second PVP door, at the end of its way (the middle of its doorway, which looks west). */
+    public static final int[] PVP2 = {CX + 6, CZ - 57};
+    /** The counters that open the market and the city map when touched: x0, x1, y, z0, z1. */
+    public static final int[] MARKET_DESK = {CX + 44, CX + 50, G + 1, CZ - 15, CZ - 15}, PLOTS_DESK = {CX + 15, CX + 17, G + 1, CZ + 48, CZ + 48};
+    /** Inside the market, the plots' office and the cinema: x0, z0, x1, z1. */
+    public static final int[] MARKET_BOX = {CX + 28, CZ - 24, CX + 63, CZ - 9}, PLOTS_BOX = {CX + 6, CZ + 40, CX + 20, CZ + 56}, CINE_BOX = {CX - 64, CZ + 8, CX - 29, CZ + 23};
+    /** Where the cinema's sound comes from: the middle of its screen. */
+    public static final int[] CINE_SOUND = {CX - 30, G + 6, CZ + 15};
+    /** The square and its ways: who is in here gets the small pictures of the lives for the screens. */
+    public static boolean inWays(double x, double y, double z) { return Math.abs(x - CX - 0.5) <= 70 && Math.abs(z - CZ - 0.5) <= 70 && y > G - 12 && y < G + 60; }
+    public static boolean in(int[] box, double x, double y, double z) { return x >= box[0] && x < box[2] + 1 && z >= box[1] && z < box[3] + 1 && y > G - 1 && y < G + 14; }
+
     /** Textured decals (posters, graffiti) on walls; face like screens. */
     public record Decal(float x0, float y0, float plane, float w, float h, char face, String tex, float rot, int rgb) {}
     public static final List<Decal> DECALS = new ArrayList<>();
@@ -94,7 +112,7 @@ public final class CityPlan {
     boolean real;
     void build(boolean real) {
         this.real = real;
-        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); RINGS.clear(); NAMES.clear(); }
+        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); RINGS.clear(); NAMES.clear(); HALL.clear(); }
         ground();
         towers();
         giants();
@@ -104,7 +122,11 @@ public final class CityPlan {
         extras();
         flat();   // after the street things, so nothing of theirs stands in the hall's door
         if (!real) shaft();   // only its glow list: the shaft itself is built in the lobby dimension
+        ways();   // last: its screens come after all the ones before, so the numbers the admin's images hang on stay the same
     }
+
+    /** Only the four ways' things (0.69), on a city that already has its centre: nothing else is touched. */
+    public static void buildWays(Sink sink) { CityPlan c = new CityPlan(sink); c.real = true; c.ways(); }
 
     void set(int x, int y, int z, String st) { if (real) s.set(x, y, z, st.contains(":") ? st : "minecraft:" + st); }
     /** Relative to the pozo. */
@@ -586,6 +608,7 @@ public final class CityPlan {
             for (int y = G + 1; y <= G + 40; y++) r(wx - side, y, side < 0 ? 33 : 47, "chain");
         }
         // vertical screens on both walls, and a tall one over the mouth facing you as you come up
+        for (int k = 0; k < 4 && !real; k++) HALL.add(SCREENS.size() + k);   // (these four show the lives going on too)
         screen(CZ + 30, G + 4, CX - 5, 9, 14, 'E', MOSAIC, 0xFF1F3D, "");
         screen(CZ + 43, G + 6, CX - 5, 6, 20, 'E', WAVE, 0xB06CFF, "");
         screen(CZ + 34, G + 5, CX + 4, 8, 12, 'W', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
@@ -661,6 +684,123 @@ public final class CityPlan {
         }
         for (int dx = px - 3; dx <= px + 3; dx++) { for (int d = 0; d <= 3; d++) r(dx, G, -27 - d, "red_concrete"); r(dx, G + 7, -30, "light[level=12]"); }
         screen(CX + px - 3, G + 2, CZ - 30, 7, 5, 'S', DEST, 0xFF1F3D, "PVP");
+    }
+
+    // ------------------------------------------------------------------ the four ways (0.69)
+
+    /**
+     * Out of the square, four ways, each lined with big screens (the lives going on, by turns) and something at its end:
+     * north the PVP's second door (closed, as the first), east the market (its counter opens it), west the cinema (one
+     * live, chosen by the staff, with its sound), south down the metro's alley the plots' office (its counter opens the
+     * city map). Over each way's mouth, on the square's side, its name. Built after everything else: nothing moves.
+     */
+    void ways() {
+        int[] tint = {0xFF1F3D, 0xD8C8A8, 0xFFD23F, 0xF4F4F2, 0x00E5FF};
+        int n = 0;
+        // the screens: {way, wall (+1 / -1), from, to (distance from the pozo along the way)}, 10 wide, 8 high, over the posters
+        int[][] runs = {
+            {0, -1, 28, 37}, {0, -1, 40, 49}, {0, -1, 52, 61}, {0, 1, 28, 37}, {0, 1, 40, 49},            // north: the PVP door on the east wall
+            {1, 1, 28, 37}, {1, 1, 40, 49}, {1, 1, 52, 61}, {1, -1, 28, 37}, {1, -1, 40, 49},             // east: the market's door on the north wall
+            {3, -1, 28, 37}, {3, -1, 40, 49}, {3, -1, 52, 61}, {3, 1, 27, 36}, {3, 1, 37, 46}};           // west: the cinema's door on the south wall
+        for (int[] w : runs) {
+            int a0 = w[2], a1 = w[3], wd = a1 - a0 + 1, kind = n % 2 == 0 ? WAVE : MOSAIC, rgb = tint[n % tint.length];
+            if (!real) { HALL.add(SCREENS.size()); NAMES.put(SCREENS.size(), "PASILLO " + WAYS[w[0]] + " " + (n % 5 + 1)); }
+            switch (w[0]) {
+                case 0 -> screen(CZ - a1, G + 5, w[1] < 0 ? CX - 7 : CX + 6, wd, 8, w[1] < 0 ? 'E' : 'W', kind, rgb, "");
+                case 1 -> screen(CX + a0, G + 5, w[1] < 0 ? CZ - 7 : CZ + 6, wd, 8, w[1] < 0 ? 'S' : 'N', kind, rgb, "");
+                default -> screen(CX - a1, G + 5, w[1] < 0 ? CZ - 7 : CZ + 6, wd, 8, w[1] < 0 ? 'S' : 'N', kind, rgb, "");
+            }
+            n++;
+        }
+        // over each mouth, on the square's side, where it goes (hung under the ticker's beam)
+        named("CAMINO PVP", CX - 5, G + 6, CZ - 27, 10, 4, 'S', DEST, 0xFF1F3D, "PVP");
+        named("CAMINO MERCADO", CZ - 5, G + 6, CX + 26, 10, 4, 'W', DEST, 0x00E5FF, "MERCADO");
+        named("CAMINO PARCELAS", CX - 4, G + 6, CZ + 26, 8, 4, 'N', DEST, 0xFFD23F, "PARCELAS");
+        named("CAMINO CINE", CZ - 5, G + 6, CX - 27, 10, 4, 'E', DEST, 0xF4F4F2, "CINE");
+        for (int[] c : new int[][]{{-5, -27}, {4, -27}, {26, -5}, {26, 4}, {-4, 26}, {3, 26}, {-27, -5}, {-27, 4}}) r(c[0], G + 10, c[1], "chain");
+        pvpGate();
+        market();
+        cinema();
+        plotsOffice();
+    }
+
+    /** The PVP's second door: in the east wall at the end of the north way, red, closed like the first one. */
+    void pvpGate() {
+        int pz = PVP2[1] - CZ;
+        for (int dz = pz - 4; dz <= pz + 4; dz++) for (int y = G + 1; y <= G + 8; y++) for (int d = 0; d <= 3; d++) {
+            boolean frame = Math.abs(dz - pz) == 4 || y == G + 8;
+            r(6 + d, y, dz, frame ? "red_concrete" : d == 3 ? "red_stained_glass" : "air");
+        }
+        for (int dz = pz - 3; dz <= pz + 3; dz++) { for (int d = 0; d <= 3; d++) r(6 + d, G, dz, "red_concrete"); r(9, G + 7, dz, "light[level=12]"); }
+        named("PVP 2", CZ + pz - 3, G + 2, CX + 9, 7, 5, 'W', DEST, 0xFF1F3D, "PVP");
+    }
+
+    /** The market: the ground floor of the tower north of the east way. A door at the way's end, stalls round the walls, the counter in the middle. */
+    void market() {
+        int x0 = 28, x1 = 63, z0 = -24, z1 = -9;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            r(x, G, z, (x + z) % 2 == 0 ? "polished_andesite" : "smooth_stone");
+            for (int y = G + 1; y <= G + 7; y++) r(x, y, z, "air");
+            r(x, G + 8, z, Math.floorMod(x, 4) == 2 && Math.floorMod(z, 4) == 1 ? "ochre_froglight" : "dark_oak_planks");
+        }
+        for (int x = 55; x <= 59; x++) for (int z = -8; z <= -7; z++) for (int y = G + 1; y <= G + 4; y++) r(x, y, z, "air");   // the door
+        named("MERCADO PUERTA", CX + 53, G + 5, CZ - 7, 9, 3, 'S', DEST, 0x00E5FF, "MERCADO");
+        String[] wool = {"red_wool", "white_wool", "cyan_wool", "yellow_wool"};
+        for (int k = 0; k < 7; k++) {   // stalls along the north wall
+            int sx = 29 + k * 5;
+            for (int x = sx; x <= sx + 3; x++) {
+                r(x, G + 1, z0 + 2, "spruce_planks");
+                r(x, G + 4, z0 + 1, wool[k % 4]); r(x, G + 4, z0 + 2, wool[k % 4]); r(x, G + 4, z0 + 3, wool[k % 4]);
+            }
+            r(sx + 1, G + 1, z0, "barrel[facing=south]"); r(sx + 2, G + 3, z0 + 1, "lantern[hanging=true]");
+        }
+        for (int k = 0; k < 2; k++) {   // and two along the west wall
+            int sz = -20 + k * 6;
+            for (int z = sz; z <= sz + 3; z++) { r(x0 + 2, G + 1, z, "spruce_planks"); r(x0 + 1, G + 4, z, wool[(k + 1) % 4]); r(x0 + 2, G + 4, z, wool[(k + 1) % 4]); r(x0 + 3, G + 4, z, wool[(k + 1) % 4]); }
+        }
+        int[] d = MARKET_DESK;   // the counter, facing the door
+        for (int x = d[0]; x <= d[1]; x++) { r(x - CX, G + 1, d[3] - CZ, "stripped_dark_oak_wood"); r(x - CX, G, d[3] - CZ + 1, "red_wool"); }
+        r(d[0] - CX, G + 2, d[3] - CZ, "lantern"); r(d[1] - CX, G + 2, d[3] - CZ, "lantern");
+        named("MERCADO MOSTRADOR", CX + 41, G + 4, CZ - 24, 12, 3, 'S', DEST, 0x00E5FF, "MERCADO");
+    }
+
+    /** The cinema: the ground floor of the tower south of the west way. Seats rising to the back, the screen at the east end, dim. */
+    void cinema() {
+        int x0 = -64, x1 = -29, z0 = 8, z1 = 23;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
+            r(x, G, z, "black_concrete");
+            for (int y = G + 1; y <= G + 12; y++) r(x, y, z, "air");
+            r(x, G + 13, z, "black_concrete");
+            if (Math.floorMod(x, 6) == 0 && Math.floorMod(z, 7) == 1) r(x, G + 12, z, "light[level=5]");
+        }
+        for (int x = -54; x <= -50; x++) for (int z = 6; z <= 7; z++) for (int y = G + 1; y <= G + 4; y++) r(x, y, z, "air");   // the door
+        named("CINE PUERTA", CX - 57, G + 5, CZ + 6, 10, 3, 'N', DEST, 0xF4F4F2, "CINE");
+        for (int x = -57; x <= -48; x++) r(x, G + 8, 6, x % 2 == 0 ? "ochre_froglight" : "black_concrete");   // the marquee's bulbs
+        for (int k = 0; k < 8; k++) {   // rows of seats, each a little higher than the one in front
+            int rx = -35 - k * 3, h = k / 2;
+            for (int x = rx - 2; x <= rx; x++) for (int z = 10; z <= 21; z++) for (int y = G + 1; y <= G + h; y++) r(x, y, z, "black_concrete");
+            for (int z = 10; z <= 21; z++) if (z != 15 && z != 16) r(rx, G + h + 1, z, "red_nether_brick_stairs[facing=west]");
+        }
+        for (int x = -62; x <= -33; x++) { r(x, G, 15, "red_concrete"); r(x, G, 16, "red_concrete"); }   // the aisle
+        CINE_SCREEN = real ? CINE_SCREEN : SCREENS.size();
+        named("CINE PANTALLA", CZ + 9, G + 3, CX - 29, 14, 8, 'W', DEST, 0x9A9A96, "SIN FUNCIÓN");
+    }
+
+    /** The plots' office: by the top of the metro's stairs, in the tower east of the alley. A desk with the city map. */
+    void plotsOffice() {
+        int x0 = 6, x1 = 20, z0 = 40, z1 = 56;
+        for (int x = x0; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
+            boolean wall = x == x1 + 1 || z == z0 - 1 || z == z1 + 1;
+            for (int y = G + 1; y <= G + 5; y++) r(x, y, z, wall ? "smooth_quartz" : "air");
+            r(x, G, z, (x + z) % 2 == 0 ? "polished_andesite" : "smooth_stone");
+            r(x, G + 6, z, !wall && Math.floorMod(x, 3) == 1 && Math.floorMod(z, 3) == 1 ? "pearlescent_froglight" : "smooth_quartz");
+        }
+        for (int z = 46; z <= 50; z++) for (int x = 4; x <= 5; x++) for (int y = G + 1; y <= G + 3; y++) r(x, y, z, "air");   // the door, under the alley's screen
+        int[] d = PLOTS_DESK;
+        for (int x = d[0]; x <= d[1]; x++) r(x - CX, G + 1, d[3] - CZ, "cartography_table");
+        r(d[0] - CX - 1, G + 1, d[3] - CZ, "lantern"); r(d[1] - CX + 1, G + 1, d[3] - CZ, "lantern");
+        named("PARCELAS OFICINA", CZ + 43, G + 2, CX + 20, 10, 3, 'W', DEST, 0xFFD23F, "PARCELAS");
+        for (int[] t : new int[][]{{8, 42}, {8, 54}}) { r(t[0], G + 1, t[1], "decorated_pot"); r(t[0], G + 2, t[1], "azalea_leaves[persistent=true]"); }
     }
 
     // ------------------------------------------------------------------ the intro shaft (lobby dimension)

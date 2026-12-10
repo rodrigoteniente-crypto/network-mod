@@ -75,7 +75,7 @@ public final class LobbyFx {
         for (int i = 0; i < CityPlan.SCREENS.size(); i++) {
             String key = custom(i);
             CityPlan.Screen s = CityPlan.SCREENS.get(i);
-            if (key == null || !near(cam, s)) continue;
+            if (key == null || !near(cam, s) || Halls.tex(i) != null) continue;   // (a live goes first)
             lift = layer(cam, s, 1);
             if (key.equals("#chat")) { chat(ps, buf, mc.font, s); buf.endBatch(); continue; }
             Images.Img img = Images.get(key);
@@ -85,6 +85,19 @@ public final class LobbyFx {
             CityPlan.Spec sp = spec(i);
             image(iv, s, img.w / (float) img.h, sp == null ? 0 : sp.fx(), t + i * 1.7f, sp == null ? 0 : sp.fit(), sp == null ? null : sp.crop().get(key));
             buf.endBatch(RenderType.entityTranslucentEmissive(rl));
+        }
+        // the ways' screens and the cinema's: the lives going on (0.69), whole in the frame, with who it is under them
+        for (int i : Halls.screens()) {
+            if (i >= CityPlan.SCREENS.size()) continue;
+            CityPlan.Screen s = CityPlan.SCREENS.get(i);
+            if (!near(cam, s)) continue;
+            TvClient.Scr sc = Halls.tex(i);
+            if (sc == null || sc.rl == null) continue;
+            lift = layer(cam, s, 1);
+            VertexConsumer iv = buf.getBuffer(RenderType.entityTranslucentEmissive(sc.rl));
+            image(iv, s, sc.w / (float) sc.h, 0, t, 0, null);
+            buf.endBatch(RenderType.entityTranslucentEmissive(sc.rl));
+            if (i != CityPlan.CINE_SCREEN) { com.google.gson.JsonObject o = Halls.liveFor(i); lift = layer(cam, s, 2); liveLabel(ps, buf, mc.font, s, o == null ? "" : NetClient.s(o, "n", "")); buf.endBatch(); }
         }
         // the lamp cones and halos last: the light batch writes depth, and drawn earlier its cones cut the signs behind them
         VC = buf.getBuffer(RenderType.lightning());
@@ -517,8 +530,27 @@ public final class LobbyFx {
     static int poolOf;
     static CityPlan.Spec spec(int i) { String raw = NetClient.screens.get(Integer.toString(i)); return raw == null ? null : SPECS.computeIfAbsent(raw, CityPlan.Spec::parse); }
 
+    /** Under a live on a screen of the ways: "● EN VIVO" and who, small, at its bottom left. */
+    static void liveLabel(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s, String name) {
+        float scale = Math.max(0.05f, s.h() * 0.085f / 8f), u = 0.35f, v = 0.3f + 8 * scale;
+        String[] parts = {"● EN VIVO  ", name.toUpperCase()};
+        int[] cols = {0xFFFF1F3D, 0xFFF4F4F2};
+        for (int k = 0; k < 2; k++) {
+            Component c = ClientEvents.vt(parts[k]);
+            float[] p = at(s, u, v);
+            ps.pushPose();
+            ps.translate(p[0], p[1], p[2]);
+            switch (s.face()) { case 'N' -> ps.mulPose(Axis.YP.rotationDegrees(180)); case 'E' -> ps.mulPose(Axis.YP.rotationDegrees(90)); case 'W' -> ps.mulPose(Axis.YP.rotationDegrees(270)); default -> { } }
+            ps.scale(scale, -scale, scale);
+            font.drawInBatch(c, 0, 0, cols[k], true, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, 0xF000F0);
+            ps.popPose();
+            u += font.width(c) * scale;
+        }
+    }
+
     /** The screen draws its own animation: nothing else on it, or its image is not here (yet, or it failed): never a black screen. */
     static boolean own(int i) {
+        if (Halls.tex(i) != null) return false;   // a live is on it
         String k = custom(i);
         return k == null || !k.equals("#chat") && Images.get(k) == null;
     }

@@ -49,18 +49,18 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 25, CENTER = 5;   // 4: the flat and its hall
+    static final int VERSION = 25, CENTER = 5, WAYS = 1;   // 4: the flat and its hall; WAYS 1: the four ways out of the square (0.69), built on their own
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
-    int built, plotCity, center;
+    int built, plotCity, center, ways;
 
     static Lobby of(ServerLevel l) {
         return l.getServer().overworld().getDataStorage().computeIfAbsent(new Factory<>(Lobby::new, (t, p) -> {
-            Lobby d = new Lobby(); d.built = t.getInt("built"); d.plotCity = t.getInt("plotCity"); d.center = t.getInt("center"); return d;
+            Lobby d = new Lobby(); d.built = t.getInt("built"); d.plotCity = t.getInt("plotCity"); d.center = t.getInt("center"); d.ways = t.getInt("ways"); return d;
         }, null), "network_lobby");
     }
 
     @Override
-    public CompoundTag save(CompoundTag t, HolderLookup.Provider p) { t.putInt("built", built); t.putInt("plotCity", plotCity); t.putInt("center", center); return t; }
+    public CompoundTag save(CompoundTag t, HolderLookup.Provider p) { t.putInt("built", built); t.putInt("plotCity", plotCity); t.putInt("center", center); t.putInt("ways", ways); return t; }
 
     /** Home is your room. */
     /** Where you start: your parcel if you have one, your room if you do not. */
@@ -440,6 +440,16 @@ public final class Lobby extends SavedData {
         p.teleportTo(p.getX(), CityPlan.G + 1, CityPlan.PVP[1] + 3.5);
     }
 
+    /** The PVP's second door, at the end of its way: as closed as the first one. */
+    static void pvpGate(ServerPlayer p, long now) {
+        double rx = p.getX() - CityPlan.CX, rz = p.getZ() - CityPlan.CZ;
+        if (rz < -61 || rz > -52 || rx < 5.6 || rx > 10 || p.getY() > CityPlan.G + 6) return;
+        if (COOLDOWN.getOrDefault(p.getUUID(), 0L) > now) return;
+        COOLDOWN.put(p.getUUID(), now + 60);
+        Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto.");
+        p.teleportTo(CityPlan.CX + 3.5, CityPlan.G + 1, p.getZ());
+    }
+
     @SubscribeEvent
     public static void onFall(LivingFallEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
@@ -510,6 +520,10 @@ public final class Lobby extends SavedData {
             queue(city, CityPlan::build);
             d.center = CENTER; d.setDirty();
         }
+        if (d.ways < WAYS) {   // the four ways' things only: the centre and the flats in its towers stay as they are
+            queue(city, CityPlan::buildWays);
+            d.ways = WAYS; d.setDirty();
+        }
         for (int cx = -13; cx <= 12; cx++) city.setChunkForced(cx, (CAR_Z + 3) >> 4, true);   // the cars' street
     }
 
@@ -526,7 +540,7 @@ public final class Lobby extends SavedData {
             for (ServerPlayer p : List.copyOf(l.players())) if (p.getY() < Rooms.Y - 30 && !FALLING.containsKey(p.getUUID())) send(p);   // fell out of the room somehow
         if (s.getLevel(Plots.WORLD) instanceof ServerLevel city) {
             lift(s, city, now);
-            if (now % 2 == 0) for (ServerPlayer p : List.copyOf(city.players())) pvpDoor(p, now);
+            if (now % 2 == 0) for (ServerPlayer p : List.copyOf(city.players())) { pvpDoor(p, now); pvpGate(p, now); }
             boolean cars = !"off".equals(Social.get(s).cfg.get("cars"));   // admin switch
             if (!cars && !TRAIN.isEmpty()) { TRAIN.forEach(Entity::discard); TRAIN.clear(); OFFSETS.clear(); CARS.clear(); }
             if (PENDING.isEmpty() && !city.players().isEmpty()) {
