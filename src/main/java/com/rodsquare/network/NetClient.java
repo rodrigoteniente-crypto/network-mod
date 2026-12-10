@@ -79,7 +79,7 @@ public final class NetClient {
         long now = Util.getMillis();
         switch (kind) {
             case "social" -> { social = o; MapData.track(o); }
-            case "tvOpen", "tvGo", "tvEnd", "tvLive", "tvFps", "tvHouse" -> TvClient.msg(kind, o);
+            case "tvOpen", "tvGo", "tvEnd", "tvLive", "tvFps", "tvHouse", "tvSeat", "tvUnseat" -> TvClient.msg(kind, o);
             case "ckMine", "ckAll", "ckLook" -> ChestSkin.msg(kind, o);
             case "rdOpen" -> RadioMenu.open(o);
             case "rdSrc" -> RadioSpeakers.sources(o);

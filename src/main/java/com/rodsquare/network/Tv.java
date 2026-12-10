@@ -48,6 +48,11 @@ final class Tv {
         final List<BlockPos> mirrors = new ArrayList<>();
         final List<Object> mirrorCh = new ArrayList<>();
         List<BlockPos> all() { List<BlockPos> a = new ArrayList<>(); a.add(pos); a.addAll(mirrors); return a; }
+        /** MODO JUEGO: 0 off, else how many play (2-4); who sits in seats 2.. (seat 1 is the one showing). */
+        int game;
+        final UUID[] seats = new UUID[4];
+        /** The pictures a second it had before a game elsewhere slowed it down. */
+        int fpsWas;
         /** Staff watching it from their notebook, wherever they are. */
         final java.util.Set<UUID> watch = new java.util.HashSet<>();
     }
@@ -90,7 +95,12 @@ final class Tv {
     static void use(ServerPlayer p, BlockPos pos) {
         if (!(p.level().getBlockEntity(pos) instanceof TvBlockEntity be)) return;
         if (be.owner == null) { be.owner = p.getUUID(); be.ownerName = p.getGameProfile().getName(); be.setChanged(); }
-        if (!p.getUUID().equals(be.owner)) { Fx.toast(p, Fx.CYAN, "TELEVISIÓN", "Es la tele de " + be.ownerName + "."); return; }
+        if (!p.getUUID().equals(be.owner)) {
+            Live g = liveAt(p.level(), pos);
+            if (g != null && g.game > 0) { join(p, g); return; }   // MODO JUEGO: you sit down to play
+            Fx.toast(p, Fx.CYAN, "TELEVISIÓN", "Es la tele de " + be.ownerName + ".");
+            return;
+        }
         Live v = LIVE.get(p.getUUID());
         Net.send(p, "tvOpen", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "live", v != null && v.pos.equals(pos)));
     }
@@ -98,7 +108,7 @@ final class Tv {
     static void msg(ServerPlayer p, String kind, JsonObject o) {
         BlockPos pos = new BlockPos(Net.i(o, "x", 0), Net.i(o, "y", 0), Net.i(o, "z", 0));
         switch (kind) {
-            case "tvStart" -> start(p, pos, o.has("a") && o.get("a").getAsBoolean(), Net.s(o, "t", ""));
+            case "tvStart" -> { start(p, pos, o.has("a") && o.get("a").getAsBoolean(), Net.s(o, "t", "")); Live v = LIVE.get(p.getUUID()); if (v != null && Net.i(o, "g", 0) >= 2) { v.game = Math.min(4, Net.i(o, "g", 0)); priority(p.server); broadcast(p.server); } }
             case "tvUse" -> { if (p.distanceToSqr(Vec3.atCenterOf(pos)) < 8 * 8) use(p, pos); }   // (touched anywhere on its screen, not only its foot)
             case "tvFps" -> {   // staff: this one's pictures a second
                 if (!op(p)) return;
@@ -128,6 +138,15 @@ final class Tv {
                 if (v != null && op(p)) v.watch.add(p.getUUID());
             }
             case "tvUnwatch" -> { for (Live v : LIVE.values()) v.watch.remove(p.getUUID()); }
+            case "tvGame" -> {   // the one showing: MODO JUEGO, for how many (0 off)
+                Live v = LIVE.get(p.getUUID());
+                if (v == null) return;
+                v.game = Net.i(o, "n", 0) >= 2 ? Math.min(4, Net.i(o, "n", 0)) : 0;
+                for (int i = Math.max(1, v.game); i < 4; i++) leaveSeat(p.server, v, i);
+                priority(p.server);
+                broadcast(p.server);
+            }
+            case "tvLeave" -> { for (Live v : LIVE.values()) for (int i = 1; i < 4; i++) if (p.getUUID().equals(v.seats[i])) { leaveSeat(p.server, v, i); broadcast(p.server); } }
             case "tvCut" -> {   // TVS EN VIVO: off, by the one showing or by the staff
                 Live v = byName(Net.s(o, "who", ""));
                 if (v == null) return;
@@ -140,6 +159,58 @@ final class Tv {
             case "tvSelf" -> { Live v = LIVE.get(p.getUUID()); if (v != null) v.self = o.has("on") && o.get("on").getAsBoolean(); }
             case "tvLiveGet" -> tell(p);
             default -> { }
+        }
+    }
+
+    // ---------------------------------------------------------------- MODO JUEGO
+
+    static Live liveAt(net.minecraft.world.level.Level l, BlockPos pos) { for (Live v : LIVE.values()) if (v.level == l && v.all().contains(pos)) return v; return null; }
+
+    /** Someone near a TV in MODO JUEGO touches it: the first free seat is theirs. */
+    static void join(ServerPlayer p, Live v) {
+        for (int i = 1; i < v.game; i++) if (p.getUUID().equals(v.seats[i])) { Net.send(p, "tvSeat", Map.of("seat", i + 1, "x", v.pos.getX(), "y", v.pos.getY(), "z", v.pos.getZ())); return; }
+        for (int i = 1; i < v.game; i++) if (v.seats[i] == null) {
+            v.seats[i] = p.getUUID();
+            Net.send(p, "tvSeat", Map.of("seat", i + 1, "x", v.pos.getX(), "y", v.pos.getY(), "z", v.pos.getZ()));
+            ServerPlayer host = p.server.getPlayerList().getPlayer(v.who);
+            if (host != null) Fx.toast(host, Fx.CYAN, "MODO JUEGO", p.getGameProfile().getName() + " es el jugador " + (i + 1) + ".");
+            broadcast(p.server);
+            return;
+        }
+        Fx.toast(p, Fx.CYAN, "MODO JUEGO", "Ya están los " + v.game + " jugadores: esperá que se libere un lugar.");
+    }
+
+    static void leaveSeat(MinecraftServer s, Live v, int i) {
+        UUID u = v.seats[i];
+        if (u == null) return;
+        v.seats[i] = null;
+        ServerPlayer host = s.getPlayerList().getPlayer(v.who);
+        if (host != null) PacketDistributor.sendToPlayer(host, new NetworkMod.TvPad(v.pos.asLong(), i + 1, 0));   // (its buttons let go)
+        ServerPlayer t = s.getPlayerList().getPlayer(u);
+        if (t != null) Net.send(t, "tvUnseat", Map.of());
+    }
+
+    /** A seated player's buttons: on to the one showing (the seat is the server's, not what the player says). */
+    static void pad(ServerPlayer p, NetworkMod.TvPad pd) {
+        for (Live v : LIVE.values()) for (int i = 1; i < v.game; i++) if (p.getUUID().equals(v.seats[i])) {
+            ServerPlayer host = p.server.getPlayerList().getPlayer(v.who);
+            if (host != null) PacketDistributor.sendToPlayer(host, new NetworkMod.TvPad(v.pos.asLong(), i + 1, pd.bits()));
+            return;
+        }
+    }
+
+    /** While a game is on, it goes first: it at 30 pictures a second, the other TVs at 4 (their own back when no game is on). */
+    static void priority(MinecraftServer s) {
+        boolean any = false;
+        for (Live v : LIVE.values()) any |= v.game > 0;
+        for (Live v : LIVE.values()) {
+            int want = v.game > 0 ? 30 : any ? 4 : v.fpsWas > 0 ? v.fpsWas : v.fps;
+            if (v.game == 0 && any && v.fpsWas == 0) v.fpsWas = v.fps;
+            if (!any) v.fpsWas = 0;
+            if (want == v.fps) continue;
+            v.fps = want;
+            ServerPlayer sp = s.getPlayerList().getPlayer(v.who);
+            if (sp != null) Net.send(sp, "tvFps", Map.of("f", v.fps));
         }
     }
 
@@ -179,6 +250,8 @@ final class Tv {
     static void stop(UUID who, String why) {
         Live v = LIVE.remove(who);
         if (v == null) return;
+        for (int i = 1; i < 4; i++) leaveSeat(v.level.getServer(), v, i);
+        if (v.game > 0) { v.game = 0; priority(v.level.getServer()); }
         ServerPlayer p = v.level.getServer().getPlayerList().getPlayer(who);
         if (p != null) Net.send(p, "tvEnd", Map.of("why", why == null ? "" : why));
         NetworkMod.LOG.info("[tele] {} dejó de transmitir", v.name);
@@ -249,6 +322,10 @@ final class Tv {
             List<Object> mm = new ArrayList<>();
             for (BlockPos b : v.mirrors) mm.add(List.of(b.getX(), b.getY(), b.getZ()));
             m.put("m", mm);
+            m.put("g", v.game);
+            List<Object> st = new ArrayList<>();
+            for (int i = 1; i < Math.max(1, v.game); i++) { ServerPlayer sp = v.seats[i] == null ? null : s.getPlayerList().getPlayer(v.seats[i]); st.add(sp == null ? "" : sp.getGameProfile().getName()); }
+            m.put("seats", st);
             l.add(m);
         }
         cfg(s, 0);
@@ -288,7 +365,7 @@ final class Tv {
     @SubscribeEvent
     public static void out(PlayerEvent.PlayerLoggedOutEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
-        for (Live v : LIVE.values()) v.watch.remove(p.getUUID());
+        for (Live v : LIVE.values()) { v.watch.remove(p.getUUID()); for (int i = 1; i < 4; i++) if (p.getUUID().equals(v.seats[i])) leaveSeat(p.server, v, i); }
         stop(p.getUUID(), null);
     }
 

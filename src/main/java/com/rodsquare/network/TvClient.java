@@ -54,6 +54,8 @@ public final class TvClient {
     static volatile boolean isolate;
     /** MANDAR A LA TELE: the program (by its process) sent to the virtual cable while you show; 0 none. */
     static volatile int sendPid;
+    /** MODO JUEGO for yours: 0 off, else how many play (2-4). */
+    static volatile int game;
     static volatile String sendName = "";
 
     /** What a TV shows: its texture and when its last picture came. */
@@ -133,8 +135,10 @@ public final class TvClient {
             case "tvOpen" -> Minecraft.getInstance().setScreen(new TvScreen(pos));
             case "tvGo" -> { fps = Math.max(1, NetClient.i(o, "f", 24)); go(pos, NetClient.b(o, "a")); }
             case "tvFps" -> fps = Math.max(1, NetClient.i(o, "f", 24));
+            case "tvSeat" -> Minecraft.getInstance().setScreen(new TvPlayScreen(pos, NetClient.i(o, "seat", 2)));
+            case "tvUnseat" -> { if (Minecraft.getInstance().screen instanceof TvPlayScreen) Minecraft.getInstance().setScreen(null); }
             case "tvHouse" -> TvLiveScreen.house(o);
-            case "tvEnd" -> { streaming = false; String why = NetClient.s(o, "why", ""); if (!why.isEmpty()) NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", why)); }
+            case "tvEnd" -> { TvPadIn.release(); streaming = false; String why = NetClient.s(o, "why", ""); if (!why.isEmpty()) NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", why)); }
             case "tvLive" -> { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(o, "l")) { JsonObject j = e.getAsJsonObject(); j.addProperty("got", Util.getMillis()); l.add(j); } live = l; fpsDef = NetClient.i(o, "fd", 24); var c = NetClient.arr(o, "cfg"); if (c.size() == cfg.length) for (int i = 0; i < cfg.length; i++) cfg[i] = c.get(i).getAsInt(); }
             default -> { }
         }
@@ -143,7 +147,7 @@ public final class TvClient {
     /** TRANSMITIR: asked to the server; it answers tvGo. */
     static void start(BlockPos pos, int mon, boolean audio) {
         monitor = mon; wantAudio = audio;
-        NetClient.send("tvStart", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "a", audio && Tv.SVC, "t", title));
+        NetClient.send("tvStart", Map.of("x", pos.getX(), "y", pos.getY(), "z", pos.getZ(), "a", audio && Tv.SVC, "t", title, "g", game));
     }
     static void stop() { streaming = false; NetClient.send("tvStop", Map.of()); }
 
@@ -308,7 +312,75 @@ public final class TvClient {
         }
         }
         buf.endBatch(net.minecraft.client.renderer.RenderType.lightning());
+        sign(ps, buf, cam, dim);
         ps.popPose();
+    }
+
+    /** MODO JUEGO: over the house, a big sign turning and going up and down, "1/4 JUGADORES", lit by a beam from below. */
+    static void sign(com.mojang.blaze3d.vertex.PoseStack ps, net.minecraft.client.renderer.MultiBufferSource.BufferSource buf, net.minecraft.world.phys.Vec3 cam, String dim) {
+        Minecraft mc = Minecraft.getInstance();
+        long now = Util.getMillis();
+        for (JsonObject o : live) {
+            int n = NetClient.i(o, "g", 0);
+            if (n < 2 || !dim.equals(NetClient.s(o, "d", ""))) continue;
+            double x = NetClient.i(o, "x", 0) + 0.5, y0 = NetClient.i(o, "y", 0), z = NetClient.i(o, "z", 0) + 0.5;
+            if (cam.distanceToSqr(x, y0, z) > 160 * 160) continue;
+            int in = 1;
+            for (var e : NetClient.arr(o, "seats")) if (!e.getAsString().isEmpty()) in++;
+            float bob = (float) Math.sin(now / 900.0) * 0.6f, y = (float) y0 + 9 + bob;
+            org.joml.Matrix4f m = ps.last().pose();
+            var vc = buf.getBuffer(net.minecraft.client.renderer.RenderType.lightning());
+            for (int k = 0; k < 2; k++) {   // the beam: two crossed sheets, bright at the bottom, fading up to the sign
+                float a = (float) (now / 2000.0 + k * Math.PI / 2), cx = (float) Math.cos(a) * 0.9f, cz = (float) Math.sin(a) * 0.9f;
+                float yb = (float) y0 + 2.4f, yt = y - 1.3f;
+                vc.addVertex(m, (float) x - cx, yb, (float) z - cz).setColor(1f, 0.15f, 0.25f, 0.55f);
+                vc.addVertex(m, (float) x + cx, yb, (float) z + cz).setColor(1f, 0.15f, 0.25f, 0.55f);
+                vc.addVertex(m, (float) x + cx * 1.8f, yt, (float) z + cz * 1.8f).setColor(1f, 0.15f, 0.25f, 0f);
+                vc.addVertex(m, (float) x - cx * 1.8f, yt, (float) z - cz * 1.8f).setColor(1f, 0.15f, 0.25f, 0f);
+                vc.addVertex(m, (float) x - cx * 1.8f, yt, (float) z - cz * 1.8f).setColor(1f, 0.15f, 0.25f, 0f);
+                vc.addVertex(m, (float) x + cx * 1.8f, yt, (float) z + cz * 1.8f).setColor(1f, 0.15f, 0.25f, 0f);
+                vc.addVertex(m, (float) x + cx, yb, (float) z + cz).setColor(1f, 0.15f, 0.25f, 0.55f);
+                vc.addVertex(m, (float) x - cx, yb, (float) z - cz).setColor(1f, 0.15f, 0.25f, 0.55f);
+            }
+            for (int k = 0; k < 6; k++) {   // sparks of light going up it
+                float t = ((now / 1400f) + k / 6f) % 1f, sy = (float) y0 + 2.4f + t * (y - 1.3f - (float) y0 - 2.4f), s = 0.08f;
+                float ang = k * 1.7f, sx = (float) x + (float) Math.cos(ang) * 0.5f, sz = (float) z + (float) Math.sin(ang) * 0.5f;
+                for (int w = 0; w < 2; w++) {
+                    float ex = w == 0 ? s : 0, ez = w == 0 ? 0 : s;
+                    vc.addVertex(m, sx - ex, sy, sz - ez).setColor(1f, 1f, 1f, 0.9f * (1 - t)); vc.addVertex(m, sx + ex, sy, sz + ez).setColor(1f, 1f, 1f, 0.9f * (1 - t));
+                    vc.addVertex(m, sx + ex, sy + 0.5f, sz + ez).setColor(1f, 1f, 1f, 0); vc.addVertex(m, sx - ex, sy + 0.5f, sz - ez).setColor(1f, 1f, 1f, 0);
+                    vc.addVertex(m, sx - ex, sy + 0.5f, sz - ez).setColor(1f, 1f, 1f, 0); vc.addVertex(m, sx + ex, sy + 0.5f, sz + ez).setColor(1f, 1f, 1f, 0);
+                    vc.addVertex(m, sx + ex, sy, sz + ez).setColor(1f, 1f, 1f, 0.9f * (1 - t)); vc.addVertex(m, sx - ex, sy, sz - ez).setColor(1f, 1f, 1f, 0.9f * (1 - t));
+                }
+            }
+            buf.endBatch(net.minecraft.client.renderer.RenderType.lightning());
+            ps.pushPose();   // the sign: a dark panel with a red edge, turning, its words on both sides
+            ps.translate(x, y, z);
+            ps.mulPose(com.mojang.math.Axis.YP.rotation(now / 2500f));
+            var pv = buf.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(Uniform.WHITE));
+            Uniform.white();
+            TvRenderer.box(pv, ps.last(), -3.6f, -1.25f, -0.08f, 3.6f, 1.25f, 0.08f, 0xFFE11D3A, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+            TvRenderer.box(pv, ps.last(), -3.45f, -1.1f, -0.1f, 3.45f, 1.1f, 0.1f, 0xFF0A0A0C, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+            buf.endBatch();
+            var font = mc.font;
+            String big = in + "/" + n + " JUGADORES", small = in < n ? "TOCÁ LA TELE PARA JUGAR" : "COMPLETO";
+            for (int side = 0; side < 2; side++) {
+                ps.pushPose();
+                ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(side * 180));
+                ps.translate(0, 0, 0.105f);
+                ps.pushPose();
+                ps.scale(0.09f, -0.09f, 0.09f);
+                font.drawInBatch(ClientEvents.vt(big), -font.width(ClientEvents.vt(big)) / 2f, -9, 0xFFFFFFFF, false, ps.last().pose(), buf, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+                ps.popPose();
+                ps.pushPose();
+                ps.scale(0.04f, -0.04f, 0.04f);
+                font.drawInBatch(ClientEvents.vt(small), -font.width(ClientEvents.vt(small)) / 2f, 9, 0xFFE11D3A, false, ps.last().pose(), buf, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+                ps.popPose();
+                ps.popPose();
+            }
+            buf.endBatch();
+            ps.popPose();
+        }
     }
 
     /** A click anywhere on a TV (its screen is three blocks wide, its block one): the server says whose it is, or opens its menu to its owner. */

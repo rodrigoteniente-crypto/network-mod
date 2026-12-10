@@ -110,6 +110,13 @@ public class NetworkMod {
         @Override public Type<TvAudio> type() { return TYPE; }
     }
 
+    /** MODO JUEGO: a player's joystick (its buttons as bits) for seat 2-4 of a TV, to the server and on to the one showing. */
+    public record TvPad(long pos, int seat, int bits) implements CustomPacketPayload {
+        public static final Type<TvPad> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("network", "tvp"));
+        public static final StreamCodec<ByteBuf, TvPad> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_LONG, TvPad::pos, ByteBufCodecs.VAR_INT, TvPad::seat, ByteBufCodecs.VAR_INT, TvPad::bits, TvPad::new);
+        @Override public Type<TvPad> type() { return TYPE; }
+    }
+
     public static final net.neoforged.neoforge.registries.DeferredRegister.Blocks BLOCKS = net.neoforged.neoforge.registries.DeferredRegister.createBlocks("network");
     public static final net.neoforged.neoforge.registries.DeferredRegister.Items ITEMS = net.neoforged.neoforge.registries.DeferredRegister.createItems("network");
     public static final net.neoforged.neoforge.registries.DeferredBlock<ComputerBlock> COMPUTER = BLOCKS.register("computer",
@@ -170,7 +177,11 @@ public class NetworkMod {
                 if (ctx.flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) TvClient.frame(f);
                 else Tv.frame((ServerPlayer) ctx.player(), f);
             })
-            .playToServer(TvAudio.TYPE, TvAudio.CODEC, (a, ctx) -> Tv.audio((ServerPlayer) ctx.player(), a)));
+            .playToServer(TvAudio.TYPE, TvAudio.CODEC, (a, ctx) -> Tv.audio((ServerPlayer) ctx.player(), a))
+            .playBidirectional(TvPad.TYPE, TvPad.CODEC, (pd, ctx) -> {
+                if (ctx.flow() == net.minecraft.network.protocol.PacketFlow.CLIENTBOUND) TvPadIn.apply(pd);
+                else Tv.pad((ServerPlayer) ctx.player(), pd);
+            }));
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);

@@ -47,9 +47,9 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
     int rows() { return Math.max(1, (thumbs.size() + 1) / 2); }
     /** Where the words and buttons go: under the monitors. */
     int cy() { return py() + 40 + rows() * (TH + 24); }
-    int ph() { return cy() - py() + 132; }
+    int ph() { return cy() - py() + 152; }
     int px() { return width / 2 - 170; }
-    int py() { return height / 2 - (40 + rows() * (TH + 24) + 132) / 2; }
+    int py() { return height / 2 - (40 + rows() * (TH + 24) + 152) / 2; }
 
     @Override
     protected void init() {
@@ -75,6 +75,12 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
                 }, TvClient.sendPid > 0));
             }
         }
+        addRenderableWidget(new NButton(x + 12, cy() + 130, 316, 16, ClientEvents.vt("MODO JUEGO: " + (TvClient.game == 0 ? "NO" : TvClient.game + " JUGADORES") + "  ›"), b -> {   // NO, 2, 3, 4 players
+            TvClient.game = TvClient.game == 0 ? 2 : TvClient.game >= 4 ? 0 : TvClient.game + 1;
+            if (on()) NetClient.send("tvGame", java.util.Map.of("n", TvClient.game));
+            rebuildWidgets();
+        }, TvClient.game > 0));
+        if (TvClient.game > 0) addRenderableWidget(new NButton(x + 176, cy() + 68, 152, 16, ClientEvents.vt("TECLAS PARA EL EMULADOR"), b -> minecraft.setScreen(new TvKeysScreen(this)), false));
         boolean can = com.sun.jna.Platform.isWindows() && !mons.isEmpty();
         NButton go = new NButton(x + 176, cy() + 22, 152, 20, ClientEvents.vt(on() ? "CORTAR LA TRANSMISIÓN" : "TRANSMITIR"), b -> {
             if (on()) TvClient.stop(); else if (can) { TvClient.start(pos, sel, audio); onClose(); }
