@@ -780,6 +780,7 @@ public final class CityPlan {
             int rx = -35 - k * 3, h = k / 2;
             for (int x = rx - 2; x <= rx; x++) for (int z = 10; z <= 21; z++) for (int y = G + 1; y <= G + h; y++) r(x, y, z, "black_concrete");
             for (int z = 10; z <= 21; z++) if (z != 15 && z != 16) r(rx, G + h + 1, z, "red_nether_brick_stairs[facing=west]");
+            r(rx - 1, G + h + 1, 15, "light[level=7]"); r(rx - 1, G + h + 1, 16, "light[level=7]");   // dim lights down the aisle
         }
         for (int x = -62; x <= -33; x++) { r(x, G, 15, "red_concrete"); r(x, G, 16, "red_concrete"); }   // the aisle
         CINE_SCREEN = real ? CINE_SCREEN : SCREENS.size();

@@ -543,8 +543,9 @@ public final class ShotRunner {
             }
             Tv.broadcast(s);
         }),
-        new Shot("45w1_plaza_caminos", 70, (s, p) -> way(s, p, 0.5, 18.5, 180, -9)),
-        new Shot("45w1b_plaza_caminos", 25, (s, p) -> way(s, p, 0.5, 18.5, 180, -9)),
+        new Shot("45w1_plaza_caminos", 70, (s, p) -> way(s, p, 10.5, -12.5, 145, -12)),
+        new Shot("45w1b_plaza_caminos", 25, (s, p) -> way(s, p, 10.5, -12.5, 145, -12)),
+        new Shot("45w1c_plaza_parcelas", 25, (s, p) -> way(s, p, -10.5, 12.5, -35, -12)),
         new Shot("45w2_pasillo_pvp", 50, (s, p) -> way(s, p, -0.5, -29.5, 180, -4)),
         new Shot("45w2b_pasillo_pvp", 25, (s, p) -> way(s, p, -0.5, -29.5, 180, -4)),
         new Shot("45w3_pvp_puerta", 40, (s, p) -> way(s, p, 1.5, -56.5, -90, -6)),
@@ -560,13 +561,13 @@ public final class ShotRunner {
         }),
         new Shot("45w7_pasillo_cine", 50, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); way(s, p, -28.5, 0.5, 90, -4); }),
         new Shot("45w7b_cine_puerta", 40, (s, p) -> way(s, p, -51.5, -3.5, 0, -12)),
-        new Shot("45w8_cine_adentro", 50, (s, p) -> { Tv.cine(s, p.getUUID()); way(s, p, -57.5, 15.5, -90, 4); p.teleportTo(p.serverLevel(), CityPlan.CX - 57.5, CityPlan.G + 4, CityPlan.CZ + 15.5, -90, 4); }),
+        new Shot("45w8_cine_adentro", 50, (s, p) -> { way(s, p, -57.5, 15.5, -90, 4); Tv.cine(s, java.util.UUID.nameUUIDFromBytes("vivo0".getBytes())); p.teleportTo(p.serverLevel(), CityPlan.CX - 57.5, CityPlan.G + 4, CityPlan.CZ + 15.5, -90, 4); }),
         new Shot("45w8b_cine_pantalla", 25, (s, p) -> way(s, p, -39.5, 15.5, -90, -2)),
         new Shot("45w9_pasillo_parcelas", 50, (s, p) -> way(s, p, -0.5, 30.5, 0, -6)),
         new Shot("45w9b_parcelas_puerta", 40, (s, p) -> way(s, p, -1.5, 48.5, -90, -4)),
         new Shot("45w10_parcelas_adentro", 40, (s, p) -> way(s, p, 8.5, 44.5, -60, 18)),
         new Shot("45w11_parcelas_mapa", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new CityMapScreen()))),
-        new Shot("45w12_tvs_cine", 40, (s, p) -> client(() -> { TvClient.testPattern(TV_AT); TvLiveScreen.sel = p.getUUID().toString(); Minecraft.getInstance().setScreen(new TvLiveScreen()); })),
+        new Shot("45w12_tvs_cine", 40, (s, p) -> { way(s, p, 0.5, 18.5, 180, 0); client(() -> { TvLiveScreen.sel = java.util.UUID.nameUUIDFromBytes("vivo0".getBytes()).toString(); Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
         new Shot("45w13_vuelta", 10, (s, p) -> {
             Tv.cine(s, null);
             for (int k = 0; k < 2; k++) Tv.LIVE.remove(java.util.UUID.nameUUIDFromBytes(("vivo" + k).getBytes()));
@@ -735,6 +736,19 @@ public final class ShotRunner {
     static void way(MinecraftServer s, ServerPlayer p, double dx, double dz, float yaw, float pitch) {
         net.minecraft.server.level.ServerLevel city = s.getLevel(Plots.WORLD);
         if (city == null) return;
+        boolean added = false;   // the two lives stay on (with no pictures coming, the server would take them off after 8 s)
+        for (int k = 0; k < 2; k++) {
+            java.util.UUID u = java.util.UUID.nameUUIDFromBytes(("vivo" + k).getBytes());
+            Tv.Live v = Tv.LIVE.get(u);
+            if (v == null) {
+                v = new Tv.Live();
+                v.level = city; v.pos = TV_AT.offset(3 + k * 3, 0, 0); v.who = u;
+                v.name = k == 0 ? "Lucho" : "Maia"; v.title = k == 0 ? "Bajando al pozo" : "Construyendo"; v.since = System.currentTimeMillis() - 300_000; v.fps = 24;
+                Tv.LIVE.put(u, v); added = true;
+            }
+            v.last = System.currentTimeMillis() + 20_000;
+        }
+        if (added) Tv.broadcast(s);
         p.teleportTo(city, CityPlan.CX + dx, CityPlan.G + 1, CityPlan.CZ + dz, yaw, pitch);
         client(() -> {
             Minecraft.getInstance().setScreen(null);
