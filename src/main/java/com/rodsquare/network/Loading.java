@@ -29,7 +29,7 @@ public final class Loading {
     static final String[] CASA = {
         "Para guardar, parate dentro de tu casa.",
         "Cada lote arranca en 8×8 y crece a 12×12 y a 16×16: 8 y 16 diamantes guardados.",
-        "Podés sumar todos los lotes vecinos que quieras: cada uno cuesta 10 diamantes.",
+        "Podés sumar todos los lotes que quieras, pegados o aparte: cada uno cuesta 10 diamantes.",
         "Un lote se puede vender: vuelve la cuarta parte de lo que costó y lo construido queda.",
         "En la ciudad, [M] abre el mapa: doble click en un lote libre y ahí va tu casa (10 diamantes).",
         "La casa más grande de la ciudad lleva una estrella en el mapa.",

@@ -643,7 +643,7 @@ public class MenuScreen extends DeckScreen {
                 } else {
                 if (has) {
                     title(g, lotsN + (lotsN == 1 ? " LOTE" : " LOTES") + " · " + size + " BLOQUES", x, y, 1.6f, YELLOW, a);
-                    text(g, next > 0 ? "agrandar un lote a " + nextArea + "×" + nextArea + ": " + next + " DIAMANTES guardados" : "lotes completos · sumá otro pegado: " + Plots.LOT_PRICE + " DIAMANTES", x, y + 18, SOFT, a);
+                    text(g, next > 0 ? "agrandar un lote a " + nextArea + "×" + nextArea + ": " + next + " DIAMANTES guardados" : "lotes completos · sumá otro lote: " + Plots.LOT_PRICE + " DIAMANTES", x, y + 18, SOFT, a);
                 } else {
                     title(g, "SIN CASA TODAVÍA", x, y, 1.6f, YELLOW, a);
                     text(g, "Elegí dónde en el mapa: doble click en un lote libre. Cuesta " + Plots.HOME_PRICE + " DIAMANTES.", x, y + 18, SOFT, a);

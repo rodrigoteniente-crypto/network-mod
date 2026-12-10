@@ -106,7 +106,7 @@ public final class PlotHolo {
         } else if (kind == 1) {   // for sale
             boolean first = pi.myLots() == 0;
             int li = lot[3], lj = lot[4];
-            head = "EN VENTA"; title = casa != null ? casa : first ? "LOTE LIBRE" : "LOTE VECINO"; accent = Ui.YELLOW;
+            head = "EN VENTA"; title = casa != null ? casa : "LOTE LIBRE"; accent = Ui.YELLOW;
             info.add(fromStreet ? "8×8 EN EL MEDIO DEL LOTE" : "8×8 DONDE ESTÁS PARADO");
             info.add("TENÉS " + have + " ◆");
             opts.add(new Opt("COMPRAR EN CIUDAD", "", Ui.YELLOW, false, () -> mc.setScreen(new CityMapScreen())));   // lots are bought in CIUDAD only

@@ -362,8 +362,8 @@ public final class NHud {
             alpha = Ui.easeOut((now - stepAt) / 400f);
         } else {
             NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
-            if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE && !pi.host().isEmpty()) { head = "LA CIUDAD · VECINO"; title = "HACER LUGAR"; body = "Pagá 16 y la casa de " + pi.host() + " se muda entera a un lote libre: este pasa a ser tuyo."; chip = "E"; action = "en el menú que flota"; }
-            else if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) { boolean first = pi.myLots() == 0; head = "LA CIUDAD · EN VENTA"; title = "SE VENDE"; body = first ? "Tu casa: 5 diamantes. Acá construís y guardás lo que traés del pozo." : "Pegado a tu casa: sumalo por 16 diamantes."; chip = "M"; action = "mapa · doble click"; }
+            if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE && !pi.host().isEmpty()) { head = "LA CIUDAD · VECINO"; title = "HACER LUGAR"; body = "Pagá " + Plots.LOT_PRICE + " y la casa de " + pi.host() + " se muda entera a un lote libre: este pasa a ser tuyo."; chip = "E"; action = "en el menú que flota"; }
+            else if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) { boolean first = pi.myLots() == 0; head = "LA CIUDAD · EN VENTA"; title = "SE VENDE"; body = first ? "Tu casa: " + Plots.HOME_PRICE + " diamantes. Acá construís y guardás lo que traés del pozo." : "Sumalo por " + Plots.LOT_PRICE + " diamantes: pegado a tu casa o como terreno aparte."; chip = "M"; action = "mapa · doble click"; }
             else if (pi.here() == NetworkMod.PlotInfo.HERE_FREE) { head = "LA CIUDAD · LOTE LIBRE"; title = "BALDÍO"; body = "Solo se compran lotes pegados a los tuyos."; chip = null; action = null; }
             else if (!pi.host().isEmpty()) { head = "LA CIUDAD · DE OTRO"; title = pi.host().toUpperCase(); body = "Invitados " + pi.guests() + " de " + pi.limit() + "."; chip = null; action = null; }
             else return;

@@ -193,6 +193,8 @@ public final class ShotRunner {
         new Shot("14b_mapa_lote_elegido", 40, (s, p) -> client(() -> { CityMapScreen.picked = Plots.key(1, 4); CityMapScreen.pickWx = Plots.lotX(1) + 8; CityMapScreen.pickWz = Plots.lotZ(4) + 8; Minecraft.getInstance().setScreen(new CityMapScreen()); })),
         new Shot("14c_mapa_fin", 5, (s, p) -> client(() -> CityMapScreen.picked = Long.MIN_VALUE)),
         new Shot("15_mapa_compra", 90, (s, p) -> { Plots.buy(p, Plots.key(1, 4), 3, 12, false); }),
+        new Shot("15b_terreno_aparte", 40, (s, p) -> { Plots.giveSafe(p, 20); Plots.buy(p, Plots.key(10, 9), 4, 4, false);
+            NetworkMod.LOG.info("sec test terreno aparte: {} lotes {}", p.getUUID().equals(Plots.get(s).lots.get(Plots.key(10, 9))) ? "PASS" : "FAIL", Plots.get(s).lotsOf(p.getUUID())); }),
         new Shot("16_casa_menu_flotante", 120, (s, p) -> {
             client(() -> Minecraft.getInstance().setScreen(null));
             Long k = Plots.get(s).homes.get(p.getUUID());

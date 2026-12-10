@@ -166,11 +166,9 @@ public class CityMapScreen extends DeckScreen {
             if (have < price && !NetClient.b(NetClient.cityMap, "op")) return new String[]{null, "TU CASA CUESTA " + price + " DIAMANTES · TENÉS " + have + ", TE FALTAN " + (price - have)};
             return new String[]{"COMPRAR", "DOBLE CLICK: TU CASA ACÁ · " + price + " DIAMANTES"};
         }
-        if (!touches(key)) return new String[]{null, "SOLO SE SUMA EL LOTE DE AL LADO DEL TUYO"};
-        if (!near(key, true)) return new String[]{null, "PRIMERO AGRANDÁ EL LOTE DE AL LADO A 16×16"};
         int lot = NetClient.i(NetClient.cityMap, "lotPrice", Plots.LOT_PRICE);
         if (have < lot && !NetClient.b(NetClient.cityMap, "op")) return new String[]{null, "SUMAR ESTE LOTE CUESTA " + lot + " DIAMANTES · TENÉS " + have};
-        return new String[]{"SUMAR", "DOBLE CLICK: SUMAR ESTE LOTE · " + lot + " DIAMANTES"};
+        return new String[]{"SUMAR", "DOBLE CLICK: " + (touches(key) ? "SUMAR ESTE LOTE" : "COMPRAR ESTE TERRENO APARTE") + " · " + lot + " DIAMANTES"};
     }
 
     // ------------------------------------------------------------------ drawing

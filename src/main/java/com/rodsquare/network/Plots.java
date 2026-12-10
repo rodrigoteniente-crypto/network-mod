@@ -507,8 +507,9 @@ public final class Plots extends SavedData {
             return;
         }
         if (owner != null && owns(s, p.getUUID(), owner)) { no(p, "Ese lote ya es tuyo."); return; }
-        if (!d.touches(buyer, k)) { no(p, "Para crecer, el lote tiene que estar pegado a tu parcela."); return; }
-        if (!d.touchesWhole(buyer, k)) { no(p, "Primero agrandá el lote de al lado a 16×16: recién ahí podés sumar el vecino."); return; }
+        // 0.68.2: a free lot can be anywhere (a separate piece of land); taking a neighbour's still needs yours beside it, grown
+        if (owner != null && !d.touches(buyer, k)) { no(p, "Para crecer, el lote tiene que estar pegado a tu parcela."); return; }
+        if (owner != null && !d.touchesWhole(buyer, k)) { no(p, "Primero agrandá el lote de al lado a 16×16: recién ahí podés sumar el vecino."); return; }
         if (CITY.equals(owner) || owner != null && d.clanOwners.containsKey(owner)) { no(p, "Ese lote no se vende."); return; }
         if (!pay(p, LOT_PRICE)) { no(p, "Sumar un lote cuesta " + LOT_PRICE + " diamantes. Tenés " + (p.getInventory().countItem(Items.DIAMOND) + Loot.chestDiamonds(p, false)) + "."); return; }   // as many lots as you can pay for
         if (owner != null) {   // a neighbour: their whole build moves to a free lot nearby
@@ -522,7 +523,7 @@ public final class Plots extends SavedData {
         d.setDirty();
         floor(l, k, true);
         Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.9f, 1.1f);
-        msg(p, "Ya tenés " + d.lotsOf(buyer) + " lotes. Este arranca en 8×8: cuando dos lotes vecinos están completos (16×16), quedan unidos.");
+        msg(p, "Ya tenés " + d.lotsOf(buyer) + " lotes. Este arranca en 8×8" + (d.touches(buyer, k) ? ": cuando dos lotes vecinos están completos (16×16), quedan unidos." : ". Es un terreno aparte: lo ves en el mapa [M]."));
         refreshAll(s);
     }
 
@@ -990,7 +991,7 @@ public final class Plots extends SavedData {
             if (k != null && !central(k)) {
                 UUID h = d.lots.get(k);
                 boolean home = d.homes.containsKey(me);
-                if (h == null) here = !home || d.touchesWhole(me, k) ? NetworkMod.PlotInfo.HERE_BUYABLE : NetworkMod.PlotInfo.HERE_FREE;
+                if (h == null) here = NetworkMod.PlotInfo.HERE_BUYABLE;
                 else {
                     here = home && !owns(s, me, h) && d.touchesWhole(me, k) && !d.clanOwners.containsKey(h) ? NetworkMod.PlotInfo.HERE_BUYABLE : NetworkMod.PlotInfo.HERE_OWNED;
                     host = d.ownerName(s, h); guestsN = d.guestsOf(h).size(); lim = d.limit(h);
@@ -1313,7 +1314,7 @@ public final class Plots extends SavedData {
             long k = key(i, j);
             if (central(k)) continue;
             UUID o = d.lots.get(k);
-            int kind = o == null ? (!home || d.touchesWhole(me, k) ? 1 : 4) : owns(s, me, o) ? 0 : home && d.touchesWhole(me, k) && !d.clanOwners.containsKey(o) ? 3 : 2;
+            int kind = o == null ? 1 : owns(s, me, o) ? 0 : home && d.touchesWhole(me, k) && !d.clanOwners.containsKey(o) ? 3 : 2;
             if (kind == 4 && (Math.abs(i - bi) > 1 || Math.abs(j - bj) > 1)) continue;   // free but not touching yours: only the ones right by you, for the floating sign
             int[] q = o == null ? new int[]{4, 4, 8} : d.square(o, k);
             b.append(i).append(',').append(j).append(',').append(kind).append(',').append(0).append(',').append(q[2]).append(',').append(q[0]).append(',').append(q[1])
