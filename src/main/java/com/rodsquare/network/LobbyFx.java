@@ -185,11 +185,7 @@ public final class LobbyFx {
             switch (s.face()) { case 'S' -> nz = 1; case 'N' -> nz = -1; case 'E' -> nx = 1; default -> nx = -1; }
             vtx(b0[0], y, b0[2], c, a); vtx(b1[0], y, b1[2], c, a); vtx(b1[0] + nx * reach, y, b1[2] + nz * reach, c, 0); vtx(b0[0] + nx * reach, y, b0[2] + nz * reach, c, 0);
             vtx(b0[0] + nx * reach, y, b0[2] + nz * reach, c, 0); vtx(b1[0] + nx * reach, y, b1[2] + nz * reach, c, 0); vtx(b1[0], y, b1[2], c, a); vtx(b0[0], y, b0[2], c, a);
-            // the halo: a frame AROUND the screen. It used to be one sheet over the whole wall, on the same plane as the
-            // pixels, the LED line below and the tower screens above: they fought it and flickered in stripes.
-            float pad = 2.5f, below = 1, above = 2;   // down to the LED line, up to the tower screens, never over them
-            cell(s, -pad, -below, 0, s.h() + above, c, 0.07f); cell(s, s.w(), -below, s.w() + pad, s.h() + above, c, 0.07f);
-            cell(s, 0, -below, s.w(), 0, c, 0.07f); cell(s, 0, s.h(), s.w(), s.h() + above, c, 0.07f);
+            // (their glow round them: softLights, with the corridors' screens, where lights add up without flickering)
             lift = 0;
         }
     }
@@ -205,14 +201,14 @@ public final class LobbyFx {
         for (int[] l : CityPlan.LAMPS) {
             if (cam.distanceToSqr(l[0] + 0.5, l[1] + 0.5, l[2] + 0.5) > 96 * 96) continue;
             float x = l[0] + 0.5f, z = l[2] + 0.5f;
-            disc(x, CityPlan.G + 1.01f, z, 1, 0, 0, 0, 0, 1, 4.6f, 0xFFC27A, 0.17f);   // on the ground
-            disc(x, l[1] + 0.5f, z, lv.x(), lv.y(), lv.z(), uv.x(), uv.y(), uv.z(), 1.8f, 0xFFD9A0, 0.32f);   // round its head, facing you
+            disc(x, CityPlan.G + 1.01f, z, 1, 0, 0, 0, 0, 1, 5.5f, 0xFFC27A, 0.30f);   // on the ground
+            disc(x, l[1] + 0.5f, z, lv.x(), lv.y(), lv.z(), uv.x(), uv.y(), uv.z(), 2.4f, 0xFFD9A0, 0.50f);   // round its head, facing you
         }
         for (int[] p : CityPlan.SPOTS) {
             if (cam.distanceToSqr(p[0] + 0.5, p[1] + 0.5, p[2] + 0.5) > 96 * 96) continue;
             float x = p[0] + 0.5f + p[3] * 0.53f, y = p[1] + 0.5f, z = p[2] + 0.5f + p[4] * 0.53f;
-            disc(x, y, z, Math.abs(p[4]), 0, Math.abs(p[3]), 0, 1, 0, 1.7f, 0xFFD9A0, 0.30f);   // on its wall
-            disc(x + p[3] * 0.5f, y, z + p[4] * 0.5f, lv.x(), lv.y(), lv.z(), uv.x(), uv.y(), uv.z(), 1.0f, 0xFFD9A0, 0.18f);
+            disc(x, y, z, Math.abs(p[4]), 0, Math.abs(p[3]), 0, 1, 0, 2.0f, 0xFFD9A0, 0.45f);   // on its wall
+            disc(x + p[3] * 0.5f, y, z + p[4] * 0.5f, lv.x(), lv.y(), lv.z(), uv.x(), uv.y(), uv.z(), 1.2f, 0xFFD9A0, 0.30f);
         }
         for (int i : CityPlan.HALL) {
             if (i >= CityPlan.SCREENS.size()) continue;
@@ -221,21 +217,24 @@ public final class LobbyFx {
             TvClient.Scr sc = Halls.tex(i);
             int col = sc != null ? sc.avg : screenColor(i, s, t);
             lift = layer(cam, s, 0);
-            float p = 1.8f, a = 0.17f, w = s.w(), h = s.h();
-            fade(s, 0, 0, w, 0, -p, -p, w + p, -p, col, a);   // its glow, all round
-            fade(s, 0, h, w, h, -p, h + p, w + p, h + p, col, a);
-            fade(s, 0, 0, 0, h, -p, -p, -p, h + p, col, a);
-            fade(s, w, 0, w, h, w + p, -p, w + p, h + p, col, a);
-            fade(s, -0.5f, 0, w + 0.5f, 0, -0.5f, CityPlan.G + 1 - s.y0(), w + 0.5f, CityPlan.G + 1 - s.y0(), col, 0.08f);   // down its wall
+            float w = s.w(), h = s.h();
+            rim(s, 3, 3, col, 0.38f);   // its glow, all round
+            fade(s, -0.5f, 0, w + 0.5f, 0, -0.5f, CityPlan.G + 1 - s.y0(), w + 0.5f, CityPlan.G + 1 - s.y0(), col, 0.20f);   // down its wall
             float[] b0 = at(s, -1, CityPlan.G + 1.012f - s.y0()), b1 = at(s, w + 1, CityPlan.G + 1.012f - s.y0());
-            float nx = 0, nz = 0, reach = 6.5f;
+            float nx = 0, nz = 0, reach = 7.5f;
             switch (s.face()) { case 'S' -> nz = 1; case 'N' -> nz = -1; case 'E' -> nx = 1; default -> nx = -1; }
-            vtx(b0[0], b0[1], b0[2], col, 0.10f); vtx(b1[0], b1[1], b1[2], col, 0.10f);   // and on the ground in front
+            vtx(b0[0], b0[1], b0[2], col, 0.24f); vtx(b1[0], b1[1], b1[2], col, 0.24f);   // and on the ground in front
             vtx(b1[0] + nx * reach, b1[1], b1[2] + nz * reach, col, 0); vtx(b0[0] + nx * reach, b0[1], b0[2] + nz * reach, col, 0);
+        }
+        for (int i = 0; i < Math.min(CityPlan.GIANT, CityPlan.SCREENS.size()); i++) {   // the giants glow the same way (down to the LED line, never over it)
+            CityPlan.Screen s = CityPlan.SCREENS.get(i);
+            if (!near(cam, s)) continue;
+            lift = layer(cam, s, 0);
+            rim(s, 4, 1, screenColor(i, s, t), 0.30f);
         }
         lift = 0;
         for (int[] tw : CityPlan.TOWERS) {   // the neon's glow, above and below its line
-            float x0 = tw[0] - 0.08f, z0 = tw[1] - 0.08f, x1 = tw[2] + 1.08f, z1 = tw[3] + 1.08f, y = tw[4] + 1.05f, g = 1.1f, a = 0.20f;
+            float x0 = tw[0] - 0.08f, z0 = tw[1] - 0.08f, x1 = tw[2] + 1.08f, z1 = tw[3] + 1.08f, y = tw[4] + 1.05f, g = 1.6f, a = 0.30f;
             if (cam.distanceToSqr(Mth.clamp(cam.x, x0, x1), y, Mth.clamp(cam.z, z0, z1)) > 300 * 300) continue;
             int col = tw.length > 5 ? tw[5] : 0xFF0000;
             for (float d : new float[]{-g, g}) {
@@ -261,6 +260,15 @@ public final class LobbyFx {
             vtx(x, y, z, rgb, a); vtx(x, y, z, rgb, a); vtx(ix1, iy1, iz1, rgb, a1); vtx(ix0, iy0, iz0, rgb, a1);
             vtx(ix0, iy0, iz0, rgb, a1); vtx(ix1, iy1, iz1, rgb, a1); vtx(ox1, oy1, oz1, rgb, 0); vtx(ox0, oy0, oz0, rgb, 0);
         }
+    }
+
+    /** A screen's glow round its edges: p out at the sides and on top, below out to b; lit at the edge, nothing at the end. */
+    static void rim(CityPlan.Screen s, float p, float b, int rgb, float a) {
+        float w = s.w(), h = s.h();
+        fade(s, 0, 0, w, 0, -p, -b, w + p, -b, rgb, a);
+        fade(s, 0, h, w, h, -p, h + p, w + p, h + p, rgb, a);
+        fade(s, 0, 0, 0, h, -p, -b, -p, h + p, rgb, a);
+        fade(s, w, 0, w, h, w + p, -b, w + p, h + p, rgb, a);
     }
 
     /** On a screen's plane: a band from the edge (u0, v0)-(u1, v1), lit, out to (u2, v2)-(u3, v3), dark. */
