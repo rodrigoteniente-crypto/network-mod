@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 25, CENTER = 6, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone and its four avenues (the ways are part of it now)
+    static final int VERSION = 25, CENTER = 6, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center, ways;
 

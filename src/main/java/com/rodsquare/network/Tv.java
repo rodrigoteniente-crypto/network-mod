@@ -93,19 +93,6 @@ final class Tv {
     /** One at a time per person. */
     static final Map<UUID, Live> LIVE = new LinkedHashMap<>();
 
-    /** The cinema (0.69): the live on its screen (the staff chooses it) and the voice its sound comes out of. */
-    static UUID cine;
-    static Object cineCh;
-    static void cine(MinecraftServer s, UUID who) {
-        cine = who; cineCh = null;
-        Live v = who == null ? null : LIVE.get(who);
-        ServerLevel city = s.getLevel(Plots.WORLD);
-        if (v != null && v.audio && city != null) {
-            try { cineCh = TvVoice.channel(city, new BlockPos(CityPlan.CINE_SOUND[0], CityPlan.CINE_SOUND[1], CityPlan.CINE_SOUND[2]), v.who, () -> v.self, 30); } catch (Throwable t) { cineCh = null; }
-        }
-        broadcast(s);
-    }
-
     /** Touched: its owner gets its menu; anyone else, whose it is. */
     static void use(ServerPlayer p, BlockPos pos) {
         if (!(p.level().getBlockEntity(pos) instanceof TvBlockEntity be)) return;
@@ -160,13 +147,6 @@ final class Tv {
                 for (int i = Math.max(1, v.game); i < 4; i++) leaveSeat(p.server, v, i);
                 priority(p.server);
                 broadcast(p.server);
-            }
-            case "tvCine" -> {   // staff: this one to the cinema (the one already there: out)
-                if (!op(p)) return;
-                Live v = byName(Net.s(o, "who", ""));
-                UUID next = v == null || v.who.equals(cine) ? null : v.who;
-                cine(p.server, next);
-                NetworkMod.LOG.info("[tele] {} puso en el cine: {}", p.getGameProfile().getName(), next == null ? "nada" : v.name);
             }
             case "tvLeave" -> { for (Live v : LIVE.values()) for (int i = 1; i < 4; i++) if (p.getUUID().equals(v.seats[i])) { leaveSeat(p.server, v, i); broadcast(p.server); } }
             case "tvCut" -> {   // TVS EN VIVO: off, by the one showing or by the staff
@@ -272,7 +252,6 @@ final class Tv {
     static void stop(UUID who, String why) {
         Live v = LIVE.remove(who);
         if (v == null) return;
-        if (who.equals(cine)) { cine = null; cineCh = null; }   // (the cinema goes dark with it)
         for (int i = 1; i < 4; i++) leaveSeat(v.level.getServer(), v, i);
         if (v.game > 0) { v.game = 0; priority(v.level.getServer()); }
         ServerPlayer p = v.level.getServer().getPlayerList().getPlayer(who);
@@ -299,7 +278,7 @@ final class Tv {
         v.bytes += f.data().length;
         if (v.bytes > 1_600_000) return;   // (far more than 360p at 24 a second: not passed on)
         v.last = now;
-        if (f.frame() < 0) {   // the small copy, for the screens down the ways: to whoever is in the square or its ways
+        if (f.frame() < 0) {   // the small copy, for the screens down the corridors: to whoever is in the square or its corridors
             ServerLevel city = p.server.getLevel(Plots.WORLD);
             if (city != null && f.data().length < 30000) for (ServerPlayer t : city.players()) if (t != p && CityPlan.inWays(t.getX(), t.getY(), t.getZ())) PacketDistributor.sendToPlayer(t, f);
             return;
@@ -308,8 +287,6 @@ final class Tv {
         java.util.Set<ServerPlayer> to = new java.util.HashSet<>();
         for (BlockPos b : v.all()) { Vec3 c = Vec3.atCenterOf(b); for (ServerPlayer t : v.level.players()) if (t != p && t.distanceToSqr(c) < see * see) to.add(t); }
         for (UUID u : v.watch) { ServerPlayer t = p.server.getPlayerList().getPlayer(u); if (t != null && t != p) to.add(t); }   // and the staff watching from their notebook (once each)
-        if (v.who.equals(cine) && p.server.getLevel(Plots.WORLD) instanceof ServerLevel city)   // the cinema's: whole, to the ones inside
-            for (ServerPlayer t : city.players()) if (t != p && CityPlan.in(CityPlan.CINE_BOX, t.getX(), t.getY(), t.getZ())) to.add(t);
         for (ServerPlayer t : to) PacketDistributor.sendToPlayer(t, f);
     }
 
@@ -317,7 +294,7 @@ final class Tv {
     static void audio(ServerPlayer p, NetworkMod.TvAudio a) {
         Live v = LIVE.get(p.getUUID());
         if (v == null || !v.audio || v.channel == null || v.pos.asLong() != a.pos() || a.data().length > 1500) return;
-        try { TvVoice.send(v.channel, a.data()); for (Object c : v.mirrorCh) TvVoice.send(c, a.data()); if (cineCh != null && v.who.equals(cine)) TvVoice.send(cineCh, a.data()); } catch (Throwable t) { v.audio = false; }
+        try { TvVoice.send(v.channel, a.data()); for (Object c : v.mirrorCh) TvVoice.send(c, a.data()); } catch (Throwable t) { v.audio = false; }
     }
 
     static void buy(ServerPlayer p) {
@@ -353,7 +330,6 @@ final class Tv {
             for (BlockPos b : v.mirrors) mm.add(List.of(b.getX(), b.getY(), b.getZ()));
             m.put("m", mm);
             m.put("g", v.game);
-            m.put("cine", v.who.equals(cine));
             List<Object> st = new ArrayList<>();
             for (int i = 1; i < Math.max(1, v.game); i++) { ServerPlayer sp = v.seats[i] == null ? null : s.getPlayerList().getPlayer(v.seats[i]); st.add(sp == null ? "" : sp.getGameProfile().getName()); }
             m.put("seats", st);

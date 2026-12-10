@@ -89,10 +89,6 @@ final class TvLiveScreen extends DeckScreen {
             boolean own = minecraft.player != null && minecraft.player.getUUID().toString().equals(sel), cut = own || staff();
             addRenderableWidget(new NButton(452, 284, cut ? 64 : 132, 16, ClientEvents.vt(cut ? "MARCAR" : "MARCAR PARA IR"), b -> { WorldMap.addMark(d, x, z, RED, "TELE DE " + n.toUpperCase()); said = "MARCADO EN EL MAPA"; saidAt = Util.getMillis(); }, false).primary(RED));
             if (cut) addRenderableWidget(new NButton(520, 284, 64, 16, ClientEvents.vt(own ? "CORTAR" : "OP · CORTAR"), b -> { NetClient.send("tvCut", Map.of("who", sel)); said = own ? "CORTASTE TU TRANSMISIÓN" : "TRANSMISIÓN CORTADA"; saidAt = Util.getMillis(); }, false));   // off from here: yours, or (staff) anyone's
-            if (staff()) {   // (0.69) this one on the cinema's screen, or off it
-                boolean inCine = NetClient.b(o, "cine");
-                addRenderableWidget(new NButton(352, 178, 88, 14, ClientEvents.vt(inCine ? "SACAR DEL CINE" : "OP · AL CINE"), b -> { NetClient.send("tvCine", Map.of("who", sel)); said = inCine ? "SALIÓ DEL CINE" : "AHORA SE VE EN EL CINE"; saidAt = Util.getMillis(); }, inCine).accent(YELLOW));
-            }
             if (staff()) for (int i = 0; i < Tv.FPS.length; i++) {   // this one's pictures a second
                 int f = Tv.FPS[i];
                 addRenderableWidget(new NButton(452 + i * 22, 318, 20, 14, ClientEvents.vt(String.valueOf(f)), b -> NetClient.send("tvFps", Map.of("who", sel, "f", f)), NetClient.i(o, "f", 24) == f).accent(RED));
@@ -133,8 +129,7 @@ final class TvLiveScreen extends DeckScreen {
         g.fill(0, 0, VW, VH, 0xFF070707);
         header(g, 1);
         List<JsonObject> l = TvClient.live;
-        String[] cineNow = Halls.cinema();
-        int sig = l.size() * 31 + sel.hashCode() + (l.isEmpty() ? 0 : NetClient.i(cur(), "f", 0)) + TvClient.fpsDef * 7 + java.util.Arrays.hashCode(TvClient.cfg) + (cineNow == null ? 0 : cineNow[0].hashCode() * 13);
+        int sig = l.size() * 31 + sel.hashCode() + (l.isEmpty() ? 0 : NetClient.i(cur(), "f", 0)) + TvClient.fpsDef * 7 + java.util.Arrays.hashCode(TvClient.cfg);
         if (sig != seen) { seen = sig; rebuildWidgets(); }   // someone went on or off, or the numbers changed: the buttons follow
         label(g, "TVS EN VIVO", 16, 44, 1.6f, alpha(TEXT, a));
         label(g, l.size() + (l.size() == 1 ? " TRANSMITIENDO" : " TRANSMITIENDO"), 16 + width("TVS EN VIVO", 1.6f) + 10, 50, 0.9f, alpha(l.isEmpty() ? MUTED : RED, a));

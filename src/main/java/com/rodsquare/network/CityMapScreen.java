@@ -376,7 +376,7 @@ public class CityMapScreen extends DeckScreen {
         }
     }
 
-    /** The centre: dark ground, its buildings, each corridor's line in its colour and its name at the end, the pozo breathing red. */
+    /** The centre: dark ground, its buildings (the corridors are the dark between them), the pozo breathing red. */
     void center(GuiGraphics g, long now) {
         float rv = reveal(now, CityPlan.CX, CityPlan.CZ);
         if (rv <= 0) return;
@@ -388,16 +388,6 @@ public class CityMapScreen extends DeckScreen {
             int bx0 = Math.round(sx(m[0])), bz0 = Math.round(sy(m[1])), bx1 = Math.round(sx(m[2] + 1)), bz1 = Math.round(sy(m[3] + 1));
             g.fill(bx0, bz0, bx1, bz1, alpha(0xFF1B1B1B, ra));
             if (zoom > 0.6f) g.renderOutline(bx0, bz0, bx1 - bx0, bz1 - bz0, alpha(0xFF000000 | m[5], ra * 0.35f));
-        }
-        for (int w = 0; w < 4; w++) {   // each corridor's line, from the pozo to the city's streets, and its name out there
-            int[] b = CityPlan.lbox(w, -1, CityPlan.POZO_R + 4, 0, CityPlan.EDGE);
-            int c = 0xFF000000 | CityPlan.WAY_RGB[w];
-            g.fill(Math.round(sx(b[0])), Math.round(sy(b[1])), Math.max(Math.round(sx(b[2] + 1)), Math.round(sx(b[0])) + 2), Math.max(Math.round(sy(b[3] + 1)), Math.round(sy(b[1])) + 2), alpha(c, rv * 0.85f));
-            int[] e = CityPlan.lbox(w, 0, CityPlan.EDGE + 4, 0, CityPlan.EDGE + 4);
-            String n = CityPlan.WAYS[w];
-            int lx = Math.round(sx(e[0] + 0.5)) - width(n, 1.2f) / 2, ly = Math.round(sy(e[1] + 0.5)) - 5;
-            g.fill(lx - 3, ly - 3, lx + width(n, 1.2f) + 3, ly + 12, alpha(0xE0070707, rv));
-            label(g, n, lx, ly, 1.2f, alpha(c, rv));
         }
         int[][] screens = {{-24, -27, 48, 1}, {-24, 26, 48, 1}, {-27, -24, 1, 48}, {26, -24, 1, 48}};
         for (int s = 0; s < 4; s++) {

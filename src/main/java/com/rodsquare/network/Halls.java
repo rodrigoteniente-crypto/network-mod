@@ -7,9 +7,9 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 
 /**
- * The screens down the four ways out of the square (0.69), and the cinema's: which live each shows now and its picture.
- * The lives go round the ways' screens, a different one on each, the next every 15 seconds (on the wall clock, so all
- * players see the same). With none on, or its picture not here yet, the screen does what it always did.
+ * The screens down the four corridors out of the square: which live each shows now and its picture. The lives go round
+ * them, a different one on each, the next every 15 seconds (on the wall clock, so all players see the same). With none
+ * on, or its picture not here yet, the screen does what it always did.
  */
 final class Halls {
     static long listedAt;
@@ -28,9 +28,8 @@ final class Halls {
 
     static BlockPos pos(JsonObject o) { return new BlockPos(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0)); }
 
-    /** The live screen i shows now, or null: the cinema the one the staff put on; the ways' screens, the lives by turns. */
+    /** The live screen i shows now (the lives by turns), or null. */
     static JsonObject liveFor(int i) {
-        if (i == CityPlan.CINE_SCREEN) { for (JsonObject o : TvClient.live) if (NetClient.b(o, "cine")) return o; return null; }
         if (!CityPlan.HALL.contains(i)) return null;
         List<JsonObject> l = lives();
         if (l.isEmpty()) return null;
@@ -40,33 +39,12 @@ final class Halls {
         return l.get((int) Math.floorMod(k + slot, (long) l.size()));
     }
 
-    /** Its picture, when one is here: the cinema's whole; the ways', the small copy (or the whole one when you have it). */
+    /** Its picture, when one is here: the small copy (or the whole one when you have it). */
     static TvClient.Scr tex(int i) {
         JsonObject o = liveFor(i);
-        if (o == null) return null;
-        BlockPos p = pos(o);
-        if (i == CityPlan.CINE_SCREEN) { TvClient.Scr s = TvClient.screen(p); return s != null ? s : TvClient.hall(p); }
-        return TvClient.hall(p);
+        return o == null ? null : TvClient.hall(pos(o));
     }
 
     /** The screens that can show a live. */
-    static List<Integer> screens() {
-        List<Integer> l = new ArrayList<>(CityPlan.HALL);
-        if (CityPlan.CINE_SCREEN >= 0) l.add(CityPlan.CINE_SCREEN);
-        return l;
-    }
-
-    /** What the cinema shows now: {name, title}, or null. */
-    static String[] cinema() {
-        for (JsonObject o : TvClient.live) if (NetClient.b(o, "cine")) return new String[]{NetClient.s(o, "n", "?"), NetClient.s(o, "t", "")};
-        return null;
-    }
-
-    /** A counter at x, y, z: 1 the market's, 2 the plots', 0 none. */
-    static int desk(int x, int y, int z) {
-        int[] m = CityPlan.MARKET_DESK, p = CityPlan.PLOTS_DESK;
-        if (x >= m[0] && x <= m[1] && y == m[2] && z >= m[3] && z <= m[4]) return 1;
-        if (x >= p[0] && x <= p[1] && y == p[2] && z >= p[3] && z <= p[4]) return 2;
-        return 0;
-    }
+    static List<Integer> screens() { return new ArrayList<>(CityPlan.HALL); }
 }

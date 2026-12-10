@@ -58,7 +58,6 @@ public final class LobbyFx {
         if (!off("planes")) planes(t);
         if (!off("searchlights")) searchlights(t);
         neon(cam, t);
-        stripes(cam, t);
         bulbs(t);
         screenLight(cam, t);
         buf.endBatch(RenderType.lightning());
@@ -87,7 +86,7 @@ public final class LobbyFx {
             image(iv, s, img.w / (float) img.h, sp == null ? 0 : sp.fx(), t + i * 1.7f, sp == null ? 0 : sp.fit(), sp == null ? null : sp.crop().get(key));
             buf.endBatch(RenderType.entityTranslucentEmissive(rl));
         }
-        // the ways' screens and the cinema's: the lives going on (0.69), whole in the frame, with who it is under them
+        // the corridors' screens: the lives going on, whole in the frame, with who it is under them
         for (int i : Halls.screens()) {
             if (i >= CityPlan.SCREENS.size()) continue;
             CityPlan.Screen s = CityPlan.SCREENS.get(i);
@@ -98,7 +97,8 @@ public final class LobbyFx {
             VertexConsumer iv = buf.getBuffer(RenderType.entityTranslucentEmissive(sc.rl));
             image(iv, s, sc.w / (float) sc.h, 0, t, 0, null);
             buf.endBatch(RenderType.entityTranslucentEmissive(sc.rl));
-            if (i != CityPlan.CINE_SCREEN) { com.google.gson.JsonObject o = Halls.liveFor(i); lift = layer(cam, s, 2); liveLabel(ps, buf, mc.font, s, o == null ? "" : NetClient.s(o, "n", "")); buf.endBatch(); }
+            com.google.gson.JsonObject o = Halls.liveFor(i);
+            lift = layer(cam, s, 2); liveLabel(ps, buf, mc.font, s, o == null ? "" : NetClient.s(o, "n", "")); buf.endBatch();
         }
         // the lamp cones and halos last: the light batch writes depth, and drawn earlier its cones cut the signs behind them
         VC = buf.getBuffer(RenderType.lightning());
@@ -730,20 +730,6 @@ public final class LobbyFx {
             quad(new float[]{x0, y - w, z1, x1, y - w, z1, x1, y + w, z1, x0, y + w, z1}, rgb, a);
             quad(new float[]{x0, y - w, z0, x0, y - w, z1, x0, y + w, z1, x0, y + w, z0}, rgb, a);
             quad(new float[]{x1, y - w, z0, x1, y - w, z1, x1, y + w, z1, x1, y + w, z0}, rgb, a);
-        }
-    }
-
-    /** The avenues' lines on the ground glow in their colour, a slow pulse running out from the square (0.70). */
-    static void stripes(Vec3 cam, float t) {
-        float y = CityPlan.G + 1.02f;
-        for (int[] s : CityPlan.STRIPES) {
-            float x0 = s[0], z0 = s[1], x1 = s[2] + 1, z1 = s[3] + 1;
-            double d2 = cam.distanceToSqr(Mth.clamp(cam.x, x0, x1), y, Mth.clamp(cam.z, z0, z1));
-            if (d2 > 140 * 140) continue;
-            float far = Math.max(Math.abs(x0 - CityPlan.CX), Math.abs(z0 - CityPlan.CZ));
-            float a = (0.30f + 0.16f * Mth.sin(t * 2.4f - far * 0.08f)) * (float) Math.min(1, (140 * 140 - d2) / (40 * 40));
-            vtx(x0, y, z0, s[4], a); vtx(x1, y, z0, s[4], a); vtx(x1, y, z1, s[4], a); vtx(x0, y, z1, s[4], a);
-            vtx(x0, y, z1, s[4], a); vtx(x1, y, z1, s[4], a); vtx(x1, y, z0, s[4], a); vtx(x0, y, z0, s[4], a);
         }
     }
 

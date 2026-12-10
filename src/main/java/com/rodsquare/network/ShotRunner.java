@@ -541,7 +541,7 @@ public final class ShotRunner {
             int top = top(p, b); p.teleportTo(p.serverLevel(), b.getX() + 0.5, top + 26, b.getZ() + 14.5, 180, 42); }),   // from above, to see the beam reach it
         new Shot("44j5d_cartel_vuelta", 5, (s, p) -> { var lv = Tv.LIVE.get(p.getUUID()); if (lv != null) { lv.game = 0; p.teleportTo(p.serverLevel(), lv.pos.getX() + 0.5, lv.pos.getY(), lv.pos.getZ() + 2.5, 180, 0); } p.setGameMode(GameType.CREATIVE); }),
         new Shot("44j5b_tvs_imagen", 10, (s, p) -> client(() -> TvClient.testPattern(TV_AT))),
-        // 0.69: the four ways out of the square, their screens with the lives, and what is at their ends
+        // 0.70: the four corridors out of the square, their screens with the lives, the PVP's doors
         new Shot("45w0_vivos", 5, (s, p) -> {
             for (int k = 0; k < 2; k++) {   // two more on (as if two others were showing): each screen down the ways shows one
                 Tv.Live v = new Tv.Live();
@@ -552,33 +552,21 @@ public final class ShotRunner {
             Tv.broadcast(s);
         }),
         new Shot("45w1_plaza_pvp", 70, (s, p) -> way(s, p, 0.5, 14.5, 180, -16)),   // from the square's south side: the PVP's mouth, its giant screen and its name
-        new Shot("45w1b_plaza_cine", 30, (s, p) -> way(s, p, 14.5, 0.5, 90, -14)),
-        new Shot("45w2_pasillo_pvp", 60, (s, p) -> lway(s, p, 0, 0, 28, 0, false, -4)),
-        new Shot("45w2b_pasillo_pvp_vuelta", 40, (s, p) -> lway(s, p, 0, 0, 64, 0, true, -6)),   // from its end, back to the square
+        new Shot("45w1b_plaza_este", 30, (s, p) -> way(s, p, 14.5, 0.5, 90, -14)),
+        new Shot("45w2_pasillo_norte", 60, (s, p) -> lway(s, p, 0, 0, 28, 0, false, -4)),
+        new Shot("45w2b_pasillo_norte_vuelta", 40, (s, p) -> lway(s, p, 0, 0, 64, 0, true, -6)),   // from its end, back to the square
         new Shot("45w2e_pasillo_alto", 50, (s, p) -> lway(s, p, 0, 0, 34, 16, false, 10)),
         new Shot("45w3_pvp_puerta", 40, (s, p) -> way(s, p, 1.5, -56.5, -90, -6)),
         new Shot("45w3b_pvp_empuja", 20, (s, p) -> way(s, p, 7.5, -56.5, -90, 0)),
         new Shot("45w3c_pvp_empujado", 5, (s, p) -> NetworkMod.LOG.info("click test pvp-puerta-2: {}", p.getX() - CityPlan.CX < 5 ? "PASS" : "FAILED")),
-        new Shot("45w4_pasillo_mercado", 50, (s, p) -> lway(s, p, 1, 0, 28, 0, false, -4)),
-        new Shot("45w4b_mercado_puerta", 40, (s, p) -> way(s, p, 57.5, 3.5, 180, -12)),
-        new Shot("45w5_mercado_adentro", 40, (s, p) -> way(s, p, 58.5, -11.5, 120, 14)),
-        new Shot("45w6_mercado_mostrador", 30, (s, p) -> {
-            int[] d = CityPlan.MARKET_DESK;
-            NetworkMod.LOG.info("click test mostrador-mercado: {}", Halls.desk(d[0], d[2], d[3]) == 1 && Halls.desk(d[1], d[2], d[4]) == 1 && Halls.desk(CityPlan.PLOTS_DESK[0], CityPlan.PLOTS_DESK[2], CityPlan.PLOTS_DESK[3]) == 2 ? "PASS" : "FAILED");
-            client(() -> Minecraft.getInstance().setScreen(new MarketScreen()));
-        }),
-        new Shot("45w7_pasillo_cine", 50, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); lway(s, p, 3, 0, 28, 0, false, -4); }),
-        new Shot("45w7b_cine_puerta", 40, (s, p) -> way(s, p, -51.5, -3.5, 0, -12)),
-        new Shot("45w8_cine_adentro", 50, (s, p) -> { way(s, p, -57.5, 15.5, -90, 4); Tv.cine(s, java.util.UUID.nameUUIDFromBytes("vivo0".getBytes())); p.teleportTo(p.serverLevel(), CityPlan.CX - 57.5, CityPlan.G + 4, CityPlan.CZ + 15.5, -90, 4); }),
-        new Shot("45w8b_cine_pantalla", 25, (s, p) -> way(s, p, -39.5, 15.5, -90, -2)),
-        new Shot("45w9_pasillo_parcelas", 50, (s, p) -> lway(s, p, 2, 0, 28, 0, false, -6)),
-        new Shot("45w9b_parcelas_puerta", 40, (s, p) -> way(s, p, 2.5, 48.5, -90, -4)),
-        new Shot("45w10_parcelas_adentro", 40, (s, p) -> way(s, p, 9.5, 42.5, -50, 14)),
-        new Shot("45w11_parcelas_mapa", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new CityMapScreen()))),
-        new Shot("45w11b_mapa_avenidas", 60, (s, p) -> { way(s, p, 0.5, 8.5, 180, 0); client(() -> { CityMapScreen.zoom = 0.6f; Minecraft.getInstance().setScreen(new CityMapScreen()); }); }),   // (it opens on you: from the square, the whole city)
-        new Shot("45w12_tvs_cine", 40, (s, p) -> { way(s, p, 0.5, 18.5, 180, 0); client(() -> { TvLiveScreen.sel = java.util.UUID.nameUUIDFromBytes("vivo0".getBytes()).toString(); Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
+        new Shot("45w4_pasillo_este", 50, (s, p) -> lway(s, p, 1, 0, 28, 0, false, -4)),
+        new Shot("45w4b_pasillo_este_vereda", 40, (s, p) -> lway(s, p, 1, -5, 30, 0, false, 2)),   // on the sidewalk, along the screens
+        new Shot("45w4c_pasillo_este_medio", 40, (s, p) -> lway(s, p, 1, 0, 38, 0, false, -7)),   // as in the reference: between two pairs of lamps, looking out
+        new Shot("45w7_pasillo_oeste", 50, (s, p) -> lway(s, p, 3, 0, 28, 0, false, -4)),
+        new Shot("45w9_pasillo_sur", 50, (s, p) -> lway(s, p, 2, 0, 28, 0, false, -6)),
+        new Shot("45w11_mapa_centro", 60, (s, p) -> { way(s, p, 0.5, 8.5, 180, 0); client(() -> { CityMapScreen.zoom = 0.6f; Minecraft.getInstance().setScreen(new CityMapScreen()); }); }),   // (it opens on you: from the square, the whole city)
+        new Shot("45w12_tvs", 40, (s, p) -> { way(s, p, 0.5, 18.5, 180, 0); client(() -> { TvLiveScreen.sel = java.util.UUID.nameUUIDFromBytes("vivo0".getBytes()).toString(); Minecraft.getInstance().setScreen(new TvLiveScreen()); }); }),
         new Shot("45w13_vuelta", 10, (s, p) -> {
-            Tv.cine(s, null);
             for (int k = 0; k < 2; k++) Tv.LIVE.remove(java.util.UUID.nameUUIDFromBytes(("vivo" + k).getBytes()));
             Tv.broadcast(s);
             if (TV_AT != null) p.teleportTo(p.serverLevel(), TV_AT.getX() + 0.5, TV_AT.getY(), TV_AT.getZ() + 3.5, 180, 0);
@@ -742,7 +730,6 @@ public final class ShotRunner {
 
     static void client(Runnable r) { Minecraft.getInstance().execute(r); }
 
-    /** 0.69's ways: to x, z from the pozo (in the city, on its ground), looking yaw, pitch; the three lives' pictures fresh. */
     /** Which way each corridor goes out (yaw), 0 north to 3 west. */
     static final float[] OUT_YAW = {180, -90, 0, 90};
     /** Like way, in corridor d's own frame (u across, v out from the pozo), dy over the ground, looking out (or back). */
@@ -752,6 +739,7 @@ public final class ShotRunner {
         if (dy > 0) p.teleportTo(p.getX(), p.getY() + dy, p.getZ());
     }
 
+    /** To x, z from the pozo (in the city, on its ground), looking yaw, pitch; the two lives' pictures fresh. */
     static void way(MinecraftServer s, ServerPlayer p, double dx, double dz, float yaw, float pitch) {
         net.minecraft.server.level.ServerLevel city = s.getLevel(Plots.WORLD);
         if (city == null) return;

@@ -7,11 +7,10 @@ import java.util.List;
  * The centre of the city and its four corridors, as pure data (no Minecraft classes): the server builds it, the client
  * reads the screen list to animate the billboards and light the streets, and tools/preview can render it offline.
  *
- * 0.70: the square with the lift in the middle, four giant screens over the four corridors' mouths and the ticker
- * under them; the eight black blocks around it (four towers with flats, four lower wings), big screens down at the
- * street. Out of each side a corridor to the city around, like the reference: big screens on both walls (the lives
- * going on show there), shop windows lit under them, lamps, a coloured line down its middle; near its end what it is
- * named after: north the PVP (closed, red), east the market, south the plots' office, west the cinema.
+ * 0.70, minimal, smooth blocks, like the reference: the square with the lift in the middle, four giant screens over
+ * the four corridors' mouths and the ticker under them; the eight black blocks around it (four towers with flats, four
+ * lower wings). Out of each side a corridor to the city around: big screens on both walls (the lives going on show
+ * there), a small light under each, pale lamp posts, a dark road between grey sidewalks. The PVP's two doors stay closed.
  */
 public final class CityPlan {
     public interface Sink { void set(int x, int y, int z, String state); }
@@ -26,18 +25,15 @@ public final class CityPlan {
     public static final double SPAWN_X = CX + 0.5, SPAWN_Y = G + 1, SPAWN_Z = CZ + 8.5;
     public static final int[] RGB = {0xD8C8A8, 0xFF0000, 0xFFD23F};   // palette: hueso POZO, rojo PVP, obra CASAS
 
-    /** The four corridors out of the square: 0 north to the PVP, 1 east to the market, 2 south to the plots, 3 west to the cinema. */
-    public static final String[] WAYS = {"PVP", "MERCADO", "PARCELAS", "CINE"};
-    /** Each corridor's colour: its line on the ground, its neon, its signs. */
-    public static final int[] WAY_RGB = {0xFF0000, 0x00E5FF, 0xFFD23F, 0x53FC18};
-    static final String[] WAY_BLOCK = {"red_concrete", "cyan_concrete", "yellow_concrete", "lime_concrete"};
+    /** The four corridors out of the square, by where they go: north, east, south, west. */
+    public static final String[] WAYS = {"N", "E", "S", "O"};
+    /** The neon round the buildings' roofs: the reference's green. */
+    public static final int NEON = 0x53FC18;
     /** Along a corridor (v, from the pozo out): it ends at the centre's edge, where the city's streets are. */
     public static final int EDGE = 67;
 
     /** The screens down the corridors: they show the lives going on, by turns; with none, their own animation or the admin's image. */
     public static final java.util.Set<Integer> HALL = new java.util.LinkedHashSet<>();
-    /** The cinema's screen: the live the staff chose; with none, its own text or the admin's image. */
-    public static int CINE_SCREEN = -1;
 
     // ------------------------------------------------------------------ the corridors' own frame
 
@@ -52,16 +48,8 @@ public final class CityPlan {
     /** Which way a face of corridor d looks: 0 back to the square, 1 out, 2 to the right (+u), 3 to the left. */
     static char face(int d, int look) { return (look == 0 ? "SWNE" : look == 1 ? "NESW" : look == 2 ? "ESWN" : "WNES").charAt(d); }
     static String dirName(char f) { return switch (f) { case 'S' -> "south"; case 'N' -> "north"; case 'E' -> "east"; default -> "west"; }; }
-    /** The counters that open the market and the city map when touched: x0, x1, y, z0, z1. */
-    public static final int[] MARKET_DESK = {CX + 44, CX + 50, G + 1, CZ - 15, CZ - 15}, PLOTS_DESK = {CX + 15, CX + 17, G + 1, CZ + 48, CZ + 48};
-    /** Inside the market, the plots' office and the cinema: x0, z0, x1, z1. */
-    public static final int[] MARKET_BOX = {CX + 28, CZ - 24, CX + 63, CZ - 9}, PLOTS_BOX = {CX + 8, CZ + 40, CX + 22, CZ + 56}, CINE_BOX = {CX - 64, CZ + 8, CX - 29, CZ + 23};
-    /** Where the cinema's sound comes from: the middle of its screen. */
-    public static final int[] CINE_SOUND = {CX - 30, G + 6, CZ + 15};
     /** The closed PVP door in the square's north wall (centre x, z of that wall), and the second one near the end of its corridor (the middle of its doorway, which looks west). */
     public static final int[] PVP = {CX - 16, CZ - 27}, PVP2 = {CX + 6, CZ - 57};
-    /** In the corridors, just outside the doors of the market, the plots' office and the cinema (x, z). */
-    public static final int[] MARKET_DOOR = {CX + 57, CZ - 5}, PLOTS_DOOR = {CX + 4, CZ + 48}, CINE_DOOR = {CX - 52, CZ + 4};
 
     /** The square and its corridors: who is in here gets the small pictures of the lives for the screens. */
     public static boolean inWays(double x, double y, double z) { return Math.abs(x - CX - 0.5) <= 70 && Math.abs(z - CZ - 0.5) <= 70 && y > G - 12 && y < G + 60; }
@@ -77,8 +65,6 @@ public final class CityPlan {
     /** Lit shaft windows of the intro (x, y, z, inward dx, inward dz) and lamp heads, for the client's glows. */
     public static final List<int[]> GLOWS = new ArrayList<>();
     public static final List<int[]> LAMPS = new ArrayList<>();
-    /** The corridors' coloured lines on the ground (x0, z0, x1, z1, colour): the client makes them glow. */
-    public static final List<int[]> STRIPES = new ArrayList<>();
     /** Heights of the red rings down the pozo. */
     public static final List<Integer> RINGS = new ArrayList<>();
 
@@ -137,7 +123,7 @@ public final class CityPlan {
     boolean real, keepFlat;
     void build(boolean real) {
         this.real = real;
-        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); RINGS.clear(); NAMES.clear(); HALL.clear(); STRIPES.clear(); CINE_SCREEN = -1; }
+        if (!real) { SCREENS.clear(); BEACONS.clear(); SEARCHLIGHTS.clear(); DECALS.clear(); MANHOLES.clear(); TOWERS.clear(); STRINGS.clear(); GLOWS.clear(); LAMPS.clear(); RINGS.clear(); NAMES.clear(); HALL.clear(); }
         giants();      // first: the four giant screens are numbers 0-3 and the ticker 4-7, as before (the admin's pictures on them stay)
         ground();
         towers();
@@ -146,7 +132,7 @@ public final class CityPlan {
         hall();
         if (!keepFlat) flatTop();
         for (int d = 0; d < 4; d++) corridor(d);
-        pvpGate(); market(); cinema(); plotsOffice();
+        pvpGate();
         if (!real) shaft();   // only its glow list: the shaft itself is built in the lobby dimension
     }
 
@@ -183,15 +169,11 @@ public final class CityPlan {
     }
     static int hash(int a, int b, int c) { int h = a * 73856093 ^ b * 19349663 ^ c * 83492791; return Math.abs(h ^ (h >>> 13)); }
 
-    /** A street lamp: a dark post and a lantern on top; its glow for the client. */
+    /** A street lamp, as in the reference: a pale smooth post with a light on top; its glow for the client. */
     void lamp(int dx, int dz) {
-        for (int y = G + 1; y <= G + 4; y++) r(dx, y, dz, "polished_blackstone_wall");
-        r(dx, G + 5, dz, "lantern");
-        if (!real) LAMPS.add(new int[]{CX + dx, G + 5, CZ + dz});
-    }
-    void stripe(int d, int u0, int v0, int u1, int v1) {
-        if (!real) { int[] b = lbox(d, u0, v0, u1, v1); STRIPES.add(new int[]{b[0], b[1], b[2], b[3], WAY_RGB[d]}); }
-        lfill(d, u0, G, v0, u1, G, v1, WAY_BLOCK[d]);
+        for (int y = G + 1; y <= G + 3; y++) r(dx, y, dz, "smooth_quartz");
+        r(dx, G + 4, dz, "ochre_froglight");
+        if (!real) LAMPS.add(new int[]{CX + dx, G + 4, CZ + dz});
     }
 
     // ------------------------------------------------------------------ the giant screens (numbers 0-7, as always)
@@ -210,14 +192,11 @@ public final class CityPlan {
 
     // ------------------------------------------------------------------ ground
 
-    /** The four central blocks' ground: the square (dark, a ring every 6 round the lift), dark stone under the buildings. The corridors lay their own. */
+    /** The four central blocks' ground, smooth: the square grey (the red ring round the lift), black under the buildings. The corridors lay their own. */
     void ground() {
         for (int dx = -68; dx <= 67; dx++) for (int dz = -68; dz <= 67; dz++) {
             int ring = Math.max(Math.abs(dx), Math.abs(dz)), sq = Math.max(dx < 0 ? -dx - 1 : dx, dz < 0 ? -dz - 1 : dz);
-            String b;
-            if (sq <= PL - 1) b = ring <= POZO_R + 3 ? (ring == POZO_R + 1 ? "red_concrete" : "black_concrete") : sq % 6 == 5 ? "polished_deepslate" : "polished_blackstone";
-            else b = hash(dx, 7, dz) % 11 == 0 ? "polished_blackstone" : "blackstone";
-            r(dx, G, dz, b);
+            r(dx, G, dz, sq > PL - 1 ? "black_concrete" : ring == POZO_R + 1 ? "red_concrete" : ring <= POZO_R + 3 ? "black_concrete" : "gray_concrete");
             r(dx, G - 1, dz, "black_concrete");
         }
     }
@@ -230,39 +209,21 @@ public final class CityPlan {
         {-66, 26, -7, 65, 100, -1}, {-66, 6, -27, 25, 50, 3},
         {6, 26, 65, 65, 108, -1}, {26, 6, 65, 25, 54, 1}};
 
-    /** On the square or a corridor (dx, dz from the pozo): where people walk. */
-    static boolean walk(int dx, int dz) { return Math.max(dx < 0 ? -dx - 1 : dx, dz < 0 ? -dz - 1 : dz) <= PL - 1 || dx >= -6 && dx <= 5 || dz >= -6 && dz <= 5; }
-
-    /**
-     * A tower: black, a two-block shell. Down at the street, where it gives to the square or a corridor, dark shop windows
-     * with light behind; up its faces a lit band every 8 floors. A red lamp on top of the four with flats.
-     */
+    /** A tower (or a wing): plain black, a two-block shell, the reference's neon round its roof; a red lamp on top of the four with flats. */
     void mass(int[] m) {
         int x0 = m[0], z0 = m[1], x1 = m[2], z1 = m[3], top = m[4], way = m[5];
         boolean keep = keepFlat && x0 == 6 && z0 == -66;   // the tallest: its top floor is the flat, left as it is
         int yMax = keep ? FLAT_Y - 1 : G + top;
         if (!real) {
-            TOWERS.add(new int[]{CX + x0, CZ + z0, CX + x1, CZ + z1, G + top, way < 0 ? 0xFF0000 : WAY_RGB[way]});
+            TOWERS.add(new int[]{CX + x0, CZ + z0, CX + x1, CZ + z1, G + top, NEON});
             if (way < 0) BEACONS.add(new int[]{CX + (x0 + x1) / 2, G + top + 1, CZ + (z0 + z1) / 2});
             return;
         }
         if (way < 0 && !keep) r((x0 + x1) / 2, G + top + 1, (z0 + z1) / 2, "redstone_lamp");
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
-            boolean edgeX = x == x0 || x == x1, edgeZ = z == z0 || z == z1, shell2 = x == x0 + 1 || x == x1 - 1 || z == z0 + 1 || z == z1 - 1;
-            if (!edgeX && !edgeZ && !shell2) { if (!keep) r(x, G + top, z, "black_concrete"); continue; }
-            boolean outer = edgeX || edgeZ, corner = (x <= x0 + 1 || x >= x1 - 1) && (z <= z0 + 1 || z >= z1 - 1);
-            int ox = x <= x0 + 1 ? x0 - 1 : x >= x1 - 1 ? x1 + 1 : x, oz = z <= z0 + 1 ? z0 - 1 : z >= z1 - 1 ? z1 + 1 : z;
-            boolean front = !corner && walk(ox, oz);
-            for (int y = G + 1; y <= yMax; y++) {
-                int fy = y - G;
-                boolean band = !corner && fy >= 18 && fy < top - 2 && (fy % 8 == 2 || fy % 8 == 3);
-                String b;
-                if (outer) b = fy >= top - 1 ? "black_concrete" : front && fy <= 3 ? "black_stained_glass" : front && fy == 4 ? "polished_blackstone" : band ? "gray_stained_glass" : "black_concrete";
-                else if (front && fy <= 3) b = hash(x, 3, z) % 3 == 0 ? "ochre_froglight" : "black_concrete";   // light behind the shop windows
-                else if (band) b = hash(x + z, fy / 8, x - z) % 4 == 0 ? (hash(z, fy, x) % 3 == 0 ? "pearlescent_froglight" : "ochre_froglight") : "black_concrete";
-                else b = "black_concrete";
-                r(x, y, z, b);
-            }
+            boolean shell = x <= x0 + 1 || x >= x1 - 1 || z <= z0 + 1 || z >= z1 - 1;
+            if (!shell) { if (!keep) r(x, G + top, z, "black_concrete"); continue; }
+            for (int y = G + 1; y <= yMax; y++) r(x, y, z, "black_concrete");
         }
     }
 
@@ -392,30 +353,25 @@ public final class CityPlan {
             SEARCHLIGHTS.add(new int[]{CX - 36, G + 119, CZ - 46}); SEARCHLIGHTS.add(new int[]{CX + 36, G + 137, CZ - 46});
             SEARCHLIGHTS.add(new int[]{CX - 36, G + 101, CZ + 46});
         }
-        // bridges over the four mouths carry the giant screens; their bellies, a line of light
+        // bridges over the four mouths carry the giant screens; under them, a row of small lights
         fill(-6, G + 15, -28, 5, G + 46, -27, "black_concrete");
         fill(-6, G + 15, 26, 5, G + 46, 27, "black_concrete");
         fill(-28, G + 15, -6, -27, G + 46, 5, "black_concrete");
         fill(26, G + 15, -6, 27, G + 46, 5, "black_concrete");
         for (int[] u : new int[][]{{-6, -28, 5, -27}, {-6, 26, 5, 27}, {-28, -6, -27, 5}, {26, -6, 27, 5}})
-            for (int x = u[0]; x <= u[2]; x++) for (int z = u[1]; z <= u[3]; z++) r(x, G + 15, z, (x + z) % 3 == 0 ? "pearlescent_froglight" : "polished_blackstone");
+            for (int x = u[0]; x <= u[2]; x++) for (int z = u[1]; z <= u[3]; z++) r(x, G + 15, z, Math.floorMod(u[2] - u[0] > 2 ? x : z, 3) == 1 ? "ochre_froglight" : "black_concrete");
     }
 
     // ------------------------------------------------------------------ the square
 
-    /** Lamps by the four lines and in the corners, benches looking at the pozo, the lift's name on its roof, each corridor's over its mouth, the closed PVP door. */
+    /** Lamps round the lift and in the corners, benches looking at the pozo, the lift's name on its roof, the closed PVP door. */
     void square() {
         for (int[] c : new int[][]{{-18, -6}, {-18, 5}, {17, -6}, {17, 5}, {-6, -18}, {5, -18}, {-6, 17}, {5, 17}, {-22, -22}, {21, -22}, {-22, 21}, {21, 21}}) lamp(c[0], c[1]);
-        for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "dark_oak_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
+        for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "smooth_quartz_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
         named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 2, 'S', TEXT, 0xFF0000, "EL POZO  ·  ASCENSOR");
         named("ASCENSOR N", CX - 3, G + 6, CZ - 3, 7, 2, 'N', TEXT, 0xF4F4F2, "NETWORK");
         named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 2, 'E', TEXT, 0xFFD23F, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
         named("ASCENSOR O", CZ - 3, G + 6, CX - 3, 7, 2, 'W', TEXT, 0xD8C8A8, "RODSQUARE.ONLINE");
-        named("CAMINO PVP", CX - 5, G + 6, CZ - 27, 10, 4, 'S', DEST, WAY_RGB[0], "PVP");
-        named("CAMINO MERCADO", CZ - 5, G + 6, CX + 26, 10, 4, 'W', DEST, WAY_RGB[1], "MERCADO");
-        named("CAMINO PARCELAS", CX - 5, G + 6, CZ + 26, 10, 4, 'N', DEST, WAY_RGB[2], "PARCELAS");
-        named("CAMINO CINE", CZ - 5, G + 6, CX - 27, 10, 4, 'E', DEST, WAY_RGB[3], "CINE");
-        for (int[] c : new int[][]{{-5, -27}, {4, -27}, {26, -5}, {26, 4}, {-5, 26}, {4, 26}, {-27, -5}, {-27, 4}}) r(c[0], G + 10, c[1], "chain");
         // PVP: a red frame in the north wall, red glass, closed (as always)
         int px = PVP[0] - CX;
         for (int dx = px - 4; dx <= px + 4; dx++) for (int y = G + 1; y <= G + 8; y++) for (int k = 0; k <= 3; k++) {
@@ -423,7 +379,7 @@ public final class CityPlan {
             r(dx, y, -27 - k, frame ? "red_concrete" : k == 3 ? "red_stained_glass" : "air");
         }
         for (int dx = px - 3; dx <= px + 3; dx++) { for (int k = 0; k <= 3; k++) r(dx, G, -27 - k, "red_concrete"); r(dx, G + 7, -30, "light[level=12]"); }
-        named("PVP PLAZA", CX + px - 3, G + 2, CZ - 30, 7, 5, 'S', DEST, WAY_RGB[0], "PVP");
+        named("PVP PLAZA", CX + px - 3, G + 2, CZ - 30, 7, 5, 'S', DEST, 0xFF0000, "PVP");
     }
 
     /**
@@ -487,38 +443,36 @@ public final class CityPlan {
         }
     }
 
-    // ------------------------------------------------------------------ the four corridors (0.70: like the reference)
+    // ------------------------------------------------------------------ the four corridors (0.70: as in the reference)
 
     static final int[] TINT = {0xFF0000, 0xD8C8A8, 0xFFD23F, 0xF4F4F2, 0x00E5FF};
-    /** The live screens down each corridor, on the towers' walls: {side (-1 left, 1 right), from, to} along it. Where a place has its door, its name instead. */
+    /** The live screens down each corridor, on the towers' walls: {side (-1 left, 1 right), from, to} along it (the PVP's door is on the north one's right, 52-60). */
     static final int[][][] SLOTS = {
-        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 40, 49}},   // north: the PVP's door on the right, 52-60
-        {{-1, 28, 39}, {-1, 40, 51}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}},   // east: the market's on the left, 53-61
-        {{-1, 28, 39}, {-1, 55, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}},   // south: the plots' office on the left, 43-53
-        {{-1, 28, 39}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}}};               // west: the cinema's on the left, 47-56
-    static final int[][] DOOR = {{1, 52, 60}, {-1, 53, 61}, {-1, 43, 53}, {-1, 47, 56}};
+        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 40, 49}},
+        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}},
+        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}},
+        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}}};
 
     /**
-     * Corridor d, from the square to the city's streets: its line in colour out of the square and dashed down its
-     * middle, a sidewalk each side with lamps, and on both walls big screens over lit shop windows.
+     * Corridor d, from the square to the city's streets, as in the reference: a dark road between grey sidewalks (all
+     * smooth), pale lamp posts on the sidewalks' edge in pairs, and on both walls big screens, a small light under each.
      */
     void corridor(int d) {
-        stripe(d, -1, 7, 0, PL - 1);   // out of the square
         if (real) for (int v = PL; v <= EDGE; v++) for (int u = -6; u <= 5; u++) {
-            l(d, u, G, v, u < -4 || u > 3 ? "polished_blackstone" : u == -4 || u == 3 ? "polished_blackstone_bricks" : "black_concrete");
+            l(d, u, G, v, u < -3 || u > 2 ? "gray_concrete" : "black_concrete");
             l(d, u, G - 1, v, "black_concrete");
         }
-        for (int v = PL; v <= EDGE - 3; v += 4) stripe(d, -1, v, 0, v + 1);   // the dashed line, two on and two off
-        int[] door = DOOR[d];
-        for (int v = 32; v <= 56; v += 12) for (int side = -1; side <= 1; side += 2) {   // lamps on the curbs (none right in front of a door)
-            if (side == door[0] && v >= door[1] - 2 && v <= door[2] + 2) continue;
+        for (int v = 32; v <= 56; v += 12) for (int side = -1; side <= 1; side += 2) {   // (none right in front of the PVP's door)
+            if (d == 0 && side > 0 && v >= 50 && v <= 62) continue;
             int u = side < 0 ? -4 : 3;
             lamp(ldx(d, u, v), ldz(d, u, v));
         }
         int n = 0;
         for (int[] sl : SLOTS[d]) {
+            int uf = sl[0] < 0 ? -7 : 6;
+            l(d, uf, G + 3, (sl[1] + sl[2]) / 2, "ochre_froglight");   // the small light under it
             if (!real) HALL.add(SCREENS.size());
-            lscreen("PASILLO " + WAYS[d] + " " + ++n, d, sl[0] < 0 ? 2 : 3, sl[1], sl[2], sl[0] < 0 ? -7 : 6, G + 5, 7, n % 2 == 0 ? MOSAIC : WAVE, TINT[(n + d) % 5], "");
+            lscreen("PASILLO " + WAYS[d] + " " + ++n, d, sl[0] < 0 ? 2 : 3, sl[1], sl[2], uf, G + 5, 7, n % 2 == 0 ? MOSAIC : WAVE, TINT[(n + d) % 5], "");
         }
     }
 
@@ -530,77 +484,7 @@ public final class CityPlan {
             r(6 + d, y, dz, frame ? "red_concrete" : d == 3 ? "red_stained_glass" : "air");
         }
         for (int dz = pz - 3; dz <= pz + 3; dz++) { for (int d = 0; d <= 3; d++) r(6 + d, G, dz, "red_concrete"); r(9, G + 7, dz, "light[level=12]"); }
-        named("PVP 2", CZ + pz - 3, G + 2, CX + 9, 7, 5, 'W', DEST, WAY_RGB[0], "PVP");
-    }
-
-    /** The market: the ground floor of the wing north of the east corridor. A door near the corridor's end, stalls round the walls, the counter in the middle. */
-    void market() {
-        int x0 = 28, x1 = 63, z0 = -24, z1 = -9;
-        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
-            r(x, G, z, (x + z) % 2 == 0 ? "polished_andesite" : "smooth_stone");
-            for (int y = G + 1; y <= G + 7; y++) r(x, y, z, "air");
-            r(x, G + 8, z, Math.floorMod(x, 4) == 2 && Math.floorMod(z, 4) == 1 ? "ochre_froglight" : "dark_oak_planks");
-        }
-        for (int x = 55; x <= 59; x++) for (int z = -8; z <= -7; z++) for (int y = G + 1; y <= G + 4; y++) r(x, y, z, "air");   // the door
-        named("MERCADO PUERTA", CX + 53, G + 5, CZ - 7, 9, 3, 'S', DEST, WAY_RGB[1], "MERCADO");
-        String[] wool = {"red_wool", "white_wool", "cyan_wool", "yellow_wool"};
-        for (int k = 0; k < 7; k++) {   // stalls along the north wall
-            int sx = 29 + k * 5;
-            for (int x = sx; x <= sx + 3; x++) {
-                r(x, G + 1, z0 + 2, "spruce_planks");
-                r(x, G + 4, z0 + 1, wool[k % 4]); r(x, G + 4, z0 + 2, wool[k % 4]); r(x, G + 4, z0 + 3, wool[k % 4]);
-            }
-            r(sx + 1, G + 1, z0, "barrel[facing=south]"); r(sx + 2, G + 3, z0 + 1, "lantern[hanging=true]");
-        }
-        for (int k = 0; k < 2; k++) {   // and two along the west wall
-            int sz = -20 + k * 6;
-            for (int z = sz; z <= sz + 3; z++) { r(x0 + 2, G + 1, z, "spruce_planks"); r(x0 + 1, G + 4, z, wool[(k + 1) % 4]); r(x0 + 2, G + 4, z, wool[(k + 1) % 4]); r(x0 + 3, G + 4, z, wool[(k + 1) % 4]); }
-        }
-        int[] d = MARKET_DESK;   // the counter, facing the door
-        for (int x = d[0]; x <= d[1]; x++) { r(x - CX, G + 1, d[3] - CZ, "stripped_dark_oak_wood"); r(x - CX, G, d[3] - CZ + 1, "red_wool"); }
-        r(d[0] - CX, G + 2, d[3] - CZ, "lantern"); r(d[1] - CX, G + 2, d[3] - CZ, "lantern");
-        named("MERCADO MOSTRADOR", CX + 41, G + 4, CZ - 24, 12, 3, 'S', DEST, WAY_RGB[1], "MERCADO");
-    }
-
-    /** The cinema: the ground floor of the wing south of the west corridor. Seats rising to the back, the screen at the east end, dim. */
-    void cinema() {
-        int x0 = -64, x1 = -29, z0 = 8, z1 = 23;
-        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
-            r(x, G, z, "black_concrete");
-            for (int y = G + 1; y <= G + 12; y++) r(x, y, z, "air");
-            r(x, G + 13, z, "black_concrete");
-            if (Math.floorMod(x, 6) == 0 && Math.floorMod(z, 7) == 1) r(x, G + 12, z, "light[level=5]");
-        }
-        for (int x = -54; x <= -50; x++) for (int z = 6; z <= 7; z++) for (int y = G + 1; y <= G + 4; y++) r(x, y, z, "air");   // the door
-        named("CINE PUERTA", CX - 57, G + 5, CZ + 6, 10, 3, 'N', DEST, WAY_RGB[3], "CINE");
-        for (int x = -57; x <= -48; x++) r(x, G + 8, 6, x % 2 == 0 ? "ochre_froglight" : "black_concrete");   // the marquee's bulbs
-        for (int k = 0; k < 8; k++) {   // rows of seats, each a little higher than the one in front
-            int rx = -35 - k * 3, h = k / 2;
-            for (int x = rx - 2; x <= rx; x++) for (int z = 10; z <= 21; z++) for (int y = G + 1; y <= G + h; y++) r(x, y, z, "black_concrete");
-            for (int z = 10; z <= 21; z++) if (z != 15 && z != 16) r(rx, G + h + 1, z, "red_nether_brick_stairs[facing=west]");
-            r(rx - 1, G + h + 1, 15, "light[level=7]"); r(rx - 1, G + h + 1, 16, "light[level=7]");   // dim lights down the aisle
-        }
-        for (int x = -62; x <= -33; x++) { r(x, G, 15, "red_concrete"); r(x, G, 16, "red_concrete"); }   // the aisle
-        CINE_SCREEN = real ? CINE_SCREEN : SCREENS.size();
-        named("CINE PANTALLA", CZ + 9, G + 3, CX - 29, 14, 8, 'W', DEST, 0x9A9A96, "SIN FUNCIÓN");
-    }
-
-    /** The plots' office: in the tower east of the south corridor, its door on the corridor. A desk with the city map. */
-    void plotsOffice() {
-        int x0 = 8, x1 = 22, z0 = 40, z1 = 56;
-        for (int x = x0; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) {
-            boolean wall = x == x1 + 1 || z == z0 - 1 || z == z1 + 1;
-            for (int y = G + 1; y <= G + 5; y++) r(x, y, z, wall ? "smooth_quartz" : "air");
-            r(x, G, z, (x + z) % 2 == 0 ? "polished_andesite" : "smooth_stone");
-            r(x, G + 6, z, !wall && Math.floorMod(x, 3) == 1 && Math.floorMod(z, 3) == 1 ? "pearlescent_froglight" : "smooth_quartz");
-        }
-        for (int z = 46; z <= 50; z++) for (int x = 6; x <= 7; x++) for (int y = G + 1; y <= G + 3; y++) r(x, y, z, "air");   // the door, on the corridor
-        named("PARCELAS PUERTA", CZ + 43, G + 5, CX + 6, 11, 3, 'W', DEST, WAY_RGB[2], "PARCELAS");
-        int[] d = PLOTS_DESK;
-        for (int x = d[0]; x <= d[1]; x++) r(x - CX, G + 1, d[3] - CZ, "cartography_table");
-        r(d[0] - CX - 1, G + 1, d[3] - CZ, "lantern"); r(d[1] - CX + 1, G + 1, d[3] - CZ, "lantern");
-        named("PARCELAS OFICINA", CZ + 43, G + 2, CX + 23, 10, 3, 'W', DEST, WAY_RGB[2], "ELEGÍ TU LOTE");
-        for (int[] t : new int[][]{{10, 42}, {10, 54}}) { r(t[0], G + 1, t[1], "decorated_pot"); r(t[0], G + 2, t[1], "azalea_leaves[persistent=true]"); }
+        named("PVP 2", CZ + pz - 3, G + 2, CX + 9, 7, 5, 'W', DEST, 0xFF0000, "PVP");
     }
 
     // ------------------------------------------------------------------ the pozo
