@@ -16,7 +16,7 @@ public final class Ui {
     /** The interface's accent: red unless you chose another in PERSONALIZACIÓN. */
     static int RED = Settings.accent;
     /** Red that stays red whatever colour you pick: deaths, what was lost. */
-    static final int DANGER = 0xFFFF1F3D;
+    static final int DANGER = 0xFFFF0000;
     /** Your colour: the notebook's keys, the interface's accent, the HUD's, the logo's. */
     /** A capsule: a pill lying down, its left half in its colour and the right one white, a gleam along the top. */
     static void pill(GuiGraphics g, float cx, float cy, int len, int r, int col, float a) {
@@ -40,7 +40,7 @@ public final class Ui {
     static final int INK = 0xFF070707, SIDEBAR = 0xFF101010, ACTIVE = 0xFF181818, SOFT = 0xFFC9C9C4;
     /** Liminal palette (kept for the old paper look where still referenced). */
     static final int PAPER = 0xFFE8DFCC, PAPER2 = 0xFFC9BEA6, DIM = 0xFF8A8170, RULE = 0x552B2721,
-        INK_CYAN = 0xFF007C8A, INK_YELLOW = 0xFFA8740A, INK_RED = 0xFFB3122B;
+        INK_CYAN = 0xFF007C8A, INK_YELLOW = 0xFFA8740A, INK_RED = 0xFFB30000;
 
     static float easeOut(float t) { t = Math.min(1, Math.max(0, t)); return 1 - (1 - t) * (1 - t) * (1 - t); }
     static float smooth(float t) { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); }

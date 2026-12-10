@@ -474,13 +474,13 @@ public class MenuScreen extends DeckScreen {
     /** Pick an image for city screen i: upload, then assign once the server has it. */
     void pickFor(int idx) {
         java.nio.file.Path p = Pick.file();
-        if (p == null) { NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "ADMIN", "Sin diálogo de archivos en esta PC|Copiá la imagen a network-imagenes y usá el mapa.")); return; }
+        if (p == null) { NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "ADMIN", "Sin diálogo de archivos en esta PC|Copiá la imagen a network-imagenes y usá el mapa.")); return; }
         try {
             String key = Images.importFile(p);
             PENDING_SCREEN.put(key, idx);
             Images.upload(key);
         } catch (Exception e) {
-            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "ADMIN", e.getMessage() == null ? "No se pudo abrir la imagen." : e.getMessage()));
+            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "ADMIN", e.getMessage() == null ? "No se pudo abrir la imagen." : e.getMessage()));
         }
     }
 

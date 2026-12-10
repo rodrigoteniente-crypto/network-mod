@@ -124,7 +124,7 @@ final class MarketScreen extends DeckScreen {
             int[] r = sRect(k);
             ItemStack st = minecraft.player.getInventory().getItem(s.get(k));
             boolean sel = s.get(k) == pick, over = mx >= r[0] && mx < r[0] + r[2] && my >= r[1] && my < r[1] + r[3];
-            g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], sel ? 0xFF2A1418 : 0xFF0C0C0C);
+            g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], sel ? 0xFF2A0808 : 0xFF0C0C0C);
             g.renderOutline(r[0], r[1], r[2], r[3], alpha(sel ? RED : over ? TEXT : LINE, a));
             if (StickerScreen.data(st).getInt(Stickers.BAGSKIN) > 0) Geo.icon(g, st, r[0] + 10, r[1] + 10, 18); else { g.renderItem(st, r[0] + 2, r[1] + 2); g.renderItemDecorations(font, st, r[0] + 2, r[1] + 2); }
             if (over) hover = st;

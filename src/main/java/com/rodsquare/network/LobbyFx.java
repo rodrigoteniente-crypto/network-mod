@@ -58,6 +58,7 @@ public final class LobbyFx {
         if (!off("planes")) planes(t);
         if (!off("searchlights")) searchlights(t);
         neon(cam, t);
+        stripes(cam, t);
         bulbs(t);
         screenLight(cam, t);
         buf.endBatch(RenderType.lightning());
@@ -482,7 +483,7 @@ public final class LobbyFx {
             }
             case CityPlan.MOSAIC -> {   // tiles in the city's colours (red, bone, white, black), changing every couple of seconds
                 int bucket = (int) (t / 1.6f);
-                int[] pal = {0xFF1F3D, 0x8A1020, 0xD8C8A8, 0x2A0A10, 0xF4F4F2, 0x140608};
+                int[] pal = {0xFF0000, 0x8A0000, 0xD8C8A8, 0x2A0000, 0xF4F4F2, 0x140608};
                 for (int u = 0; u < w; u++) for (int v = 0; v < h; v++) {
                     int c = CityPlan.hash(u / 3, v / 2, bucket + s.x0());
                     float shimmer = 0.7f + 0.3f * Mth.sin(t * 3 + u * 0.7f + v);
@@ -534,7 +535,7 @@ public final class LobbyFx {
     static void liveLabel(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s, String name) {
         float scale = Math.max(0.05f, s.h() * 0.085f / 8f), u = 0.35f, v = 0.3f + 8 * scale;
         String[] parts = {"● EN VIVO  ", name.toUpperCase()};
-        int[] cols = {0xFFFF1F3D, 0xFFF4F4F2};
+        int[] cols = {0xFFFF0000, 0xFFF4F4F2};
         for (int k = 0; k < 2; k++) {
             Component c = ClientEvents.vt(parts[k]);
             float[] p = at(s, u, v);
@@ -605,7 +606,7 @@ public final class LobbyFx {
     static void chat(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s) {
         float scale = Math.max(0.05f, Math.min(s.w() / 170f, s.h() / 64f));
         int rows = Math.max(1, (int) ((s.h() - 0.6f) / (10 * scale)) - 1), cols = Math.max(6, (int) ((s.w() - 0.6f) / (6.2f * scale)));
-        line(ps, buf, font, s, 0.3f, s.h() - 0.3f, scale, ClientEvents.vt("CHAT"), 0xFFFF1F3D);
+        line(ps, buf, font, s, 0.3f, s.h() - 0.3f, scale, ClientEvents.vt("CHAT"), 0xFFFF0000);
         java.util.List<String[]> all = new java.util.ArrayList<>(NetClient.chat);
         if (all.isEmpty()) { line(ps, buf, font, s, 0.3f, s.h() - 0.3f - 12 * scale, scale, ClientEvents.vt("todavía nadie escribió"), 0xFF8A8A86); return; }
         int from = Math.max(0, all.size() - rows);
@@ -659,7 +660,7 @@ public final class LobbyFx {
             float f0 = k / (float) strips, f1 = (k + 1) / (float) strips, dx = 0, bright = 1, a = alpha;
             int rgb = 0xFFFFFF;
             switch (fx) {
-                case 5 -> { int seed = CityPlan.hash((int) (t * 9), k, 3); if (seed % 7 == 0) { dx = ((seed >> 3) % 9 - 4) * 0.05f * w; rgb = (seed >> 5) % 2 == 0 ? 0xFF4060 : 0x60E0FF; } }   // glitch: slices jump sideways
+                case 5 -> { int seed = CityPlan.hash((int) (t * 9), k, 3); if (seed % 7 == 0) { dx = ((seed >> 3) % 9 - 4) * 0.05f * w; rgb = (seed >> 5) % 2 == 0 ? 0xFF2020 : 0x60E0FF; } }   // glitch: slices jump sideways
                 case 6 -> bright = 0.5f + 0.5f * Math.max(0, 1 - Math.abs(f0 - (t * 0.5f) % 1.2f) * 6);   // a scan line climbing
                 case 7 -> rgb = hsv((t * 0.15f) % 1f, 0.55f, 1f);   // colours going round
                 case 9 -> a = 0.5f + 0.5f * Mth.sin(t * 0.9f - k * 0.25f) < 0.35f ? 0.12f : 1;   // blinds
@@ -725,22 +726,34 @@ public final class LobbyFx {
     }
 
     /** Neon tubes on every tower: the roof line and over the shop fronts (none up the corners: they crossed the billboards), palette colors, breathing and the odd flicker. */
+    /** Each building's roof outlined in its neon: the towers red, the avenues' buildings in their avenue's colour (0.70). */
     static void neon(Vec3 cam, float t) {
-        int[] cols = {0xFF1F3D, 0xD8C8A8, 0xFF1F3D, 0x8A1020, 0xFF1F3D};
         for (int[] tw : CityPlan.TOWERS) {
             float x0 = tw[0] - 0.08f, z0 = tw[1] - 0.08f, x1 = tw[2] + 1.08f, z1 = tw[3] + 1.08f, top = tw[4] + 1.05f;
-            if (cam.distanceToSqr((x0 + x1) / 2, top, (z0 + z1) / 2) > 300 * 300) continue;
+            if (cam.distanceToSqr(Mth.clamp(cam.x, x0, x1), top, Mth.clamp(cam.z, z0, z1)) > 300 * 300) continue;
             int h = CityPlan.hash(tw[0], tw[1], tw[4]);
-            int rgb = cols[h % cols.length];
-            float a = 0.35f + 0.2f * Mth.sin(t * 1.3f + h % 7);
-            if (Mth.sin(t * 17 + h) > 0.993f) a = 0.15f;
-            float w = 0.18f, g = CityPlan.G + 1;
-            for (float y : new float[]{top, CityPlan.G + 5.2f}) {   // roof line and a band over the shop fronts
-                quad(new float[]{x0, y - w, z0, x1, y - w, z0, x1, y + w, z0, x0, y + w, z0}, rgb, a);
-                quad(new float[]{x0, y - w, z1, x1, y - w, z1, x1, y + w, z1, x0, y + w, z1}, rgb, a);
-                quad(new float[]{x0, y - w, z0, x0, y - w, z1, x0, y + w, z1, x0, y + w, z0}, rgb, a);
-                quad(new float[]{x1, y - w, z0, x1, y - w, z1, x1, y + w, z1, x1, y + w, z0}, rgb, a);
-            }
+            int rgb = tw.length > 5 ? tw[5] : 0xFF0000;
+            float a = 0.42f + 0.18f * Mth.sin(t * 1.3f + h % 7);
+            if (Mth.sin(t * 17 + h) > 0.996f) a = 0.15f;   // a flicker, now and then
+            float w = 0.2f, y = top;
+            quad(new float[]{x0, y - w, z0, x1, y - w, z0, x1, y + w, z0, x0, y + w, z0}, rgb, a);
+            quad(new float[]{x0, y - w, z1, x1, y - w, z1, x1, y + w, z1, x0, y + w, z1}, rgb, a);
+            quad(new float[]{x0, y - w, z0, x0, y - w, z1, x0, y + w, z1, x0, y + w, z0}, rgb, a);
+            quad(new float[]{x1, y - w, z0, x1, y - w, z1, x1, y + w, z1, x1, y + w, z0}, rgb, a);
+        }
+    }
+
+    /** The avenues' lines on the ground glow in their colour, a slow pulse running out from the square (0.70). */
+    static void stripes(Vec3 cam, float t) {
+        float y = CityPlan.G + 1.02f;
+        for (int[] s : CityPlan.STRIPES) {
+            float x0 = s[0], z0 = s[1], x1 = s[2] + 1, z1 = s[3] + 1;
+            double d2 = cam.distanceToSqr(Mth.clamp(cam.x, x0, x1), y, Mth.clamp(cam.z, z0, z1));
+            if (d2 > 140 * 140) continue;
+            float far = Math.max(Math.abs(x0 - CityPlan.CX), Math.abs(z0 - CityPlan.CZ));
+            float a = (0.30f + 0.16f * Mth.sin(t * 2.4f - far * 0.08f)) * (float) Math.min(1, (140 * 140 - d2) / (40 * 40));
+            vtx(x0, y, z0, s[4], a); vtx(x1, y, z0, s[4], a); vtx(x1, y, z1, s[4], a); vtx(x0, y, z1, s[4], a);
+            vtx(x0, y, z1, s[4], a); vtx(x1, y, z1, s[4], a); vtx(x1, y, z0, s[4], a); vtx(x0, y, z0, s[4], a);
         }
     }
 
@@ -753,7 +766,7 @@ public final class LobbyFx {
                 float f = k / (float) n, sag = 1.2f * 4 * f * (1 - f);
                 float x = s[0] + (s[3] - s[0]) * f, y = s[1] + (s[4] - s[1]) * f - sag, z = s[2] + (s[5] - s[2]) * f;
                 float chase = 0.55f + 0.45f * Mth.sin(t * 4 - k * 0.8f + i);
-                int rgb = (k + i) % 5 == 0 ? 0xFF1F3D : 0xFFD9A0;
+                int rgb = (k + i) % 5 == 0 ? 0xFF0000 : 0xFFD9A0;
                 lamp(x, y, z, 0.06f, rgb, chase);
                 lamp(x, y, z, 0.12f, rgb, 0.08f * chase);   // halo
             }
@@ -796,7 +809,7 @@ public final class LobbyFx {
             box(px + sx * s - 0.07f, y0, pz + sz * s - 0.07f, px + sx * s + 0.07f, y1, pz + sz * s + 0.07f, 0xFF8A8070);
         box(px - s, y1, pz - s, px + s, y1 + 0.1f, pz + s, 0xFF0B0B0B);                                     // the roof
         float lamp = 0.6f + 0.4f * Mth.sin(Util.getMillis() / 260f);
-        box(px - 0.4f, y1 - 0.06f, pz - 0.4f, px + 0.4f, y1, pz + 0.4f, 0xFF000000 | (int) (255 * lamp) << 16 | 0x1F3D);   // its red lamp, breathing
+        box(px - 0.4f, y1 - 0.06f, pz - 0.4f, px + 0.4f, y1, pz + 0.4f, 0xFF000000 | (int) (255 * lamp) << 16);   // its red lamp, breathing
         box(px - 0.9f, y1 + 0.1f, pz - 0.03f, px - 0.84f, y1 + 40, pz + 0.03f, 0xFF2E2E2E);                 // the cables
         box(px + 0.84f, y1 + 0.1f, pz - 0.03f, px + 0.9f, y1 + 40, pz + 0.03f, 0xFF2E2E2E);
         buf.endBatch(RenderType.debugQuads());
@@ -805,7 +818,8 @@ public final class LobbyFx {
 
     /** Light play: window glows down the shaft, warm cones under the alley lamps, a red breath from the pozo, halos on the signs. */
     static void glows(Vec3 cam, float t) {
-        for (int[] l : CityPlan.LAMPS) {   // a soft cone of light under each hanging lantern
+        for (int[] l : CityPlan.LAMPS) {   // a soft cone of light under each lamp
+            if (cam.distanceToSqr(l[0], l[1], l[2]) > 110 * 110) continue;
             float x = l[0] + 0.5f, y = l[1] + 0.3f, z = l[2] + 0.5f, a = 0.10f + 0.03f * Mth.sin(t * 2 + l[2]);
             int n = 10;
             for (int i = 0; i < n; i++) {
@@ -905,7 +919,7 @@ public final class LobbyFx {
         StringBuilder b = new StringBuilder();
         java.util.List<Integer> cols = new java.util.ArrayList<>();
         String sep = "   ◆   ";
-        piece(b, cols, "● EN VIVO · " + led2.toUpperCase(), 0xFF1F3D);
+        piece(b, cols, "● EN VIVO · " + led2.toUpperCase(), 0xFF0000);
         java.util.List<com.google.gson.JsonObject> l = new java.util.ArrayList<>(NetClient.feed);
         java.util.Collections.reverse(l);
         if (l.isEmpty()) { piece(b, cols, sep, 0x5A5A58); piece(b, cols, "TODAVÍA NO PASÓ NADA: BAJÁ AL POZO", 0xD8C8A8); }
@@ -923,7 +937,7 @@ public final class LobbyFx {
             switch (v) {
                 case "a" -> { piece(b, cols, "+" + q + " ", 0x53FC18); piece(b, cols, item, 0xF4F4F2); }
                 case "c" -> { piece(b, cols, "FABRICÓ " + q + " ", 0x00E5FF); piece(b, cols, item, 0xF4F4F2); }
-                case "d" -> piece(b, cols, "MURIÓ", 0xFF1F3D);
+                case "d" -> piece(b, cols, "MURIÓ", 0xFF0000);
                 case "l" -> { piece(b, cols, "LOGRO: ", 0xFFD23F); piece(b, cols, id.toUpperCase(), 0xF4F4F2); }
                 case "in" -> piece(b, cols, "ENTRÓ", 0x9A9A96);
                 default -> piece(b, cols, "SALIÓ", 0x9A9A96);

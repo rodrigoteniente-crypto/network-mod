@@ -63,7 +63,7 @@ public final class StickerFx extends RenderType {
     /** And the shirt each one wears (one entry, or none). */
     static final Map<UUID, Object[][]> SHIRTS = new HashMap<>(), PANTS = new HashMap<>();
     /** The notebook's keys: a colour each player picks (bits 5-7 of their look). Red is the first. */
-    static final int[] KEYCOLS = {0xFF1F3D, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F};
+    static final int[] KEYCOLS = {0xFF0000, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F};
     static final String[] KEYNAMES = {"ROJO", "AZUL", "VERDE", "VIOLETA", "AMARILLO", "CIAN", "BLANCO", "NARANJA"};
     static int keyCol(UUID u) { return KEYCOLS[(LOOKS.getOrDefault(u, 1) >> 5) & 7]; }
     /** The clasp of your own backpack: a colour of its own, not the notebook's. */

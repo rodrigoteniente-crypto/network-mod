@@ -11,7 +11,7 @@ public final class Settings {
     static boolean sgTuned, langSet, asUser;
     static boolean body = false;
     static boolean hideArmor = true;   // in the city, nobody's armour is drawn (on your screen only): the shirts show   // First Person Model: your own body when you look down
-    static int keys = 0xFFFF1F3D, accent = 0xFFFF1F3D;   // the notebook's lit keys; the interface's accent
+    static int keys = 0xFFFF0000, accent = 0xFFFF0000;   // the notebook's lit keys; the interface's accent
     static float anim = 1f;   // first-person animation strength 0..1.5
 
     static Path file() { return Minecraft.getInstance().gameDirectory.toPath().resolve("network-ajustes.properties"); }
@@ -29,8 +29,10 @@ public final class Settings {
             sgTuned = Boolean.parseBoolean(p.getProperty("sgTuned2", "false"));
             langSet = Boolean.parseBoolean(p.getProperty("langSet", "false"));
             asUser = Boolean.parseBoolean(p.getProperty("asUser", "false"));
-            keys = 0xFF000000 | Integer.parseInt(p.getProperty("keys", "FF1F3D"), 16);
-            accent = 0xFF000000 | Integer.parseInt(p.getProperty("accent", "FF1F3D"), 16);
+            keys = 0xFF000000 | Integer.parseInt(p.getProperty("keys", "FF0000"), 16);
+            accent = 0xFF000000 | Integer.parseInt(p.getProperty("accent", "FF0000"), 16);
+            if ((keys & 0xFFFFFF) == 0xFF1F3D) keys = 0xFFFF0000;   // 0.70: the old red (the default) is pure red now
+            if ((accent & 0xFFFFFF) == 0xFF1F3D) accent = 0xFFFF0000;
             anim = Math.max(0, Math.min(1.5f, Float.parseFloat(p.getProperty("anim", "1"))));
         } catch (Exception ignored) { }   // broken file: defaults
     }

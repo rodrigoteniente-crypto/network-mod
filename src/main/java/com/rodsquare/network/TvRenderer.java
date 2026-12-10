@@ -46,7 +46,7 @@ final class TvRenderer implements BlockEntityRenderer<TvBlockEntity> {
         box(vc, pose, -0.06f, 0.05f, -0.05f, 0.06f, Y0, 0.05f, 0xFF1E1E1E, light);   // the neck
         box(vc, pose, -SW / 2 - RIM, Y0, -BZ, SW / 2 + RIM, Y0 + SH + RIM * 2, BZ, 0xFF0D0D0D, light);   // the frame
         if (s == null) quad(vc, pose, x0, ya, x1, yb, z, 0xFF07080A, LightTexture.FULL_BRIGHT);   // off: dark glass
-        if (on != null && net.minecraft.Util.getMillis() / 600 % 2 == 0) quad(vc, pose, x1 - 0.12f, Y0 + 0.02f, x1 - 0.06f, Y0 + 0.05f, BZ + 0.004f, 0xFFE11D3A, LightTexture.FULL_BRIGHT);   // on air
+        if (on != null && net.minecraft.Util.getMillis() / 600 % 2 == 0) quad(vc, pose, x1 - 0.12f, Y0 + 0.02f, x1 - 0.06f, Y0 + 0.05f, BZ + 0.004f, 0xFFE00000, LightTexture.FULL_BRIGHT);   // on air
         if (s != null) {   // a picture: as it came, not darkened by the room
             VertexConsumer tv = buf.getBuffer(RenderType.text(s.rl));
             int c = 0xFFFFFFFF, fl = LightTexture.FULL_BRIGHT;
@@ -61,7 +61,7 @@ final class TvRenderer implements BlockEntityRenderer<TvBlockEntity> {
             ps.pushPose();
             ps.translate(0, ya + SH / 2, z + 0.002f);
             ps.scale(0.012f, -0.012f, 0.012f);
-            font.drawInBatch(ClientEvents.vt(t), -font.width(ClientEvents.vt(t)) / 2f, -4, on != null ? 0xFFE11D3A : 0xFF3A3A3E, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
+            font.drawInBatch(ClientEvents.vt(t), -font.width(ClientEvents.vt(t)) / 2f, -4, on != null ? 0xFFE00000 : 0xFF3A3A3E, false, ps.last().pose(), buf, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
             ps.popPose();
         }
         ps.popPose();

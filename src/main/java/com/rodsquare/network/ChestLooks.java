@@ -30,7 +30,7 @@ public final class ChestLooks extends SavedData {
     /** Their textures (entity/chest/<file>, _left, _right); 0 is the plain light wood a colour goes on. */
     static final String[] FILE = {"pintado", "carbono", "metal", "neon", "rodsquare", "marmol", "camuflaje"};
     static final int PRICE = 15;
-    static final int[] COLORS = {0xFF1F3D, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F, 0x1C1C1C, 0x3A3D42, 0xC8B48A, 0x4B5A2E};
+    static final int[] COLORS = {0xFF0000, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F, 0x1C1C1C, 0x3A3D42, 0xC8B48A, 0x4B5A2E};
     static final String[] COLOR_NAME = {"ROJO", "AZUL", "VERDE", "VIOLETA", "AMARILLO", "CIAN", "BLANCO", "NARANJA", "NEGRO", "GRAFITO", "ARENA", "MILITAR"};
 
     /** World -> place -> {skin, colour (0 none, else its number + 1)}. */

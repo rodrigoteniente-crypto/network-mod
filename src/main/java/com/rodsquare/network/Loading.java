@@ -40,7 +40,7 @@ public final class Loading {
         "Para volver a bajar, subite al ascensor del centro de la ciudad: elegís en qué terminal salir.",
         "Al morir volvés a tu habitación: la PC te lleva de nuevo a la ciudad."};
     static final String[] PVP = {
-        "Las arenas de PVP se están construyendo: la puerta roja de la plaza te avisa cuando abran."};
+        "Las arenas de PVP se están construyendo: la puerta roja al final de la avenida roja te avisa cuando abran."};
 
     static String[] tips(String t) {
         if (t.contains("POZO") || t.contains("MUNDO")) return POZO;

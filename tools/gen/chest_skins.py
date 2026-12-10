@@ -51,7 +51,7 @@ def pixel(name, kind, x, y, w, h, edge, rnd, gx, gy):
         if edge: return rgb(0x8E8E8E, int(n * 8))
         return rgb(0xD9D9D9 if (gy // 3) % 2 else 0xCDCDCD, int(n * 10) - 5) if gy % 3 else rgb(0xB3B3B3)
     if name == 'carbono':
-        if kind == 'lock': return rgb(0xE11D3A, int(n * 12))
+        if kind == 'lock': return rgb(0xE00000, int(n * 12))
         if edge: return rgb(0x0E0E0E)
         t = ((gx // 2) + (gy // 2)) % 2
         base = 0x2A2A2A if t else 0x1C1C1C
@@ -67,10 +67,10 @@ def pixel(name, kind, x, y, w, h, edge, rnd, gx, gy):
         if x == 1 or y == 1 or x == w - 2 or y == h - 2: return rgb(0x006F7A)
         return rgb(0x14141A if (gx % 4 == 0 or gy % 4 == 0) else 0x0B0B0F)
     if name == 'rodsquare':
-        if kind == 'lock': return rgb(0xE11D3A)
+        if kind == 'lock': return rgb(0xE00000)
         if edge: return rgb(0x111111)
-        if kind != 'lock' and h <= 10 and mid: return rgb(0xE11D3A)   # a red band round its middle
-        if h == 14 and kind == 'long' and 4 <= x <= w - 5 and 4 <= y <= 9 and (x in (4, w - 5) or y in (4, 9)): return rgb(0xE11D3A)   # a red square on top
+        if kind != 'lock' and h <= 10 and mid: return rgb(0xE00000)   # a red band round its middle
+        if h == 14 and kind == 'long' and 4 <= x <= w - 5 and 4 <= y <= 9 and (x in (4, w - 5) or y in (4, 9)): return rgb(0xE00000)   # a red square on top
         return rgb(0xF2F4F4, int(n * 8) - 4)
     if name == 'marmol':
         if kind == 'lock': return rgb(0x1C1C1C)

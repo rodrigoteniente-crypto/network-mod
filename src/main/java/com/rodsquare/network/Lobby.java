@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 25, CENTER = 5, WAYS = 1;   // 4: the flat and its hall; WAYS 1: the four ways out of the square (0.69), built on their own
+    static final int VERSION = 25, CENTER = 6, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone and its four avenues (the ways are part of it now)
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center, ways;
 
@@ -106,6 +106,43 @@ public final class Lobby extends SavedData {
             if (batch.size() == 4000) { List<Runnable> run = new ArrayList<>(batch); PENDING.add(() -> run.forEach(Runnable::run)); batch.clear(); }
         });
         List<Runnable> run = new ArrayList<>(batch); PENDING.add(() -> run.forEach(Runnable::run));
+    }
+
+    /**
+     * Clears what stands above `floor` in a box (x0..x1, z0..z1), a chunk a job: containers emptied first so nothing
+     * drops, and what stands loose there (frames, stands) taken away. Not the box `keep` (x0, y0, z0, x1, z1), if any.
+     */
+    static void wipeBox(ServerLevel l, int x0, int z0, int x1, int z1, int floor, int[] keep) {
+        for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) {
+            int fcx = cx, fcz = cz;
+            PENDING.add(() -> {
+                var chunk = l.getChunk(fcx, fcz);
+                BlockState air = b(Blocks.AIR);
+                BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+                var sections = chunk.getSections();
+                for (int si = 0; si < sections.length; si++) {
+                    var sec = sections[si];
+                    if (sec == null || sec.hasOnlyAir()) continue;
+                    int baseY = l.getSectionYFromSectionIndex(si) << 4;
+                    for (int y = 0; y < 16; y++) {
+                        int wy = baseY + y;
+                        if (wy <= floor) continue;
+                        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                            int wx = (fcx << 4) + x, wz = (fcz << 4) + z;
+                            if (wx < x0 || wx > x1 || wz < z0 || wz > z1 || sec.getBlockState(x, y, z).isAir()) continue;
+                            if (keep != null && wx >= keep[0] && wx <= keep[3] && wy >= keep[1] && wz >= keep[2] && wz <= keep[4]) continue;
+                            at.set(wx, wy, wz);
+                            var be = l.getBlockEntity(at);
+                            if (be != null) net.minecraft.world.Clearable.tryClear(be);
+                            l.setBlock(at, air, 2 | 16);
+                        }
+                    }
+                }
+                int bx0 = Math.max(x0, fcx << 4), bz0 = Math.max(z0, fcz << 4), bx1 = Math.min(x1, (fcx << 4) + 15), bz1 = Math.min(z1, (fcz << 4) + 15);
+                for (Entity e : l.getEntities((Entity) null, new net.minecraft.world.phys.AABB(bx0, floor + 1, bz0, bx1 + 1, l.getMaxBuildHeight(), bz1 + 1), e -> !(e instanceof net.minecraft.world.entity.player.Player)))
+                    if (keep == null || !(e.getX() >= keep[0] && e.getX() < keep[3] + 1 && e.getY() >= keep[1] && e.getZ() >= keep[2] && e.getZ() < keep[4] + 1)) e.discard();
+            });
+        }
     }
 
     /** Clears a chunk above `floor` (non-air blocks only; empty sections are skipped). */
@@ -431,23 +468,13 @@ public final class Lobby extends SavedData {
     @SubscribeEvent
     public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) { if (e.getEntity() instanceof ServerPlayer p && p.level().dimension() == WORLD) e.setCanceled(true); }
 
-    static void pvpDoor(ServerPlayer p, long now) {
-        double dx = Math.abs(p.getX() - (CityPlan.PVP[0] + 0.5)), dz = CityPlan.PVP[1] + 0.5 - p.getZ();
-        if (dx > 3.5 || dz < 0.2 || dz > 4 || p.getY() > CityPlan.G + 6) return;
-        if (COOLDOWN.getOrDefault(p.getUUID(), 0L) > now) return;
-        COOLDOWN.put(p.getUUID(), now + 60);
-        Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto.");
-        p.teleportTo(p.getX(), CityPlan.G + 1, CityPlan.PVP[1] + 3.5);
-    }
-
-    /** The PVP's second door, at the end of its way: as closed as the first one. */
+    /** The PVP's gate, at the end of its avenue: closed until the arenas are built. Whoever walks into it is put back in front. */
     static void pvpGate(ServerPlayer p, long now) {
-        double rx = p.getX() - CityPlan.CX, rz = p.getZ() - CityPlan.CZ;
-        if (rz < -61 || rz > -52 || rx < 5.6 || rx > 10 || p.getY() > CityPlan.G + 6) return;
+        if (!CityPlan.in(CityPlan.PVP_GATE, p.getX(), p.getY(), p.getZ()) || p.getY() > CityPlan.G + 6 || p.isSpectator()) return;
         if (COOLDOWN.getOrDefault(p.getUUID(), 0L) > now) return;
         COOLDOWN.put(p.getUUID(), now + 60);
         Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto.");
-        p.teleportTo(CityPlan.CX + 3.5, CityPlan.G + 1, p.getZ());
+        p.teleportTo(CityPlan.PVP_BACK[0] + 0.5, CityPlan.G + 1, CityPlan.PVP_BACK[1] + 0.5);
     }
 
     @SubscribeEvent
@@ -513,16 +540,23 @@ public final class Lobby extends SavedData {
         Plots.migrate(s);
         if (d.center < CENTER) {
             Plots.prefill(city);
-            for (int cx = (CityPlan.CX - 70) >> 4; cx <= (CityPlan.CX + 70) >> 4; cx++) for (int cz = (CityPlan.CZ - 70) >> 4; cz <= (CityPlan.CZ + 70) >> 4; cz++) {
-                int fcx = cx, fcz = cz;
-                PENDING.add(() -> wipe(city, fcx, fcz, CityPlan.G));
-            }
-            queue(city, CityPlan::build);
-            d.center = CENTER; d.setDirty();
-        }
-        if (d.ways < WAYS) {   // the four ways' things only: the centre and the flats in its towers stay as they are
-            queue(city, CityPlan::buildWays);
-            d.ways = WAYS; d.setDirty();
+            // 0.70: first the blocks with houses where the avenues go move out whole; then the centre and the avenues are
+            // cleared and built new. The top flat, if it is there, is its owner's: left as it is.
+            boolean keepFlat = !city.getBlockState(new BlockPos(CityPlan.LIFT_X, CityPlan.FLAT_Y, CityPlan.LIFT_Z)).isAir();
+            Plots.planMoves(city, () -> {
+                int[] flat = keepFlat ? new int[]{CityPlan.CX + 4, CityPlan.FLAT_Y - 2, CityPlan.CZ - 68, CityPlan.CX + 67, CityPlan.CZ - 25} : null;
+                wipeBox(city, CityPlan.CX - 68, CityPlan.CZ - 68, CityPlan.CX + 67, CityPlan.CZ + 67, CityPlan.G, flat);
+                for (int w = 0; w < 4; w++) { int[] b = CityPlan.lbox(w, -68, CityPlan.ARM + 1, CityPlan.ARM, CityPlan.FAR); wipeBox(city, b[0], b[1], b[2], b[3], CityPlan.G, null); }
+                queue(city, sink -> CityPlan.build(sink, keepFlat));
+                Social so = Social.get(s);   // the admin's pictures stay on the giant screens and the ticker (0-7); the rest were on screens that are gone
+                StringBuilder was = new StringBuilder();
+                so.screens.forEach((k, v) -> { if (k >= 8) was.append(k).append('=').append(v).append('\n'); });
+                if (was.length() > 0) so.cfg.put("screens069", was.toString());
+                so.screens.keySet().removeIf(k -> k >= 8);
+                so.cfg.keySet().removeIf(k -> k.startsWith("aptEmpty"));   // the flats not sold are emptied again once built
+                so.setDirty();
+                d.center = CENTER; d.ways = WAYS; d.setDirty();
+            });
         }
         for (int cx = -13; cx <= 12; cx++) city.setChunkForced(cx, (CAR_Z + 3) >> 4, true);   // the cars' street
     }
@@ -535,12 +569,13 @@ public final class Lobby extends SavedData {
         }
         MinecraftServer s = e.getServer();
         long now = s.getTickCount();
+        if (!Plots.MOVES.isEmpty() && s.getLevel(Plots.WORLD) instanceof ServerLevel mc) Plots.moving(mc);
         Rooms.tick(s);
         if (s.getLevel(WORLD) instanceof ServerLevel l && now % 20 == 3)
             for (ServerPlayer p : List.copyOf(l.players())) if (p.getY() < Rooms.Y - 30 && !FALLING.containsKey(p.getUUID())) send(p);   // fell out of the room somehow
         if (s.getLevel(Plots.WORLD) instanceof ServerLevel city) {
             lift(s, city, now);
-            if (now % 2 == 0) for (ServerPlayer p : List.copyOf(city.players())) { pvpDoor(p, now); pvpGate(p, now); }
+            if (now % 2 == 0) for (ServerPlayer p : List.copyOf(city.players())) pvpGate(p, now);
             boolean cars = !"off".equals(Social.get(s).cfg.get("cars"));   // admin switch
             if (!cars && !TRAIN.isEmpty()) { TRAIN.forEach(Entity::discard); TRAIN.clear(); OFFSETS.clear(); CARS.clear(); }
             if (PENDING.isEmpty() && !city.players().isEmpty()) {

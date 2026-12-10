@@ -61,10 +61,10 @@ public class TunnelScreen extends Screen {
             for (int i = 0; i < steps; i++) {
                 float a = f * 0.55f * (1 - i / (float) steps);
                 int inset = Math.round(i * Math.min(W, H) / 2f / steps * (1.2f - f * 0.4f));
-                g.fill(0, inset, inset + 1, H - inset, alpha(0xFF5A0010, a));
-                g.fill(W - inset - 1, inset, W, H - inset, alpha(0xFF5A0010, a));
-                g.fill(0, 0, W, inset, alpha(0xFF5A0010, a * 0.6f));
-                g.fill(0, H - inset, W, H, alpha(0xFF5A0010, a * 0.6f));
+                g.fill(0, inset, inset + 1, H - inset, alpha(0xFF5A0000, a));
+                g.fill(W - inset - 1, inset, W, H - inset, alpha(0xFF5A0000, a));
+                g.fill(0, 0, W, inset, alpha(0xFF5A0000, a * 0.6f));
+                g.fill(0, H - inset, W, H, alpha(0xFF5A0000, a * 0.6f));
             }
             g.fill(0, 0, W, H, alpha(0xFF070707, f * 0.35f));
             int bar = Math.round(H * 0.12f * f);   // letterbox

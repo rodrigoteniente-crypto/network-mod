@@ -153,7 +153,7 @@ public class CityMapScreen extends DeckScreen {
     /** What a double click on this lot would do, and why not. {verb, reason} — verb null when nothing. */
     String[] action(long key) {
         if (key == Long.MIN_VALUE) return new String[]{null, ""};
-        if (Plots.central(key)) return new String[]{null, "EL CENTRO DE LA CIUDAD: NO SE VENDE"};
+        if (Plots.city(key)) return new String[]{null, Plots.central(key) ? "EL CENTRO DE LA CIUDAD: NO SE VENDE" : "AVENIDA · " + CityPlan.WAYS[Math.max(0, CityPlan.wayOfBlock(Math.floorDiv(Plots.ki(key), Plots.PER), Math.floorDiv(Plots.kj(key), Plots.PER)))] + ": NO SE VENDE"};
         Home h = byLot.get(key);
         Extra x = extra.get(key);
         if (h != null && (forClan ? h.ours : h.me) || x != null && (forClan ? x.ours : x.mine && !x.ours)) {   // one of yours: its next size
@@ -204,7 +204,7 @@ public class CityMapScreen extends DeckScreen {
         long hk = lotAt(mx, my);
         if (hk != hoverKey) { hoverKey = hk; if (hk != Long.MIN_VALUE && now - openedAt > 600) play(SoundEvents.NOTE_BLOCK_HAT, 1.9f, 0.12f); }
         for (int bi = -r; bi <= r; bi++) for (int bj = -r; bj <= r; bj++) {
-            if (Plots.centralBlock(bi, bj)) continue;
+            if (Plots.cityBlock(bi, bj)) continue;   // the centre and the avenues: drawn on their own
             int bx = Plots.OX + bi * Plots.CELL, bz = Plots.OZ + bj * Plots.CELL;
             if (sx(bx + Plots.CELL) < 0 || sx(bx - Plots.ROAD) > mapW() || sy(bz + Plots.CELL) < 0 || sy(bz - Plots.ROAD) > height) continue;   // off the screen: not drawn (the city is 11×11 blocks now)
             float rv = reveal(now, bx + 32, bz + 32);
@@ -376,13 +376,34 @@ public class CityMapScreen extends DeckScreen {
         }
     }
 
-    /** The centre: four dark blocks, the square with its four screens and the pozo breathing red. */
+    /** The centre and its four avenues: dark ground, the buildings, each avenue's line in its colour out to its name, the pozo breathing red. */
     void center(GuiGraphics g, long now) {
         float rv = reveal(now, CityPlan.CX, CityPlan.CZ);
         if (rv <= 0) return;
         int x0 = CityPlan.CX - 68, z0 = CityPlan.CZ - 68;
         g.fill(Math.round(sx(x0)), Math.round(sy(z0)), Math.round(sx(x0 + 136)), Math.round(sy(z0 + 136)), alpha(0xFF0A0A0A, rv));
-        for (int[] m : CityPlan.MASSES) g.fill(Math.round(sx(CityPlan.CX + m[0])), Math.round(sy(CityPlan.CZ + m[1])), Math.round(sx(CityPlan.CX + m[2] + 1)), Math.round(sy(CityPlan.CZ + m[3] + 1)), alpha(0xFF1B1B1B, rv));
+        for (int w = 0; w < 4; w++) {   // the avenues' land
+            int[] b = CityPlan.lbox(w, -68, CityPlan.ARM + 1, CityPlan.ARM, CityPlan.FAR);
+            float ra = reveal(now, (b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+            if (ra > 0) g.fill(Math.round(sx(b[0])), Math.round(sy(b[1])), Math.round(sx(b[2] + 1)), Math.round(sy(b[3] + 1)), alpha(0xFF0A0A0A, ra));
+        }
+        for (int[] m : CityPlan.TOWERS) {
+            float ra = reveal(now, (m[0] + m[2]) / 2.0, (m[1] + m[3]) / 2.0);
+            if (ra <= 0) continue;
+            int bx0 = Math.round(sx(m[0])), bz0 = Math.round(sy(m[1])), bx1 = Math.round(sx(m[2] + 1)), bz1 = Math.round(sy(m[3] + 1));
+            g.fill(bx0, bz0, bx1, bz1, alpha(0xFF1B1B1B, ra));
+            if (zoom > 0.6f) g.renderOutline(bx0, bz0, bx1 - bx0, bz1 - bz0, alpha(0xFF000000 | m[5], ra * 0.35f));
+        }
+        for (int w = 0; w < 4; w++) {   // each avenue's line, from the pozo to its end, and its name there
+            int[] b = CityPlan.lbox(w, -1, CityPlan.POZO_R + 4, 0, CityPlan.END - 1);
+            int c = 0xFF000000 | CityPlan.WAY_RGB[w];
+            g.fill(Math.round(sx(b[0])), Math.round(sy(b[1])), Math.max(Math.round(sx(b[2] + 1)), Math.round(sx(b[0])) + 2), Math.max(Math.round(sy(b[3] + 1)), Math.round(sy(b[1])) + 2), alpha(c, rv * 0.85f));
+            int[] e = CityPlan.lbox(w, 0, CityPlan.END + 20, 0, CityPlan.END + 20);
+            String n = CityPlan.WAYS[w];
+            int lx = Math.round(sx(e[0] + 0.5)) - width(n, 1.2f) / 2, ly = Math.round(sy(e[1] + 0.5)) - 5;
+            g.fill(lx - 3, ly - 3, lx + width(n, 1.2f) + 3, ly + 12, alpha(0xE0070707, rv));
+            label(g, n, lx, ly, 1.2f, alpha(c, rv));
+        }
         int[][] screens = {{-24, -27, 48, 1}, {-24, 26, 48, 1}, {-27, -24, 1, 48}, {26, -24, 1, 48}};
         for (int s = 0; s < 4; s++) {
             int[] q = screens[s];
@@ -494,7 +515,7 @@ public class CityMapScreen extends DeckScreen {
         g.renderOutline(px - 4, y - 4, pw + 8, 44, a[0] != null ? YELLOW : LINE);
         int area = h != null ? h.area : ex != null ? ex.area() : 8;
         label(g, "LOTE " + Plots.ki(picked) + "·" + Plots.kj(picked) + "  ·  " + area + "×" + area, px, y, 1.1f, a[0] != null ? YELLOW : TEXT);
-        String who = Plots.central(picked) ? "el centro" : h != null ? "de " + h.name : ex != null ? "de " + ex.name() : "libre";
+        String who = Plots.city(picked) ? (Plots.central(picked) ? "el centro" : "la avenida") : h != null ? "de " + h.name : ex != null ? "de " + ex.name() : "libre";
         body(g, who, px, y + 13, SOFT);
         String r = a[1].replace("DOBLE CLICK: ", "");
         body(g, r.length() > 34 ? r.substring(0, 33) + "…" : r.toLowerCase(), px, y + 25, a[0] != null ? YELLOW : MUTED);

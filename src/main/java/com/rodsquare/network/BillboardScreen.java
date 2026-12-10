@@ -87,13 +87,13 @@ final class BillboardScreen extends Screen {
     void create() {
         LobbyFx.edit = true;
         onClose();
-        NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "CREAR CARTEL", "MIRÁ UNA ESQUINA Y APRETÁ G|Después la esquina opuesta y G otra vez. H cancela, V vuela por las paredes, L abre la lista."));
+        NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "CREAR CARTEL", "MIRÁ UNA ESQUINA Y APRETÁ G|Después la esquina opuesta y G otra vez. H cancela, V vuela por las paredes, L abre la lista."));
     }
 
     /** A file from the dialog (or dropped on the window) goes to the server and into the bank. */
     void upload() {
         java.nio.file.Path p = Pick.file();
-        if (p == null) { NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "BANCO", "ARRASTRÁ EL ARCHIVO|Soltá el PNG, JPG, WEBP o GIF sobre la ventana del juego.")); return; }
+        if (p == null) { NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "BANCO", "ARRASTRÁ EL ARCHIVO|Soltá el PNG, JPG, WEBP o GIF sobre la ventana del juego.")); return; }
         take(p);
     }
 
@@ -104,7 +104,7 @@ final class BillboardScreen extends Screen {
             Images.upload(key);
             NetworkMod.toasts.add(new NetworkMod.Toast(0xD8C8A8, "BANCO", "SUBIENDO|" + p.getFileName()));
         } catch (Exception e) {
-            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "BANCO", "NO SE PUDO|" + (e.getMessage() == null ? "No se pudo abrir el archivo." : e.getMessage())));
+            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "BANCO", "NO SE PUDO|" + (e.getMessage() == null ? "No se pudo abrir el archivo." : e.getMessage())));
         }
     }
 

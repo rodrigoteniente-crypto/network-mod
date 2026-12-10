@@ -321,7 +321,7 @@ public class RoomScreen extends DeckScreen {
             PENDING.put(key, i);
             Images.upload(key);
         } catch (Exception e) {
-            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "TU CUADRO", e.getMessage() == null ? "No se pudo abrir la imagen." : e.getMessage()));
+            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "TU CUADRO", e.getMessage() == null ? "No se pudo abrir la imagen." : e.getMessage()));
         }
     }
 
@@ -968,7 +968,7 @@ public class RoomScreen extends DeckScreen {
         g.pose().translate(0, 0, 700);   // (over the backpacks turning in their boxes)
         g.fill(x, y, x + w, y + h, TEXT);
         label(g, name, x + 6, y + 5, 1.3f, nameCol);
-        for (int i = 0; i < lines.size(); i++) body(g, lines.get(i), x + 6, y + 19 + i * 10, lines.get(i).startsWith("SIN GUARDAR") ? 0xFFB3122B : 0xFF2A2A2A);
+        for (int i = 0; i < lines.size(); i++) body(g, lines.get(i), x + 6, y + 19 + i * 10, lines.get(i).startsWith("SIN GUARDAR") ? 0xFFB30000 : 0xFF2A2A2A);
         g.pose().popPose();
     }
 
@@ -1103,7 +1103,7 @@ public class RoomScreen extends DeckScreen {
             g.fill(452, ty, 584, ty + 2, alpha(RED, ra));
             int sx = 460, sy = ty + 9;   // a small TV, its picture moving
             g.fill(sx, sy, sx + 30, sy + 18, alpha(0xFF0D0D0D, ra));
-            int[] bars = {0xFFF2F2F2, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFF9B4DFF, 0xFFE11D3A};
+            int[] bars = {0xFFF2F2F2, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFF9B4DFF, 0xFFE00000};
             for (int k = 0; k < 6; k++) { int bx = sx + 2 + (int) ((k * 26 / 6 + now / 120) % 26); g.fill(bx, sy + 2, Math.min(sx + 28, bx + 5), sy + 16, alpha(bars[k], ra * 0.9f)); }
             g.fill(sx + 13, sy + 18, sx + 17, sy + 22, alpha(0xFF1E1E1E, ra)); g.fill(sx + 8, sy + 22, sx + 22, sy + 24, alpha(0xFF161616, ra));
             label(g, "TELEVISIÓN", 496, ty + 7, 0.9f, alpha(TEXT, ra));

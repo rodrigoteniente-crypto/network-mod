@@ -41,7 +41,7 @@ jobs:
 
   shots:
     # in-game screenshots: push with "[shots]" in the commit message, or run by hand
-    if: contains(github.event.head_commit.message, '[shots]') || github.event_name == 'workflow_dispatch'
+    if: contains(github.event.head_commit.message, '[shots') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -62,9 +62,16 @@ jobs:
           mkdir -p /tmp/ip && curl -fsSL -o /tmp/ip/ip.jar "https://cdn.modrinth.com/data/6txNkua3/versions/N6FSewpt/immersive_paintings-neoforge-1.21.1-0.8.1.jar" || true
           (cd /tmp/ip && unzip -l ip.jar | grep "\.class" | awk '{print $4}' > classes.txt; for c in net/conczin/immersive_paintings/client/gui/ImmersivePaintingScreen 'net/conczin/immersive_paintings/client/gui/ImmersivePaintingScreen$Page' net/conczin/immersive_paintings/network/payload/c2s/PaintingEditPayload net/conczin/immersive_paintings/Painting net/conczin/immersive_paintings/entity/ImmersivePaintingEntity net/conczin/immersive_paintings/network/payload/s2c/OpenGuiPayload; do javap -p -cp ip.jar "$c"; done > javap.txt 2>&1; javap -p -c -cp ip.jar net/conczin/immersive_paintings/network/payload/c2s/PaintingEditPayload > javap_edit.txt 2>&1; javap -p -c -cp ip.jar net/conczin/immersive_paintings/client/gui/ImmersivePaintingScreen | grep -n -i -E "page|Component.translatable|ldc" | head -200 > javap_screen.txt 2>&1) || true
       - name: run client and take screenshots
-        env: { NETWORK_SHOTS: '1', LIBGL_ALWAYS_SOFTWARE: '1', MESA_GL_VERSION_OVERRIDE: '4.5' }
+        env:
+          NETWORK_SHOTS: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          MESA_GL_VERSION_OVERRIDE: '4.5'
+          MSG: ${{ github.event.head_commit.message }}
         # 1280x720: the notebook's small print has to be judged at a size close to a real window
+        # "[shots:45w,46m]" in the commit message: only the shots whose names start with those
         run: |
+          export NETWORK_SHOTS_ONLY="$(printf '%s' "$MSG" | sed -n 's/.*\[shots:\([^]]*\)\].*/\1/p' | head -1)"
+          echo "only: $NETWORK_SHOTS_ONLY"
           mkdir -p run && printf 'overrideWidth:1280\noverrideHeight:720\n' > run/options.txt
           timeout 1500 xvfb-run -a -s "-screen 0 1600x900x24" gradle runClient --no-daemon || true
       - name: publish screenshots
