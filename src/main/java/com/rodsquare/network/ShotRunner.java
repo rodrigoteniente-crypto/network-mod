@@ -27,10 +27,10 @@ public final class ShotRunner {
     static net.minecraft.core.BlockPos TV_AT = net.minecraft.core.BlockPos.ZERO;
     static net.minecraft.core.BlockPos CHEST_AT = net.minecraft.core.BlockPos.ZERO;
     static final boolean ON = System.getenv("NETWORK_SHOTS") != null;
-    /** CI: only the shots whose names start with one of these (comma separated), and the first one that sets everything up. */
+    /** CI: only the shots whose names start with one of these (comma separated), and the first ones that set everything up. */
     static final String ONLY = System.getenv("NETWORK_SHOTS_ONLY");
     static boolean wanted(int i) {
-        if (ONLY == null || ONLY.isBlank() || i == 0) return true;
+        if (ONLY == null || ONLY.isBlank() || SHOTS[i].name().startsWith("0")) return true;   // (the first ones set everything up: the intro, the room, into the city)
         for (String pre : ONLY.split(",")) if (!pre.isBlank() && SHOTS[i].name().startsWith(pre.trim())) return true;
         return false;
     }
