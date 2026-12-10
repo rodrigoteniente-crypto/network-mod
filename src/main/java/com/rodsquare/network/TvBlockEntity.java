@@ -32,6 +32,11 @@ public class TvBlockEntity extends BlockEntity {
     }
 
     @Override
+    public void onLoad() { super.onLoad(); if (level != null && !level.isClientSide) Tv.TVS.add(this); }
+    @Override
+    public void setRemoved() { super.setRemoved(); Tv.TVS.remove(this); }
+
+    @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider r) { return saveWithoutMetadata(r); }
 
     @Override

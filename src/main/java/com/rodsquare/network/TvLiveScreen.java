@@ -21,6 +21,10 @@ import org.joml.Vector3f;
 final class TvLiveScreen extends DeckScreen {
     /** The one looked at (their uuid), and whose house HouseView holds. */
     static String sel = "", houseOf = "";
+    /** OP · AJUSTES: the staff's settings instead of the one looked at. */
+    static boolean ajustes;
+    static final String[] CFG_NAME = {"", "DISTANCIA DEL SONIDO (BLOQUES)", "DISTANCIA DE LA IMAGEN (BLOQUES)", "TRANSMISIONES A LA VEZ", "TELES POR TRANSMISIÓN"};
+    static final int[] CFG_STEP = {0, 4, 8, 1, 1};
     final long openedAt = Util.getMillis();
     String asked = "";
 
@@ -72,7 +76,13 @@ final class TvLiveScreen extends DeckScreen {
                 @Override protected void renderWidget(GuiGraphics g, int mx, int my, float pt) { }   // (drawn with the page: drawUi)
             });
         }
-        JsonObject o = cur();
+        if (staff()) addRenderableWidget(new NButton(470, 44, 114, 14, ClientEvents.vt("OP · AJUSTES"), b -> { ajustes = !ajustes; rebuildWidgets(); }, ajustes).accent(YELLOW));
+        if (staff() && ajustes) for (int k = 1; k < Tv.CFG_KEY.length; k++) {   // each setting: − and +
+            int kk = k, y = 84 + (k - 1) * 30;
+            addRenderableWidget(new NButton(470, y, 24, 16, ClientEvents.vt("−"), b -> NetClient.send("tvCfg", Map.of("k", kk, "v", TvClient.cfg[kk] - CFG_STEP[kk])), false));
+            addRenderableWidget(new NButton(560, y, 24, 16, ClientEvents.vt("+"), b -> NetClient.send("tvCfg", Map.of("k", kk, "v", TvClient.cfg[kk] + CFG_STEP[kk])), false));
+        }
+        JsonObject o = staff() && ajustes ? null : cur();
         if (o != null) {
             String n = NetClient.s(o, "n", "?"), d = NetClient.s(o, "d", WorldMap.CITY);
             int x = NetClient.i(o, "x", 0), z = NetClient.i(o, "z", 0);
@@ -119,13 +129,27 @@ final class TvLiveScreen extends DeckScreen {
         g.fill(0, 0, VW, VH, 0xFF070707);
         header(g, 1);
         List<JsonObject> l = TvClient.live;
-        int sig = l.size() * 31 + sel.hashCode() + (l.isEmpty() ? 0 : NetClient.i(cur(), "f", 0)) + TvClient.fpsDef * 7;
+        int sig = l.size() * 31 + sel.hashCode() + (l.isEmpty() ? 0 : NetClient.i(cur(), "f", 0)) + TvClient.fpsDef * 7 + java.util.Arrays.hashCode(TvClient.cfg);
         if (sig != seen) { seen = sig; rebuildWidgets(); }   // someone went on or off, or the numbers changed: the buttons follow
         label(g, "TVS EN VIVO", 16, 44, 1.6f, alpha(TEXT, a));
         label(g, l.size() + (l.size() == 1 ? " TRANSMITIENDO" : " TRANSMITIENDO"), 16 + width("TVS EN VIVO", 1.6f) + 10, 50, 0.9f, alpha(l.isEmpty() ? MUTED : RED, a));
         if (staff()) {
             label(g, "OP · PRÓXIMAS TRANSMISIONES · CUADROS POR SEGUNDO", 16, 306, 0.7f, alpha(MUTED, a));
             if (!l.isEmpty()) label(g, "OP · ESTA · CUADROS POR SEGUNDO", 452, 306, 0.7f, alpha(MUTED, a));
+        }
+        if (staff() && ajustes) {   // the settings, on the right
+            g.fill(204, 60, 584, 330, alpha(0xFF0C0C0C, a));
+            g.renderOutline(204, 60, 380, 270, alpha(YELLOW, a));
+            label(g, "OP · AJUSTES DE LAS TELES", 214, 66, 1f, alpha(YELLOW, a));
+            for (int k = 1; k < Tv.CFG_KEY.length; k++) {
+                int y = 84 + (k - 1) * 30;
+                label(g, CFG_NAME[k], 214, y + 4, 0.8f, alpha(TEXT, a));
+                String v = String.valueOf(TvClient.cfg[k]);
+                label(g, v, 527 - width(v, 1.2f) / 2, y + 3, 1.2f, alpha(TEXT, a));
+            }
+            body(g, "El sonido y la imagen: para las que se prendan desde ahora", 214, 210, alpha(MUTED, a));
+            body(g, "(el sonido cambia también en las que están en vivo).", 214, 222, alpha(MUTED, a));
+            body(g, "Cada uno muestra lo suyo en sus teles cercanas (64 bloques).", 214, 240, alpha(MUTED, a));
         }
         if (l.isEmpty()) {
             body(g, "Nadie está transmitiendo ahora.", 16, 82, alpha(MUTED, a));
@@ -146,7 +170,7 @@ final class TvLiveScreen extends DeckScreen {
             label(g, NetClient.i(o, "near", 0) + " CERCA · " + ago(o) + (staff() ? " · " + NetClient.i(o, "f", 24) + " FPS" : ""), 30, y + 28, 0.7f, alpha(MUTED, a));
         }
         JsonObject o = cur();
-        if (o == null) return;
+        if (o == null || staff() && ajustes) return;
         // the middle: (staff) the picture as it comes, and the house with the TV in it
         int hy = 60, hh = 264;
         if (staff()) {

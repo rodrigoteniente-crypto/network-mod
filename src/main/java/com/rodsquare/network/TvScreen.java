@@ -95,7 +95,7 @@ final class TvScreen extends net.minecraft.client.gui.screens.Screen {
             g.blit(thumbs.get(i), tx, ty, 0, 0, TW, TH, TW, TH);
         }
         body(g, "Los que estén cerca (y el staff) ven tu pantalla" + (audio ? " y escuchan tu PC." : "."), x + 12, cy() - 2, SOFT);
-        body(g, "Mirá qué mostrás." + (audio ? " Se escucha hasta " + (int) Tv.HEAR + " bloques: el círculo rojo del piso." : ""), x + 12, cy() + 9, MUTED);
+        body(g, "Mirá qué mostrás." + (audio ? " Se escucha hasta " + TvClient.cfg[1] + " bloques: el círculo rojo del piso." : ""), x + 12, cy() + 9, MUTED);
         super.render(g, mx, my, dt);
     }
 

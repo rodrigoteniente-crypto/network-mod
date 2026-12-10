@@ -44,12 +44,13 @@ public class TvVoice implements VoicechatPlugin {
     }
 
     /** Where a TV's sound comes from; null if the voice chat is not up. Not sent back to the one showing (they hear their PC). */
-    static Object channel(ServerLevel l, BlockPos pos, UUID streamer, java.util.function.BooleanSupplier selfToo) {
+    static void distance(Object ch, int d) { if (ch instanceof LocationalAudioChannel c) c.setDistance(d); }
+    static Object channel(ServerLevel l, BlockPos pos, UUID streamer, java.util.function.BooleanSupplier selfToo, int hear) {
         VoicechatServerApi s = server;
         if (s == null) return null;
         LocationalAudioChannel ch = s.createLocationalAudioChannel(UUID.randomUUID(), s.fromServerLevel(l), s.createPosition(pos.getX() + 0.5, pos.getY() + 1.2, pos.getZ() + 0.5));
         if (ch == null) return null;
-        ch.setDistance((float) Tv.HEAR);
+        ch.setDistance((float) hear);
         ch.setCategory("network_tv");
         ch.setFilter(pl -> selfToo.getAsBoolean() || !pl.getUuid().equals(streamer));
         return ch;

@@ -44,17 +44,44 @@ final class Tv {
         String title = "";
         long since;
         int fps;
+        /** Its owner's other TVs near it: they show it too (and sound, each with its own voice). */
+        final List<BlockPos> mirrors = new ArrayList<>();
+        final List<Object> mirrorCh = new ArrayList<>();
+        List<BlockPos> all() { List<BlockPos> a = new ArrayList<>(); a.add(pos); a.addAll(mirrors); return a; }
         /** Staff watching it from their notebook, wherever they are. */
         final java.util.Set<UUID> watch = new java.util.HashSet<>();
     }
     /** Pictures a second: what the staff can choose, and what a new transmission starts with (kept in the world's folder). */
     static final int[] FPS = {4, 8, 12, 16, 24, 30};
-    static int fpsDef = -1;
+    /** The staff's settings (OP · AJUSTES in TVS EN VIVO), kept in the world's folder: the next ones' pictures a second, how far the sound and the picture go, how many show at once, and on how many TVs each. */
+    static final String[] CFG_KEY = {"fps", "hear", "see", "max", "teles"};
+    static final int[] CFG_DEF = {24, 32, 48, 4, 4}, CFG_MIN = {4, 8, 16, 1, 1}, CFG_MAX = {30, 96, 128, 12, 8};
+    static int[] cfg;
     static java.nio.file.Path fpsFile(MinecraftServer s) { return s.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("network-tele.txt"); }
-    static int fpsDef(MinecraftServer s) {
-        if (fpsDef < 0) try { fpsDef = Integer.parseInt(java.nio.file.Files.readString(fpsFile(s)).trim()); } catch (Exception e) { fpsDef = 24; }
-        return fpsDef;
+    static int cfg(MinecraftServer s, int k) {
+        if (cfg == null) {
+            cfg = CFG_DEF.clone();
+            try {
+                for (String line : java.nio.file.Files.readAllLines(fpsFile(s))) {
+                    String[] kv = line.trim().split("=");
+                    if (kv.length == 1 && !kv[0].isEmpty()) cfg[0] = Integer.parseInt(kv[0]);   // (the old file: only the pictures a second)
+                    else for (int i = 0; i < CFG_KEY.length; i++) if (kv.length == 2 && kv[0].equals(CFG_KEY[i])) cfg[i] = Math.max(CFG_MIN[i], Math.min(CFG_MAX[i], Integer.parseInt(kv[1])));
+                }
+            } catch (Exception ignored) { }
+        }
+        return cfg[k];
     }
+    static void setCfg(MinecraftServer s, int k, int v) {
+        cfg(s, 0);
+        cfg[k] = Math.max(CFG_MIN[k], Math.min(CFG_MAX[k], v));
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < CFG_KEY.length; i++) b.append(CFG_KEY[i]).append('=').append(cfg[i]).append('\n');
+        try { java.nio.file.Files.writeString(fpsFile(s), b); } catch (Exception ignored) { }
+        if (k == 1) for (Live v : LIVE.values()) { TvVoice.distance(v.channel, cfg[1]); for (Object c : v.mirrorCh) TvVoice.distance(c, cfg[1]); }   // (the ones on now hear it too)
+    }
+    static int fpsDef(MinecraftServer s) { return cfg(s, 0); }
+    /** Every TV in the worlds now, to find a person's others. */
+    static final java.util.Set<TvBlockEntity> TVS = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     static int fps(int f) { int best = FPS[0]; for (int v : FPS) if (Math.abs(v - f) < Math.abs(best - f)) best = v; return best; }
     /** One at a time per person. */
     static final Map<UUID, Live> LIVE = new LinkedHashMap<>();
@@ -84,8 +111,15 @@ final class Tv {
             }
             case "tvFpsDef" -> {   // staff: what the next ones start with
                 if (!op(p)) return;
-                fpsDef = fps(Net.i(o, "f", 24));
-                try { java.nio.file.Files.writeString(fpsFile(p.server), Integer.toString(fpsDef)); } catch (Exception ignored) { }
+                setCfg(p.server, 0, fps(Net.i(o, "f", 24)));
+                broadcast(p.server);
+            }
+            case "tvCfg" -> {   // staff: one of the settings
+                if (!op(p)) return;
+                int k = Net.i(o, "k", -1);
+                if (k < 1 || k >= CFG_KEY.length) return;
+                setCfg(p.server, k, Net.i(o, "v", CFG_DEF[k]));
+                NetworkMod.LOG.info("[tele] {} puso {} en {}", p.getGameProfile().getName(), CFG_KEY[k], cfg[k]);
                 broadcast(p.server);
             }
             case "tvWatch" -> {   // staff: its pictures to your notebook too, from anywhere (one at a time)
@@ -118,15 +152,21 @@ final class Tv {
         if (!(p.level() instanceof ServerLevel l) || !(l.getBlockEntity(pos) instanceof TvBlockEntity be) || !p.getUUID().equals(be.owner)) return;
         if (p.distanceToSqr(Vec3.atCenterOf(pos)) > 12 * 12) { Fx.toast(p, Fx.CYAN, "TELEVISIÓN", "Acercate a tu tele para transmitir."); return; }
         stop(p.getUUID(), null);
-        if (LIVE.size() >= MAX_LIVE) { Fx.toast(p, Fx.CYAN, "TELEVISIÓN", "Ya hay " + MAX_LIVE + " teles transmitiendo: probá en un rato."); return; }
+        int max = cfg(p.server, 3);
+        if (LIVE.size() >= max) { Fx.toast(p, Fx.CYAN, "TELEVISIÓN", "Ya hay " + max + (max == 1 ? " transmisión" : " transmisiones") + ": probá en un rato."); return; }
         Live v = new Live();
         v.level = l; v.pos = pos.immutable(); v.who = p.getUUID(); v.name = p.getGameProfile().getName(); v.last = v.since = System.currentTimeMillis();
         v.title = title.replaceAll("[\\p{Cntrl}§]", "").trim();
         if (v.title.length() > 40) v.title = v.title.substring(0, 40);
         v.fps = fpsDef(p.server);
         v.audio = audio && SVC;
+        for (TvBlockEntity o : new ArrayList<>(TVS))   // your other TVs near it show it too
+            if (o != be && !o.isRemoved() && o.getLevel() == l && p.getUUID().equals(o.owner) && o.getBlockPos().closerThan(pos, 64) && v.mirrors.size() < cfg(p.server, 4) - 1) v.mirrors.add(o.getBlockPos().immutable());
         if (v.audio) {
-            try { v.channel = TvVoice.channel(l, v.pos, v.who, () -> v.self); } catch (Throwable t) { NetworkMod.LOG.warn("tele: sin audio ({})", t.toString()); }
+            try {
+                v.channel = TvVoice.channel(l, v.pos, v.who, () -> v.self, cfg(p.server, 1));
+                for (BlockPos m : v.mirrors) { Object c = TvVoice.channel(l, m, v.who, () -> v.self, cfg(p.server, 1)); if (c != null) v.mirrorCh.add(c); }
+            } catch (Throwable t) { NetworkMod.LOG.warn("tele: sin audio ({})", t.toString()); }
             if (v.channel == null) v.audio = false;
         }
         LIVE.put(v.who, v);
@@ -146,8 +186,13 @@ final class Tv {
     }
 
     static void removed(Level level, BlockPos pos) {
-        for (Live v : new ArrayList<>(LIVE.values())) if (v.level == level && v.pos.equals(pos)) stop(v.who, "Se sacó la tele.");
+        for (Live v : new ArrayList<>(LIVE.values())) {
+            if (v.level != level) continue;
+            if (v.pos.equals(pos)) stop(v.who, "Se sacó la tele.");
+            else { int k = v.mirrors.indexOf(pos); if (k >= 0) { v.mirrors.remove(k); if (k < v.mirrorCh.size()) v.mirrorCh.remove(k); broadcast(level.getServer()); } }
+        }
     }
+
 
     /** A piece of a picture from the one showing: on to everyone near the TV (not back to them: they see theirs straight). */
     static void frame(ServerPlayer p, NetworkMod.TvFrame f) {
@@ -158,19 +203,18 @@ final class Tv {
         v.bytes += f.data().length;
         if (v.bytes > 1_600_000) return;   // (far more than 360p at 24 a second: not passed on)
         v.last = now;
-        Vec3 c = Vec3.atCenterOf(v.pos);
-        for (ServerPlayer t : v.level.players()) if (t != p && t.distanceToSqr(c) < SEE * SEE) PacketDistributor.sendToPlayer(t, f);
-        for (UUID u : v.watch) {   // and to the staff watching from their notebook (once: not twice to one who is also near)
-            ServerPlayer t = p.server.getPlayerList().getPlayer(u);
-            if (t != null && t != p && (t.level() != v.level || t.distanceToSqr(c) >= SEE * SEE)) PacketDistributor.sendToPlayer(t, f);
-        }
+        double see = cfg(p.server, 2);
+        java.util.Set<ServerPlayer> to = new java.util.HashSet<>();
+        for (BlockPos b : v.all()) { Vec3 c = Vec3.atCenterOf(b); for (ServerPlayer t : v.level.players()) if (t != p && t.distanceToSqr(c) < see * see) to.add(t); }
+        for (UUID u : v.watch) { ServerPlayer t = p.server.getPlayerList().getPlayer(u); if (t != null && t != p) to.add(t); }   // and the staff watching from their notebook (once each)
+        for (ServerPlayer t : to) PacketDistributor.sendToPlayer(t, f);
     }
 
     /** 20 ms of sound (Opus): into the voice chat, at the TV. */
     static void audio(ServerPlayer p, NetworkMod.TvAudio a) {
         Live v = LIVE.get(p.getUUID());
         if (v == null || !v.audio || v.channel == null || v.pos.asLong() != a.pos() || a.data().length > 1500) return;
-        try { TvVoice.send(v.channel, a.data()); } catch (Throwable t) { v.audio = false; }
+        try { TvVoice.send(v.channel, a.data()); for (Object c : v.mirrorCh) TvVoice.send(c, a.data()); } catch (Throwable t) { v.audio = false; }
     }
 
     static void buy(ServerPlayer p) {
@@ -192,7 +236,8 @@ final class Tv {
         for (Live v : LIVE.values()) {
             Vec3 c = Vec3.atCenterOf(v.pos);
             int near = 0;
-            for (ServerPlayer t : v.level.players()) if (!t.getUUID().equals(v.who) && t.distanceToSqr(c) < SEE * SEE) near++;
+            double see = cfg(s, 2);
+            for (ServerPlayer t : v.level.players()) if (!t.getUUID().equals(v.who) && t.distanceToSqr(c) < see * see) near++;
             int[] pr = Loot.get(s).of(v.who);
             Long home = pd.homes.get(v.who);
             Social.Clan cl = so.clanOf(v.who);
@@ -201,9 +246,13 @@ final class Tv {
             m.put("d", v.level.dimension().location().toString()); m.put("t", v.title); m.put("ago", (now - v.since) / 1000); m.put("near", near); m.put("f", v.fps);
             m.put("exp", pr[0]); m.put("dia", pr[3]); m.put("deaths", pr[4]); m.put("lots", pd.lotsOf(v.who)); m.put("size", pd.size(v.who)); m.put("lvl", home == null ? 0 : pd.lvl(home));
             m.put("clan", cl == null ? "" : cl.name);
+            List<Object> mm = new ArrayList<>();
+            for (BlockPos b : v.mirrors) mm.add(List.of(b.getX(), b.getY(), b.getZ()));
+            m.put("m", mm);
             l.add(m);
         }
-        Map<String, Object> out = Map.of("l", l, "fd", fpsDef(s));
+        cfg(s, 0);
+        Map<String, Object> out = Map.of("l", l, "fd", fpsDef(s), "cfg", cfg.clone());
         for (ServerPlayer t : s.getPlayerList().getPlayers()) Net.send(t, "tvLive", out);
     }
     static void tell(ServerPlayer t) { broadcast(t.server); }

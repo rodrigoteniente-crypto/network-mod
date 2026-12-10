@@ -55,6 +55,7 @@ public class TvBlock extends Block implements EntityBlock {
             be.owner = pl.getUUID();
             be.ownerName = pl.getGameProfile().getName();
             be.setChanged();
+            Tv.TVS.add(be);
             level.sendBlockUpdated(pos, state, state, 3);
         }
     }

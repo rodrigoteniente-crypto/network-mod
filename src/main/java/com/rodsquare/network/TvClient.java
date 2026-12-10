@@ -39,6 +39,15 @@ public final class TvClient {
     /** Pictures a second, as the server says (the staff choose it); and what the next ones start with. */
     static volatile int fps = 24;
     static int fpsDef = 24;
+    /** The staff's settings: next pictures a second, sound and picture distance, transmissions at once, TVs each. */
+    static int[] cfg = Tv.CFG_DEF.clone();
+    /** A TV and the others showing the same (its owner's near it). */
+    static List<BlockPos> at(JsonObject o) {
+        List<BlockPos> l = new ArrayList<>();
+        l.add(new BlockPos(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0)));
+        for (var e : NetClient.arr(o, "m")) { var a = e.getAsJsonArray(); l.add(new BlockPos(a.get(0).getAsInt(), a.get(1).getAsInt(), a.get(2).getAsInt())); }
+        return l;
+    }
     /** Your transmission's title (what you are watching), kept for the next time. */
     static String title = "";
     /** AISLAR SONIDO: what you share is heard only from Minecraft (the other programs muted on your PC while you show). */
@@ -60,8 +69,12 @@ public final class TvClient {
     static int monitor;
     static boolean wantAudio = true;
 
-    static Scr screen(BlockPos pos) { Scr s = SCREENS.get(pos.asLong()); return s != null && Util.getMillis() - s.at < 4000 ? s : null; }
-    static JsonObject liveAt(BlockPos pos) { for (JsonObject o : live) if (NetClient.i(o, "x", 0) == pos.getX() && NetClient.i(o, "y", 0) == pos.getY() && NetClient.i(o, "z", 0) == pos.getZ()) return o; return null; }
+    static Scr screen(BlockPos pos) {
+        Scr s = SCREENS.get(pos.asLong());
+        if (s == null) { JsonObject o = liveAt(pos); if (o != null) s = SCREENS.get(BlockPos.asLong(NetClient.i(o, "x", 0), NetClient.i(o, "y", 0), NetClient.i(o, "z", 0))); }   // (another of its TVs: the same picture)
+        return s != null && Util.getMillis() - s.at < 4000 ? s : null;
+    }
+    static JsonObject liveAt(BlockPos pos) { for (JsonObject o : live) if (at(o).contains(pos)) return o; return null; }
 
     /** A piece of someone's picture (main thread): when all its pieces are here, decoded aside and shown. */
     static void frame(NetworkMod.TvFrame f) {
@@ -119,7 +132,7 @@ public final class TvClient {
             case "tvFps" -> fps = Math.max(1, NetClient.i(o, "f", 24));
             case "tvHouse" -> TvLiveScreen.house(o);
             case "tvEnd" -> { streaming = false; String why = NetClient.s(o, "why", ""); if (!why.isEmpty()) NetworkMod.toasts.add(new NetworkMod.Toast(0xFF00E5FF, "TELEVISIÓN", why)); }
-            case "tvLive" -> { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(o, "l")) { JsonObject j = e.getAsJsonObject(); j.addProperty("got", Util.getMillis()); l.add(j); } live = l; fpsDef = NetClient.i(o, "fd", 24); }
+            case "tvLive" -> { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(o, "l")) { JsonObject j = e.getAsJsonObject(); j.addProperty("got", Util.getMillis()); l.add(j); } live = l; fpsDef = NetClient.i(o, "fd", 24); var c = NetClient.arr(o, "cfg"); if (c.size() == cfg.length) for (int i = 0; i < cfg.length; i++) cfg[i] = c.get(i).getAsInt(); }
             default -> { }
         }
     }
@@ -267,9 +280,10 @@ public final class TvClient {
         int march = (int) (Util.getMillis() / 120);
         for (JsonObject o : live) {
             if (!NetClient.b(o, "a") || !dim.equals(NetClient.s(o, "d", ""))) continue;
-            double cx = NetClient.i(o, "x", 0) + 0.5, cy = NetClient.i(o, "y", 0) + 0.06, cz = NetClient.i(o, "z", 0) + 0.5;
+            for (BlockPos tb : at(o)) {
+            double cx = tb.getX() + 0.5, cy = tb.getY() + 0.06, cz = tb.getZ() + 0.5;
             if (cam.distanceToSqr(cx, cy, cz) > 96 * 96) continue;
-            float r = (float) Tv.HEAR, w = 0.16f;
+            float r = cfg[1], w = 0.16f;
             int n = 192;
             for (int k = 0; k < n; k++) {
                 if (((k + march) & 3) >= 2) continue;
@@ -280,6 +294,7 @@ public final class TvClient {
                 for (int q = 0; q < 4; q++) vc.addVertex(m, p[q * 2], y, p[q * 2 + 1]).setColor(0.88f, 0.11f, 0.23f, 0.55f);
                 for (int q = 3; q >= 0; q--) vc.addVertex(m, p[q * 2], y, p[q * 2 + 1]).setColor(0.88f, 0.11f, 0.23f, 0.55f);
             }
+        }
         }
         buf.endBatch(net.minecraft.client.renderer.RenderType.lightning());
         ps.popPose();

@@ -21,9 +21,11 @@ final class TvRay {
         Map<Long, float[]> now = new HashMap<>();
         for (var o : TvClient.live) {
             if (!dim.equals(NetClient.s(o, "d", ""))) continue;
-            Vec3 tv = new Vec3(NetClient.i(o, "x", 0) + 0.5, NetClient.i(o, "y", 0) + 1.2, NetClient.i(o, "z", 0) + 0.5);
-            if (tv.distanceTo(ear) > Tv.HEAR + 8) continue;
-            now.put(net.minecraft.core.BlockPos.containing(tv).asLong(), SoundRays.at(mc.level, ear, tv));
+            for (var b : TvClient.at(o)) {
+                Vec3 tv = new Vec3(b.getX() + 0.5, b.getY() + 1.2, b.getZ() + 0.5);
+                if (tv.distanceTo(ear) > TvClient.cfg[1] + 8) continue;
+                now.put(net.minecraft.core.BlockPos.containing(tv).asLong(), SoundRays.at(mc.level, ear, tv));
+            }
         }
         RAYS.clear();
         RAYS.putAll(now);
