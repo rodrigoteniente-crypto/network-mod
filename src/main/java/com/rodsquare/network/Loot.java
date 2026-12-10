@@ -106,8 +106,35 @@ public final class Loot extends SavedData {
         return d != null && d.copyTag().contains(k);
     }
 
+    /** 0.68.3: safe is no mark at all (only at-risk carries one), so a saved pile and a new one are the same item and stack. */
     static void mark(ItemStack s, String add, String remove) {
+        if (SAFE.equals(add)) { clean(s); return; }
         CustomData.update(DataComponents.CUSTOM_DATA, s, t -> { t.remove(remove); t.putBoolean(add, true); });
+    }
+
+    /** Takes off both marks (and the custom data, if they were all it had). True if it changed. */
+    static boolean clean(ItemStack s) {
+        if (!has(s, SAFE) && !has(s, RISK)) return false;
+        CustomData.update(DataComponents.CUSTOM_DATA, s, t -> { t.remove(SAFE); t.remove(RISK); });
+        CustomData d = s.get(DataComponents.CUSTOM_DATA);
+        if (d != null && d.isEmpty()) s.remove(DataComponents.CUSTOM_DATA);
+        return true;
+    }
+
+    /** Going down to the pozo: what you bring is yours, so it gets the safe mark there (it comes off back in the city). */
+    @SubscribeEvent
+    public static void down(PlayerEvent.PlayerChangedDimensionEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || p.isCreative() || !inPozo(p.level()) || inPozo(p.server.getLevel(e.getFrom()))) return;
+        for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && !has(s, SAFE) && !has(s, RISK)) CustomData.update(DataComponents.CUSTOM_DATA, s, t -> t.putBoolean(SAFE, true));
+    }
+
+    /** The old safe mark, from before 0.68.3: off, so old piles join the new ones. */
+    static boolean unOld(ItemStack s) {
+        if (!has(s, SAFE)) return false;
+        CustomData.update(DataComponents.CUSTOM_DATA, s, t -> t.remove(SAFE));
+        CustomData d = s.get(DataComponents.CUSTOM_DATA);
+        if (d != null && d.isEmpty()) s.remove(DataComponents.CUSTOM_DATA);
+        return true;
     }
 
     static boolean inPozo(Level l) { return l.dimension() != Lobby.WORLD && l.dimension() != Plots.WORLD; }
@@ -133,11 +160,10 @@ public final class Loot extends SavedData {
         for (ServerPlayer p : e.getServer().getPlayerList().getPlayers()) {
             if (p.isCreative() || p.isSpectator()) continue;
             boolean pozo = inPozo(p.level());
-            for (ItemStack s : all(p.getInventory())) {
-                if (s.isEmpty() || has(s, SAFE) && !pozo || has(s, RISK)) continue;
-                if (pozo && !has(s, SAFE)) mark(s, RISK, SAFE);
-                else if (!pozo) mark(s, SAFE, RISK);
-                tidy = true;
+            for (ItemStack s : all(p.getInventory())) {   // in the pozo: unmarked is new (at risk); out of it, the safe mark comes off so piles join
+                if (s.isEmpty()) continue;
+                if (pozo) { if (!has(s, SAFE) && !has(s, RISK)) { mark(s, RISK, SAFE); tidy = true; } }
+                else if (unOld(s)) tidy = true;
             }
             if (tidy) merge(p.getInventory().items);   // just marked: now it is the same as the pile you had, so they join (it sat apart: "no stackea")
             tidy = false;
@@ -167,8 +193,13 @@ public final class Loot extends SavedData {
             for (var t : Stickers.get(cp.server).listAt(cp.level(), bh.getBlockPos())) { var c = (net.minecraft.nbt.CompoundTag) t; if (c.getInt("t") != 2) l.add(java.util.Map.of("k", c.getString("k"), "i", c.getInt("i"), "r", c.getFloat("r"))); }
             Net.send(cp, "craftSt", java.util.Map.of("l", l));
         }
-        if (!(e.getEntity() instanceof ServerPlayer p) || inPozo(p.level()) || p.isCreative()) return;
-        for (var sl : e.getContainer().slots) { ItemStack s = sl.getItem(); if (sl.container != p.getInventory() && !s.isEmpty() && s.isStackable() && !has(s, SAFE) && !has(s, RISK)) mark(s, SAFE, RISK); }
+        if (!(e.getEntity() instanceof ServerPlayer p) || p.isCreative()) return;
+        boolean pozo = inPozo(p.level());
+        for (var sl : e.getContainer().slots) {   // in the pozo, what lies in a chest is loot (at risk); in the city, old marks come off so the piles join
+            ItemStack s = sl.getItem();
+            if (sl.container == p.getInventory() || s.isEmpty()) continue;
+            if (!pozo) unOld(s);
+        }
     }
 
     /** What you pick up is marked before it lands in your inventory: unmarked, it would not merge with the stack you already carry (one log per slot). */
@@ -178,7 +209,7 @@ public final class Loot extends SavedData {
         ItemStack s = e.getItemEntity().getItem();
         if (s.isEmpty()) return;
         if (inPozo(p.level())) { if (!has(s, SAFE) && !has(s, RISK)) mark(s, RISK, SAFE); }
-        else if (!has(s, RISK) && !has(s, SAFE)) mark(s, SAFE, RISK);
+        else unOld(s);
     }
 
     // ------------------------------------------------------------------ securing
@@ -222,7 +253,7 @@ public final class Loot extends SavedData {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         List<ItemStack> keep = new ArrayList<>();
         e.getDrops().removeIf((ItemEntity it) -> {
-            if (has(it.getItem(), SAFE)) { keep.add(it.getItem().copy()); return true; }
+            if (has(it.getItem(), SAFE) || !inPozo(p.level()) && !has(it.getItem(), RISK)) { keep.add(it.getItem().copy()); return true; }
             return false;
         });
         if (keep.isEmpty()) return;
@@ -237,7 +268,7 @@ public final class Loot extends SavedData {
     public static void death(LivingDeathEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         int lost = 0;
-        for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && !has(s, SAFE)) lost += s.getCount();
+        for (ItemStack s : all(p.getInventory())) if (!s.isEmpty() && (has(s, RISK) || inPozo(p.level()) && !has(s, SAFE))) lost += s.getCount();
         Loot l = get(p.server);
         int[] pr = l.of(p.getUUID());
         pr[2] += lost; pr[4]++;
