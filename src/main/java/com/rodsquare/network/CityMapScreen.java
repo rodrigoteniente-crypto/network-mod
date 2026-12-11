@@ -389,6 +389,13 @@ public class CityMapScreen extends DeckScreen {
             g.fill(bx0, bz0, bx1, bz1, alpha(0xFF1B1B1B, ra));
             if (zoom > 0.6f) g.renderOutline(bx0, bz0, bx1 - bx0, bz1 - bz0, alpha(0xFF000000 | m[5], ra * 0.35f));
         }
+        for (int[] m : CityPlan.TOWERS) for (int[] o : CityPlan.TOWERS) {   // a tower and its wing are one building: no line where they touch, so it reads as one L
+            int ax = Math.max(m[0], o[0]), bx = Math.min(m[2], o[2]), az = Math.max(m[1], o[1]), bz = Math.min(m[3], o[3]);
+            float ra = reveal(now, (ax + bx) / 2.0, (az + bz) / 2.0);
+            if (ra <= 0) continue;
+            if (m[3] + 1 == o[1] && ax < bx) g.fill(Math.round(sx(ax)) + 1, Math.round(sy(o[1])) - 1, Math.round(sx(bx + 1)) - 1, Math.round(sy(o[1])) + 1, alpha(0xFF1B1B1B, ra));
+            if (m[2] + 1 == o[0] && az < bz) g.fill(Math.round(sx(o[0])) - 1, Math.round(sy(az)) + 1, Math.round(sx(o[0])) + 1, Math.round(sy(bz + 1)) - 1, alpha(0xFF1B1B1B, ra));
+        }
         int[][] screens = {{-24, -27, 48, 1}, {-24, 26, 48, 1}, {-27, -24, 1, 48}, {26, -24, 1, 48}};
         for (int s = 0; s < 4; s++) {
             int[] q = screens[s];
