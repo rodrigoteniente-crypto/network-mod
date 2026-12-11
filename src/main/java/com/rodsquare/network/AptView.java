@@ -32,7 +32,7 @@ final class AptView {
     /** The finish chosen before buying: floor and walls. */
     static int fl, wl;
 
-    /** 0.72: the tab drawn again. Left: the city from above, its eight towers to click. Middle: the chosen tower's floors, the highest first. Right: the chosen flat. */
+    /** 0.72: the tab drawn again. Left: the eight towers in 3D, turning, every flat a slab in its colour (as it always was). Middle: the towers to choose and the chosen one's floors, the highest first. Right: the chosen flat. */
     static int tower;
     static final int PX = VX + 12, PY = VY + 52, PS = 196, FX = VX + 220, FW = 108;
     static final String[] OUT = {"NO", "NE", "SO", "SE"};
@@ -52,18 +52,16 @@ final class AptView {
     static void build(MenuScreen s) {
         ask();
         if (data == null) return;
-        var tw = NetClient.arr(data, "towers");
-        for (int t = 0; t < tw.size(); t++) {   // the towers on the plan
-            var q = tw.get(t).getAsJsonArray();
-            int x0 = PX + pm(q.get(0).getAsInt()), y0 = PY + pm(q.get(1).getAsInt()), x1 = PX + pm(q.get(2).getAsInt() + 1), y1 = PY + pm(q.get(3).getAsInt() + 1), tt = t;
-            int best = 1; for (JsonObject o : floors(t)) { int st = state(o); if (st == 2) { best = 2; break; } if (st == 0) best = 0; }
-            s.addBtn(new NButton(x0, y0, x1 - x0, y1 - y0, ClientEvents.vt(t < 4 ? "" + "ABCD".charAt(t) : OUT[t - 4]), b -> { tower = tt; sel = -2; s.reb(); }, t == tower)).accent(col(best));
+        int n = NetClient.arr(data, "towers").size(), bw = (FW - 6) / 4;
+        for (int t = 0; t < n; t++) {   // the towers: the four round the square, then the four outer ones
+            int tt = t, best = 1; for (JsonObject o : floors(t)) { int st = state(o); if (st == 2) { best = 2; break; } if (st == 0) best = 0; }
+            s.addBtn(new NButton(FX + t % 4 * (bw + 2), VY + 52 + t / 4 * 17, bw, 15, ClientEvents.vt(t < 4 ? "" + "ABCD".charAt(t) : OUT[t - 4]), b -> { tower = tt; sel = -2; s.reb(); }, t == tower)).accent(col(best));
         }
         int row = 0;
         for (JsonObject o : floors(tower)) {   // its floors
             int id = NetClient.i(o, "id", -9);
             String nm = id == -1 ? "ÁTICO" : "PISO " + NetClient.i(o, "k", 0) + (state(o) == 0 ? " · " + NetClient.i(o, "price", 0) : "");
-            s.addBtn(new NButton(FX, VY + 70 + row++ * 21, FW, 18, ClientEvents.vt(nm), b -> { sel = id; s.reb(); }, id == sel)).accent(col(state(o)));
+            s.addBtn(new NButton(FX, VY + 106 + row++ * 21, FW, 18, ClientEvents.vt(nm), b -> { sel = id; s.reb(); }, id == sel)).accent(col(state(o)));
         }
         JsonObject c = chosen();
         if (c == null) return;
@@ -134,22 +132,40 @@ final class AptView {
         int free = 0; for (JsonObject o : l) if (state(o) == 0) free++;
         s.title(g, "DEPARTAMENTOS", VX + 12, VY + 9, 1.5f, TEXT, a);
         s.text(g, "Pisos enteros con vista · " + free + " libres de " + (l.size() - 1), VX + 12, VY + 30, MUTED, a);
-        // ---- the city from above: the square, its wings, the streets; the towers are the buttons
+        // ---- the towers in 3D, turning slowly: every flat a slab in its colour, the chosen one lit whole
         g.fill(PX, PY, PX + PS, PY + PS, alpha(0xFF0E0E11, a));
         g.renderOutline(PX, PY, PS, PS, alpha(0xFF2E2E2E, a));
-        int mid = PX + pm(-0.5f), midY = PY + pm(-0.5f);
-        g.fill(mid - 4, PY + 1, mid + 4, PY + PS - 1, alpha(0xFF17171C, a));   // the two avenues through the square
-        g.fill(PX + 1, midY - 4, PX + PS - 1, midY + 4, alpha(0xFF17171C, a));
-        for (int k = 1; k < CityPlan.MASSES.length && k < 8; k += 2) { int[] m = CityPlan.MASSES[k]; g.fill(PX + pm(m[0]), PY + pm(m[1]), PX + pm(m[2] + 1), PY + pm(m[3] + 1), alpha(0xFF24242B, a)); }
-        float pulse = 0.6f + 0.4f * (float) Math.sin(now / 400.0);
-        g.fill(mid - 3, midY - 3, mid + 3, midY + 3, alpha(RED, a * pulse));   // the lift
-        s.text(g, "N", PX + PS - 10, PY + 4, MUTED, a);
+        double yaw = now / 9000.0, pitch = 0.5, sc = PS / 400.0;
+        float cx = PX + PS / 2f, cy = PY + PS * 0.74f;
+        List<Quad> quads = new ArrayList<>();
+        flat(quads, -150, -150, 150, 150, 0, yaw, pitch, sc, cx, cy, 0x30202026);   // the lots
+        flat(quads, -27, -27, 27, 27, 0.2f, yaw, pitch, sc, cx, cy, 0x50303038);   // the square
+        box(quads, -3, 0, -3, 4, 64, 4, yaw, pitch, sc, cx, cy, alpha(RED, 0.35f));   // the lift's tube
+        for (int k = 1; k < CityPlan.MASSES.length && k < 8; k += 2) { int[] m = CityPlan.MASSES[k]; box(quads, m[0], 0, m[1], m[2] + 1, m[4], m[3] + 1, yaw, pitch, sc, cx, cy, 0x10FFFFFF); }
         var tw = NetClient.arr(data, "towers");
-        for (int t = 0; t < tw.size(); t++) {   // round each tower, what it has: something free, all sold, or yours
+        for (int t = 0; t < tw.size(); t++) {
             var q = tw.get(t).getAsJsonArray();
-            int x0 = PX + pm(q.get(0).getAsInt()), y0 = PY + pm(q.get(1).getAsInt()), x1 = PX + pm(q.get(2).getAsInt() + 1), y1 = PY + pm(q.get(3).getAsInt() + 1);
-            int best = 1; for (JsonObject o : floors(t)) { int st = state(o); if (st == 2) { best = 2; break; } if (st == 0) best = 0; }
-            g.renderOutline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, alpha(col(best), a * (t == tower ? 1f : 0.55f)));
+            box(quads, q.get(0).getAsInt(), 0, q.get(1).getAsInt(), q.get(2).getAsInt() + 1, q.get(4).getAsInt(), q.get(3).getAsInt() + 1, yaw, pitch, sc, cx, cy, t == tower ? 0x30FFFFFF : 0x14FFFFFF);
+        }
+        for (JsonObject o : l) {
+            int st = state(o); boolean on = NetClient.i(o, "id", -9) == sel;
+            float x0 = NetClient.i(o, "x0", 0), z0 = NetClient.i(o, "z0", 0), x1 = NetClient.i(o, "x1", 0) + 1, z1 = NetClient.i(o, "z1", 0) + 1, y = NetClient.i(o, "y", 0);
+            box(quads, x0, y, z0, x1, y + (on ? 8 : 2), z1, yaw, pitch, sc, cx, cy, alpha(col(st), on ? 0.85f : st == 1 ? 0.35f : 0.6f));
+        }
+        quads.sort((p, q) -> Float.compare(q.d(), p.d()));
+        Matrix4f mt = g.pose().last().pose();
+        var vc = g.bufferSource().getBuffer(RenderType.gui());
+        RenderSystem.enableBlend();
+        for (Quad q : quads) {
+            int c = alpha(q.c(), a);
+            for (int i = 0; i < 4; i++) vc.addVertex(mt, q.p()[i * 2], q.p()[i * 2 + 1], 0).setColor(c);
+        }
+        g.flush();
+        for (int t = 0; t < tw.size(); t++) {   // each tower's name over it, turning with it
+            var q = tw.get(t).getAsJsonArray();
+            float[] p = pt((q.get(0).getAsInt() + q.get(2).getAsInt() + 1) / 2f, q.get(4).getAsInt() + 10, (q.get(1).getAsInt() + q.get(3).getAsInt() + 1) / 2f, yaw, pitch, sc, cx, cy);
+            String nm = t < 4 ? "" + "ABCD".charAt(t) : OUT[t - 4];
+            s.text(g, nm, Math.round(p[0]) - Minecraft().font.width(nm) / 2, Math.round(p[1]) - 4, t == tower ? TEXT : MUTED, a);
         }
         int lx = PX, ly = PY + PS + 6;
         for (Object[] k : new Object[][]{{RED, "libre"}, {0xFF606060, "vendido"}, {0xFFFFFFFF, "tuyo"}}) {
@@ -158,9 +174,9 @@ final class AptView {
             lx += 20 + Minecraft().font.width((String) k[1]);
         }
         // ---- the chosen tower's floors
-        s.text(g, tname(tower), FX, VY + 54, RED, a);
-        g.fill(FX, VY + 65, FX + FW, VY + 66, alpha(0xFF2E2E2E, a));
-        if (floors(tower).isEmpty()) s.text(g, "Sin pisos.", FX, VY + 72, MUTED, a);
+        s.text(g, tname(tower), FX, VY + 90, RED, a);
+        g.fill(FX, VY + 101, FX + FW, VY + 102, alpha(0xFF2E2E2E, a));
+        if (floors(tower).isEmpty()) s.text(g, "Sin pisos.", FX, VY + 108, MUTED, a);
         // ---- the chosen flat
         g.fill(LX - 8, VY, LX - 7, VY + VH, alpha(0xFF2E2E2E, a));
         JsonObject c = chosen();
