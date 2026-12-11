@@ -27,8 +27,8 @@ public final class Apartments {
     }
     static final int[] TOWER = {0, 2, 4, 6};   // which of CityPlan.MASSES: the four round the square
     /** Per tower, which floors: all above the lower block beside it, so every window looks out over the city, not at a wall. */
-    static final int[][] FLOORS = {{7, 9, 11, 13}, {7, 9, 11, 13}, {7, 9, 11, 13}, {7, 9, 11, 13}};   // 0.72: the same in the four towers, all above the giant screens and the wings: the square on one side, the lots on the others
-    static final int[] PRICE = {1000, 1500, 2000, 3000};
+    static final int[][] FLOORS = {{9, 11, 13}, {9, 11, 13}, {9, 11, 13}, {9, 11, 13}};   // 0.72: the same in the four towers, all above the giant screens and the wings: the square on one side, the lots on the others
+    static final int[] PRICE = {1500, 2000, 3000};
     /** What the flats sold before 0.72 cost, by their old number (they are gone: their owners get it back). */
     static int oldPrice(int id) { return new int[]{1000, 2000, 3000}[id % 3]; }
 
