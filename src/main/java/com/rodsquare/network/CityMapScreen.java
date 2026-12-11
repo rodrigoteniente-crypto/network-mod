@@ -382,26 +382,24 @@ public class CityMapScreen extends DeckScreen {
         if (rv <= 0) return;
         int x0 = CityPlan.CX - 68, z0 = CityPlan.CZ - 68;
         g.fill(Math.round(sx(x0)), Math.round(sy(z0)), Math.round(sx(x0 + 136)), Math.round(sy(z0 + 136)), alpha(0xFF0A0A0A, rv));
-        for (int[] m : CityPlan.TOWERS) {
-            float ra = reveal(now, (m[0] + m[2]) / 2.0, (m[1] + m[3]) / 2.0);
+        // the four buildings: each one plain L (its tower and its low wing together), one thin line round it, the tower's letter on it
+        int[][] ms = CityPlan.MASSES;
+        for (int pass = 0; pass < 2; pass++) for (int k = 0; k < ms.length; k++) {
+            int[] m = ms[k], o = ms[k ^ 1];   // (o: the other half of the same building)
+            float ra = reveal(now, CityPlan.CX + (m[0] + m[2]) / 2.0, CityPlan.CZ + (m[1] + m[3]) / 2.0);
             if (ra <= 0) continue;
-            int bx0 = Math.round(sx(m[0])), bz0 = Math.round(sy(m[1])), bx1 = Math.round(sx(m[2] + 1)), bz1 = Math.round(sy(m[3] + 1));
-            g.fill(bx0, bz0, bx1, bz1, alpha(0xFF1B1B1B, ra));
-            if (zoom > 0.6f) g.renderOutline(bx0, bz0, bx1 - bx0, bz1 - bz0, alpha(0xFF000000 | m[5], ra * 0.35f));
+            int bx0 = Math.round(sx(CityPlan.CX + m[0])), bz0 = Math.round(sy(CityPlan.CZ + m[1])), bx1 = Math.round(sx(CityPlan.CX + m[2] + 1)), bz1 = Math.round(sy(CityPlan.CZ + m[3] + 1));
+            if (pass == 0) { g.fill(bx0, bz0, bx1, bz1, alpha(0xFF4A4A4A, ra)); continue; }
+            g.fill(bx0 + 1, bz0 + 1, bx1 - 1, bz1 - 1, alpha(0xFF1E1E1E, ra));
+            int ax = Math.round(sx(CityPlan.CX + Math.max(m[0], o[0]))) + 1, bx = Math.round(sx(CityPlan.CX + Math.min(m[2], o[2]) + 1)) - 1;
+            if (m[3] + 1 == o[1]) g.fill(ax, bz1 - 1, bx, bz1 + 1, alpha(0xFF1E1E1E, ra));   // no line where the two halves touch
+            if (o[3] + 1 == m[1]) g.fill(ax, bz0 - 1, bx, bz0 + 1, alpha(0xFF1E1E1E, ra));
+            if (m[5] == -1 && zoom > 0.6f) { String n = "" + "ABCD".charAt(k / 2); label(g, n, (bx0 + bx1) / 2 - Math.round(width(n, 1f) / 2f), (bz0 + bz1) / 2 - 4, 1f, alpha(0xFF8A8A86, ra)); }
         }
-        for (int[] m : CityPlan.TOWERS) for (int[] o : CityPlan.TOWERS) {   // a tower and its wing are one building: no line where they touch, so it reads as one L
-            int ax = Math.max(m[0], o[0]), bx = Math.min(m[2], o[2]), az = Math.max(m[1], o[1]), bz = Math.min(m[3], o[3]);
-            float ra = reveal(now, (ax + bx) / 2.0, (az + bz) / 2.0);
-            if (ra <= 0) continue;
-            if (m[3] + 1 == o[1] && ax < bx) g.fill(Math.round(sx(ax)) + 1, Math.round(sy(o[1])) - 1, Math.round(sx(bx + 1)) - 1, Math.round(sy(o[1])) + 1, alpha(0xFF1B1B1B, ra));
-            if (m[2] + 1 == o[0] && az < bz) g.fill(Math.round(sx(o[0])) - 1, Math.round(sy(az)) + 1, Math.round(sx(o[0])) + 1, Math.round(sy(bz + 1)) - 1, alpha(0xFF1B1B1B, ra));
-        }
-        int[][] screens = {{-24, -27, 48, 1}, {-24, 26, 48, 1}, {-27, -24, 1, 48}, {26, -24, 1, 48}};
-        for (int s = 0; s < 4; s++) {
-            int[] q = screens[s];
-            int c = RED & 0xFFFFFF;   // the centre is the pozo: all in your colour
-            g.fill(Math.round(sx(CityPlan.CX + q[0])), Math.round(sy(CityPlan.CZ + q[1])), Math.round(sx(CityPlan.CX + q[0] + q[2])) + 1, Math.round(sy(CityPlan.CZ + q[1] + q[3])) + 1, alpha(0xFF000000 | c, rv * 0.9f));
-        }
+        // the lift in the middle is the only red thing: the giant screens are four short lines over the corridors' mouths, clear of the buildings
+        int[][] screens = {{-6, -28, 12, 2}, {-6, 26, 12, 2}, {-28, -6, 2, 12}, {26, -6, 2, 12}};
+        for (int[] q : screens)
+            g.fill(Math.round(sx(CityPlan.CX + q[0])), Math.round(sy(CityPlan.CZ + q[1])), Math.round(sx(CityPlan.CX + q[0] + q[2])), Math.round(sy(CityPlan.CZ + q[1] + q[3])), alpha(RED, rv * 0.9f));
         float cx = sx(CityPlan.CX + 0.5), cz = sy(CityPlan.CZ + 0.5);
         for (int ring = 3; ring >= 0; ring--) {
             float f = ((now / 900f) + ring * 0.25f) % 1f, s = (4 + ring * 3 + f * 3) * zoom;
