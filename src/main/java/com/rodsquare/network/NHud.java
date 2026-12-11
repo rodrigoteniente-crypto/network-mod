@@ -186,7 +186,7 @@ public final class NHud {
 
     static void claimed(int house) {
         if (mc == null) mc = Minecraft.getInstance();
-        NetworkMod.toasts.add(new NetworkMod.Toast(0xFFD23F, "LA CIUDAD · TU CASA", "ES TUYA|Construí adentro del cuadrado. Lo que traés del pozo lo GUARDÁS acá: MANTENÉ [E] en el menú que flota."));
+        NetworkMod.toasts.add(new NetworkMod.Toast(0xFFD23F, "LA CIUDAD · TU CASA", "ES TUYA|Construí adentro del cuadrado. Lo que traés de arriba lo GUARDÁS acá: MANTENÉ [E] en el menú que flota."));
     }
 
     /** In the pozo, near a terminal you haven't found: signal bars that fill as you get closer. */
@@ -214,7 +214,7 @@ public final class NHud {
             float yy = y - n * (size + gap);
             fill(x - 1, yy - 1, size + 2, size + 2, t.clan ? Ui.YELLOW : CYAN);
             net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, MapData.skin(t.uuid), Math.round(x), Math.round(yy), size);
-            String where = t.dim.contains("overworld") ? "POZO" : t.dim.contains("ciudad") ? "CIUDAD" : t.dim.contains("lobby") ? "SU HABITACIÓN" : "";
+            String where = t.dim.contains("overworld") ? "ARRIBA" : t.dim.contains("ciudad") ? "CIUDAD" : t.dim.contains("lobby") ? "SU HABITACIÓN" : "";
             String lbl = t.name.toUpperCase() + (where.isEmpty() ? "" : " · " + where);
             float lw = w(lbl, 16) + p(10);
             fill(x - lw - p(4), yy + size / 2f - p(10), lw, p(20), a(INK, 0.7f));
@@ -300,9 +300,9 @@ public final class NHud {
     /** target: 0 the room's computer, 1 the pozo, -1 none. Each step is done by a state, so it never gets stuck. */
     static final Step[] STEPS = {
         new Step("TU HABITACIÓN", "Acá empezás siempre. La PC te muestra cómo vas y te lleva a la ciudad.", "E", "Usá la PC", 0),
-        new Step("LA CIUDAD", "Entrá a la ciudad: ahí están todos, las casas y el pozo.", "E", "PC → ENTRAR A LA CIUDAD", 0),
+        new Step("LA CIUDAD", "Entrá a la ciudad: ahí están todos, las casas y el ascensor.", "E", "PC → ENTRAR A LA CIUDAD", 0),
         new Step("EL MAPA", "En el mapa de la ciudad elegís dónde va tu casa.", "M", "Abrí el mapa", -1),
-        new Step("EL POZO", "Los diamantes salen de EL POZO. Tirate al pozo del centro.", "CAMINÁ", "Seguí el marcador EL POZO", 1),
+        new Step("ARRIBA", "Los diamantes se consiguen ARRIBA. Subite al ascensor del centro.", "CAMINÁ", "Seguí el marcador ARRIBA", 1),
         new Step("VOLVER Y GUARDAR", "Volvé por una terminal prendida y guardá lo que trajiste en tu casa.", "M", "Buscá una terminal prendida", -1)};
     static final Step NO_LOT = new Step("ELEGÍ TU CASA", "Abrí el mapa y hacé doble click en un lote libre: ahí va tu casa. Cuesta " + Plots.HOME_PRICE + " diamantes.", "M", "Abrí el mapa", -1);
     static long plotAt;
@@ -376,7 +376,7 @@ public final class NHud {
         } else {
             NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
             if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE && !pi.host().isEmpty()) { head = "LA CIUDAD · VECINO"; title = "HACER LUGAR"; body = "Pagá " + Plots.LOT_PRICE + " y la casa de " + pi.host() + " se muda entera a un lote libre: este pasa a ser tuyo."; chip = "E"; action = "en el menú que flota"; }
-            else if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) { boolean first = pi.myLots() == 0; head = "LA CIUDAD · EN VENTA"; title = "SE VENDE"; body = first ? "Tu casa: " + Plots.HOME_PRICE + " diamantes. Acá construís y guardás lo que traés del pozo." : "Sumalo por " + Plots.LOT_PRICE + " diamantes: pegado a tu casa o como terreno aparte."; chip = "M"; action = "mapa · doble click"; }
+            else if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) { boolean first = pi.myLots() == 0; head = "LA CIUDAD · EN VENTA"; title = "SE VENDE"; body = first ? "Tu casa: " + Plots.HOME_PRICE + " diamantes. Acá construís y guardás lo que traés de arriba." : "Sumalo por " + Plots.LOT_PRICE + " diamantes: pegado a tu casa o como terreno aparte."; chip = "M"; action = "mapa · doble click"; }
             else if (pi.here() == NetworkMod.PlotInfo.HERE_FREE) { head = "LA CIUDAD · LOTE LIBRE"; title = "BALDÍO"; body = "Solo se compran lotes pegados a los tuyos."; chip = null; action = null; }
             else if (!pi.host().isEmpty()) { head = "LA CIUDAD · DE OTRO"; title = pi.host().toUpperCase(); body = "Invitados " + pi.guests() + " de " + pi.limit() + "."; chip = null; action = null; }
             else return;
@@ -663,7 +663,7 @@ public final class NHud {
             cy += p(8);
             int depth = 63 - mc.player.getBlockY();
             long secs = (Util.getMillis() - pozoIn) / 1000;
-            String[][] rows = {{"PROFUNDIDAD", depth > 0 ? depth + " M" : "SUPERFICIE"}, {"EN RIESGO", risk > 0 ? Integer.toString(risk) : "NADA"}, {"TIEMPO EN EL POZO", String.format("%02d:%02d", secs / 60, secs % 60)}};
+            String[][] rows = {{"PROFUNDIDAD", depth > 0 ? depth + " M" : "SUPERFICIE"}, {"EN RIESGO", risk > 0 ? Integer.toString(risk) : "NADA"}, {"TIEMPO ARRIBA", String.format("%02d:%02d", secs / 60, secs % 60)}};
             for (String[] r : rows) {
                 t(r[0], x + pad, cy + p(3), 16, SOFT);
                 t(r[1], x + pw - pad - w(r[1], 18), cy + p(2), 18, r[0].equals("EN RIESGO") && risk > 0 ? RED : TEXT);

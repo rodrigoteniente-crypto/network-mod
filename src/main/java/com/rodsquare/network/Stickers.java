@@ -894,7 +894,7 @@ public final class Stickers extends SavedData {
                 d.unpackBags(p);
                 if (d.bagsOf(me).contains(m)) { say(p, false, "Ya tenés esa mochila: está en INVENTARIO, arriba de los cofres."); return; }
                 int cost = BAG_PRICE[m - 1], have = Loot.safeDiamonds(p);
-                if (!Loot.paySafe(p, cost)) { say(p, false, "Cuesta " + cost + " diamantes y tenés " + have + " guardados (encima y en los cofres de tu casa; los del pozo no cuentan)."); return; }
+                if (!Loot.paySafe(p, cost)) { say(p, false, "Cuesta " + cost + " diamantes y tenés " + have + " guardados (encima y en los cofres de tu casa; los de arriba no cuentan)."); return; }
                 CompoundTag own = new CompoundTag(); own.putInt("m", m); d.design(me, "bags").add(own);
                 Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.6f);
                 say(p, true, "Mochila " + BAG_NAME[m - 1].toLowerCase() + ": ya la tenés puesta. La cambiás en INVENTARIO.");
@@ -927,7 +927,7 @@ public final class Stickers extends SavedData {
                 if (d.pool(cap.getInt("groups"), -1).isEmpty()) { say(p, false, "Esta cápsula todavía no tiene nada adentro."); return; }
                 int cost = Math.max(1, cap.getInt("price")), have = Loot.safeDiamonds(p);
                 if (p.getInventory().getFreeSlot() < 0) { say(p, false, "Tenés el inventario lleno: hacé un lugar y volvé a comprar (no se te cobró nada)."); return; }
-                if (!Loot.paySafe(p, cost)) { say(p, false, "Cuesta " + cost + " diamantes y tenés " + have + " guardados (encima y en los cofres de tu casa; los del pozo no cuentan)."); return; }   // (the same payment as lots and sizes)
+                if (!Loot.paySafe(p, cost)) { say(p, false, "Cuesta " + cost + " diamantes y tenés " + have + " guardados (encima y en los cofres de tu casa; los de arriba no cuentan)."); return; }   // (the same payment as lots and sizes)
                 int n = d.nextBuy++;
                 CompoundTag c = new CompoundTag();
                 c.putInt("n", n); c.putUUID("u", me); c.putString("who", p.getGameProfile().getName()); c.putInt("id", 0); c.putInt("price", cost); c.putString("coin", "minecraft:diamond"); c.putLong("at", System.currentTimeMillis()); c.putInt("cap", cap.getInt("id"));

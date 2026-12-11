@@ -118,7 +118,7 @@ public class TunnelScreen extends Screen {
         if (tt > TUNNEL && !sent && minecraft.player != null) {
             sent = true;
             sound(3, SoundEvents.AMETHYST_CLUSTER_BREAK, 1.8f, 1f);
-            Loading.start("REGRESANDO A NETWORK", BONE, 2400, pozo && lost > 0 ? "lo que no guardaste quedó en el pozo" : null);
+            Loading.start("REGRESANDO A NETWORK", BONE, 2400, pozo && lost > 0 ? "lo que no guardaste quedó arriba" : null);
             minecraft.player.respawn();
             minecraft.setScreen(null);
         }

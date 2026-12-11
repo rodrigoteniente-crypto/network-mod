@@ -74,7 +74,7 @@ public final class Lobby extends SavedData {
         ServerLevel city = p.server.getLevel(Plots.WORLD);
         if (city == null) { Rooms.send(p); return; }
         p.setNoGravity(true);
-        p.teleportTo(city, CityPlan.CX + 0.5, CityPlan.G - 70, CityPlan.CZ + 0.5, 180, 0);
+        p.teleportTo(city, CityPlan.CX + 0.5, WAIT_Y, CityPlan.CZ + 0.5, 180, 0);
         p.setDeltaMovement(0, 0, 0);
         p.hurtMarked = true;
         ENTRY.add(p.getUUID());
@@ -239,11 +239,14 @@ public final class Lobby extends SavedData {
         return Math.abs(x - (CityPlan.CX + 0.5)) < CityPlan.POZO_R + 1 && Math.abs(z - (CityPlan.CZ + 0.5)) < CityPlan.POZO_R + 1;
     }
 
-    // The lift: one cabin for everybody. It waits at the top with its gate open; someone picks a destination on its
-    // computer and five seconds later it goes down with whoever is inside (the others watch it leave), then it comes
-    // back up, bringing the people who are arriving in the city. While it travels nobody can use it.
+    // The lift: one cabin for everybody. It waits on the square with its gate open; someone picks a destination on its
+    // computer and five seconds later it goes UP its glass tube with whoever is inside (the others watch it leave), then
+    // it comes back down, bringing the people who are arriving in the city. While it travels nobody can use it.
+    // (0.72: it used to go down a hole. The states keep their names: DOWN = leaving, UP = coming back.)
     static final int IDLE = 0, COUNT = 1, DOWN = 2, UP = 3;
-    static final int RIDE_DOWN = 100, RIDE_UP = 60, CAB = 2;   // ticks down and up; the cabin is the 5×5 inside the gate
+    static final int RIDE_DOWN = 100, RIDE_UP = 60, CAB = 2;   // ticks leaving and coming back; the cabin is the 5×5 inside the gate
+    /** Where arrivals wait, up the tube: where the cabin starts down from. */
+    static final double WAIT_Y = CityPlan.G + 1 + 0.5 * RIDE_UP;
     static int liftState;
     static long liftT;   // tick the state began (COUNT: the tick it leaves)
     /** Arrivals waiting deep in the shaft for the cabin, arrivals riding up, and what each is told when they step out. */
@@ -292,7 +295,7 @@ public final class Lobby extends SavedData {
         for (int pass = 0; pass < 2; pass++) for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
             int ring = Math.max(Math.abs(dx), Math.abs(dz));
             BlockPos at = new BlockPos(CityPlan.CX + dx, CityPlan.G, CityPlan.CZ + dz);
-            if (ring <= CAB) { if (pass == 0) l.setBlock(at, away ? air : floor, 3); }
+            if (ring <= CAB) { }   // (its floor is the square's now: nothing opens under it)
             else if (!(Math.abs(dx) == 3 && Math.abs(dz) == 3) && !(dx == 0 && dz == -3))   // not the corner posts, not the computer
                 for (int y = 1; y <= 2; y++) l.setBlock(at.above(y), !away ? air : pass == 0 ? bars : net.minecraft.world.level.block.Block.updateFromNeighbourShapes(bars, l, at.above(y)), 3);
         }
@@ -303,7 +306,7 @@ public final class Lobby extends SavedData {
     static void platform(ServerLevel l, double top) {
         double x = CityPlan.CX + 0.5, z = CityPlan.CZ + 0.5;
         if (platform == null || platform.isRemoved()) {
-            for (Entity e : l.getEntities(net.minecraft.world.entity.EntityType.BLOCK_DISPLAY, new net.minecraft.world.phys.AABB(x - 5, CityPlan.G - 95, z - 5, x + 5, CityPlan.G + 9, z + 5), e -> e.getTags().contains("network_lift"))) e.discard();
+            for (Entity e : l.getEntities(net.minecraft.world.entity.EntityType.BLOCK_DISPLAY, new net.minecraft.world.phys.AABB(x - 5, CityPlan.G - 95, z - 5, x + 5, CityPlan.G + 80, z + 5), e -> e.getTags().contains("network_lift"))) e.discard();
             net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag(), bs = new net.minecraft.nbt.CompoundTag(), tr = new net.minecraft.nbt.CompoundTag(), br = new net.minecraft.nbt.CompoundTag();
             t.putString("id", "minecraft:block_display");
             bs.putString("Name", "minecraft:polished_blackstone");
@@ -330,7 +333,7 @@ public final class Lobby extends SavedData {
         ServerLevel city = p.server.getLevel(Plots.WORLD);
         if (city == null) return;
         p.setNoGravity(true);
-        p.teleportTo(city, CityPlan.CX + 0.5, CityPlan.G + 1 - 0.5 * RIDE_UP, CityPlan.CZ + 0.5, 0, 0);   // where the cabin starts up from: no jump when it picks you up (a long one and the game puts you back, again and again)
+        p.teleportTo(city, CityPlan.CX + 0.5, WAIT_Y, CityPlan.CZ + 0.5, 0, 0);   // where the cabin starts up from: no jump when it picks you up (a long one and the game puts you back, again and again)
         p.setDeltaMovement(0, 0, 0);
         p.hurtMarked = true;
         WAITING.add(p.getUUID());
@@ -354,12 +357,12 @@ public final class Lobby extends SavedData {
     }
 
     static void startUp(MinecraftServer s, ServerLevel city, long now) {
-        for (ServerPlayer p : city.players()) if (inCage(p)) {   // standing where the floor is about to open
+        for (ServerPlayer p : city.players()) if (inCage(p)) {   // standing where the cabin is about to land
             p.teleportTo(CityPlan.CX + 0.5, CityPlan.G + 1, CityPlan.CZ + 5.5);
-            Fx.toast(p, Fx.RED, "ASCENSOR", "ESTÁ SUBIENDO|Dejá salir a los que llegan.");
+            Fx.toast(p, Fx.RED, "ASCENSOR", "ESTÁ LLEGANDO|Dejá salir a los que llegan.");
         }
         if (liftState == IDLE) cabin(city, true);
-        double top = CityPlan.G + 1 - 0.5 * RIDE_UP;
+        double top = WAIT_Y;
         int n = 0;
         for (UUID id : List.copyOf(WAITING)) {
             ServerPlayer p = s.getPlayerList().getPlayer(id);
@@ -378,16 +381,16 @@ public final class Lobby extends SavedData {
 
     static void lift(MinecraftServer s, ServerLevel city, long now) {
         long t = now - liftT;
-        if (now % 20 == 0) for (ServerPlayer p : city.players()) {   // anyone left down the shaft (a restart, a fall, a lost packet) waits for the cabin like the rest
+        if (now % 20 == 0) for (ServerPlayer p : city.players()) {   // anyone left up the tube (a restart, a fall, a lost packet) waits for the cabin like the rest
             UUID id = p.getUUID();
-            if (p.isSpectator() || p.getY() > CityPlan.G - 3 || Math.abs(p.getX() - CityPlan.CX - 0.5) > 4 || Math.abs(p.getZ() - CityPlan.CZ - 0.5) > 4) continue;
+            if (p.isSpectator() || p.isCreative() || p.getY() < CityPlan.G + 6 || Math.abs(p.getX() - CityPlan.CX - 0.5) > 4 || Math.abs(p.getZ() - CityPlan.CZ - 0.5) > 4) continue;
             if (WAITING.contains(id) || RISERS.contains(id) || DROP.containsKey(id) || ENTRY.contains(id)) continue;   // (on the entry menu you wait down there too: you go up only when you choose)
             p.setNoGravity(true);
             WAITING.add(id);
             ARRIVE.putIfAbsent(id, "city");
         }
-        if (liftState == UP && !WAITING.isEmpty()) {   // the cabin is on its way up: whoever arrives now gets on it, nobody waits a whole trip
-            double top = CityPlan.G + 1 - 0.5 * (RIDE_UP - t);
+        if (liftState == UP && !WAITING.isEmpty()) {   // the cabin is on its way back: whoever arrives now gets on it, nobody waits a whole trip
+            double top = CityPlan.G + 1 + 0.5 * (RIDE_UP - t);
             int n = RISERS.size();
             for (UUID id : List.copyOf(WAITING)) {
                 ServerPlayer p = s.getPlayerList().getPlayer(id);
@@ -404,13 +407,13 @@ public final class Lobby extends SavedData {
             case IDLE -> { if (!WAITING.isEmpty()) startUp(s, city, now); }
             case COUNT -> { if (now >= liftT) startDown(s, city, now); }
             case DOWN -> {
-                double top = CityPlan.G + 1 - 0.3 * t;
+                double top = CityPlan.G + 1 + 0.3 * t;
                 platform(city, top);
                 for (UUID id : List.copyOf(DROP.keySet())) {
                     ServerPlayer p = s.getPlayerList().getPlayer(id);
                     if (p == null || p.level() != city) { DROP.remove(id); continue; }
                     p.fallDistance = 0;
-                    if (t % 2 == 0) { p.setDeltaMovement(0, -0.3, 0); p.hurtMarked = true; }
+                    if (t % 2 == 0) { p.setDeltaMovement(0, 0.3, 0); p.hurtMarked = true; }
                     if (Math.abs(p.getY() - top) > 1.5) p.teleportTo(p.getX(), top, p.getZ());
                     if (t >= RIDE_DOWN) {
                         DROP.remove(id);
@@ -421,13 +424,13 @@ public final class Lobby extends SavedData {
                 if (t >= RIDE_DOWN) { DEST.clear(); startUp(s, city, now); }
             }
             case UP -> {
-                double top = CityPlan.G + 1 - 0.5 * (RIDE_UP - t);
+                double top = CityPlan.G + 1 + 0.5 * (RIDE_UP - t);
                 platform(city, top);
                 for (UUID id : List.copyOf(RISERS)) {
                     ServerPlayer p = s.getPlayerList().getPlayer(id);
                     if (p == null || p.level() != city) { RISERS.remove(id); ARRIVE.remove(id); continue; }
                     p.fallDistance = 0;
-                    if (t % 2 == 0) { p.setDeltaMovement(0, 0.5, 0); p.hurtMarked = true; }
+                    if (t % 2 == 0) { p.setDeltaMovement(0, -0.5, 0); p.hurtMarked = true; }
                     if (Math.abs(p.getY() - top) > 1.5) p.teleportTo(p.getX(), top, p.getZ());
                 }
                 if (t >= RIDE_UP) {
@@ -490,7 +493,7 @@ public final class Lobby extends SavedData {
     @SubscribeEvent
     public static void onFall(LivingFallEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
-        boolean safe = p.level().dimension() == WORLD || p.level().dimension() == Plots.WORLD && overPozo(p.getX(), p.getZ()) && p.getY() < CityPlan.G;
+        boolean safe = p.level().dimension() == WORLD || p.level().dimension() == Plots.WORLD && overPozo(p.getX(), p.getZ());
         if (safe) e.setDistance(0);
     }
 
@@ -656,7 +659,7 @@ public final class Lobby extends SavedData {
             var inv = p.getInventory();
             int n = 0;
             for (int i = 0; i < inv.getContainerSize(); i++) if (Loot.has(inv.getItem(i), Loot.RISK)) { n += inv.getItem(i).getCount(); inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY); }
-            if (n > 0) Fx.toast(p, Fx.RED, "EL POZO", "LO PERDISTE|Saliste sin pasar por una terminal: lo que traías de abajo quedó allá.");
+            if (n > 0) Fx.toast(p, Fx.RED, "ARRIBA", "LO PERDISTE|Saliste sin pasar por una terminal: lo que traías de abajo quedó allá.");
         }
         if (e.getEntity() instanceof ServerPlayer p) { intro(p); ranking(p.server); PacketDistributor.sendToPlayer(p, new NetworkMod.Live(live)); }
     }

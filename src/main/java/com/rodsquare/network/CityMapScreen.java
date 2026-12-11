@@ -401,7 +401,7 @@ public class CityMapScreen extends DeckScreen {
             g.renderOutline(Math.round(cx - s), Math.round(cz - s), Math.round(s * 2), Math.round(s * 2), alpha(RED, (1 - f) * 0.7f * rv));
         }
         g.fill(Math.round(cx - 3.5f * zoom), Math.round(cz - 3.5f * zoom), Math.round(cx + 3.5f * zoom), Math.round(cz + 3.5f * zoom), alpha(RED, rv));
-        String s = "EL POZO";
+        String s = "ARRIBA";
         label(g, s, Math.round(cx - width(s, 1f) / 2f), Math.round(cz + 6 * zoom), 1f, alpha(RED, rv));
     }
 

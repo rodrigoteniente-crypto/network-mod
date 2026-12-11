@@ -32,7 +32,7 @@ public class MenuScreen extends DeckScreen {
     static final int INICIO = 0, POZO = 1, CASA = 2, AMIGOS = 3, RANKING = 4, AJUSTES = 5, AYUDA = 6, ADMIN = 7;
     /** Old names still used around the code: PARCELAS is MI CASA, CLAN opens AMIGOS on the clan tab, MAPA only advances the tutorial. */
     static final int PARCELAS = CASA, CLAN = 103, MAPA = 99;
-    private static final String[] SECTIONS = {"INICIO", "EL POZO", "MI CASA", "AMIGOS", "RANKING", "PERSONALIZACIÓN", "AYUDA", "ADMIN"};
+    private static final String[] SECTIONS = {"INICIO", "ARRIBA", "MI CASA", "AMIGOS", "RANKING", "PERSONALIZACIÓN", "AYUDA", "ADMIN"};
     private static final Item[] ICONS = {Items.ENDER_EYE, Items.DIAMOND_PICKAXE, Items.OAK_DOOR, Items.PLAYER_HEAD, Items.GOLD_INGOT, Items.COMPARATOR, Items.BOOK, Items.COMMAND_BLOCK};
     private static final int[] ACCENTS = {RED, BONE, YELLOW, CYAN, YELLOW, SOFT, BONE, RED};
     private static int selected = 0, adminPage = 0, tab = 0, rankTab = 0;
@@ -121,7 +121,7 @@ public class MenuScreen extends DeckScreen {
             case INICIO -> {
             }
             case POZO -> {
-                Button go = primary("ENTRAR AL POZO", x, 196, w / 2 - 3, b -> send(NetworkMod.GO_WORLD, ""));
+                Button go = primary("SUBIR", x, 196, w / 2 - 3, b -> send(NetworkMod.GO_WORLD, ""));
                 go.active = lobbyOrPlots;
                 btn("CÓMO VOLVER", x + w / 2 + 3, 198, w / 2 - 3, b -> minecraft.setScreen(new TutorialScreen(1)));
                 JsonArray pcs = NetClient.pcs;
@@ -465,7 +465,7 @@ public class MenuScreen extends DeckScreen {
         if (rx + 110 > right()) return;
         title(g, "TEXTOS LED", rx, 84, 1f, SOFT, a);
         title(g, "CIUDAD", rx, 162, 1f, SOFT, a);
-        String zone = WorldMap.dim.contains("overworld") ? "EL POZO" : WorldMap.dim.contains("ciudad") ? "LA CIUDAD" : WorldMap.dim.isEmpty() ? "—" : "ESTA ZONA";
+        String zone = WorldMap.dim.contains("overworld") ? "ARRIBA" : WorldMap.dim.contains("ciudad") ? "LA CIUDAD" : WorldMap.dim.isEmpty() ? "—" : "ESTA ZONA";
         title(g, "MAPA DE " + zone, rx, 174 + 4 * 17 + 8, 1f, SOFT, a);
     }
 
@@ -613,7 +613,7 @@ public class MenuScreen extends DeckScreen {
                     title(g, "#" + NetClient.i(o, "num", 0), x + 20, ry + 4, 1.1f, TEXT, a);
                     text(g, NetClient.i(o, "x", 0) + ", " + NetClient.i(o, "z", 0), x + 74, ry + 5, MUTED, a);
                 }
-                if (NetClient.pcs.isEmpty()) text(g, "Ninguna todavía: en el pozo, seguí el pitido.", x, 252, MUTED, a);
+                if (NetClient.pcs.isEmpty()) text(g, "Ninguna todavía: arriba, seguí el pitido.", x, 252, MUTED, a);
             }
             case CASA -> {
                 int lvl = NetClient.i(me, "level", 0), next = NetClient.i(me, "next", 0), nextArea = NetClient.i(me, "nextArea", 0), lotsN = NetClient.i(me, "lots", 1), size = NetClient.i(me, "size", 0);
@@ -712,10 +712,10 @@ public class MenuScreen extends DeckScreen {
             case AJUSTES -> { text(g, "TU COLOR", x, 66 + 170, SOFT, a); text(g, "Teclas, interfaz y logo: lo ven todos.", x, height - 24, MUTED, a); }
             case AYUDA -> {
                 String[][] lines = {
-                    {"N", "menú (también desde el inventario y con ESC)"}, {"M", "en la ciudad: el mapa de las casas · en el pozo: marcas y dibujos"},
+                    {"N", "menú (también desde el inventario y con ESC)"}, {"M", "en la ciudad: el mapa de las casas · arriba: marcas y dibujos"},
                     {"PC", "en tu habitación: entrar a la ciudad, tus números y la tienda"},
-                    {"POZO", "subite al ascensor del centro de la ciudad y elegí dónde salir"}, {"VOLVER", "buscá en el mapa una terminal prendida (3 min prendidas, 5 apagadas)"},
-                    {"GUARDAR", "lo del pozo se guarda en tu casa"}, {"MORIR", "en el pozo perdés lo que no guardaste; volvés a tu habitación"},
+                    {"ARRIBA", "subite al ascensor del centro de la ciudad y elegí dónde salir"}, {"VOLVER", "buscá en el mapa una terminal prendida (3 min prendidas, 5 apagadas)"},
+                    {"GUARDAR", "lo de arriba se guarda en tu casa"}, {"MORIR", "arriba perdés lo que no guardaste; volvés a tu habitación"},
                     {"CASA", "cuesta " + Plots.HOME_PRICE + "; arranca 8×8 y crece con cada mejora"}};
                 for (int i = 0; i < lines.length; i++) {
                     int ry = y + i * 18;
@@ -737,7 +737,7 @@ public class MenuScreen extends DeckScreen {
         g.fill(x + 14, y + 14, x + 19, y + 19, on ? GREEN : LINE);
         title(g, NetClient.s(o, "name", "?").toUpperCase(), x + 26, y + 1, 1.1f, on ? TEXT : MUTED, a);
         String dim = NetClient.s(o, "dim", "");
-        String where = !on ? "desconectado" : (dim.contains("overworld") ? "en EL POZO" : dim.contains("ciudad") ? "en la ciudad" : dim.contains("lobby") ? "en su habitación" : "en otro lado");
+        String where = !on ? "desconectado" : (dim.contains("overworld") ? "ARRIBA" : dim.contains("ciudad") ? "en la ciudad" : dim.contains("lobby") ? "en su habitación" : "en otro lado");
         text(g, where, x + 26, y + 12, MUTED, a);
     }
 
@@ -771,7 +771,7 @@ public class MenuScreen extends DeckScreen {
             return;
         }
         long now = Util.getMillis();
-        String[] keys = {"diamonds", "spent", "deaths", "level", "trips"}, names = {"DIAMANTES", "GASTADOS", "MUERTES", "CASAS", "VIAJES"}, what = {"encima y en cofres", "en total", "en el pozo", "bloques de casa", "completos"};
+        String[] keys = {"diamonds", "spent", "deaths", "level", "trips"}, names = {"DIAMANTES", "GASTADOS", "MUERTES", "CASAS", "VIAJES"}, what = {"encima y en cofres", "en total", "arriba", "bloques de casa", "completos"};
         int[] cols = {CYAN, 0xFFB06CFF, DANGER, YELLOW, BONE};
         Item[] icons = {Items.DIAMOND, Items.EMERALD, Items.SKELETON_SKULL, Items.OAK_DOOR, Items.CHEST};
         List<JsonObject> all = new ArrayList<>();

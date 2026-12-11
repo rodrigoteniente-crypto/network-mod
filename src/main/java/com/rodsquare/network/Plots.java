@@ -490,7 +490,7 @@ public final class Plots extends SavedData {
         d.ensureBuilt(l, k);
         if (!home) {   // the first lot: any free one, it becomes the house
             if (owner != null) { no(p, "Ese lote ya tiene dueño. Elegí uno libre en el mapa [M]."); return; }
-            if (!(!forClan && Rooms.takeParcel(p)) && !pay(p, HOME_PRICE)) { no(p, "Tu parcela cuesta " + HOME_PRICE + " diamantes. Tenés " + (p.getInventory().countItem(Items.DIAMOND) + Loot.chestDiamonds(p, false)) + ": te faltan " + (HOME_PRICE - p.getInventory().countItem(Items.DIAMOND)) + ". Salen de EL POZO."); return; }
+            if (!(!forClan && Rooms.takeParcel(p)) && !pay(p, HOME_PRICE)) { no(p, "Tu parcela cuesta " + HOME_PRICE + " diamantes. Tenés " + (p.getInventory().countItem(Items.DIAMOND) + Loot.chestDiamonds(p, false)) + ": te faltan " + (HOME_PRICE - p.getInventory().countItem(Items.DIAMOND)) + ". Se consiguen ARRIBA."); return; }
             d.lots.put(k, buyer); d.homes.put(buyer, k);
             d.start(k, sx, sz);
             if (forClan) d.clanOwners.put(buyer, Social.get(s).memberOf.get(p.getUUID()));
