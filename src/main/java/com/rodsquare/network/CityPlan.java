@@ -228,8 +228,9 @@ public final class CityPlan {
             boolean shell = x <= x0 + 1 || x >= x1 - 1 || z <= z0 + 1 || z >= z1 - 1;
             if (!shell) { if (!keep) r(x, G + top, z, "black_concrete"); continue; }
             boolean face = x == x0 || x == x1 || z == z0 || z == z1;
+            boolean plaza = x == x1 && x == -27 || x == x0 && x == 26 || z == z1 && z == -27 || z == z0 && z == 26;   // (on the square's side the giant screens hang down to G+43)
             for (int y = G + 1; y <= yMax; y++)   // most of the city sleeps: one window in sixty lit, every four floors, above the screens
-                r(x, y, z, face && y >= G + 16 && y <= yMax - 3 && (y - G) % 4 == 0 && Math.floorMod(hash(x, y, z), 60) == 0 ? "shroomlight" : "black_concrete");
+                r(x, y, z, face && y >= (plaza ? G + 48 : G + 16) && y <= yMax - 3 && (y - G) % 4 == 0 && Math.floorMod(hash(x, y, z), 60) == 0 ? "shroomlight" : "black_concrete");
         }
     }
 
