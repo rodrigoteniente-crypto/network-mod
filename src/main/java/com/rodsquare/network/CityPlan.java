@@ -259,6 +259,10 @@ public final class CityPlan {
                     int px = xface ? (x == x0 ? x - 1 : x + 1) : x, pz = xface ? z : (z == z0 ? z - 1 : z + 1);
                     if (!inOther(m, px, pz, y)) r(px, y, pz, "polished_deepslate");
                 }
+                if (d == 0 && !f4 && mi % 8 == 2 && (y - G) % 10 == 0 && y >= G + 50 && y < body) {   // a little light on the face, so the fins read at night
+                    int px = xface ? (x == x0 ? x - 1 : x + 1) : x, pz = xface ? z : (z == z0 ? z - 1 : z + 1);
+                    if (!inOther(m, px, pz, y)) r(px, y, pz, "light[level=8]");
+                }
             }
         }
         if (keep) return;

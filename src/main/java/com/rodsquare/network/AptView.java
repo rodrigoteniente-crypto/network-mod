@@ -144,6 +144,13 @@ final class AptView {
         float pulse = 0.6f + 0.4f * (float) Math.sin(now / 400.0);
         g.fill(mid - 3, midY - 3, mid + 3, midY + 3, alpha(RED, a * pulse));   // the lift
         s.text(g, "N", PX + PS - 10, PY + 4, MUTED, a);
+        var tw = NetClient.arr(data, "towers");
+        for (int t = 0; t < tw.size(); t++) {   // round each tower, what it has: something free, all sold, or yours
+            var q = tw.get(t).getAsJsonArray();
+            int x0 = PX + pm(q.get(0).getAsInt()), y0 = PY + pm(q.get(1).getAsInt()), x1 = PX + pm(q.get(2).getAsInt() + 1), y1 = PY + pm(q.get(3).getAsInt() + 1);
+            int best = 1; for (JsonObject o : floors(t)) { int st = state(o); if (st == 2) { best = 2; break; } if (st == 0) best = 0; }
+            g.renderOutline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, alpha(col(best), a * (t == tower ? 1f : 0.55f)));
+        }
         int lx = PX, ly = PY + PS + 6;
         for (Object[] k : new Object[][]{{RED, "libre"}, {0xFF606060, "vendido"}, {0xFFFFFFFF, "tuyo"}}) {
             g.fill(lx, ly + 1, lx + 6, ly + 7, alpha((Integer) k[0], a));
