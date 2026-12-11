@@ -34,7 +34,7 @@ public class TutorialScreen extends Screen {
         {"PERO CASI NO HAY DIAMANTES", "Aparecen bastante menos que en el juego normal."},
         {"LOS DIAMANTES SON LA PLATA", "Con ellos comprás tu parcela y la hacés cada vez más grande."},
         {"UNA CIUDAD ENTRE TODOS", "Todas las casas juntas. La tuya puede ser la más grande."},
-        {"ASÍ SE JUEGA", "Bajás en el ascensor, juntás, volvés por una terminal y guardás en tu casa."}};
+        {"ASÍ SE JUEGA", "Subís en el ascensor, juntás, volvés por una terminal y guardás en tu casa."}};
 
     final int kind;
     int page;
@@ -165,7 +165,7 @@ public class TutorialScreen extends Screen {
     /** One round: lift down, gather, terminal back, save at home. A diamond makes the trip. */
     void round(GuiGraphics g, int cx, int cy, float t) {
         Item pc = NetworkMod.COMPUTER.get().asItem() == Items.AIR ? Items.OBSERVER : NetworkMod.COMPUTER.get().asItem();
-        Object[][] st = {{Items.IRON_BARS, "ASCENSOR", "bajás"}, {Items.DIAMOND_PICKAXE, "EL MUNDO", "juntás"}, {pc, "TERMINAL", "volvés"}, {Items.CHEST, "TU CASA", "guardás"}};
+        Object[][] st = {{Items.IRON_BARS, "ASCENSOR", "subís"}, {Items.DIAMOND_PICKAXE, "EL MUNDO", "juntás"}, {pc, "TERMINAL", "volvés"}, {Items.CHEST, "TU CASA", "guardás"}};
         float trip = (t * 0.45f) % 1f * 4;
         int w = 104, gap = 22, x0 = cx - (4 * w + 3 * gap) / 2, y0 = cy - 58;
         for (int i = 0; i < 4; i++) {

@@ -208,29 +208,61 @@ public final class CityPlan {
     // ------------------------------------------------------------------ the towers round the square
 
     static final int[][] MASSES = {   // dx0, dz0, dx1, dz1, top above G, the corridor it lines (-1: a tower with flats)
-        {-66, -66, -7, -27, 118, -1}, {-66, -26, -27, -7, 52, 3},
+        {-66, -66, -7, -27, 136, -1}, {-66, -26, -27, -7, 56, 3},   // (0.72: the four towers the same height, the four wings too)
         {6, -66, 65, -27, 136, -1}, {26, -26, 65, -7, 56, 1},
-        {-66, 26, -7, 65, 100, -1}, {-66, 6, -27, 25, 50, 3},
-        {6, 26, 65, 65, 108, -1}, {26, 6, 65, 25, 54, 1}};
+        {-66, 26, -7, 65, 136, -1}, {-66, 6, -27, 25, 56, 3},
+        {6, 26, 65, 65, 136, -1}, {26, 6, 65, 25, 56, 1}};
 
-    /** A tower (or a wing): black, a two-block shell, a few windows lit high up, neon round its roof (the towers green, the wings red); a red lamp on top of the four with flats. */
+    /** Where a fin goes along a face from a0 to a1: every 4 counted from both ends, so every face is its own mirror. */
+    public static boolean fin(int a, int a0, int a1) { return Math.min(a - a0, a1 - a) % 4 == 0; }
+    static boolean inOther(int[] m, int x, int z, int y) {
+        for (int[] o : MASSES) if (o != m && x >= o[0] && x <= o[2] && z >= o[1] && z <= o[3] && y <= G + o[4]) return true;
+        return false;
+    }
+    /**
+     * A tower (or a wing), 0.72, the same on its four faces and the four of each kind alike: a base with pilasters, a
+     * line of light at G+15, a body of stone fins with dark glass between (strips of it lit from inside; from G+48 the
+     * fins stand one block out), and a crown set back three blocks; neon round the body's top and round the crown.
+     * The tower with the top flat, when it is kept (keepFlat), ends under it as before.
+     */
     void mass(int[] m) {
         int x0 = m[0], z0 = m[1], x1 = m[2], z1 = m[3], top = m[4], way = m[5];
-        boolean keep = keepFlat && x0 == 6 && z0 == -66;   // the tallest: its top floor is the flat, left as it is
-        int yMax = keep ? FLAT_Y - 1 : G + top;
+        boolean keep = keepFlat && x0 == 6 && z0 == -66;
+        int body = keep ? FLAT_Y - 1 : G + top - 8;
         if (!real) {
-            TOWERS.add(new int[]{CX + x0, CZ + z0, CX + x1, CZ + z1, G + top, way < 0 ? NEON : 0xFF0000});
+            if (keep) TOWERS.add(new int[]{CX + x0, CZ + z0, CX + x1, CZ + z1, G + top, NEON});
+            else { TOWERS.add(new int[]{CX + x0, CZ + z0, CX + x1, CZ + z1, body, NEON}); TOWERS.add(new int[]{CX + x0 + 3, CZ + z0 + 3, CX + x1 - 3, CZ + z1 - 3, G + top, NEON}); }
             if (way < 0) BEACONS.add(new int[]{CX + (x0 + x1) / 2, G + top + 1, CZ + (z0 + z1) / 2});
             return;
         }
         if (way < 0 && !keep) r((x0 + x1) / 2, G + top + 1, (z0 + z1) / 2, "redstone_lamp");
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
-            boolean shell = x <= x0 + 1 || x >= x1 - 1 || z <= z0 + 1 || z >= z1 - 1;
-            if (!shell) { if (!keep) r(x, G + top, z, "black_concrete"); continue; }
-            boolean face = x == x0 || x == x1 || z == z0 || z == z1;
-            boolean plaza = x == x1 && x == -27 || x == x0 && x == 26 || z == z1 && z == -27 || z == z0 && z == 26;   // (on the square's side the giant screens hang down to G+43)
-            for (int y = G + 1; y <= yMax; y++)   // most of the city sleeps: one window in sixty lit, every four floors, above the screens
-                r(x, y, z, face && y >= (plaza ? G + 48 : G + 16) && y <= yMax - 3 && (y - G) % 4 == 0 && Math.floorMod(hash(x, y, z), 60) == 0 ? "shroomlight" : "black_concrete");
+            int dxe = Math.min(x - x0, x1 - x), dze = Math.min(z - z0, z1 - z), d = Math.min(dxe, dze);
+            if (d > 1) { if (!keep) r(x, body, z, "black_concrete"); continue; }
+            boolean xface = dxe < dze, corner = dxe == dze;
+            int i = xface ? z - z0 : x - x0, n = xface ? z1 - z0 : x1 - x0, mi = Math.min(i, n - i);
+            int h = hash(mi / 4, xface ? 1 : 2, top), y0 = G + 20 + h / 10 % Math.max(1, body - G - 50), len = 10 + h / 1000 % 17;
+            boolean on = h % 10 < 3, f4 = corner || mi % 4 == 0;
+            for (int y = G + 1; y <= body; y++) {
+                String b;
+                if (d == 1) b = y > G + 15 && !f4 && on && y >= y0 && y < y0 + len && (y - G) % 4 != 3 ? "ochre_froglight" : "black_concrete";
+                else if (y < G + 15) b = corner || mi % 6 == 0 ? "polished_blackstone_bricks" : y == G + 1 || y == G + 14 ? "polished_blackstone" : "black_concrete";
+                else if (y == G + 15) b = "pearlescent_froglight";
+                else b = f4 ? "polished_deepslate" : "gray_stained_glass";
+                r(x, y, z, b);
+                if (d == 0 && f4 && !corner && y >= G + 48 && y < body) {   // the fin, one block out (never into the building next door)
+                    int px = xface ? (x == x0 ? x - 1 : x + 1) : x, pz = xface ? z : (z == z0 ? z - 1 : z + 1);
+                    if (!inOther(m, px, pz, y)) r(px, y, pz, "polished_deepslate");
+                }
+            }
+        }
+        if (keep) return;
+        int a0 = x0 + 3, b0 = z0 + 3, a1 = x1 - 3, b1 = z1 - 3;   // the crown
+        for (int x = a0; x <= a1; x++) for (int z = b0; z <= b1; z++) {
+            boolean edge = x == a0 || x == a1 || z == b0 || z == b1;
+            if (!edge) { r(x, G + top, z, "black_concrete"); continue; }
+            boolean f4 = (x == a0 || x == a1) && (z == b0 || z == b1) || (x == a0 || x == a1 ? fin(z, b0, b1) : fin(x, a0, a1));
+            for (int y = body + 1; y <= G + top; y++) r(x, y, z, y == G + top ? "black_concrete" : f4 ? "polished_deepslate" : "gray_stained_glass");
         }
     }
 
@@ -315,8 +347,8 @@ public final class CityPlan {
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
             boolean edge = x == x0 || x == x1 || z == z0 || z == z1, ring = !edge && (x == x0 + 1 || x == x1 - 1 || z == z0 + 1 || z == z1 - 1);
             int along = z == z0 || z == z1 ? x : z;
-            boolean rib = Math.floorMod(along, 6) == 0 || (x == x0 || x == x1) && (z == z0 || z == z1);
-            if (edge) { for (int h = y; h <= f + 6; h++) r(x, h, z, rib ? "polished_blackstone" : "glass"); continue; }
+            boolean rib = (x == x0 || x == x1) && (z == z0 || z == z1) || (z == z0 || z == z1 ? fin(x, x0, x1) : fin(z, z0, z1));   // (the tower's fins go on through the flat)
+            if (edge) { for (int h = y; h <= f + 6; h++) r(x, h, z, rib ? "polished_deepslate" : "glass"); continue; }
             if (ring) { r(x, f, z, "polished_blackstone"); for (int h = y; h <= f + 6; h++) r(x, h, z, "air"); r(x, c, z, "black_concrete"); continue; }
             boolean wood = (x - x0) < 18 && (z - z0) < 14 || (x1 - x) < 18 && (z - z0) < 14;
             r(x, f, z, wood ? "spruce_planks" : Math.floorMod(x + z, 2) == 0 ? "smooth_stone" : "polished_andesite");

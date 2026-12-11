@@ -142,7 +142,7 @@ public final class ClientEvents {
         float a = easeOut((now - placeAt) / 350f);
         int y = g.guiHeight() - 92 - Math.round((1 - a) * 8);
         boolean away = NetClient.liftState >= 2 && now < NetClient.liftUntil;
-        String[] t = place == 0 ? (away ? new String[]{"ASCENSOR EN VIAJE", "Se fue con gente: mirá cómo vuelve", "VUELVE EN " + Math.max(1, (NetClient.liftUntil - now + 999) / 1000) + " S"} : new String[]{"ARRIBA", "El ascensor baja con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"})
+        String[] t = place == 0 ? (away ? new String[]{"ASCENSOR EN VIAJE", "Se fue con gente: mirá cómo vuelve", "VUELVE EN " + Math.max(1, (NetClient.liftUntil - now + 999) / 1000) + " S"} : new String[]{"ARRIBA", "El ascensor sube con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"})
             : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
         int accent = RED;
         centered(g, mc, hud(t[0]), y, 2.0f, alpha(accent, a));

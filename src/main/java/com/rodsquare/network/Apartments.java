@@ -27,8 +27,31 @@ public final class Apartments {
     }
     static final int[] TOWER = {0, 2, 4, 6};   // which of CityPlan.MASSES
     /** Per tower, which floors: all above the lower block beside it, so every window looks out over the city, not at a wall. */
-    static final int[][] FLOORS = {{4, 8, 11}, {4, 9, 13}, {4, 7, 9}, {4, 8, 10}};   // one low (the square and its screens right outside), two high
-    static final int[] PRICE = {1000, 2000, 3000};
+    static final int[][] FLOORS = {{7, 9, 11, 13}, {7, 9, 11, 13}, {7, 9, 11, 13}, {7, 9, 11, 13}};   // 0.72: the same in the four towers, all above the giant screens and the wings: the square on one side, the lots on the others
+    static final int[] PRICE = {1000, 1500, 2000, 3000};
+    /** What the flats sold before 0.72 cost, by their old number (they are gone: their owners get it back). */
+    static int oldPrice(int id) { return new int[]{1000, 2000, 3000}[id % 3]; }
+
+    /** Diamonds owed to a player (a flat that is gone): given as they fit in the inventory, the rest stays owed. */
+    static void refund(ServerPlayer p) {
+        Social d = Social.get(p.server);
+        String key = "aptRefund" + p.getUUID();
+        int owed = 0;
+        try { owed = Integer.parseInt(d.cfg.getOrDefault(key, "0")); } catch (NumberFormatException ignored) { }
+        if (owed <= 0) return;
+        int given = 0;
+        while (owed > 0 && p.getInventory().getFreeSlot() >= 0) {
+            int n = Math.min(64, owed);
+            var st = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, n);
+            Loot.mark(st, Loot.SAFE, Loot.RISK);
+            if (!p.getInventory().add(st)) break;
+            owed -= n; given += n;
+        }
+        if (given == 0) return;
+        if (owed > 0) d.cfg.put(key, Integer.toString(owed)); else d.cfg.remove(key);
+        d.setDirty();
+        Fx.toast(p, Fx.RED, "DEPARTAMENTOS", "TE DEVOLVIMOS " + given + " DIAMANTES|Las torres se hicieron de nuevo." + (owed > 0 ? " Faltan " + owed + ": hacé lugar en el inventario." : ""));
+    }
     /** What a flat is finished in, chosen when it is bought: its floor, and its walls (the columns between the windows). */
     static final String[] FLOOR_B = {"smooth_quartz", "dark_oak_planks", "birch_planks", "light_gray_concrete", "polished_blackstone", "terracotta"};
     static final String[] FLOOR_N = {"MÁRMOL BLANCO", "MADERA OSCURA", "MADERA CLARA", "HORMIGÓN", "NEGRO", "TERRACOTA"};
@@ -46,7 +69,7 @@ public final class Apartments {
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
             boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
             int along = z == z0 || z == z1 ? x : z;
-            boolean rib = Math.floorMod(along, 6) == 0 || (x == x0 || x == x1) && (z == z0 || z == z1);
+            boolean rib = (x == x0 || x == x1) && (z == z0 || z == z1) || (z == z0 || z == z1 ? CityPlan.fin(x, x0, x1) : CityPlan.fin(z, z0, z1));
             for (int h = f + 1; h <= f + 6; h++) l.setBlock(at.set(x, h, z), edge ? (rib ? wall : glass) : air, 2);
             if (!edge) { l.setBlock(at.set(x, f, z), floor, 2); l.setBlock(at.set(x, c, z), Math.floorMod(x - x0, 5) == 2 && Math.floorMod(z - z0, 5) == 2 ? lamp : ceil, 2); }
         }
@@ -74,7 +97,7 @@ public final class Apartments {
     static final List<Apt> ALL = new ArrayList<>();
     static {
         int id = 0;
-        for (int t = 0; t < 4; t++) for (int f = 0; f < 3; f++) {
+        for (int t = 0; t < 4; t++) for (int f = 0; f < FLOORS[t].length; f++) {
             int[] m = CityPlan.MASSES[TOWER[t]];
             int k = FLOORS[t][f];
             if (9 * k + 9 > m[4] - 4) continue;
@@ -161,6 +184,7 @@ public final class Apartments {
         if (s.getTickCount() % 5 != 0) return;
         ServerLevel city = s.getLevel(Plots.WORLD);
         if (city == null) return;
+        if (s.getTickCount() % 200 == 0) for (ServerPlayer p : s.getPlayerList().getPlayers()) refund(p);
         for (ServerPlayer p : city.players()) {
             Apt in = null;   // on the lit block in the middle of a flat: a second there and you are taken down to the square
             for (Apt a : ALL) if (Math.abs(p.getX() - ((a.x0() + a.x1()) / 2 + 0.5)) < 1.2 && Math.abs(p.getZ() - ((a.z0() + a.z1()) / 2 + 0.5)) < 1.2 && p.getY() > a.y() + 0.5 && p.getY() < a.y() + 2) in = a;

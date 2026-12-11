@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 25, CENTER = 6, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
+    static final int VERSION = 25, CENTER = 7, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center, ways;
 
@@ -563,6 +563,13 @@ public final class Lobby extends SavedData {
             so.screens.forEach((k, v) -> { if (k >= 8) was.append(k).append('=').append(v).append('\n'); });
             if (was.length() > 0) so.cfg.put("screens069", was.toString());
             so.screens.keySet().removeIf(k -> k >= 8);
+            if (d.center < 7) {   // 0.72: the towers are new and so are their flats: the ones sold are gone, their owners get back what they paid
+                for (int i = 0; i < 12; i++) {
+                    String o = so.cfg.getOrDefault("apt" + i, "");
+                    if (!o.isEmpty()) so.cfg.merge("aptRefund" + o, Integer.toString(Apartments.oldPrice(i)), (a, b) -> Integer.toString(Integer.parseInt(a) + Integer.parseInt(b)));
+                }
+                so.cfg.keySet().removeIf(k -> k.matches("apt(F)?\\d+n?"));
+            }
             so.cfg.keySet().removeIf(k -> k.startsWith("aptEmpty"));   // the flats not sold are emptied again once built
             so.setDirty();
             d.center = CENTER; d.ways = WAYS; d.setDirty();

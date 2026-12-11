@@ -598,7 +598,7 @@ public class MenuScreen extends DeckScreen {
         switch (selected) {
             case INICIO -> { }
             case POZO -> {
-                text(g, "Bajás, juntás y volvés por una terminal prendida.", x, y, SOFT, a);
+                text(g, "Subís, juntás y volvés por una terminal prendida.", x, y, SOFT, a);
                 text(g, "Lo que traés está SIN GUARDAR hasta que lo guardes en tu casa.", x, y + 11, MUTED, a);
                 int tw = (w - 6) / 2, risk = NHud.risk();
                 tile(g, Items.REDSTONE, String.valueOf(risk), "sin guardar ahora", x, y + 30, tw, risk > 0 ? RED : MUTED, a);
