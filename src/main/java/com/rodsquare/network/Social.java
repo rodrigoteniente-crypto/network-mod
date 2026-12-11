@@ -28,7 +28,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  */
 public final class Social extends SavedData {
     static final int GROW = 100;   // diamonds, among all, for 5 more places
-    static final int[] CLAN_COLORS = {0xFF0000, 0xFFD23F, 0xD8C8A8, 0xF4F4F2, 0x00E5FF, 0xB06CFF, 0xFF8A3D, 0x53FC18};
+    static final int[] CLAN_COLORS = {0xFF1F3D, 0xFFD23F, 0xD8C8A8, 0xF4F4F2, 0x00E5FF, 0xB06CFF, 0xFF8A3D, 0x53FC18};
 
     final Map<UUID, Set<UUID>> friends = new HashMap<>(), requests = new HashMap<>();
     final Map<String, Clan> clans = new LinkedHashMap<>();
@@ -65,7 +65,7 @@ public final class Social extends SavedData {
         for (String k : c.getAllKeys()) {
             CompoundTag ct = c.getCompound(k);
             Clan cl = new Clan();
-            cl.name = ct.getString("name"); cl.color = ct.getInt("color"); if (cl.color == 0xFF1F3D) cl.color = 0xFF0000; /* 0.70: the old red is pure red now */ cl.owner = ct.getUUID("owner");
+            cl.name = ct.getString("name"); cl.color = ct.getInt("color"); if (cl.color == 0xFF0000) cl.color = 0xFF1F3D; /* 0.72: back to the house red (0.70 and 0.71 had made it pure red) */ cl.owner = ct.getUUID("owner");
             cl.members.addAll(uuids(ct.getList("members", Tag.TAG_STRING)));
             cl.cap = Math.max(5, ct.getInt("cap")); cl.pool = ct.getInt("pool");
             d.clans.put(k, cl);

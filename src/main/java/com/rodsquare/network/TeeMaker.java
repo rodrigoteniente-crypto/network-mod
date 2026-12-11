@@ -106,7 +106,7 @@ final class TeeMaker {
             dirty = true;
             commit();
         } catch (Exception e) {
-            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "ROPA", e.getMessage() == null ? "No se pudo abrir la imagen." : e.getMessage()));
+            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "ROPA", e.getMessage() == null ? "No se pudo abrir la imagen." : e.getMessage()));
         }
     }
 
@@ -404,7 +404,7 @@ final class TeeMaker {
             draftAt = Math.max(0, drafts().size() - 1);
             NetworkMod.toasts.add(new NetworkMod.Toast(0xD8C8A8, "ROPA", "BORRADOR GUARDADO|En esta compu: ABRIR lo trae de vuelta."));
         } catch (Exception e) {
-            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "ROPA", "No se pudo guardar el borrador."));
+            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "ROPA", "No se pudo guardar el borrador."));
         }
     }
     static void loadDraft() {
@@ -434,7 +434,7 @@ final class TeeMaker {
             commit();
             draftAt++;
         } catch (Exception e) {
-            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "ROPA", "Ese borrador no se pudo abrir."));
+            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "ROPA", "Ese borrador no se pudo abrir."));
         }
     }
 
@@ -561,7 +561,7 @@ final class TeeMaker {
             java.nio.file.Files.deleteIfExists(tmp);
             Images.upload(StickerScreen.Maker.pendingKey);
         } catch (Exception e) {
-            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "ROPA", e.getMessage() == null ? "No se pudo guardar la prenda." : e.getMessage()));
+            NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "ROPA", e.getMessage() == null ? "No se pudo guardar la prenda." : e.getMessage()));
         }
     }
 }

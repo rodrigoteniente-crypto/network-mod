@@ -21,14 +21,14 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class Apartments {
     /** One for sale: a whole floor (k: the floor, every 9 blocks) of one of the four towers around the square; its inside (x, z), its floor's height, its price. */
     record Apt(int id, int tower, int k, int x0, int z0, int x1, int z1, int y, int price) {
-        String name() { return "TORRE " + "ABCD".charAt(tower) + " · PISO " + k; }
+        String name() { return (tower < 4 ? "TORRE " + "ABCD".charAt(tower) : "TORRE " + new String[]{"NO", "NE", "SO", "SE"}[tower - 4]) + " · PISO " + k; }
         /** Its owner breaks and builds anything from the windows in (x0-2..x1+2 is the glass), but not the floor (y) nor the ceiling (y + 7). */
         boolean in(net.minecraft.core.BlockPos p) { return p.getX() >= x0 - 2 && p.getX() <= x1 + 2 && p.getZ() >= z0 - 2 && p.getZ() <= z1 + 2 && p.getY() > y && p.getY() <= y + 6; }
     }
-    static final int[] TOWER = {0, 2, 4, 6};   // which of CityPlan.MASSES
+    static final int[] TOWER = {0, 2, 4, 6, 8, 9, 10, 11};   // which of CityPlan.MASSES: the four round the square, then the four out in the lots (NO, NE, SO, SE)
     /** Per tower, which floors: all above the lower block beside it, so every window looks out over the city, not at a wall. */
-    static final int[][] FLOORS = {{7, 9, 11, 13}, {7, 9, 11, 13}, {7, 9, 11, 13}, {7, 9, 11, 13}};   // 0.72: the same in the four towers, all above the giant screens and the wings: the square on one side, the lots on the others
-    static final int[] PRICE = {1000, 1500, 2000, 3000};
+    static final int[][] FLOORS = {{7, 9, 11, 13}, {7, 9, 11, 13}, {7, 9, 11, 13}, {7, 9, 11, 13}, {5, 7, 9}, {5, 7, 9}, {5, 7, 9}, {5, 7, 9}};   // 0.72: the same in the four towers, all above the giant screens and the wings: the square on one side, the lots on the others
+    static final int[] PRICE = {1000, 1500, 2000, 3000}, PRICE_OUT = {600, 900, 1200};   // (the outer ones are smaller: 26 by 26 inside)
     /** What the flats sold before 0.72 cost, by their old number (they are gone: their owners get it back). */
     static int oldPrice(int id) { return new int[]{1000, 2000, 3000}[id % 3]; }
 
@@ -97,11 +97,11 @@ public final class Apartments {
     static final List<Apt> ALL = new ArrayList<>();
     static {
         int id = 0;
-        for (int t = 0; t < 4; t++) for (int f = 0; f < FLOORS[t].length; f++) {
+        for (int t = 0; t < TOWER.length; t++) for (int f = 0; f < FLOORS[t].length; f++) {
             int[] m = CityPlan.MASSES[TOWER[t]];
             int k = FLOORS[t][f];
             if (9 * k + 9 > m[4] - 4) continue;
-            ALL.add(new Apt(id++, t, k, CityPlan.CX + m[0] + 2, CityPlan.CZ + m[1] + 2, CityPlan.CX + m[2] - 2, CityPlan.CZ + m[3] - 2, CityPlan.G + 9 * k, PRICE[f]));
+            ALL.add(new Apt(id++, t, k, CityPlan.CX + m[0] + 2, CityPlan.CZ + m[1] + 2, CityPlan.CX + m[2] - 2, CityPlan.CZ + m[3] - 2, CityPlan.G + 9 * k, t < 4 ? PRICE[f] : PRICE_OUT[f]));
         }
     }
 
@@ -123,7 +123,7 @@ public final class Apartments {
         l.add(m("id", -1, "t", 1, "k", 14, "x0", 6, "z0", -66, "x1", 65, "z1", -27, "y", CityPlan.FLAT_Y - CityPlan.G, "price", 0, "owner", d.cfg.getOrDefault("flat1name", "RODSQUARE_"), "mine", boss(p), "boss", boss(p)));
         int[][] t = new int[4][];
         List<List<Integer>> towers = new ArrayList<>();
-        for (int i = 0; i < 4; i++) { int[] m = CityPlan.MASSES[TOWER[i]]; towers.add(List.of(m[0], m[1], m[2], m[3], m[4])); }
+        for (int i = 0; i < TOWER.length; i++) { int[] m = CityPlan.MASSES[TOWER[i]]; towers.add(List.of(m[0], m[1], m[2], m[3], m[4])); }
         Net.send(p, "apts", Map.of("list", l, "towers", towers, "floors", List.of(FLOOR_N), "walls", List.of(WALL_N), "floorB", List.of(FLOOR_B), "wallB", List.of(WALL_B)));
     }
 

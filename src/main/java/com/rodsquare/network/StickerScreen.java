@@ -1000,7 +1000,7 @@ public class StickerScreen extends DeckScreen {
     static int[] cEdit;
     static String cName = "";
     static int cDel;
-    static final int[] CAP_COLS = {0xFF0000, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F, 0xFF5FA8, 0x8B5A2B, 0x3A3D42, 0x111111};
+    static final int[] CAP_COLS = {0xFF1F3D, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F, 0xFF5FA8, 0x8B5A2B, 0x3A3D42, 0x111111};
     /** The picture behind: its key, and {x, y, zoom, vignette} (thousandths). */
     static String cImg = "";
     static int[] cBg = {0, 0, 1000, 0};
@@ -1771,7 +1771,7 @@ public class StickerScreen extends DeckScreen {
                 if ((x - p[0]) * (x - p[0]) + (y - p[1]) * (y - p[1]) <= r * r) src[y * sw + x] = 0;
             cutOut();
         }
-        static final int[] EDGES = {0xFFFFFF, 0x0E0E0E, 0xFF0000, 0xFFD23F, 0x00E5FF, 0x53FC18, 0x9B4DFF};
+        static final int[] EDGES = {0xFFFFFF, 0x0E0E0E, 0xFF1F3D, 0xFFD23F, 0x00E5FF, 0x53FC18, 0x9B4DFF};
         static float zoom = 1, ox, oy;
         static boolean dirtyBase, dirtyOut;
         static String name = "", pendingKey = "";
@@ -1786,7 +1786,7 @@ public class StickerScreen extends DeckScreen {
                 java.util.Arrays.fill(mask, (byte) 0);
                 dirtyBase = true;
             } catch (Exception e) {
-                NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "STICKERS", e.getMessage() == null ? "No se pudo abrir la imagen." : e.getMessage()));
+                NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "STICKERS", e.getMessage() == null ? "No se pudo abrir la imagen." : e.getMessage()));
             }
         }
 
@@ -1954,7 +1954,7 @@ public class StickerScreen extends DeckScreen {
                 java.nio.file.Files.deleteIfExists(tmp);
                 Images.upload(pendingKey);
             } catch (Exception e) {
-                NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "STICKERS", e.getMessage() == null ? "No se pudo guardar el sticker." : e.getMessage()));
+                NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "STICKERS", e.getMessage() == null ? "No se pudo guardar el sticker." : e.getMessage()));
             }
         }
 

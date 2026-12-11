@@ -36,7 +36,7 @@ public class MapScreen extends DeckScreen {
     static double camX = Double.NaN, camZ, camXT, camZT, velX, velZ;
     static String camDim = "";
     static float zoom = 1.5f, zoomT = 1.5f;
-    static final int[] SWATCHES = {0xFFD8C8A8, 0xFFFF0000, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFFF4F4F2, 0xFF070707, 0xFF8A5A2B};
+    static final int[] SWATCHES = {0xFFD8C8A8, 0xFFFF1F3D, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFFF4F4F2, 0xFF070707, 0xFF8A5A2B};
 
     // ping: a friend's location, animated
     static JsonObject ping;

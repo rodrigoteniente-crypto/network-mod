@@ -297,7 +297,7 @@ public final class TvClient {
         if (streaming) {
             String t = (Util.getMillis() / 600 % 2 == 0 ? "● " : "  ") + "EN VIVO · LOS DE CERCA VEN TU PANTALLA" + (soundOn ? " Y ESCUCHAN TU PC" : "");
             int w = mc.font.width(ClientEvents.vt(t)) + 14;
-            g.fill(sw / 2 - w / 2, y, sw / 2 + w / 2, y + 13, 0xE6E00000);
+            g.fill(sw / 2 - w / 2, y, sw / 2 + w / 2, y + 13, 0xE6E11D3A);
             g.drawString(mc.font, ClientEvents.vt(t), sw / 2 - w / 2 + 7, y + 3, 0xFFFFFFFF, false);
             y += 16;
         }
@@ -305,7 +305,7 @@ public final class TvClient {
             String t = "OP · ● EN VIVO · " + live.size() + (live.size() == 1 ? " TRANSMITIENDO" : " TRANSMITIENDO");
             int w = mc.font.width(ClientEvents.vt(t)) + 10;
             g.fill(sw / 2 - w / 2, y, sw / 2 + w / 2, y + 11, 0xC0080808);
-            g.fill(sw / 2 - w / 2, y, sw / 2 - w / 2 + 2, y + 11, 0xFFE00000);
+            g.fill(sw / 2 - w / 2, y, sw / 2 - w / 2 + 2, y + 11, 0xFFE11D3A);
             g.drawString(mc.font, ClientEvents.vt(t), sw / 2 - w / 2 + 6, y + 2, 0xFFF2F4F4, false);
         }
     }
@@ -406,7 +406,7 @@ public final class TvClient {
             ps.mulPose(com.mojang.math.Axis.YP.rotation(now / 2500f));
             var pv = buf.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(Uniform.WHITE));
             Uniform.white();
-            TvRenderer.box(pv, ps.last(), -3.6f, -1.25f, -0.08f, 3.6f, 1.25f, 0.08f, 0xFFE00000, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+            TvRenderer.box(pv, ps.last(), -3.6f, -1.25f, -0.08f, 3.6f, 1.25f, 0.08f, 0xFFE11D3A, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
             TvRenderer.box(pv, ps.last(), -3.45f, -1.1f, -0.1f, 3.45f, 1.1f, 0.1f, 0xFF0A0A0C, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
             buf.endBatch();
             var font = mc.font;
@@ -421,7 +421,7 @@ public final class TvClient {
                 ps.popPose();
                 ps.pushPose();
                 ps.scale(0.04f, -0.04f, 0.04f);
-                font.drawInBatch(ClientEvents.vt(small), -font.width(ClientEvents.vt(small)) / 2f, 9, 0xFFE00000, false, ps.last().pose(), buf, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+                font.drawInBatch(ClientEvents.vt(small), -font.width(ClientEvents.vt(small)) / 2f, 9, 0xFFE11D3A, false, ps.last().pose(), buf, net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
                 ps.popPose();
                 ps.popPose();
             }
@@ -488,9 +488,9 @@ public final class TvClient {
     /** For the test pictures: bars of colour on a TV, as if someone were showing them. */
     static void testPattern(BlockPos pos) {
         int[] px = new int[W * H];
-        int[] bars = {0xFFF2F2F2, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFF9B4DFF, 0xFFE00000, 0xFF2F7BFF};
+        int[] bars = {0xFFF2F2F2, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFF9B4DFF, 0xFFE11D3A, 0xFF2F7BFF};
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) px[y * W + x] = y < H * 2 / 3 ? bars[x * bars.length / W] : (x / 40 + y / 40) % 2 == 0 ? 0xFF141414 : 0xFF2A2A2A;
-        for (int y = 150; y < 210; y++) for (int x = 290; x < 350; x++) px[y * W + x] = (x < 300 || x >= 340 || y < 160 || y >= 200) ? 0xFFF2F2F2 : (x >= 312 && x < 328 && y >= 172 && y < 188) ? 0xFFE00000 : 0xFF050505;
+        for (int y = 150; y < 210; y++) for (int x = 290; x < 350; x++) px[y * W + x] = (x < 300 || x >= 340 || y < 160 || y >= 200) ? 0xFFF2F2F2 : (x >= 312 && x < 328 && y >= 172 && y < 188) ? 0xFFE11D3A : 0xFF050505;
         show(pos.asLong(), px, W, H);
     }
 }

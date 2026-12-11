@@ -227,7 +227,7 @@ public final class MapData {
         load();
         boolean clan = e.layer.equals("clan");
         List<El> l = layer(clan);
-        if (l.size() >= MAX_ELS) { NetworkMod.toasts.add(new NetworkMod.Toast(0xFF0000, "MAPA", "Llegaste al máximo de " + MAX_ELS + " imágenes en esta capa.")); return; }
+        if (l.size() >= MAX_ELS) { NetworkMod.toasts.add(new NetworkMod.Toast(0xFF1F3D, "MAPA", "Llegaste al máximo de " + MAX_ELS + " imágenes en esta capa.")); return; }
         l.add(e);
         if (clan && e.type.equals("mark")) NetClient.send("mapPut", java.util.Map.of("el", e.json()));
         else if (clan) {   // the server needs the file before clan mates can see it

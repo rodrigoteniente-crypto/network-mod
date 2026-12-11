@@ -23,7 +23,7 @@ final class PaintGuard {
             if (mc.hitResult instanceof BlockHitResult b && (mine(b.getBlockPos()) || mine(b.getBlockPos().relative(b.getDirection())))) return;   // (just hung: it is the wall you aim at)
         }
         e.setCanceled(true);
-        mc.player.displayClientMessage(Component.literal("Ese cuadro no es tuyo: no se puede cambiar.").withColor(0xE00000), true);
+        mc.player.displayClientMessage(Component.literal("Ese cuadro no es tuyo: no se puede cambiar.").withColor(0xE01C3B), true);
     }
 
     /** The lot there is yours (or your clan's), by the lot map the server sends: "i,j,kind,…;" and kind 0 is yours. */

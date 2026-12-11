@@ -23,7 +23,7 @@ import net.minecraft.world.level.material.MapColor;
 public final class WorldMap {
     static final int SIZE = 1024, R = 3;   // walking uncovers little: finding a terminal is what opens the map
     static final ResourceLocation TEX = ResourceLocation.fromNamespaceAndPath("network", "worldmap");
-    static final int[] MARK_COLORS = {0xFFFFD23F, 0xFF00E5FF, 0xFFFF0000, 0xFF53FC18, 0xFFD8C8A8};
+    static final int[] MARK_COLORS = {0xFFFFD23F, 0xFF00E5FF, 0xFFFF1F3D, 0xFF53FC18, 0xFFD8C8A8};
     static DynamicTexture tex;
     static int ox = Integer.MIN_VALUE, oz, scan, uploadIn;
     static String dim = "";

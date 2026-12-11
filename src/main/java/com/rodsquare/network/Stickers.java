@@ -157,7 +157,7 @@ public final class Stickers extends SavedData {
     int nextCap = 3;
     {   // the first two (a new world, or one from before capsules): blue for things to stick and the notebook, red for clothes and backpacks
         caps.add(cap(1, "CÁPSULA AZUL", 10, 0x2F7BFF, 0x2F7BFF, 0, 1 | 2 | 4 | 8 | 16));
-        caps.add(cap(2, "CÁPSULA ROJA", 10, 0xFF0000, 0xFF0000, 0, 32 | 64 | 128 | 256 | 512));
+        caps.add(cap(2, "CÁPSULA ROJA", 10, 0xFF1F3D, 0xFF1F3D, 0, 32 | 64 | 128 | 256 | 512));
     }
     static CompoundTag cap(int id, String name, int price, int pill, int sign, int font, int groups) {
         CompoundTag c = new CompoundTag();
@@ -246,7 +246,7 @@ public final class Stickers extends SavedData {
     static ItemStack capsule(int n) {
         ItemStack st = new ItemStack(Items.PAPER);
         CustomData.update(DataComponents.CUSTOM_DATA, st, t -> t.putInt(CAPSULE, n));
-        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("CÁPSULA DE STICKERS").withStyle(x -> x.withItalic(false).withColor(0xFF0000)));
+        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("CÁPSULA DE STICKERS").withStyle(x -> x.withItalic(false).withColor(0xFF1F3D)));
         st.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(net.minecraft.network.chat.Component.literal("Contiene: 1 sticker al azar").withStyle(x -> x.withItalic(false).withColor(0xC9C9C4)))));
         return st;
     }

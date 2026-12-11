@@ -169,8 +169,8 @@ public final class ClientEvents {
         int W = g.guiWidth(), H = g.guiHeight();
         g.fill(0, 0, W, H, alpha(0xFF020001, Math.min(0.2f, t / 2f)));   // a little dark: you see yourself going down the shaft
         float pulse = 0.5f + 0.5f * (float) Math.sin(t * 5);
-        g.fillGradient(0, 0, W, H / 3, alpha(0xFF3A0000, 0.35f * pulse), 0);
-        g.fillGradient(0, H - H / 3, W, H, 0, alpha(0xFF3A0000, 0.35f * pulse));
+        g.fillGradient(0, 0, W, H / 3, alpha(0xFF3A0008, 0.35f * pulse), 0);
+        g.fillGradient(0, H - H / 3, W, H, 0, alpha(0xFF3A0008, 0.35f * pulse));
         if (mc.screen != null) return;
         if (NetClient.pozoMode == 2) {   // arriving: waiting in the dark for the cabin to come for you
             g.fill(0, 0, W, H, alpha(0xFF020001, 0.86f));
@@ -260,7 +260,7 @@ public final class ClientEvents {
         if (NetClient.liftUpAt > 0 && u < 3200) {   // going up to the city: everything red, you in the middle, light running down past you
             float in = smooth(u / 400f);
             g.fill(0, 0, W, H, alpha(0xFF14000A, in));
-            g.fillGradient(0, 0, W, H, alpha(0xFFB00000, 0.55f * in), alpha(0xFF300000, 0.55f * in));
+            g.fillGradient(0, 0, W, H, alpha(0xFFB00018, 0.55f * in), alpha(0xFF300008, 0.55f * in));
             for (int i = 0; i < 8; i++) {
                 float y = ((u / 1000f * 1.1f + i / 8f) % 1f) * H;
                 g.fill(0, Math.round(y), W, Math.round(y) + Math.max(2, H / 60), alpha(Ui.RED, 0.35f * in));
@@ -276,7 +276,7 @@ public final class ClientEvents {
         if (NetClient.liftDownAt > 0 && u2 < 3200) {   // back from the pozo by its terminal: the same lift, going down
             float in = smooth(u2 / 400f);
             g.fill(0, 0, W, H, alpha(0xFF14000A, in));
-            g.fillGradient(0, 0, W, H, alpha(0xFFB00000, 0.55f * in), alpha(0xFF300000, 0.55f * in));
+            g.fillGradient(0, 0, W, H, alpha(0xFFB00018, 0.55f * in), alpha(0xFF300008, 0.55f * in));
             for (int i = 0; i < 8; i++) {
                 float y = (1 - (u2 / 1000f * 1.1f + i / 8f) % 1f) * H;
                 g.fill(0, Math.round(y), W, Math.round(y) + Math.max(2, H / 60), alpha(Ui.RED, 0.35f * in));
@@ -443,7 +443,7 @@ public final class ClientEvents {
                 vc.addVertex(pose, x1, y1, 0).setColor(-1).setUv(1, 1).setLight(light);
                 vc.addVertex(pose, x0, y1, 0).setColor(-1).setUv(0, 1).setLight(light);
                 vc.addVertex(pose, x0, y0, 0).setColor(-1).setUv(0, 0).setLight(light);
-            } else mc.font.drawInBatch("♫", x0 + 1, 0, 0xFFFF0000, false, pose, e.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0x40000000, 0xF000F0);
+            } else mc.font.drawInBatch("♫", x0 + 1, 0, 0xFFFF1F3D, false, pose, e.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, 0x40000000, 0xF000F0);
             ps.popPose();
         }
 

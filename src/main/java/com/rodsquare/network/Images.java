@@ -389,7 +389,7 @@ public final class Images {
             g.fill(0, 0, Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), Ui.alpha(0xFF141414, alpha));
             int s = Math.max(2, Math.round(Math.min(w, h) / 6));
             int px = Math.round(w / 2 - s / 2f + (float) Math.sin(t / 200.0) * s), py = Math.round(h / 2 - s / 2f);
-            g.fill(px, py, px + s, py + s, Ui.alpha(FAILED.contains(key) ? 0xFFFF0000 : 0xFFD8C8A8, alpha));
+            g.fill(px, py, px + s, py + s, Ui.alpha(FAILED.contains(key) ? 0xFFFF1F3D : 0xFFD8C8A8, alpha));
             return false;
         }
         ResourceLocation rl = texture(i, i.frame(Util.getMillis()), hue, sat, con);

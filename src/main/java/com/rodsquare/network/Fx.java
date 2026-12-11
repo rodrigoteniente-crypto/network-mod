@@ -10,7 +10,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Server-side feedback: toasts, sounds, particles and travel fades, all in one consistent voice. */
 public final class Fx {
-    static final int BONE = 0xD8C8A8, CYAN = 0x00E5FF, YELLOW = 0xFFD23F, RED = 0xFF0000, GREEN = 0x53FC18;
+    static final int BONE = 0xD8C8A8, CYAN = 0x00E5FF, YELLOW = 0xFFD23F, RED = 0xFF1F3D, GREEN = 0x53FC18;
 
     static void toast(ServerPlayer p, int accent, String title, String body) {
         PacketDistributor.sendToPlayer(p, new NetworkMod.Toast(accent, title, body));

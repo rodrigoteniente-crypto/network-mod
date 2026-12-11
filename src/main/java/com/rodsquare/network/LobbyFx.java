@@ -236,7 +236,7 @@ public final class LobbyFx {
         for (int[] tw : CityPlan.TOWERS) {   // the neon's glow, above and below its line
             float x0 = tw[0] - 0.08f, z0 = tw[1] - 0.08f, x1 = tw[2] + 1.08f, z1 = tw[3] + 1.08f, y = tw[4] + 1.05f, g = 1.6f, a = 0.30f;
             if (cam.distanceToSqr(Mth.clamp(cam.x, x0, x1), y, Mth.clamp(cam.z, z0, z1)) > 300 * 300) continue;
-            int col = tw.length > 5 ? tw[5] : 0xFF0000;
+            int col = tw.length > 5 ? tw[5] : 0xFF1F3D;
             for (float d : new float[]{-g, g}) {
                 vtx(x0, y, z0, col, a); vtx(x1, y, z0, col, a); vtx(x1, y + d, z0, col, 0); vtx(x0, y + d, z0, col, 0);
                 vtx(x0, y, z1, col, a); vtx(x1, y, z1, col, a); vtx(x1, y + d, z1, col, 0); vtx(x0, y + d, z1, col, 0);
@@ -569,7 +569,7 @@ public final class LobbyFx {
             }
             case CityPlan.MOSAIC -> {   // tiles in the city's colours (red, bone, white, black), changing every couple of seconds
                 int bucket = (int) (t / 1.6f);
-                int[] pal = {0xFF0000, 0x8A0000, 0xD8C8A8, 0x2A0000, 0xF4F4F2, 0x140608};
+                int[] pal = {0xFF1F3D, 0x8A1020, 0xD8C8A8, 0x2A0A10, 0xF4F4F2, 0x140608};
                 for (int u = 0; u < w; u++) for (int v = 0; v < h; v++) {
                     int c = CityPlan.hash(u / 3, v / 2, bucket + s.x0());
                     float shimmer = 0.7f + 0.3f * Mth.sin(t * 3 + u * 0.7f + v);
@@ -611,7 +611,7 @@ public final class LobbyFx {
     static void liveLabel(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s, String name) {
         float scale = Math.max(0.05f, s.h() * 0.085f / 8f), u = 0.35f, v = 0.3f + 8 * scale;
         String[] parts = {"● EN VIVO  ", name.toUpperCase()};
-        int[] cols = {0xFFFF0000, 0xFFF4F4F2};
+        int[] cols = {0xFFFF1F3D, 0xFFF4F4F2};
         for (int k = 0; k < 2; k++) {
             Component c = ClientEvents.vt(parts[k]);
             float[] p = at(s, u, v);
@@ -682,7 +682,7 @@ public final class LobbyFx {
     static void chat(PoseStack ps, MultiBufferSource buf, Font font, CityPlan.Screen s) {
         float scale = Math.max(0.05f, Math.min(s.w() / 170f, s.h() / 64f));
         int rows = Math.max(1, (int) ((s.h() - 0.6f) / (10 * scale)) - 1), cols = Math.max(6, (int) ((s.w() - 0.6f) / (6.2f * scale)));
-        line(ps, buf, font, s, 0.3f, s.h() - 0.3f, scale, ClientEvents.vt("CHAT"), 0xFFFF0000);
+        line(ps, buf, font, s, 0.3f, s.h() - 0.3f, scale, ClientEvents.vt("CHAT"), 0xFFFF1F3D);
         java.util.List<String[]> all = new java.util.ArrayList<>(NetClient.chat);
         if (all.isEmpty()) { line(ps, buf, font, s, 0.3f, s.h() - 0.3f - 12 * scale, scale, ClientEvents.vt("todavía nadie escribió"), 0xFF8A8A86); return; }
         int from = Math.max(0, all.size() - rows);
@@ -808,7 +808,7 @@ public final class LobbyFx {
             float x0 = tw[0] - 0.08f, z0 = tw[1] - 0.08f, x1 = tw[2] + 1.08f, z1 = tw[3] + 1.08f, top = tw[4] + 1.05f;
             if (cam.distanceToSqr(Mth.clamp(cam.x, x0, x1), top, Mth.clamp(cam.z, z0, z1)) > 300 * 300) continue;
             int h = CityPlan.hash(tw[0], tw[1], tw[4]);
-            int rgb = tw.length > 5 ? tw[5] : 0xFF0000;
+            int rgb = tw.length > 5 ? tw[5] : 0xFF1F3D;
             float a = 0.42f + 0.18f * Mth.sin(t * 1.3f + h % 7);
             if (Mth.sin(t * 17 + h) > 0.996f) a = 0.15f;   // a flicker, now and then
             float w = 0.2f, y = top;
@@ -828,7 +828,7 @@ public final class LobbyFx {
                 float f = k / (float) n, sag = 1.2f * 4 * f * (1 - f);
                 float x = s[0] + (s[3] - s[0]) * f, y = s[1] + (s[4] - s[1]) * f - sag, z = s[2] + (s[5] - s[2]) * f;
                 float chase = 0.55f + 0.45f * Mth.sin(t * 4 - k * 0.8f + i);
-                int rgb = (k + i) % 5 == 0 ? 0xFF0000 : 0xFFD9A0;
+                int rgb = (k + i) % 5 == 0 ? 0xFF1F3D : 0xFFD9A0;
                 lamp(x, y, z, 0.06f, rgb, chase);
                 lamp(x, y, z, 0.12f, rgb, 0.08f * chase);   // halo
             }
@@ -970,7 +970,7 @@ public final class LobbyFx {
         StringBuilder b = new StringBuilder();
         java.util.List<Integer> cols = new java.util.ArrayList<>();
         String sep = "   ◆   ";
-        piece(b, cols, "● EN VIVO · " + led2.toUpperCase(), 0xFF0000);
+        piece(b, cols, "● EN VIVO · " + led2.toUpperCase(), 0xFF1F3D);
         java.util.List<com.google.gson.JsonObject> l = new java.util.ArrayList<>(NetClient.feed);
         java.util.Collections.reverse(l);
         if (l.isEmpty()) { piece(b, cols, sep, 0x5A5A58); piece(b, cols, "TODAVÍA NO PASÓ NADA: SUBÍ", 0xD8C8A8); }
@@ -988,7 +988,7 @@ public final class LobbyFx {
             switch (v) {
                 case "a" -> { piece(b, cols, "+" + q + " ", 0x53FC18); piece(b, cols, item, 0xF4F4F2); }
                 case "c" -> { piece(b, cols, "FABRICÓ " + q + " ", 0x00E5FF); piece(b, cols, item, 0xF4F4F2); }
-                case "d" -> piece(b, cols, "MURIÓ", 0xFF0000);
+                case "d" -> piece(b, cols, "MURIÓ", 0xFF1F3D);
                 case "l" -> { piece(b, cols, "LOGRO: ", 0xFFD23F); piece(b, cols, id.toUpperCase(), 0xF4F4F2); }
                 case "in" -> piece(b, cols, "ENTRÓ", 0x9A9A96);
                 default -> piece(b, cols, "SALIÓ", 0x9A9A96);

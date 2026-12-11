@@ -140,7 +140,7 @@ public final class ShotRunner {
             client(() -> {
                 var mc = Minecraft.getInstance();
                 mc.setScreen(null);
-                java.nio.file.Path a = picture("cuadro1", 0xFF0000, 0x2A0A40), b = picture("cuadro2", 0x00E5FF, 0x070707);
+                java.nio.file.Path a = picture("cuadro1", 0xFF1F3D, 0x2A0A40), b = picture("cuadro2", 0x00E5FF, 0x070707);
                 if (a != null) RoomScreen.use(a, 0);
                 if (b != null) RoomScreen.use(b, 1);
             });
@@ -158,7 +158,7 @@ public final class ShotRunner {
             tp(p, Plots.WORLD, CX + 14.5, G + 1.5, CZ + 14.5, 135, -18); }),
         new Shot("10_pantalla_gif", 160, (s, p) -> {
             client(() -> {
-                java.nio.file.Path a = picture("pantalla", 0xB06CFF, 0xFF0000);
+                java.nio.file.Path a = picture("pantalla", 0xB06CFF, 0xFF1F3D);
                 try { String key = Images.importFile(a); MenuScreen.PENDING_SCREEN.put(key, 0); Images.upload(key); } catch (Exception e) { NetworkMod.LOG.warn("screen test: {}", e.toString()); }
             });
             tp(p, Plots.WORLD, CX - 14.5, G + 1.5, CZ + 18.5, 160, -14);
@@ -227,7 +227,7 @@ public final class ShotRunner {
         new Shot("18e1_uniforme", 40, (s, p) -> { client(() -> { Uniform.test = true; RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),   // as someone who is not an operator: the black top
         new Shot("18e1b_uniforme_fin", 10, (s, p) -> client(() -> Uniform.test = false)),
         new Shot("18g_sticker_crear", 80, (s, p) -> client(() -> {   // the maker with a test picture: round, white edge, holographic all over
-            StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.open(picture("sticker", 0xFF0000, 0x00E5FF)); StickerScreen.Maker.shape = 1; java.util.Arrays.fill(StickerScreen.Maker.mask, (byte) 2);
+            StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.open(picture("sticker", 0xFF1F3D, 0x00E5FF)); StickerScreen.Maker.shape = 1; java.util.Arrays.fill(StickerScreen.Maker.mask, (byte) 2);
             Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g2_sticker_aprobar", 60, (s, p) -> client(() -> { StickerScreen.Maker.name = "PRUEBA"; StickerScreen.Maker.rar = 3; StickerScreen.Maker.approve(); })),
         new Shot("18g3_sticker_capsula", 22, (s, p) -> {   // buy three, open them (the sticker is a thing in your inventory), with a block and the pickaxe to try them on
@@ -425,6 +425,12 @@ public final class ShotRunner {
         new Shot("44h_depto_vista", 80, (s, p) -> tp(p, Plots.WORLD, CX + 12.5, CityPlan.FLAT_Y + 1, CZ - 25.5, 30, 35)),
         new Shot("44i_depto_venta", 100, (s, p) -> { var ap = Apartments.ALL.get(1); tp(p, Plots.WORLD, ap.x0() + 4.5, ap.y() + 1, ap.z0() + 15.5, -140, 10); }),
         new Shot("44j_depto_venta2", 60, (s, p) -> { var ap = Apartments.ALL.get(1); tp(p, Plots.WORLD, ap.x1() - 3.5, ap.y() + 1, ap.z1() - 4.5, 45, 8); }),
+        new Shot("44k1a_deptos_torre_ne", 50, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.tower = 5; AptView.sel = 21; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
+        new Shot("44k1b_torre_ne_afuera", 60, (s, p) -> { client(() -> Minecraft.getInstance().setScreen(null)); way(s, p, 58.5, -96.5, -127, -28); }),
+        new Shot("44k1c_vista_depto_esquina", 80, (s, p) -> { var ap = Apartments.ALL.get(21); tp(p, Plots.WORLD, ap.x0() + 2.5, ap.y() + 1, ap.z1() - 1.5, 50, 14); }),
+        new Shot("44k1d_vista_depto_centro", 80, (s, p) -> { var ap = Apartments.ALL.get(3); tp(p, Plots.WORLD, ap.x0() + 2.5, ap.y() + 1, ap.z0() + 2.5, 135, 22); }),
+        new Shot("44k1e_vista_depto_plaza", 80, (s, p) -> { var ap = Apartments.ALL.get(3); tp(p, Plots.WORLD, ap.x1() - 1.5, ap.y() + 1, ap.z1() - 1.5, -45, 30); }),
+        new Shot("44k1f_deptos_tab", 50, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.tower = 0; AptView.sel = 2; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
         new Shot("44k2_deptos_colores", 60, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.sel = 2; AptView.fl = 3; AptView.wl = 4; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
         new Shot("44a2_inventario_armadura", 60, (s, p) -> {   // armour on: the avatar below right, and the toggle that hides it in the city
             p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_HELMET));
@@ -799,7 +805,7 @@ public final class ShotRunner {
     static void mapDemo() {
         Minecraft mc = Minecraft.getInstance();
         try {
-            java.nio.file.Path f = picture("prueba", 0xFF0000, 0xD8C8A8);
+            java.nio.file.Path f = picture("prueba", 0xFF1F3D, 0xD8C8A8);
             String key = Images.importFile(f);
             MapData.El e = new MapData.El();
             e.id = "demo"; e.media = key; e.dim = WorldMap.dim; e.x = mc.player.getX() + 20; e.z = mc.player.getZ() - 10; e.w = 36; e.h = 24; e.rot = 12;

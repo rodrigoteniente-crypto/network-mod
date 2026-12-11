@@ -557,6 +557,7 @@ public final class Lobby extends SavedData {
             boolean keepFlat = !city.getBlockState(new BlockPos(CityPlan.LIFT_X, CityPlan.FLAT_Y, CityPlan.LIFT_Z)).isAir();
             int[] flat = keepFlat ? new int[]{CityPlan.CX + 4, CityPlan.FLAT_Y - 2, CityPlan.CZ - 68, CityPlan.CX + 67, CityPlan.CZ - 25} : null;
             wipeBox(city, CityPlan.CX - 68, CityPlan.CZ - 68, CityPlan.CX + 67, CityPlan.CZ + 67, CityPlan.G, flat);
+            for (int t = 8; t < 12; t++) { int[] m = CityPlan.MASSES[t]; wipeBox(city, CityPlan.CX + m[0] - 1, CityPlan.CZ + m[1] - 1, CityPlan.CX + m[2] + 1, CityPlan.CZ + m[3] + 1, CityPlan.G, null); }   // (0.72: where the four outer towers go)
             queue(city, sink -> CityPlan.build(sink, keepFlat));
             Social so = Social.get(s);   // the admin's pictures stay on the giant screens and the ticker (0-7); the rest were on screens that are gone
             StringBuilder was = new StringBuilder();
