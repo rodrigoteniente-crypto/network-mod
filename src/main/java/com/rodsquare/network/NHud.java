@@ -16,7 +16,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The in-game HUD, drawn to the "HUD en el juego" design (1600x900 artboard): values in design pixels are scaled by
- * k = screen width / 1600. VT323 is a size-10 TTF, so a font of N design px is drawn at N*k/10.
+ * k = screen width / 1600. 0.71 (idea 1, "ciudad de neón"): black panels with a red neon edge, Chakra Petch (a size-10
+ * TTF drawn a little smaller than VT323 was, F), green only for what is live.
  */
 public final class NHud {
     static final int INK = 0xFF070707, PANEL = 0xFF141414, LINE = 0xFF2E2E2E, TEXT = 0xFFF4F4F2, SOFT = 0xFFC9C9C4, BODY = 0xFFE4E4E0, DIM = 0xFF9A9A96,
@@ -28,20 +29,29 @@ public final class NHud {
 
     static int p(float v) { return Math.round(v * k); }
     static int a(int c, float f) { return Ui.alpha(c, f); }
-    static Component vt(String s) { return ClientEvents.vt(s); }
-    static float w(String s, float px) { return mc.font.width(vt(s)) * px * k / 10f; }
+    static final float F = 0.84f;
+    static Component vt(String s) { return ClientEvents.hud(s); }
+    static float w(String s, float px) { return mc.font.width(vt(s)) * px * k / 10f * F; }
 
     /** Text with its top-left at (x, y) in screen units. */
     static void t(String s, float x, float y, float px, int color) {
         g.pose().pushPose();
         g.pose().translate(x, y, 0);
-        float sc = px * k / 10f;
+        float sc = px * k / 10f * F;
         g.pose().scale(sc, sc, 1);
         g.drawString(mc.font, vt(s), 0, 0, color, false);
         g.pose().popPose();
     }
 
     static void fill(float x, float y, float w, float h, int c) { g.fill(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + h), c); }
+    /** A neon edge: the line, and a soft light round it. */
+    static void glow(float x, float y, float w, float h, int c, float al) {
+        float o = Math.max(1, p(2));
+        for (int i = 3; i >= 1; i--) frame(x - o * i, y - o * i, w + 2 * o * i, h + 2 * o * i, o, a(c, al * 0.06f * (4 - i)));
+        frame(x, y, w, h, Math.max(1, p(1.2f)), a(c, al * 0.95f));
+    }
+    /** A HUD panel: black, a red neon edge. */
+    static void panel(float x, float y, float w, float h, float al) { fill(x, y, w, h, a(INK, 0.82f * al)); glow(x, y, w, h, RED, al); }
     static void frame(float x, float y, float w, float h, float th, int c) {
         fill(x, y, w, th, c); fill(x, y + h - th, w, th, c); fill(x, y, th, h, c); fill(x + w - th, y, th, h, c);
     }
@@ -183,8 +193,8 @@ public final class NHud {
     static void signal(long now) {
         if (now - NetClient.signalAt > 2500 || NetClient.signal <= 0) return;
         float x = p(24), y = p(24) + Math.max(72, p(220)) + p(40), s = NetClient.signal;
-        fill(x, y, p(200), p(30), a(INK, 0.72f));
-        fill(x, y, p(4), p(30), Ui.BONE);
+        fill(x, y, p(200), p(30), a(INK, 0.82f));
+        fill(x, y, p(4), p(30), RED);
         t("SEÑAL DE TERMINAL", x + p(14), y + p(7), 18, SOFT);
         for (int i = 0; i < 5; i++) {
             boolean on = s > i / 5f;
@@ -233,15 +243,16 @@ public final class NHud {
             fill(hx - p(4), hy - p(1), p(8), p(5), Ui.YELLOW);
             fill(hx - p(2), hy - p(4), p(4), p(3), Ui.YELLOW);
         }
-        frame(x, y, s, s, p(2), TEXT);
+        glow(x, y, s, s, RED, 1);
         float nw = w("N", 20) + p(12);
         fill(x + s / 2 - nw / 2, y - p(12), nw, p(20), INK);
-        t("N", x + s / 2 - w("N", 20) / 2, y - p(11), 20, TEXT);
+        t("N", x + s / 2 - w("N", 20) / 2, y - p(10), 20, RED);
         // info box
         String route = ClientEvents.route(mc).replace(" // ", " · ");
         String coords = "X " + mc.player.getBlockX() + "  Y " + mc.player.getBlockY() + "  Z " + mc.player.getBlockZ();
         float by = y + s + p(8), bw = Math.max(w(route, 20), Math.max(w(coords, 20), w("(N) TU PC   (M) MAPA", 26))) + p(24);
-        fill(x, by, bw, p(4 + 22 * 2 + 6 + 30 + 6), a(INK, 0.72f));
+        fill(x, by, bw, p(4 + 22 * 2 + 6 + 30 + 6), a(INK, 0.82f));
+        fill(x, by, Math.max(1, p(2)), p(4 + 22 * 2 + 6 + 30 + 6), RED);
         t(route, x + p(8), by + p(4), 20, TEXT);
         t(coords, x + p(8), by + p(26), 20, SOFT);
         float ky = by + p(52);
@@ -336,9 +347,11 @@ public final class NHud {
         if (mc == null) mc = Minecraft.getInstance();
         if (section == MenuScreen.MAPA) mapOpened = true;
     }
+    static long pozoIn;
     static void dimension() {
         long now = Util.getMillis();
         if (mc.level.dimension() == Plots.WORLD) plotAt = now;
+        if (mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) pozoIn = now;
     }
 
     /** Left card: tutorial step, or the lot under your feet once the tutorial is done. */
@@ -374,7 +387,8 @@ public final class NHud {
             String pill = (plotCard ? "TU CASA" : "TUTORIAL " + (step + 1) + "/" + STEPS.length) + " · " + title + "   [" + chip + "] " + action;
             float pw = Math.min(cw, w(pill.replace("[", "").replace("]", ""), 18) + p(36));
             float ph = p(30);
-            fill(x, y, pw, ph, a(INK, 0.72f));
+            fill(x, y, pw, ph, a(INK, 0.82f));
+            glow(x, y, pw, ph, accent, 0.8f);
             fill(x, y, p(4), ph, accent);
             rich(pill, x + p(14), y + p(6), 18, SOFT);
             return;
@@ -384,7 +398,7 @@ public final class NHud {
         float slide = (1 - alpha) * p(-16);
         x += slide;
         fill(x, y, cw, h, a(INK, 0.84f * alpha));
-        frame(x, y, cw, h, 1, a(LINE, alpha));
+        glow(x, y, cw, h, accent, alpha);
         float cy = y + pad;
         t(head, x + pad, cy, 18, a(SOFT, alpha));
         if (!plotCard && step < STEPS.length) {   // progress squares
@@ -483,6 +497,7 @@ public final class NHud {
         float lw = w(line.replace("[", "").replace("]", ""), 26) + p(44), lx = Math.max(p(12), Math.min(W - lw - p(12), cx - lw / 2)), in = Ui.easeOut((age - 0.35f) / 0.4f);
         if (in <= 0) return;
         fill(lx, cy, lw, p(40), a(INK, 0.9f * in));
+        glow(lx, cy, lw, p(40), RED, in);
         fill(lx, cy, p(4), p(40), a(RED, in));
         rich(line, lx + p(18), cy + p(8), 26, a(TEXT, in));
         for (int i = 0; i < STEPS.length; i++) fill(lx + p(18) + i * p(12), cy + p(40) + p(6), p(8), p(3), a(i < step ? TEXT : i == step ? RED : DIM, in));
@@ -513,11 +528,12 @@ public final class NHud {
         float bottom = s[1], sqY = bottom - lineH - p(6) - sq, labY = sqY - p(6) - p(26);
         int c = a(TEXT, pulse);
         for (int i = 0; i < lineH; i++) fill(s[0] - Math.max(1, p(1)), bottom - lineH + i, Math.max(1, p(2)), 1, a(TEXT, pulse * (1 - i / lineH)));
-        frame(s[0] - sq / 2, sqY, sq, sq, Math.max(1, p(2)), c);
+        glow(s[0] - sq / 2, sqY, sq, sq, RED, pulse);
         fill(s[0] - p(2), sqY + sq / 2 - p(2), Math.max(1, p(4)), Math.max(1, p(4)), a(dot, pulse));
         float lw = w(label, 22) + p(20);
-        fill(s[0] - lw / 2, labY, lw, p(26), a(INK, 0.8f * pulse));
-        t(label, s[0] - lw / 2 + p(10), labY + p(3), 22, c);
+        fill(s[0] - lw / 2, labY, lw, p(26), a(INK, 0.82f * pulse));
+        frame(s[0] - lw / 2, labY, lw, p(26), Math.max(1, p(1)), a(RED, 0.85f * pulse));
+        t(label, s[0] - lw / 2 + p(10), labY + p(4), 22, c);
     }
 
     static void markers(long now) {
@@ -625,18 +641,34 @@ public final class NHud {
         shownHand += (hand - shownHand) * 0.2;
         int risk = risk();
         boolean live = NetworkMod.clientLive;
-        float h = p(12) + p(34) + p(12);   // only what you carry: the rest is on the notebook
-        fill(x, y, pw, h, a(INK, 0.78f));
-        frame(x, y, pw, h, 1, LINE);
+        boolean pozo = mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
+        float h = p(12) + p(34) + p(12) + (pozo ? p(8) + p(24) * 3 : 0);   // what you carry; in the pozo also how deep, what is at risk and for how long
+        panel(x, y, pw, h, 1);
         float cy = y + p(12);
         item(Items.DIAMOND, x + pad, cy + p(4), p(26));
         String n1 = Long.toString(Math.round(shownHand));
-        t(n1, x + pad + p(32), cy, 34, CYAN);
+        t(n1, x + pad + p(32), cy + p(2), 34, TEXT);
         t(NetClient.chestDia > 0 ? "CON COFRES" : "EN MANO", x + pad + p(32) + w(n1, 34) + p(10), cy + p(12), 18, SOFT);
         if (live) {
-            String b = "■ EN VIVO";
-            fill(x + pw - pad - w(b, 18) - p(16), cy + p(6), w(b, 18) + p(16), p(20), GREEN);
-            t(b, x + pw - pad - w(b, 18) - p(8), cy + p(8), 18, INK);
+            String b = "EN VIVO";
+            float bw = w(b, 18) + p(26), bx = x + pw - pad - bw, byy = cy + p(6);
+            fill(bx, byy, bw, p(20), a(INK, 0.9f));
+            glow(bx, byy, bw, p(20), GREEN, 1);
+            fill(bx + p(7), byy + p(7), p(6), p(6), a(GREEN, 0.6f + 0.4f * (float) Math.sin(Util.getMillis() / 260.0)));
+            t(b, bx + p(18), byy + p(3), 18, GREEN);
+        }
+        if (pozo) {
+            cy += p(34) + p(12);
+            fill(x + pad, cy, pw - 2 * pad, 1, a(TEXT, 0.14f));
+            cy += p(8);
+            int depth = 63 - mc.player.getBlockY();
+            long secs = (Util.getMillis() - pozoIn) / 1000;
+            String[][] rows = {{"PROFUNDIDAD", depth > 0 ? depth + " M" : "SUPERFICIE"}, {"EN RIESGO", risk > 0 ? risk + " · SE GUARDA EN TU CASA" : "NADA"}, {"TIEMPO EN EL POZO", String.format("%02d:%02d", secs / 60, secs % 60)}};
+            for (String[] r : rows) {
+                t(r[0], x + pad, cy + p(3), 16, SOFT);
+                t(r[1], x + pw - pad - w(r[1], 18), cy + p(2), 18, r[0].equals("EN RIESGO") && risk > 0 ? RED : TEXT);
+                cy += p(24);
+            }
         }
         return y + h;
     }
@@ -657,8 +689,8 @@ public final class NHud {
         float tw = p(340), x = g.guiWidth() - p(24) - tw + (1 - f) * p(24), y = top, pad = p(14);
         List<String> lines = wrap(body, 20, tw - p(6) - 2 * pad);
         float h = p(10) + p(18) + p(4) + (big != null ? p(30) + p(4) : 0) + lines.size() * p(23) + p(10);
-        fill(x, y, tw, h, a(PANEL, f));
-        fill(x + p(6), y, tw - p(6), 1, a(LINE, f)); fill(x + p(6), y + h - 1, tw - p(6), 1, a(LINE, f)); fill(x + tw - 1, y, 1, h, a(LINE, f));
+        fill(x, y, tw, h, a(INK, 0.86f * f));
+        glow(x, y, tw, h, 0xFF000000 | tt.accent(), f * 0.7f);
         fill(x, y, p(6), h, a(0xFF000000 | tt.accent(), f));
         float cy = y + p(10), tx = x + p(6) + pad;
         t(head, tx, cy, 18, a(SOFT, f));
@@ -671,11 +703,11 @@ public final class NHud {
 
     static void crosshair() {
         if (mc.screen != null) return;   // not over the inventory in the air, nor any other screen
-        float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f, s = Math.max(9, p(20)), th = Math.max(1, p(2));
-        fill(cx - th / 2, cy - s / 2, th, s, a(TEXT, 0.9f));
-        fill(cx - s / 2, cy - th / 2, s, th, a(TEXT, 0.9f));
+        float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f, s = Math.max(7, p(18)), th = Math.max(1, p(2));
+        frame(Math.round(cx - s / 2), Math.round(cy - s / 2), Math.round(s), Math.round(s), 1, a(RED, 0.9f));
+        fill(Math.round(cx) - 1, Math.round(cy) - 1, 2, 2, a(TEXT, 0.95f));
         float cd = mc.player.getAttackStrengthScale(0);   // (the vanilla crosshair, which we replace, was what showed it)
-        if (cd < 1) { float bw = Math.max(16, p(34)); fill(cx - bw / 2, cy + s / 2 + p(8), bw, th + 1, a(INK, 0.6f)); fill(cx - bw / 2, cy + s / 2 + p(8), bw * cd, th + 1, a(TEXT, 0.9f)); }
+        if (cd < 1) { float bw = Math.max(16, p(34)); fill(cx - bw / 2, cy + s / 2 + p(8), bw, th + 1, a(INK, 0.6f)); fill(cx - bw / 2, cy + s / 2 + p(8), bw * cd, th + 1, a(RED, 0.9f)); }
     }
 
     static void hotbar() {
@@ -686,7 +718,7 @@ public final class NHud {
         for (int i = 0; i < 9; i++) {
             float sx = x + i * (s + gap);
             fill(sx, y, s, s, a(INK, 0.45f));
-            if (i == sel) frame(sx, y, s, s, 2, TEXT); else frame(sx, y, s, s, 1, a(TEXT, 0.35f));
+            if (i == sel) glow(sx, y, s, s, RED, 1); else frame(sx, y, s, s, 1, a(TEXT, 0.28f));
             ItemStack st = mc.player.getInventory().getItem(i);
             int tn = StickerScreen.tint(st);
             if (tn != 0) fill(sx + 2, y + 2, s - 4, s - 4, tn);

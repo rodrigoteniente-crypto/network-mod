@@ -38,6 +38,9 @@ public final class ClientEvents {
 
     static net.minecraft.network.chat.MutableComponent vt(String s) { return Component.literal(s).withStyle(st -> st.withFont(VT323)); }
     static net.minecraft.network.chat.MutableComponent mono(String s) { return Component.literal(s).withStyle(st -> st.withFont(MONO)); }
+    static final ResourceLocation HUD = ResourceLocation.fromNamespaceAndPath("network", "hud");
+    /** The HUD's letter (0.71, idea 1): Chakra Petch. */
+    static net.minecraft.network.chat.MutableComponent hud(String s) { return Component.literal(s).withStyle(st -> st.withFont(HUD)); }
 
     /** M opens the city map in your room and in the city; the drawing map everywhere else. */
     static boolean cityMap() {
@@ -142,7 +145,7 @@ public final class ClientEvents {
         String[] t = place == 0 ? (away ? new String[]{"ASCENSOR EN VIAJE", "Se fue con gente: mirá cómo vuelve", "VUELVE EN " + Math.max(1, (NetClient.liftUntil - now + 999) / 1000) + " S"} : new String[]{"EL POZO", "El ascensor baja con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"})
             : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
         int accent = RED;
-        centered(g, mc, vt(t[0]), y, 2.4f, alpha(accent, a));
+        centered(g, mc, hud(t[0]), y, 2.0f, alpha(accent, a));
         centered(g, mc, mono(t[1]), y + 24, 1f, alpha(BONE, a));
         centered(g, mc, vt(t[2]), y + 37, 1f, alpha(MUTED, a * (0.6f + 0.4f * (float) Math.sin(now / 300.0))));
     }

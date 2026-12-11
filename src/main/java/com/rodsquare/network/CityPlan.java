@@ -7,10 +7,11 @@ import java.util.List;
  * The centre of the city and its four corridors, as pure data (no Minecraft classes): the server builds it, the client
  * reads the screen list to animate the billboards and light the streets, and tools/preview can render it offline.
  *
- * 0.70, minimal, smooth blocks, like the reference: the square with the lift in the middle, four giant screens over
- * the four corridors' mouths and the ticker under them; the eight black blocks around it (four towers with flats, four
- * lower wings). Out of each side a corridor to the city around: big screens on both walls (the lives going on show
- * there), a small light under each, pale lamp posts, a dark road between grey sidewalks. The PVP's two doors stay closed.
+ * 0.71, idea 1 "ciudad de neón": always night; the square in dark tiles with the lift in the middle, four giant
+ * screens over the four corridors' mouths and the ticker under them; the eight black blocks around it (four towers with
+ * flats, four lower wings), few windows lit, neon round the roofs. Out of each side a corridor to the city around: big
+ * screens on both walls (the lives going on show there), a small light under each, thin bright lamp posts, a black road
+ * between dark sidewalks. The PVP's two doors stay closed.
  */
 public final class CityPlan {
     public interface Sink { void set(int x, int y, int z, String state); }
@@ -171,9 +172,9 @@ public final class CityPlan {
     }
     static int hash(int a, int b, int c) { int h = a * 73856093 ^ b * 19349663 ^ c * 83492791; return Math.abs(h ^ (h >>> 13)); }
 
-    /** A street lamp, as in the reference: a pale smooth post with a light on top; its glow for the client. */
+    /** A street lamp, as in the reference: a thin bright post with a light on top; its glow for the client. */
     void lamp(int dx, int dz) {
-        for (int y = G + 1; y <= G + 3; y++) r(dx, y, dz, "smooth_quartz");
+        for (int y = G + 1; y <= G + 3; y++) r(dx, y, dz, "end_rod[facing=up]");   // a thin bright post, a tube of light
         r(dx, G + 4, dz, "ochre_froglight");
         if (!real) LAMPS.add(new int[]{CX + dx, G + 4, CZ + dz});
     }
@@ -194,11 +195,12 @@ public final class CityPlan {
 
     // ------------------------------------------------------------------ ground
 
-    /** The four central blocks' ground, smooth: the square grey (the red ring round the lift), black under the buildings. The corridors lay their own. */
+    /** The four central blocks' ground (0.71, neon): the square in dark tiles, a slow checker, the red ring round the lift; black under the buildings. The corridors lay their own. */
     void ground() {
         for (int dx = -68; dx <= 67; dx++) for (int dz = -68; dz <= 67; dz++) {
             int ring = Math.max(Math.abs(dx), Math.abs(dz)), sq = Math.max(dx < 0 ? -dx - 1 : dx, dz < 0 ? -dz - 1 : dz);
-            r(dx, G, dz, sq > PL - 1 ? "black_concrete" : ring == POZO_R + 1 ? "red_concrete" : ring <= POZO_R + 3 ? "black_concrete" : "gray_concrete");
+            String tile = (Math.floorDiv(dx, 4) + Math.floorDiv(dz, 4)) % 2 == 0 ? "polished_blackstone" : "polished_deepslate";
+            r(dx, G, dz, sq > PL - 1 ? "black_concrete" : ring == POZO_R + 1 ? "red_concrete" : ring <= POZO_R + 3 ? "black_concrete" : tile);
             r(dx, G - 1, dz, "black_concrete");
         }
     }
@@ -211,13 +213,13 @@ public final class CityPlan {
         {-66, 26, -7, 65, 100, -1}, {-66, 6, -27, 25, 50, 3},
         {6, 26, 65, 65, 108, -1}, {26, 6, 65, 25, 54, 1}};
 
-    /** A tower (or a wing): plain black, a two-block shell, the reference's neon round its roof; a red lamp on top of the four with flats. */
+    /** A tower (or a wing): black, a two-block shell, a few windows lit high up, neon round its roof (the towers green, the wings red); a red lamp on top of the four with flats. */
     void mass(int[] m) {
         int x0 = m[0], z0 = m[1], x1 = m[2], z1 = m[3], top = m[4], way = m[5];
         boolean keep = keepFlat && x0 == 6 && z0 == -66;   // the tallest: its top floor is the flat, left as it is
         int yMax = keep ? FLAT_Y - 1 : G + top;
         if (!real) {
-            TOWERS.add(new int[]{CX + x0, CZ + z0, CX + x1, CZ + z1, G + top, NEON});
+            TOWERS.add(new int[]{CX + x0, CZ + z0, CX + x1, CZ + z1, G + top, way < 0 ? NEON : 0xFF0000});
             if (way < 0) BEACONS.add(new int[]{CX + (x0 + x1) / 2, G + top + 1, CZ + (z0 + z1) / 2});
             return;
         }
@@ -225,7 +227,9 @@ public final class CityPlan {
         for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
             boolean shell = x <= x0 + 1 || x >= x1 - 1 || z <= z0 + 1 || z >= z1 - 1;
             if (!shell) { if (!keep) r(x, G + top, z, "black_concrete"); continue; }
-            for (int y = G + 1; y <= yMax; y++) r(x, y, z, "black_concrete");
+            boolean face = x == x0 || x == x1 || z == z0 || z == z1;
+            for (int y = G + 1; y <= yMax; y++)   // most of the city sleeps: one window in sixty lit, every four floors, above the screens
+                r(x, y, z, face && y >= G + 16 && y <= yMax - 3 && (y - G) % 4 == 0 && Math.floorMod(hash(x, y, z), 60) == 0 ? "shroomlight" : "black_concrete");
         }
     }
 
@@ -369,7 +373,7 @@ public final class CityPlan {
     /** Lamps round the lift and in the corners, benches looking at the pozo, the lift's name on its roof, the closed PVP door. */
     void square() {
         for (int[] c : new int[][]{{-18, -6}, {-18, 5}, {17, -6}, {17, 5}, {-6, -18}, {5, -18}, {-6, 17}, {5, 17}, {-22, -22}, {-22, 21}, {21, 21}}) lamp(c[0], c[1]);   // (none at 21,-22: the hall's door is there)
-        for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "smooth_quartz_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
+        for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "polished_blackstone_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
         named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 2, 'S', TEXT, 0xFF0000, "EL POZO  ·  ASCENSOR");
         named("ASCENSOR N", CX - 3, G + 6, CZ - 3, 7, 2, 'N', TEXT, 0xF4F4F2, "NETWORK");
         named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 2, 'E', TEXT, 0xFFD23F, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
@@ -456,12 +460,12 @@ public final class CityPlan {
         {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}}};
 
     /**
-     * Corridor d, from the square to the city's streets, as in the reference: a dark road between grey sidewalks (all
-     * smooth), pale lamp posts on the sidewalks' edge in pairs, and on both walls big screens, a small light under each.
+     * Corridor d, from the square to the city's streets, as in the reference: a black road between dark sidewalks,
+     * thin bright lamp posts on the sidewalks' edge in pairs, and on both walls big screens, a small light under each.
      */
     void corridor(int d) {
         if (real) for (int v = PL; v <= EDGE; v++) for (int u = -6; u <= 5; u++) {
-            l(d, u, G, v, u < -3 || u > 2 ? "gray_concrete" : "black_concrete");
+            l(d, u, G, v, u < -3 || u > 2 ? "polished_blackstone" : "black_concrete");
             l(d, u, G - 1, v, "black_concrete");
         }
         for (int v = 32; v <= 56; v += 12) for (int side = -1; side <= 1; side += 2) {   // (none right in front of the PVP's door)
