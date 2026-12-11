@@ -182,7 +182,6 @@ public final class Plots extends SavedData {
     static boolean centralBlock(int bi, int bj) { return (bi == -1 || bi == 0) && (bj == -1 || bj == 0); }
     static boolean central(long k) {
         int i = ki(k), j = kj(k);
-        for (int[] t : CityPlan.TOWER_LOTS) if ((i == t[0] || i == t[0] + 1) && (j == t[1] || j == t[1] + 1)) return true;   // 0.72: under the four outer towers
         return centralBlock(Math.floorDiv(i, PER), Math.floorDiv(j, PER));
     }
 

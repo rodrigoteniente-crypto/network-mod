@@ -32,11 +32,10 @@ final class AptView {
     /** The finish chosen before buying: floor and walls. */
     static int fl, wl;
 
-    /** 0.72: the tab drawn again. Left: the eight towers in 3D, turning, every flat a slab in its colour (as it always was). Middle: the towers to choose and the chosen one's floors, the highest first. Right: the chosen flat. */
+    /** 0.72: the tab drawn again. Left: the four towers in 3D, turning, every flat a slab in its colour (as it always was). Middle: the towers to choose and the chosen one's floors, the highest first. Right: the chosen flat. */
     static int tower;
     static final int PX = VX + 12, PY = VY + 52, PS = 196, FX = VX + 220, FW = 108;
-    static final String[] OUT = {"NO", "NE", "SO", "SE"};
-    static String tname(int t) { return "TORRE " + (t < 4 ? "" + "ABCD".charAt(t) : OUT[t - 4]); }
+    static String tname(int t) { return "TORRE " + "ABCD".charAt(t); }
     static int towerOf(JsonObject o) { return NetClient.i(o, "id", -9) == -1 ? 1 : NetClient.i(o, "t", 0); }
     /** On the plan: from blocks round the lift to the screen. */
     static int pm(float d) { return Math.round(PS / 2f + d * PS / 300f); }
@@ -53,9 +52,9 @@ final class AptView {
         ask();
         if (data == null) return;
         int n = NetClient.arr(data, "towers").size(), bw = (FW - 6) / 4;
-        for (int t = 0; t < n; t++) {   // the towers: the four round the square, then the four outer ones
+        for (int t = 0; t < n; t++) {   // the four towers round the square
             int tt = t, best = 1; for (JsonObject o : floors(t)) { int st = state(o); if (st == 2) { best = 2; break; } if (st == 0) best = 0; }
-            s.addBtn(new NButton(FX + t % 4 * (bw + 2), VY + 52 + t / 4 * 17, bw, 15, ClientEvents.vt(t < 4 ? "" + "ABCD".charAt(t) : OUT[t - 4]), b -> { tower = tt; sel = -2; s.reb(); }, t == tower)).accent(col(best));
+            s.addBtn(new NButton(FX + t % 4 * (bw + 2), VY + 52 + t / 4 * 17, bw, 15, ClientEvents.vt("" + "ABCD".charAt(t)), b -> { tower = tt; sel = -2; s.reb(); }, t == tower)).accent(col(best));
         }
         int row = 0;
         for (JsonObject o : floors(tower)) {   // its floors
@@ -135,10 +134,10 @@ final class AptView {
         // ---- the towers in 3D, turning slowly: every flat a slab in its colour, the chosen one lit whole
         g.fill(PX, PY, PX + PS, PY + PS, alpha(0xFF0E0E11, a));
         g.renderOutline(PX, PY, PS, PS, alpha(0xFF2E2E2E, a));
-        double yaw = now / 9000.0, pitch = 0.5, sc = PS / 400.0;
+        double yaw = now / 9000.0, pitch = 0.5, sc = PS / 250.0;
         float cx = PX + PS / 2f, cy = PY + PS * 0.74f;
         List<Quad> quads = new ArrayList<>();
-        flat(quads, -150, -150, 150, 150, 0, yaw, pitch, sc, cx, cy, 0x30202026);   // the lots
+        flat(quads, -84, -84, 84, 84, 0, yaw, pitch, sc, cx, cy, 0x30202026);   // the lots
         flat(quads, -27, -27, 27, 27, 0.2f, yaw, pitch, sc, cx, cy, 0x50303038);   // the square
         box(quads, -3, 0, -3, 4, 64, 4, yaw, pitch, sc, cx, cy, alpha(RED, 0.35f));   // the lift's tube
         for (int k = 1; k < CityPlan.MASSES.length && k < 8; k += 2) { int[] m = CityPlan.MASSES[k]; box(quads, m[0], 0, m[1], m[2] + 1, m[4], m[3] + 1, yaw, pitch, sc, cx, cy, 0x10FFFFFF); }
@@ -164,7 +163,7 @@ final class AptView {
         for (int t = 0; t < tw.size(); t++) {   // each tower's name over it, turning with it
             var q = tw.get(t).getAsJsonArray();
             float[] p = pt((q.get(0).getAsInt() + q.get(2).getAsInt() + 1) / 2f, q.get(4).getAsInt() + 10, (q.get(1).getAsInt() + q.get(3).getAsInt() + 1) / 2f, yaw, pitch, sc, cx, cy);
-            String nm = t < 4 ? "" + "ABCD".charAt(t) : OUT[t - 4];
+            String nm = "" + "ABCD".charAt(t);
             s.text(g, nm, Math.round(p[0]) - Minecraft().font.width(nm) / 2, Math.round(p[1]) - 4, t == tower ? TEXT : MUTED, a);
         }
         int lx = PX, ly = PY + PS + 6;
@@ -187,7 +186,7 @@ final class AptView {
         int w = NetClient.i(c, "x1", 0) - NetClient.i(c, "x0", 0) + 1, d = NetClient.i(c, "z1", 0) - NetClient.i(c, "z0", 0) + 1;
         s.text(g, w + " × " + d + " bloques · piso entero, vacío", LX, VY + 28, SOFT, a);
         s.text(g, "A " + NetClient.i(c, "y", 0) + " bloques del suelo", LX, VY + 40, SOFT, a);
-        s.text(g, t < 4 ? "Vista: la plaza y las parcelas" : "Vista: el centro y las parcelas", LX, VY + 52, SOFT, a);
+        s.text(g, "Vista: la plaza y las parcelas", LX, VY + 52, SOFT, a);
         g.fill(LX, VY + 66, LX + LW, VY + 67, alpha(0xFF2E2E2E, a));
         if (id == -1 || !isFree) { s.text(g, id == -1 ? "No se vende." : "Dueño: " + NetClient.s(c, "owner", ""), LX, VY + 74, id == -1 ? MUTED : TEXT, a); return; }
         s.text(g, "Elegí cómo lo querés:", LX, VY + 74, MUTED, a);

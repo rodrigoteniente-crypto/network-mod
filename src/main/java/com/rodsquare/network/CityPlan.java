@@ -136,7 +136,6 @@ public final class CityPlan {
         if (!keepFlat) flatTop();
         for (int d = 0; d < 4; d++) corridor(d);
         pvpGate();
-        outer();
         if (!real) shaft();   // only its glow list: the shaft itself is built in the lobby dimension
     }
 
@@ -212,11 +211,7 @@ public final class CityPlan {
         {-66, -66, -7, -27, 136, -1}, {-66, -26, -27, -7, 56, 3},   // (0.72: the four towers the same height, the four wings too)
         {6, -66, 65, -27, 136, -1}, {26, -26, 65, -7, 56, 1},
         {-66, 26, -7, 65, 136, -1}, {-66, 6, -27, 25, 56, 3},
-        {6, 26, 65, 65, 136, -1}, {26, 6, 65, 25, 56, 1},
-        // 0.72: four towers of flats out in the lots, one in each diagonal block next to the centre (on four lots nobody had), looking at it
-        {-107, -139, -78, -110, 96, -2}, {77, -139, 106, -110, 96, -2}, {-107, 109, -78, 138, 96, -2}, {77, 109, 106, 138, 96, -2}};
-    /** The lots the four outer towers stand on (i0, j0: each takes that lot and the next in i and in j): not for sale. */
-    public static final int[][] TOWER_LOTS = {{-6, -8}, {4, -8}, {-6, 6}, {4, 6}};
+        {6, 26, 65, 65, 136, -1}, {26, 6, 65, 25, 56, 1}};
 
     /** Where a fin goes along a face from a0 to a1: every 4 counted from both ends, so every face is its own mirror. */
     public static boolean fin(int a, int a0, int a1) { return Math.min(a - a0, a1 - a) % 4 == 0; }
@@ -394,36 +389,11 @@ public final class CityPlan {
         for (int i = x0 + 8; i < x1 - 4; i += 12) for (int z : new int[]{z0 + 2, z1 - 2}) if (z != z1 - 2 || i > x0 + 22) { r(i, y, z, "decorated_pot"); r(i, y + 1, z, "azalea_leaves[persistent=true]"); r(i, y + 2, z, "flowering_azalea_leaves[persistent=true]"); }
     }
 
-    /** A flat with nothing in it (the outer towers'): glass all round between the fins, a floor, a lit ceiling, the pad in the middle. */
-    void bare(int x0, int z0, int x1, int z1, int fy) {
-        int f = G + fy, c = f + 7;
-        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) {
-            boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
-            boolean rib = (x == x0 || x == x1) && (z == z0 || z == z1) || (z == z0 || z == z1 ? fin(x, x0, x1) : fin(z, z0, z1));
-            for (int h = f + 1; h <= f + 6; h++) r(x, h, z, edge ? (rib ? "polished_deepslate" : "glass") : "air");
-            if (!edge) { r(x, f, z, "smooth_quartz"); r(x, c, z, Math.floorMod(x - x0, 5) == 2 && Math.floorMod(z - z0, 5) == 2 ? "pearlescent_froglight" : "smooth_quartz"); }
-        }
-        int cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) r(cx + dx, f, cz + dz, dx == 0 && dz == 0 ? "sea_lantern" : "red_concrete");
-    }
-
-    /** The four outer towers: on each of the two faces that look at the centre, a screen with the lives going on. */
-    void outer() {
-        String[] nm = {"NO", "NE", "SO", "SE"};
-        for (int t = 8; t < 12; t++) {
-            int[] m = MASSES[t];
-            boolean w = m[0] < 0, n = m[1] < 0;
-            if (!real) { HALL.add(SCREENS.size()); HALL.add(SCREENS.size() + 1); }
-            named("TORRE " + nm[t - 8] + " 1", CZ + (m[1] + m[3]) / 2 - 7, G + 18, CX + (w ? m[2] : m[0]), 16, 9, w ? 'E' : 'W', WAVE, TINT[t % 5], "");
-            named("TORRE " + nm[t - 8] + " 2", CX + (m[0] + m[2]) / 2 - 7, G + 18, CZ + (n ? m[3] : m[1]), 16, 9, n ? 'S' : 'N', MOSAIC, TINT[(t + 2) % 5], "");
-        }
-    }
-
     void towers() {
         for (int[] m : MASSES) mass(m);
         if (real) for (Apartments.Apt a : Apartments.ALL) {
             int[] m = MASSES[Apartments.TOWER[a.tower()]];
-            if (m[5] == -2) bare(m[0], m[1], m[2], m[3], a.y() - G); else apartment(m[0], m[1], m[2], m[3], a.y() - G);
+            apartment(m[0], m[1], m[2], m[3], a.y() - G);
         }
         if (!real) for (int sx = -1; sx <= 1; sx += 2) for (int sz = -1; sz <= 1; sz += 2)   // a searchlight on each of the four
             SEARCHLIGHTS.add(new int[]{CX + (sx < 0 ? -37 : 36), G + 137, CZ + (sz < 0 ? -47 : 46)});

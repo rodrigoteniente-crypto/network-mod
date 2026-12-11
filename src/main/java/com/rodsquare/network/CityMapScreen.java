@@ -153,7 +153,7 @@ public class CityMapScreen extends DeckScreen {
     /** What a double click on this lot would do, and why not. {verb, reason} — verb null when nothing. */
     String[] action(long key) {
         if (key == Long.MIN_VALUE) return new String[]{null, ""};
-        if (Plots.central(key)) return new String[]{null, Plots.centralBlock(Math.floorDiv(Plots.ki(key), Plots.PER), Math.floorDiv(Plots.kj(key), Plots.PER)) ? "EL CENTRO DE LA CIUDAD: NO SE VENDE" : "TORRE DE DEPARTAMENTOS: NO SE VENDE"};
+        if (Plots.central(key)) return new String[]{null, "EL CENTRO DE LA CIUDAD: NO SE VENDE"};
         Home h = byLot.get(key);
         Extra x = extra.get(key);
         if (h != null && (forClan ? h.ours : h.me) || x != null && (forClan ? x.ours : x.mine && !x.ours)) {   // one of yours: its next size
