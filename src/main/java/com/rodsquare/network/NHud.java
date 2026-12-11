@@ -642,7 +642,7 @@ public final class NHud {
         int risk = risk();
         boolean live = NetworkMod.clientLive;
         boolean pozo = mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
-        float h = p(12) + p(34) + p(12) + (pozo ? p(8) + p(24) * 3 : 0);   // what you carry; in the pozo also how deep, what is at risk and for how long
+        float h = p(12) + p(34) + p(12) + (pozo ? p(8) + p(24) * (risk > 0 ? 4 : 3) : 0);   // what you carry; in the pozo also how deep, what is at risk and for how long
         panel(x, y, pw, h, 1);
         float cy = y + p(12);
         item(Items.DIAMOND, x + pad, cy + p(4), p(26));
@@ -663,11 +663,12 @@ public final class NHud {
             cy += p(8);
             int depth = 63 - mc.player.getBlockY();
             long secs = (Util.getMillis() - pozoIn) / 1000;
-            String[][] rows = {{"PROFUNDIDAD", depth > 0 ? depth + " M" : "SUPERFICIE"}, {"EN RIESGO", risk > 0 ? risk + " · SE GUARDA EN TU CASA" : "NADA"}, {"TIEMPO EN EL POZO", String.format("%02d:%02d", secs / 60, secs % 60)}};
+            String[][] rows = {{"PROFUNDIDAD", depth > 0 ? depth + " M" : "SUPERFICIE"}, {"EN RIESGO", risk > 0 ? Integer.toString(risk) : "NADA"}, {"TIEMPO EN EL POZO", String.format("%02d:%02d", secs / 60, secs % 60)}};
             for (String[] r : rows) {
                 t(r[0], x + pad, cy + p(3), 16, SOFT);
                 t(r[1], x + pw - pad - w(r[1], 18), cy + p(2), 18, r[0].equals("EN RIESGO") && risk > 0 ? RED : TEXT);
                 cy += p(24);
+                if (r[0].equals("EN RIESGO") && risk > 0) { t("SE GUARDA AL VOLVER A TU CASA", x + pad, cy + p(3), 15, a(RED, 0.85f)); cy += p(24); }
             }
         }
         return y + h;
