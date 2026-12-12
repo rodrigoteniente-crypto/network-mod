@@ -124,6 +124,16 @@ public class RoomScreen extends DeckScreen {
 
     @Override
     boolean down(double mx, double my, int b) {
+        if (tab == TIENDA && b == 0 && capView == 0 && !shopEdit) {   // (0.73.3) a capsule's card, not its price: what it can give
+            List<JsonObject> cs = capsOn() ? caps() : List.of();
+            int n = Math.min(3, cs.size() - capPage * 3);
+            float[][] cr = n > 0 ? capRects(n, shopShown().isEmpty()) : new float[0][];
+            for (int i = 0; i < n; i++) {
+                float k = cr[i][2];
+                boolean in = mx >= cr[i][0] && mx < cr[i][0] + 132 * k && my >= cr[i][1] && my < cr[i][1] + 60 * k, price = mx >= cr[i][0] + 44 * k && mx < cr[i][0] + 126 * k && my >= cr[i][1] + 40 * k && my < cr[i][1] + 54 * k;
+                if (in && !price) { click(); capView = NetClient.i(cs.get(capPage * 3 + i), "id", 0); viewPage = 0; rebuildWidgets(); return true; }
+            }
+        }
         if (tab == INICIO && b == 0 && mx >= 16 && mx < 186 && my >= 46 && my < 184) { click(); minecraft.setScreen(new SkinScreen()); return true; }   // your figure, up close
         if (tab == INICIO && b == 0 && my >= 98 && my < 98 + 76 && mx >= 204 + 129 && mx < 204 + 129 + 121) { click(); minecraft.setScreen(jump(CASA)); return true; }   // TU CASA: to CASA
         if (tab == INICIO && b == 0 && my >= 98 && my < 98 + 76 && mx >= 204 + 2 * 129 && mx < 204 + 2 * 129 + 121) { click(); minecraft.setScreen(jump(CIUDAD)); return true; }   // LA CIUDAD: to CIUDAD
@@ -1066,6 +1076,21 @@ public class RoomScreen extends DeckScreen {
             }
             return;
         }
+        if (capView != 0) {   // PUEDE SALIRTE: one capsule, all it can give
+            JsonObject vc = capOf(capView);
+            if (vc == null) capView = 0;
+            else {
+                int id = capView, n = StickerScreen.poolOf(NetClient.i(vc, "groups", 0)).size();
+                viewPage = Math.max(0, Math.min(viewPage, (Math.max(1, n) - 1) / 18));
+                add(new NButton(16, 300, 90, 16, ClientEvents.vt("◀ TIENDA"), w -> { capView = 0; rebuildWidgets(); }, false), 200);
+                add(new NButton(200, 294, 200, 24, ClientEvents.vt("COMPRAR · " + NetClient.i(vc, "price", 10)), w -> NetClient.send("capBuy", Map.of("id", id)), false).primary(0xFF000000 | NetClient.i(vc, "sign", 0xFFFFFF)).icon(Items.DIAMOND).big(1.3f), 240);
+                if (n > 18) {
+                    add(new NButton(410, 264, 22, 16, ClientEvents.vt("◀"), w -> { viewPage = Math.max(0, viewPage - 1); rebuildWidgets(); }, false), 260);
+                    add(new NButton(436, 264, 22, 16, ClientEvents.vt("▶"), w -> { viewPage = Math.min((n - 1) / 18, viewPage + 1); rebuildWidgets(); }, false), 260);
+                }
+                return;
+            }
+        }
         List<Integer> shown = shopShown();
         List<JsonObject> cs = capsOn() ? caps() : List.of();
         capPage = Math.max(0, Math.min(capPage, (Math.max(1, cs.size()) - 1) / 3));
@@ -1075,6 +1100,7 @@ public class RoomScreen extends DeckScreen {
             JsonObject c = cs.get(capPage * 3 + i);
             int id = NetClient.i(c, "id", 0);
             float k = cr[i][2];
+            if (shown.isEmpty()) add(new NButton(Math.round(cr[i][0] + 132 * k / 2 - 60), Math.round(cr[i][1] + 60 * k + 20), 120, 14, ClientEvents.vt("VER QUÉ PUEDE SALIR"), w -> { capView = id; viewPage = 0; rebuildWidgets(); }, false), 260 + i * 60);
             add(new NButton(Math.round(cr[i][0] + 44 * k), Math.round(cr[i][1] + 40 * k), Math.round(82 * k), Math.round(14 * k), ClientEvents.vt(String.valueOf(NetClient.i(c, "price", 10))), w -> NetClient.send("capBuy", Map.of("id", id)), false).primary(0xFF000000 | NetClient.i(c, "sign", 0xFFFFFF)).icon(Items.DIAMOND).big(k > 1.5f ? 1.5f : 1.1f), 220 + i * 60);
         }
         if (cs.size() > 3) {
@@ -1094,6 +1120,49 @@ public class RoomScreen extends DeckScreen {
         }
     }
 
+    /** 0.73.3: the capsule being looked at in the shop (PUEDE SALIRTE), 0 none; and its page. */
+    static int capView, viewPage;
+    static JsonObject capOf(int id) { for (JsonObject c : caps()) if (NetClient.i(c, "id", 0) == id) return c; return null; }
+    void capShow(GuiGraphics g, JsonObject c, float a, long now) {
+        int sign = 0xFF000000 | NetClient.i(c, "sign", 0xFFFFFF), gr = NetClient.i(c, "groups", 0);
+        label(g, "PUEDE SALIRTE", 16, 46, 0.9f, alpha(MUTED, a));
+        label(g, NetClient.s(c, "name", "").toUpperCase(java.util.Locale.ROOT), 16, 58, 1.8f, alpha(sign, a));
+        String ds = NetClient.s(c, "desc", "");
+        if (!ds.isEmpty()) label(g, ds, 16, 80, 0.9f, alpha(SOFT, a));
+        List<JsonObject> pool = StickerScreen.poolOf(gr);
+        pool.sort((p1, p2) -> NetClient.i(p2, "rar", 0) - NetClient.i(p1, "rar", 0));   // the rarest first
+        for (int k = 0; k < 18 && viewPage * 18 + k < pool.size(); k++) {
+            JsonObject f = pool.get(viewPage * 18 + k);
+            int x = 16 + (k % 9) * 49, y = 96 + (k / 9) * 84, rc = StickerScreen.RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
+            boolean hot = mouseX >= x && mouseX < x + 45 && mouseY >= y && mouseY < y + 78;
+            g.fill(x, y, x + 45, y + 78, alpha(hot ? 0xFF181818 : 0xFF101010, a));
+            g.renderOutline(x, y, 45, 78, alpha(hot ? TEXT : LINE, a));
+            g.fill(x, y, x + 45, y + 2, alpha(rc, a));
+            float bob = hot ? (float) Math.sin(now / 200.0) * 2 : 0;
+            if (a > 0.5f) { if (f.has("t")) StickerScreen.drawPrize(g, NetClient.i(f, "t", 0), NetClient.i(f, "n", 0), x + 22, y + 28 + bob, 38); else StickerScreen.thumb(g, NetClient.s(f, "key", ""), x + 5, Math.round(y + 10 + bob), 35); }
+            String nm = NetClient.s(f, "name", "").toUpperCase(java.util.Locale.ROOT);
+            float ns = Math.min(0.7f, 41f / Math.max(1, width(nm, 1f)));
+            label(g, nm, x + (45 - width(nm, ns)) / 2, y + 54, ns, alpha(hot ? TEXT : SOFT, a));
+            String rn = StickerScreen.RAR_NAME[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
+            label(g, rn, x + (45 - width(rn, 0.6f)) / 2, y + 66, 0.6f, alpha(rc, a));
+        }
+        if (pool.isEmpty()) body(g, "Todavía no tiene nada adentro.", 16, 110, alpha(MUTED, a));
+        // at the right: how likely each rarity is
+        var odds = NetClient.arr(StickerScreen.state, "odds");
+        int tot = 0;
+        for (var o : odds) tot += o.getAsInt();
+        label(g, "PROBABILIDAD", 470, 96, 0.8f, alpha(MUTED, a));
+        for (int r = 0; r < 4; r++) {
+            int cnt = StickerScreen.capPoolCount(gr, r);
+            String l = StickerScreen.RAR_NAME[r] + (tot > 0 && r < odds.size() ? "  " + Math.round(odds.get(r).getAsInt() * 100f / tot) + "%" : "");
+            g.fill(470, 112 + r * 22, 476, 126 + r * 22, alpha(StickerScreen.RAR[r], a));
+            label(g, l, 482, 112 + r * 22, 0.9f, alpha(cnt > 0 ? TEXT : MUTED, a));
+            body(g, cnt + (cnt == 1 ? " cosa" : " cosas"), 482, 122 + r * 22, alpha(MUTED, a));
+        }
+        if (pool.size() > 18) body(g, (viewPage + 1) + " de " + ((pool.size() + 17) / 18), 470, 268, alpha(MUTED, a));
+        if (now - StickerScreen.saidAt < 6000 && !StickerScreen.said.isEmpty()) body(g, StickerScreen.said, 410, 300, alpha(StickerScreen.saidOk ? CYAN : Ui.DANGER, a));
+    }
+
     void shop(GuiGraphics g, long now) {
         float a = t(now, 40, 300);
         String have = "TENÉS " + NetClient.i(NetClient.roomPc, "safe", 0);   // (encima y en los cofres: lo que se puede gastar)
@@ -1104,9 +1173,33 @@ public class RoomScreen extends DeckScreen {
             body(g, "Prendé o apagá cada cosa: la tienda se acomoda sola.", 230, 48, alpha(MUTED, a));
             return;
         }
+        if (capView != 0 && capOf(capView) != null) { capShow(g, capOf(capView), a, now); return; }
         List<Integer> shown = shopShown();
         List<JsonObject> cs = capsOn() ? caps() : List.of();
         int n = Math.min(3, cs.size() - capPage * 3);
+        if (n > 0 && shown.isEmpty() && a > 0.5f) {   // (0.73.3) what the capsules give, going by under them: bigger, all of it
+            List<JsonObject> all = new ArrayList<>();
+            int grp = 0;
+            for (JsonObject c : cs) grp |= NetClient.i(c, "groups", 0);
+            all.addAll(StickerScreen.poolOf(grp));
+            if (!all.isEmpty()) {
+                int m = Math.min(40, all.size()), span = Math.max(m * 38, VW);
+                float off = (now / 28f) % span;
+                g.fill(0, 250, VW, 292, alpha(0xFF0C0C0C, a));
+                g.fill(0, 250, VW, 251, alpha(LINE, a)); g.fill(0, 291, VW, 292, alpha(LINE, a));
+                for (int rep = 0; rep < 2; rep++) for (int j = 0; j < m; j++) {
+                    float ix = j * (span / (float) m) + rep * span - off;
+                    if (ix < -34 || ix > VW) continue;
+                    JsonObject f = all.get(j);
+                    int rc = StickerScreen.RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
+                    g.fill(Math.round(ix) + 2, 287, Math.round(ix) + 30, 289, alpha(rc, a));
+                    g.pose().pushPose(); g.pose().translate(ix, 254, 0);
+                    if (f.has("t")) StickerScreen.drawPrize(g, NetClient.i(f, "t", 0), NetClient.i(f, "n", 0), 16, 16, 30);
+                    else StickerScreen.thumb(g, NetClient.s(f, "key", ""), 2, 1, 28);
+                    g.pose().popPose();
+                }
+            }
+        }
         if (n > 0) {
             float[][] cr = capRects(n, shown.isEmpty());
             String tt = "CÁPSULAS";
@@ -1122,6 +1215,8 @@ public class RoomScreen extends DeckScreen {
                 g.pose().scale(k, k, 1);
                 capCard(g, cs.get(capPage * 3 + i), 0, 0, ra, now, over);
                 g.pose().popPose();
+                String ds = NetClient.s(cs.get(capPage * 3 + i), "desc", "");   // its line, the owner's
+                if (!ds.isEmpty()) { float dsc = Math.min(0.9f, (132 * k) / (float) Math.max(1, width(ds, 1f))); label(g, ds, Math.round(cr[i][0] + (132 * k - width(ds, dsc)) / 2), Math.round(cr[i][1] + 60 * k + 6), dsc, alpha(SOFT, ra)); }
             }
             if (cs.size() > 3) { String pg = (capPage + 1) + " / " + ((cs.size() + 2) / 3); label(g, pg, (VW - width(pg, 0.9f)) / 2, Math.round(cr[0][1] + 60 * cr[0][2] + 6), 0.9f, alpha(MUTED, a)); }
         } else if (shown.isEmpty()) { String e = "LA TIENDA ABRE PRONTO"; label(g, e, (VW - width(e, 1.6f)) / 2, 150, 1.6f, alpha(MUTED, a)); }

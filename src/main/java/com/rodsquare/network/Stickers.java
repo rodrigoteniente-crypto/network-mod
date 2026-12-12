@@ -510,6 +510,17 @@ public final class Stickers extends SavedData {
      */
     @net.neoforged.bus.api.SubscribeEvent
     public static void noRecording(net.neoforged.neoforge.event.server.ServerStartedEvent e) {
+        try {   // 0.73.3, once (asked): with two capsules, one gives stickers, patches and charms and the other everything else; each with a line saying so
+            Social so = Social.get(e.getServer()); Stickers sd = get(e.getServer());
+            if (!so.cfg.containsKey("capsSplit") && sd.caps.size() == 2) {
+                int first = ((CompoundTag) sd.caps.get(1)).getString("name").toUpperCase(java.util.Locale.ROOT).contains("AZUL") ? 1 : 0;
+                CompoundTag a = (CompoundTag) sd.caps.get(first), b = (CompoundTag) sd.caps.get(1 - first);
+                a.putInt("groups", 7); a.putString("desc", "STICKERS · PARCHES · COLGANTES");
+                b.putInt("groups", 1023 & ~7); b.putString("desc", "CARCASAS · TECLADOS · MOCHILAS · ROPA");
+                sd.setDirty();
+            }
+            if (!so.cfg.containsKey("capsSplit")) { so.cfg.put("capsSplit", "1"); so.setDirty(); }
+        } catch (Exception ex) { NetworkMod.LOG.warn("capsules split: {}", ex.toString()); }
         try { if (net.minecraft.util.profiling.jfr.JvmProfiler.INSTANCE.isRunning()) { net.minecraft.util.profiling.jfr.JvmProfiler.INSTANCE.stop(); NetworkMod.LOG.info("[limpieza] grabación de rendimiento cortada"); } } catch (Throwable t) { NetworkMod.LOG.warn("[limpieza] jfr: {}", t.toString()); }
         java.nio.file.Path dir = e.getServer().getServerDirectory().resolve("debug");
         try (var st = java.nio.file.Files.list(dir)) {
@@ -681,6 +692,7 @@ public final class Stickers extends SavedData {
         m.put("shells", d.shellsOf(p.getUUID())); m.put("keyst", d.keysOf(p.getUUID())); m.put("nbs", d.nbStyle(p.getUUID()));
         List<Object> cl = new ArrayList<>();
         for (var e : d.caps) { CompoundTag c = (CompoundTag) e; Map<String, Object> cm = new LinkedHashMap<>(Map.of("id", c.getInt("id"), "name", c.getString("name"), "price", c.getInt("price"), "pill", c.getInt("pill"), "sign", c.getInt("sign"), "font", c.getInt("font"), "groups", c.getInt("groups"), "on", c.getBoolean("on")));
+            cm.put("desc", c.getString("desc"));
             cm.put("img", c.getString("img")); cm.put("ix", c.getInt("ix")); cm.put("iy", c.getInt("iy")); cm.put("iz", c.contains("iz") ? c.getInt("iz") : 1000); cm.put("vig", c.getInt("vig"));
             cl.add(cm); }
         m.put("caps", cl);
@@ -1063,6 +1075,7 @@ public final class Stickers extends SavedData {
                     cur.putInt("pill", Net.i(o, "pill", cur.getInt("pill")) & 0xFFFFFF); cur.putInt("sign", Net.i(o, "sign", cur.getInt("sign")) & 0xFFFFFF);
                     cur.putInt("font", Math.max(0, Math.min(NbStyle.FONTS.length - 1, Net.i(o, "font", cur.getInt("font")))));
                     cur.putInt("groups", Net.i(o, "groups", cur.getInt("groups")) & 1023);
+                    { String ds = o.has("desc") ? o.get("desc").getAsString().trim() : cur.getString("desc"); cur.putString("desc", ds.substring(0, Math.min(60, ds.length()))); }   // (0.73.3) its line in the shop: the owner's words
                     cur.putBoolean("on", o.has("on") ? o.get("on").getAsBoolean() : cur.getBoolean("on"));
                     String img = o.has("img") ? o.get("img").getAsString() : cur.getString("img");   // the picture behind it (one of the server's images) and how it sits
                     cur.putString("img", img.isEmpty() || Media.valid(img) ? img : "");

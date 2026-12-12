@@ -74,7 +74,12 @@ public final class ChestSkin {
         }, false).primary(Ui.RED));
     }
 
-    static int[] lookAt(BlockPos p) { return p == null ? null : LOOK.get(p.asLong()); }
+    static int[] lookAt(BlockPos p) {
+        if (p == null) return null;
+        var lv = net.minecraft.client.Minecraft.getInstance().level;   // (0.73.3) a double chest is kept by its right half: asked by the other one, the colour seemed not to take
+        if (lv != null) { var st = lv.getBlockState(p); if (st.hasProperty(ChestBlock.TYPE) && st.getValue(ChestBlock.TYPE) == ChestType.LEFT) p = p.relative(ChestBlock.getConnectedDirection(st)); }
+        return LOOK.get(p.asLong());
+    }
     static boolean owns(int s) { return s == 0 || (mine & 1 << s) != 0; }
 
     /** Called as the game draws a chest: the skin's texture (and the colour, for its parts), or the game's own. */

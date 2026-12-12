@@ -176,6 +176,8 @@ public final class ShotRunner {
         }),
         new Shot("04h9_fin", 5, (s, p) -> { p.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.PAPER), -1, p.inventoryMenu.getCraftSlots()); client(() -> Minecraft.getInstance().setScreen(null)); }),
         new Shot("04i1_tienda_capsulas", 60, (s, p) -> { client(() -> { RoomScreen.shopEdit = false; RoomScreen.tab = RoomScreen.TIENDA; }); Rooms.pc(p); }),   // 0.73: the shop, the capsules alone
+        new Shot("04i1b_puede_salirte", 40, (s, p) -> client(() -> { var cs = RoomScreen.caps(); if (!cs.isEmpty()) RoomScreen.capView = NetClient.i(cs.get(0), "id", 0); if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
+        new Shot("04i1c_vuelta", 5, (s, p) -> client(() -> { RoomScreen.capView = 0; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
         new Shot("04i2_tienda_que_se_vende", 30, (s, p) -> client(() -> { RoomScreen.shopEdit = true; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
         new Shot("04i3_tienda_con_mas", 40, (s, p) -> client(() -> { RoomScreen.shopEdit = false; for (String k : new String[]{"tele", "cofres", "mochilas", "cuadros"}) NetClient.cfg.put("shop_" + k, "on"); if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
         new Shot("04i4_tienda_fin", 5, (s, p) -> client(() -> { for (String k : new String[]{"tele", "cofres", "mochilas", "cuadros"}) NetClient.cfg.remove("shop_" + k); Minecraft.getInstance().setScreen(null); })),

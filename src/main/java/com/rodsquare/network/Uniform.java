@@ -322,6 +322,28 @@ public final class Uniform extends RenderLayer<AbstractClientPlayer, PlayerModel
         else if (hood) { hoodDown.copyFrom(m.body); hoodDown.render(ps, vc, light, OverlayTexture.NO_OVERLAY); }
     }
 
+    /** Your arm in first person with a shirt on (0.73.3): bare in your tone, the sleeve over it, instead of your skin's own arm. False: no shirt, the game draws it. */
+    static boolean arm(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, boolean right) {
+        Uniform u = ONE;
+        if (u == null || p.isInvisible()) return false;
+        Object[][] sh = StickerFx.SHIRTS.get(p.getUUID());
+        Images.Img img = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
+        int[] inf = img == null ? null : info(img);
+        if (inf == null) return false;
+        if (!whiteReady) { NativeImage w = new NativeImage(2, 2, true); w.fillRect(0, 0, 2, 2, -1); Minecraft.getInstance().getTextureManager().register(WHITE, new DynamicTexture(w)); whiteReady = true; }
+        int look = StickerFx.LOOKS.getOrDefault(p.getUUID(), 1);
+        int[] own = StickerFx.SKINS.get(p.getUUID());
+        int tone = 0xFF000000 | (own != null && own[0] >= 0 ? own[0] : TONES[Math.min(4, look & 7)]);
+        ModelPart skin = right ? u.rightArm : u.leftArm, sleeve = inf[0] == 1 ? (right ? u.nRight : u.nLeft) : (right ? u.tRight : u.tLeft);
+        ModelPart cuff = inf[0] == 1 && (inf[1] == 5 || inf[1] == 12) ? u.cuffs[inf[1] == 5 ? 0 : 1][right ? 0 : 1] : null;
+        for (ModelPart q : new ModelPart[]{skin, sleeve, cuff}) { if (q == null) continue; q.x = right ? -5 : 5; q.y = 2; q.z = 0; q.xRot = 0; q.yRot = 0; q.zRot = right ? 0.1f : -0.1f; q.visible = true; }   // (as the game holds the arm it draws)
+        skin.render(ps, buf.getBuffer(RenderType.entityCutoutNoCull(WHITE)), light, OverlayTexture.NO_OVERLAY, tone);
+        var vc = buf.getBuffer(RenderType.entityCutoutNoCull(Images.texture(img, 0, 0, 1, 1)));
+        sleeve.render(ps, vc, light, OverlayTexture.NO_OVERLAY);
+        if (cuff != null) cuff.render(ps, vc, light, OverlayTexture.NO_OVERLAY);
+        return true;
+    }
+
     /** The patches on the shirt you wear, small: chest, back, sleeves. */
     void patches(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p) {
         Object[][] sh = StickerFx.SHIRTS.get(p.getUUID());

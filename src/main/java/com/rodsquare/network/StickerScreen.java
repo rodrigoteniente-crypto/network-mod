@@ -516,11 +516,13 @@ public class StickerScreen extends DeckScreen {
                 if (cEdit == null) cEdit = cl.isEmpty() ? null : load(cl.get(0).getAsJsonObject());
                 for (int i = 0; i < cl.size() && i < 12; i++) { JsonObject c = cl.get(i).getAsJsonObject(); int id = NetClient.i(c, "id", 0);
                     addRenderableWidget(new NButton(16, 62 + i * 18, 150, 16, ClientEvents.vt(NetClient.s(c, "name", "")), b -> { cEdit = load(c); rebuildWidgets(); }, cEdit != null && cEdit[0] == id)).accent(0xFF000000 | NetClient.i(c, "pill", 0)); }
-                btn("+ NUEVA", 16, 62 + Math.min(12, cl.size()) * 18 + 4, 150, () -> { cEdit = new int[]{0, 10, 0xFFFFFF, 0xFFFFFF, 0, 0, 1}; cName = "CÁPSULA NUEVA"; cImg = ""; cBg = new int[]{0, 0, 1000, 0}; rebuildWidgets(); });
+                btn("+ NUEVA", 16, 62 + Math.min(12, cl.size()) * 18 + 4, 150, () -> { cEdit = new int[]{0, 10, 0xFFFFFF, 0xFFFFFF, 0, 0, 1}; cName = "CÁPSULA NUEVA"; cDesc = ""; cImg = ""; cBg = new int[]{0, 0, 1000, 0}; rebuildWidgets(); });
                 if (cEdit == null) break;
                 int[] e = cEdit;
                 EditBox nm = addRenderableWidget(new EditBox(font, 180, 72, 200, 14, Component.literal("nombre")));
                 nm.setMaxLength(24); nm.setValue(cName); nm.setResponder(v -> cName = v);
+                EditBox ds = addRenderableWidget(new EditBox(font, 180, 88, 262, 13, Component.literal("texto")));   // (0.73.3) its line in the shop
+                ds.setMaxLength(60); ds.setValue(cDesc); ds.setHint(Component.literal("texto en la tienda (qué trae)")); ds.setResponder(v -> cDesc = v);
                 EditBox pr = addRenderableWidget(new EditBox(font, 392, 72, 50, 14, Component.literal("precio")));
                 pr.setMaxLength(4); pr.setValue(String.valueOf(e[1])); pr.setFilter(v -> v.matches("\\d*")); pr.setResponder(v -> { try { e[1] = Math.max(1, Math.min(5000, Integer.parseInt(v))); } catch (NumberFormatException nfe) { } });
                 for (int k = 0; k < CAP_COLS.length; k++) { int v = CAP_COLS[k];
@@ -532,7 +534,7 @@ public class StickerScreen extends DeckScreen {
                 addRenderableWidget(new NButton(180, 244, 150, 16, ClientEvents.vt(e[6] == 1 ? "EN LA TIENDA: SÍ" : "EN LA TIENDA: NO"), b -> { e[6] ^= 1; rebuildWidgets(); }, e[6] == 1));
                 addRenderableWidget(new NButton(180, 270, 150, 20, ClientEvents.vt("GUARDAR"), b -> {
                     Map<String, Object> m = new java.util.HashMap<>(Map.of("id", e[0], "name", cName, "price", e[1], "pill", e[2], "sign", e[3], "font", e[4], "groups", e[5]));
-                    m.put("on", e[6] == 1); m.put("img", cImg); m.put("ix", cBg[0]); m.put("iy", cBg[1]); m.put("iz", cBg[2]); m.put("vig", cBg[3]);
+                    m.put("on", e[6] == 1); m.put("desc", cDesc); m.put("img", cImg); m.put("ix", cBg[0]); m.put("iy", cBg[1]); m.put("iz", cBg[2]); m.put("vig", cBg[3]);
                     NetClient.send("capSave", m);
                     if (e[0] == 0) cEdit = null;   // (the new one comes back with its number)
                 }, false).primary(RED));
@@ -1193,7 +1195,7 @@ public class StickerScreen extends DeckScreen {
 
     /** The capsule being edited: {id (0 new), price, pill, sign, font, groups, on}, and its name. */
     static int[] cEdit;
-    static String cName = "";
+    static String cName = "", cDesc = "";
     static int cDel;
     static final int[] CAP_COLS = {0xFF1F3D, 0x2F7BFF, 0x53FC18, 0x9B4DFF, 0xFFD23F, 0x00E5FF, 0xF2F4F4, 0xFF8A1F, 0xFF5FA8, 0x8B5A2B, 0x3A3D42, 0x111111};
     /** The picture behind: its key, and {x, y, zoom, vignette} (thousandths). */
@@ -1206,7 +1208,7 @@ public class StickerScreen extends DeckScreen {
         c.addProperty("img", cImg); c.addProperty("ix", cBg[0]); c.addProperty("iy", cBg[1]); c.addProperty("iz", cBg[2]); c.addProperty("vig", cBg[3]);
         return c;
     }
-    static int[] load(JsonObject c) { cName = NetClient.s(c, "name", ""); cDel = 0; cImg = NetClient.s(c, "img", ""); cBg = new int[]{NetClient.i(c, "ix", 0), NetClient.i(c, "iy", 0), NetClient.i(c, "iz", 1000), NetClient.i(c, "vig", 0)}; return new int[]{NetClient.i(c, "id", 0), NetClient.i(c, "price", 10), NetClient.i(c, "pill", 0), NetClient.i(c, "sign", 0), NetClient.i(c, "font", 0), NetClient.i(c, "groups", 0), NetClient.b(c, "on") ? 1 : 0}; }
+    static int[] load(JsonObject c) { cName = NetClient.s(c, "name", ""); cDesc = NetClient.s(c, "desc", ""); cDel = 0; cImg = NetClient.s(c, "img", ""); cBg = new int[]{NetClient.i(c, "ix", 0), NetClient.i(c, "iy", 0), NetClient.i(c, "iz", 1000), NetClient.i(c, "vig", 0)}; return new int[]{NetClient.i(c, "id", 0), NetClient.i(c, "price", 10), NetClient.i(c, "pill", 0), NetClient.i(c, "sign", 0), NetClient.i(c, "font", 0), NetClient.i(c, "groups", 0), NetClient.b(c, "on") ? 1 : 0}; }
 
     void capsEditor(GuiGraphics g, float a, long now) {
         if (cEdit == null) { body(g, "Elegí una cápsula o hacé una NUEVA.", 180, 70, alpha(MUTED, a)); return; }

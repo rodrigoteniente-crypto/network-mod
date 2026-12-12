@@ -584,6 +584,10 @@ public final class ClientEvents {
 
         /** The hand slides up into view after landing; hidden during the intro. */
         @SubscribeEvent
+        static void arm(net.neoforged.neoforge.client.event.RenderArmEvent e) {   // (0.73.3) with a shirt on, your hand wears its sleeve
+            if (Uniform.arm(e.getPoseStack(), e.getMultiBufferSource(), e.getPackedLight(), e.getPlayer(), e.getArm() == net.minecraft.world.entity.HumanoidArm.RIGHT)) e.setCanceled(true);
+        }
+        @SubscribeEvent
         static void hand(net.neoforged.neoforge.client.event.RenderHandEvent e) {
             float ap = appear(Util.getMillis()) * uncovered(Util.getMillis());
             if (ap <= 0 || Suck.active()) { e.setCanceled(true); return; }
