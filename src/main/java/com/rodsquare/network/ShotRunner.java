@@ -757,7 +757,7 @@ public final class ShotRunner {
             for (String j : say) { Chat.LAST.clear(); com.google.gson.JsonObject m = com.google.gson.JsonParser.parseString(j).getAsJsonObject(); m.addProperty("id", id); Chat.msg(p, "chSend", m); }
             Chat.Room r = Chat.get(s).rooms.get(id);
             com.google.gson.JsonObject bad = new com.google.gson.JsonObject(); bad.addProperty("id", "c:nadie"); bad.addProperty("k", 0); bad.addProperty("s", "x"); Chat.LAST.clear(); Chat.msg(p, "chSend", bad);   // a clan that is not yours: nothing
-            boolean ok = r != null && r.msgs.size() == 3 && r.msgs.get(2).getInt("k") == 0 && r.msgs.get(1).contains("it") && !Chat.get(s).rooms.containsKey("c:nadie");   // (the call to a parcel, off one, and kind 9: refused)
+            boolean ok = r != null && r.msgs.size() == 4 && r.msgs.get(3).getInt("k") == 0 && r.msgs.get(2).contains("it") && !Chat.get(s).rooms.containsKey("c:nadie");   // (the call to a parcel, off one, and kind 9: refused)
             NetworkMod.LOG.info("click test chat-clan: {}", ok ? "PASS" : "FAILED " + (r == null ? "sin sala" : r.msgs.size() + " mensajes"));
             Stickers d = Stickers.get(s);
             for (int n : new int[]{6, 10, 15, 19}) d.own(p.getUUID(), "names", n);

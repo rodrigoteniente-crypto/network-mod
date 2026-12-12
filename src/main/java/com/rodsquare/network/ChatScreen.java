@@ -206,8 +206,7 @@ final class ChatScreen extends DeckScreen {
 
     @Override
     void drawUi(GuiGraphics g, int mx, int my, float pt) {
-        float a = 1f;
-        long now = Util.getMillis();
+        header(g, 1);
         List<JsonObject> l = HIST.get(cur);
         if (rooms.size() != seenRooms) rebuildWidgets();
         if (inv != null) inv.active = onLot;   // (only standing on your parcel)
