@@ -171,7 +171,7 @@ final class HouseView {
                 at(ps, i);
                 if (cells[i].getBlock() instanceof TvBlock) TvRenderer.draw(ps, buf, cells[i].getValue(TvBlock.FACING),   // a TV: as in the world, with its picture when it comes
                     new BlockPos(NetClient.i(data, "x0", 0) + i % W, NetClient.i(data, "g", 0) + i / (W * D), NetClient.i(data, "z0", 0) + i / W % D), "", 0xF000F0);
-                else br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+                else if (!bigChest(mc, cells[i], ps, buf)) br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
                 ps.popPose();
             }
             for (int i : models) if (!xray || boxAt[i] || i < W * D) { at(ps, i); br.renderSingleBlock(cells[i], ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null); ps.popPose(); }
@@ -257,6 +257,19 @@ final class HouseView {
             }
             ps.popPose();
         }
+    }
+
+    /** Half of a double chest, drawn as that half (0.72.1: drawn alone, each half was a small chest of its own). False: not one, draw it as usual. */
+    static final java.util.Map<BlockState, net.minecraft.world.level.block.entity.BlockEntity> HALVES = new java.util.HashMap<>();
+    static boolean bigChest(Minecraft mc, BlockState st, PoseStack ps, net.minecraft.client.renderer.MultiBufferSource buf) {
+        if (!(st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock cb) || st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) == net.minecraft.world.level.block.state.properties.ChestType.SINGLE || mc.level == null) return false;
+        var be = HALVES.computeIfAbsent(st, s -> cb.newBlockEntity(new BlockPos(0, -2000, 0), s));   // (out of the world: nothing next to it there, so it stays shut and takes our light)
+        if (be == null) return false;
+        be.setLevel(mc.level);
+        var r = mc.getBlockEntityRenderDispatcher().getRenderer(be);
+        if (r == null) return false;
+        r.render(be, 0, ps, buf, 0xF000F0, OverlayTexture.NO_OVERLAY);
+        return true;
     }
 
     static void at(PoseStack ps, int i) { ps.pushPose(); ps.translate(i % W, i / (W * D), i / W % D); }

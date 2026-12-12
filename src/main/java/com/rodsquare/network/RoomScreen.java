@@ -516,8 +516,8 @@ public class RoomScreen extends DeckScreen {
         g.fill(204 + w0 + 3, 46, 204 + w0 + 3 + w1 + 5, 57, alpha(TEXT, a));
         label(g, ".ONLINE", 204 + w0 + 6, 48, 0.9f, alpha(INK, a));
         String name = minecraft.player == null ? "" : minecraft.player.getGameProfile().getName().toUpperCase();
-        float ns = Math.min(4.2f, 380f / Math.max(1, width(name, 1f)));
-        label(g, name, 204, 62, ns, alpha(TEXT, a));
+        float ns = Math.min(3.8f, 380f / Math.max(1, width(name, 1f)));
+        label(g, name, 204, 59, ns, alpha(TEXT, a));   // (0.72.1: a little higher and smaller: it touched the cards)
 
         int cy = 98, cw = 121, ch = 76;
         float a1 = t(now, 120, 280), a2 = t(now, 200, 280), a3 = t(now, 280, 280);
@@ -534,8 +534,8 @@ public class RoomScreen extends DeckScreen {
         if (owned()) {
             int lvl = Math.max(1, Math.min(3, (area - 8) / 4 + 1));
             label(g, "NIVEL " + lvl, 212 + cw + 8, cy + 24, 2.2f, alpha(TEXT, a2));
-            body(g, area + "×" + area + " · " + lots + (lots == 1 ? " lote" : " lotes"), 212 + cw + 8, cy + 54, alpha(SOFT, a2));
-            body(g, NetClient.i(me(), "size", 0) + " bloques", 212 + cw + 8, cy + 64 - 2, alpha(MUTED, a2));
+            body(g, area + "×" + area + " · " + lots + (lots == 1 ? " lote" : " lotes"), 212 + cw + 8, cy + 49, alpha(SOFT, a2));
+            body(g, NetClient.i(me(), "size", 0) + " bloques", 212 + cw + 8, cy + 58, alpha(MUTED, a2));
             // your house, turning, seen from above at an angle; with more lots, one after the other
             if (a2 > 0.5f) {
                 int n = lotsShown(), which = (int) (now / 6000 % n);

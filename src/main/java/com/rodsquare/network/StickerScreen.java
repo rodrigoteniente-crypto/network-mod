@@ -2305,7 +2305,7 @@ public class StickerScreen extends DeckScreen {
             if (kind == 1) { l.add("MOCHILA"); l.add("REMERA"); return l; }
             if (kind == 2) { l.add("MOCHILA"); l.add(new ItemStack(Items.STONE)); return l; }
             l.add("NOTEBOOK");
-            for (var it : new net.minecraft.world.item.Item[]{Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.IRON_AXE, Items.BOW, Items.DIAMOND_CHESTPLATE, Items.SHIELD, Items.CHEST, Items.STONE, Items.OAK_PLANKS}) l.add(new ItemStack(it));
+            for (var it : new net.minecraft.world.item.Item[]{Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.IRON_AXE, Items.BOW, Items.DIAMOND_CHESTPLATE, Items.SHIELD, Items.OAK_BOAT, Items.CHEST, Items.STONE, Items.OAK_PLANKS}) l.add(new ItemStack(it));
             return l;
         }
         static Object tryOn(StickerScreen sc) { List<Object> l = tries(sc); return l.get(Math.floorMod(tryAt, l.size())); }
