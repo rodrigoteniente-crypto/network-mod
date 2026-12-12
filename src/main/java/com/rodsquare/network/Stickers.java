@@ -562,7 +562,10 @@ public final class Stickers extends SavedData {
     static boolean designable(ItemStack st) { return !st.isEmpty() && (st.getMaxStackSize() == 1 || st.is(Items.CRAFTING_TABLE) && st.getCount() == 1) && !data(st).getList(TAG, 10).isEmpty(); }   // (the crafting table too: one, with stickers)
 
     /** Standing on a lot of yours in the city: home. */
+    /** (the automatic test's: as if on a lot of its own) */
+    static boolean TEST_HOME;
     static boolean atHome(ServerPlayer p) {
+        if (TEST_HOME) return true;
         if (p.level().dimension() != Plots.WORLD) return false;
         Long k = Plots.lotAt(p.blockPosition());
         return k != null && Plots.access(p, p.serverLevel(), p.blockPosition()) == Plots.Access.OWNER;
