@@ -211,7 +211,7 @@ public final class ClientEvents {
         g.fill(0, H - bar, W, H, 0xFF050505);
         String kind = NetClient.arriveKind;
         String big = kind.equals("home") ? "TU CASA" : kind.equals("back") ? "DE VUELTA" : "LA CIUDAD";
-        String small = kind.equals("home") ? "guardá lo que trajiste: parado acá, GUARDAR" : kind.equals("back") ? "elegí tu casa en el mapa [M] para guardar lo que traés" : "acá están todos · saliste del ascensor";
+        String small = kind.equals("home") ? "guardá lo que trajiste: parado acá, GUARDAR" : kind.equals("back") ? "elegí tu casa en el mapa [M] para guardar lo que traés" : "";   // (0.73.3: no line under LA CIUDAD: asked)
         float a = smooth((t - 900) / 700f) * (1 - smooth((t - 3600) / 700f));
         if (a <= 0) return;
         if (t > 900 && !arriveSounded) { arriveSounded = true; mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, 0.55f, 0.5f)); }
