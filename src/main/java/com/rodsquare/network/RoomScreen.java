@@ -395,7 +395,7 @@ public class RoomScreen extends DeckScreen {
         for (int i = 0; i < Math.min(6, list.size()); i++) {
             var st = list.get(i);
             boolean now = st.id.equals(RadioClient.current);
-            add(new NButton(232, y, 352, 20, ClientEvents.vt((now ? "▶ " : "") + st.id.toUpperCase()), b -> { RadioClient.select(st.id); rebuildWidgets(); }, false).accent(now ? RED : BONE), 60 + i * 30);
+            add(new NButton(232, y, 352, 20, ClientEvents.vt((now ? "▶ " : "") + st.name.toUpperCase()), b -> { RadioClient.select(st.id); rebuildWidgets(); }, false).accent(now ? RED : BONE), 60 + i * 30);
             y += 24;
         }
         add(new NButton(232, 202, 40, 22, ClientEvents.vt("◀"), b -> { RadioClient.step(-1); rebuildWidgets(); }, false).accent(BONE), 200);
@@ -403,6 +403,7 @@ public class RoomScreen extends DeckScreen {
         add(new NButton(504, 202, 40, 22, ClientEvents.vt("▶"), b -> { RadioClient.step(1); rebuildWidgets(); }, false).accent(BONE), 240);
         add(new Slider(232, 234, 352, "VOLUMEN", 0, 100, RadioClient.vol, v -> Math.round(v) + "%", RadioClient::setVol).accent(RadioClient.vol > 80 ? RED : RadioClient.vol > 50 ? YELLOW : GREEN), 260);
         add(new Slider(232, 260, 352, "RADIOS DE OTROS JUGADORES", 0, 100, RadioClient.others, v -> Math.round(v) == 0 ? "SILENCIO" : Math.round(v) + "%", RadioClient::setOthers).accent(BONE), 280);   // how loud you hear the ones other people carry or leave on the floor
+        if (minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser) add(new NButton(16, 296, 200, 16, ClientEvents.vt("+ ARMAR Y EDITAR RADIOS"), b -> minecraft.setScreen(new RadioMaker()), false).accent(YELLOW), 300);   // (0.73) the owner's radio maker
         if (minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser) { boolean ro = Radios.offClient();   // the owner's switch for the portable radios
             add(new NButton(232, 288, 352, 16, ClientEvents.vt(ro ? "RADIOS PORTÁTILES: APAGADAS · TOCÁ PARA PRENDERLAS" : "RADIOS PORTÁTILES: PRENDIDAS · TOCÁ PARA APAGARLAS"), b -> { NetClient.send("adminCfg", Map.of("k", "radios", "v", ro ? "on" : "off")); NetClient.cfg.put("radios", ro ? "on" : "off"); rebuildWidgets(); }, !ro).accent(ro ? BONE : RED), 300); }
     }
@@ -423,12 +424,11 @@ public class RoomScreen extends DeckScreen {
         g.renderOutline(lx, ly, ls, ls, alpha(LINE, a));
         if (st == null) {
             body(g, "No hay radios todavía.", px + 12, ly + ls + 14, alpha(SOFT, a));
-            body(g, "Subí carpetas con MP3 a", px + 12, ly + ls + 30, alpha(MUTED, a));
-            body(g, "world/network-radio/<nombre>/", px + 12, ly + ls + 42, alpha(MUTED, a));
-            body(g, "(un logo.png en la carpeta es su imagen)", px + 12, ly + ls + 54, alpha(MUTED, a));
+            body(g, "El dueño las arma desde acá:", px + 12, ly + ls + 30, alpha(MUTED, a));
+            body(g, "ARMAR Y EDITAR RADIOS.", px + 12, ly + ls + 42, alpha(MUTED, a));
             return;
         }
-        label(g, st.id.toUpperCase(), px + 12, ly + ls + 10, 1.3f, alpha(TEXT, a));
+        label(g, st.name.toUpperCase(), px + 12, ly + ls + 10, 1.3f, alpha(TEXT, a));
         String title = RadioClient.on ? RadioClient.title : "";
         body(g, title.isEmpty() ? (RadioClient.on ? RadioClient.status : "apagada") : title.toUpperCase(), px + 12, ly + ls + 30, alpha(SOFT, a));
         body(g, RadioClient.on && !RadioClient.artist.isEmpty() ? RadioClient.artist.toUpperCase() : "", px + 12, ly + ls + 42, alpha(MUTED, a));

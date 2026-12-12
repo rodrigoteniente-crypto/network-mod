@@ -135,6 +135,46 @@ public final class ShotRunner {
             client(() -> { RoomScreen.tab = RoomScreen.RADIO; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); });
         }),
         new Shot("04g_pc_radio_suena", 120, (s, p) -> client(() -> { RadioClient.toggle(); if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
+        // 0.73: the owner's radio maker: a station made, changed and deleted from the game
+        new Shot("04h1_armar_radios", 40, (s, p) -> client(() -> { if (RadioClient.on) RadioClient.toggle(); Minecraft.getInstance().setScreen(new RadioMaker()); })),
+        new Shot("04h2_armar_nueva", 40, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof RadioMaker rm) try {
+            rm.fresh(); rm.name = "Prueba Maker";
+            byte[] fr = new byte[417 * 400];
+            for (int i = 0; i < 400; i++) { fr[i * 417] = (byte) 0xFF; fr[i * 417 + 1] = (byte) 0xFB; fr[i * 417 + 2] = (byte) 0x90; fr[i * 417 + 3] = 0x64; }
+            var dir = java.nio.file.Files.createTempDirectory("network-radio-prueba");
+            for (String n : new String[]{"Uno - Primera (demo).mp3", "Dos - Segunda.mp3"}) { java.nio.file.Files.write(dir.resolve(n), fr); rm.addSong(dir.resolve(n)); }
+            var img = new java.awt.image.BufferedImage(240, 160, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            var g2 = img.createGraphics();
+            g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(java.awt.Color.WHITE); g2.fillRect(0, 0, 240, 160);
+            g2.setColor(new java.awt.Color(0xFF1F3D)); g2.fillOval(70, 30, 100, 100);
+            g2.setColor(java.awt.Color.BLACK); g2.fillRect(110, 60, 20, 40);
+            g2.dispose();
+            rm.set(img); rm.rebuildWidgets();
+        } catch (Exception e) { NetworkMod.LOG.warn("test maker: {}", e.toString()); } })),
+        new Shot("04h3_armar_sin_fondo", 30, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof RadioMaker rm) { rm.bg(); rm.rebuildWidgets(); } })),
+        new Shot("04h4_armar_subiendo", 60, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof RadioMaker rm) rm.apply(); })),
+        new Shot("04h5_armar_subida", 60, (s, p) -> {
+            var st = Radio.ST.get("Prueba Maker");
+            NetworkMod.LOG.info("click test radio-subir: {}", st != null && st.tracks().size() == 2 && st.logo() != null && st.tracks().get(0).name().startsWith("Uno") ? "PASS" : "FAILED " + (st == null ? "sin radio" : st.tracks().size() + " canciones, logo " + (st.logo() != null)));
+            client(() -> { if (Minecraft.getInstance().screen instanceof RadioMaker rm) { rm.move(0, 1); rm.name = "Otro Nombre"; rm.apply(); } });
+        }),
+        new Shot("04h6_armar_cambiada", 40, (s, p) -> {
+            var st = Radio.ST.get("Prueba Maker");
+            NetworkMod.LOG.info("click test radio-editar: {}", st != null && st.name().equals("Otro Nombre") && st.tracks().get(0).name().startsWith("Dos") ? "PASS" : "FAILED " + (st == null ? "sin radio" : st.name() + " / " + st.tracks().get(0).name()));
+            boolean safe = RadioAdmin.station(s, "../afuera") == null && RadioAdmin.station(s, "a/b") == null && RadioAdmin.station(s, "..") == null && RadioAdmin.song(Radio.dir(s).toAbsolutePath().normalize().resolve("Prueba Maker"), "../x.mp3") == null && !RadioAdmin.clean("../../etc/passwd", 40).contains("/");
+            NetworkMod.LOG.info("click test radio-rutas: {}", safe ? "PASS" : "FAILED");
+            client(() -> NetClient.send("rmDel", java.util.Map.of("st", "Prueba Maker")));
+        }),
+        new Shot("04h7_armar_borrada", 30, (s, p) -> {
+            NetworkMod.LOG.info("click test radio-borrar: {}", !Radio.ST.containsKey("Prueba Maker") && !java.nio.file.Files.exists(Radio.dir(s).resolve("Prueba Maker")) ? "PASS" : "FAILED");
+            client(() -> Minecraft.getInstance().setScreen(null));
+        }),
+        new Shot("04h8_inventario_teclado", 60, (s, p) -> {   // a repeated keyboard and shell: drawn as in the shop, not as paper
+            p.getInventory().add(Stickers.unlockItem("keys:3", "TECLADO LLUVIA (REPETIDA)")); p.getInventory().add(Stickers.unlockItem("shell:2", "CARCASA (REPETIDA)"));
+            client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p);
+        }),
+        new Shot("04h9_fin", 5, (s, p) -> { p.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.PAPER), -1, p.inventoryMenu.getCraftSlots()); client(() -> Minecraft.getInstance().setScreen(null)); }),
         new Shot("05_pc_cuadro_comprado", 60, (s, p) -> { Rooms.buy(p, "foto"); Rooms.buy(p, "foto"); client(() -> { var mc = Minecraft.getInstance(); if (mc.screen != null) mc.setScreen(null); }); }),
         new Shot("06_cuadros", 120, (s, p) -> {
             client(() -> {

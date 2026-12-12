@@ -40,7 +40,7 @@ final class RadioMenu extends net.minecraft.client.gui.screens.Screen {
         var st = RadioClient.stations;
         for (int i = 0; i < Math.min(5, st.size()); i++) {
             String id = st.get(i).id;
-            addRenderableWidget(new NButton(x + 12, y + 34 + i * 18, 236, 16, ClientEvents.vt(id.toUpperCase()), b -> { station = id; send(false); rebuildWidgets(); }, id.equals(station)));
+            addRenderableWidget(new NButton(x + 12, y + 34 + i * 18, 236, 16, ClientEvents.vt(st.get(i).name.toUpperCase()), b -> { station = id; send(false); rebuildWidgets(); }, id.equals(station)));
         }
         addRenderableWidget(new Ui.Slider(x + 12, y + 122, 236, "VOLUMEN", 0, 100, vol, v -> Math.round(v) + "%", v -> { vol = (int) Math.round(v); if (Math.abs(vol - sentVol) >= 5 || vol == 0 || vol == 100) { sentVol = vol; send(false); } }));
         NButton pw = new NButton(x + 12, y + 146, pos != null ? 116 : 236, 18, ClientEvents.vt(on ? "PRENDIDA · APAGAR" : "APAGADA · PRENDER"), b -> { on = !on; send(false); rebuildWidgets(); }, false);

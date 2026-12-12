@@ -85,6 +85,7 @@ public final class NetClient {
             case "rdSrc" -> RadioSpeakers.sources(o);
             case "me" -> me = o;
             case "radio" -> RadioClient.onList(o);
+            case "rmUp" -> RadioMaker.answered(o);
             case "radioNear" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); String st = s(o, "s", ""); if (st.isEmpty()) RadioClient.OTHERS.remove(u); else RadioClient.OTHERS.put(u, st); }
             case "houseView" -> HouseView.onData(o);
             case "apts" -> { boolean first = AptView.data == null; AptView.data = o; if (first && mc.screen instanceof MenuScreen ms && MenuScreen.casaTab == 3) ms.reb(); }

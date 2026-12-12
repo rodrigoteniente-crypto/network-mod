@@ -824,7 +824,7 @@ public class StickerScreen extends DeckScreen {
                 if (in(iq, mx, my) && (hubPick == 0 || hubPick == 1) && usable(inv(slot))) { from = slot; pend = null; click(); rebuildWidgets(); return true; }   // the bag or the notebook: a sticker to put on it
                 if (in(iq, mx, my) && hubPick != 0 && hubPick != 1 && shows(inv(slot))) { target = slot; pend = null; yaw = 0.5f; pitch = 0.35f; click(); rebuildWidgets(); return true; }
             }
-            if (overView(mx, my)) return true;
+            if (overView(mx, my) && !(wide() && target == -1)) return true;   // (choosing what to work on: nothing to turn there, and it took the clicks on the chests below, 0.72.2)
         }
         if (tab == CREAR && Maker.tee() && TeeMaker.over(mx, my)) { TeeMaker.down(mx, my); rebuildWidgets(); return true; }
         if (tab == CREAR && !Maker.tee() && Maker.step == 2 && Maker.over(mx, my) && Maker.src != null) { Maker.touch(mx, my, b); return true; }
@@ -1116,7 +1116,7 @@ public class StickerScreen extends DeckScreen {
             boolean bench = hubPick == 0 || hubPick == 1, pick = true, ok = bench ? usable(st) : shows(st), over = in(q, mx, my);   // everything you carry; what works here in yellow
             g.fill(x, y, x + z, y + z, pick && ok ? 0xFF1A1608 : 0xFF0C0C0C);
             g.renderOutline(x, y, z, z, alpha(slot == target || bench && slot == from ? RED : over && ok ? TEXT : pick && ok ? YELLOW : LINE, a));
-            if (a > 0.5f && (ok || pick && !st.isEmpty())) { g.renderItem(st, x + pd, y + pd); if (pick && !ok) g.fill(x + 1, y + 1, x + z - 1, y + z - 1, 0xC00C0C0C); }   // the bag or the notebook: what goes on it stands out
+            if (a > 0.5f && (ok || pick && !st.isEmpty())) { g.renderItem(st, x + pd, y + pd); unlockIcon(g, st, x + pd, y + pd); if (pick && !ok) g.fill(x + 1, y + 1, x + z - 1, y + z - 1, 0xC00C0C0C); }   // the bag or the notebook: what goes on it stands out
         }
         String[][] help = {{"Parches y colgantes de tu inventario,", "en amarillo: tocá uno y después la mochila."}, {"Stickers de tu inventario, en amarillo:", "tocá uno y después la tapa de la notebook."},
             {"Lo que usás con la mano: picos, hachas,", "espadas, arcos, y también armaduras."}, {"Un bloque solo (sin número) o un cofre.", "Abajo, los cofres de tus lotes:"}};
@@ -1242,6 +1242,25 @@ public class StickerScreen extends DeckScreen {
         return out;
     }
     static JsonObject synth(int t, int n, String name, int rar) { JsonObject o = new JsonObject(); o.addProperty("t", t); o.addProperty("n", n); o.addProperty("name", name); o.addProperty("rar", rar); return o; }
+
+    /** A repeated shell or keyboard (a paper underneath) in a 16 × 16 square: the little notebook in its colours, or the keys going. False: it is not one. */
+    static boolean unlockIcon(GuiGraphics g, ItemStack st, int x, int y) {
+        var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+        String u = cd == null ? "" : cd.getUnsafe().getString(Stickers.UNLOCK);
+        int t = u.startsWith("shell:") ? 1 : u.startsWith("keys:") ? 2 : 0;
+        if (t == 0) return false;
+        int n;
+        try { n = Integer.parseInt(u.substring(u.indexOf(':') + 1)); } catch (NumberFormatException ex) { return false; }
+        long now = Util.getMillis();
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 210);   // over the paper
+        g.fill(x, y, x + 16, y + 16, 0xFF0A0A0A);
+        if (t == 1) drawPrize(g, 1, n, x + 8, y + 8, 22);
+        else for (int r = 0; r < 4; r++) for (int c = 0; c < 5; c++)   // (0.72.2: at this size the shop's drawing left the keys no room: here five by four, two dots each)
+            g.fill(x + 1 + c * 3, y + 2 + r * 3, x + 3 + c * 3, y + 4 + r * 3, 0xFF000000 | NbStyle.key(n, r + 1, c * 3, RED, 0.5f + 0.5f * (float) Math.sin(now / 200.0 + c), now));
+        g.pose().popPose();
+        return true;
+    }
 
     /** A shell (a small closed notebook), a keyboard (its keys going) or a backpack, in a square of side sz around cx, cy. */
     static void drawPrize(GuiGraphics g, int t, int n, float cx, float cy, int sz) {

@@ -32,7 +32,8 @@ public final class Media {
 
     /** A slice from a client: an upload (part >= 0) or a request for a file it lacks (part == -1). */
     static void blob(ServerPlayer p, NetworkMod.Blob b) {
-        if (b.key().startsWith("r:")) { Radio.blob(p, b); return; }   // the radio's files travel the same way
+        if (b.key().startsWith("r:")) { Radio.blob(p, b); return; }
+        if (b.key().startsWith("ru:")) { RadioAdmin.blob(p, b); return; }   // the owner's radio maker: songs and logos, up   // the radio's files travel the same way
         MinecraftServer s = p.server;
         if (!valid(b.key())) return;
         if (b.part() == -1) { sendTo(p, b.key()); return; }   // (budgeted inside)

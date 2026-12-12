@@ -38,8 +38,8 @@ import org.lwjgl.openal.AL10;
 final class RadioClient {
     private RadioClient() { }
 
-    static final class Tr { String name; long ms; }
-    static final class St { String id; boolean logo; final List<Tr> tr = new ArrayList<>(); long total; }
+    static final class Tr { String name, file; long ms; }
+    static final class St { String id, name; boolean logo; final List<Tr> tr = new ArrayList<>(); long total; }
 
     record Chunk(short[] pcm, int ch, int rate, float level, float bass, float treble) { }
 
@@ -72,10 +72,12 @@ final class RadioClient {
             JsonObject so = e.getAsJsonObject();
             St s = new St();
             s.id = NetClient.s(so, "id", "?");
+            s.name = NetClient.s(so, "name", s.id);
             s.logo = NetClient.b(so, "logo");
             for (JsonElement t : NetClient.arr(so, "tracks")) {
                 Tr tr = new Tr();
                 tr.name = NetClient.s(t.getAsJsonObject(), "n", "?");
+                tr.file = NetClient.s(t.getAsJsonObject(), "f", tr.name + ".mp3");
                 tr.ms = NetClient.l(t.getAsJsonObject(), "ms", 0);
                 s.tr.add(tr);
                 s.total += tr.ms;
@@ -83,11 +85,15 @@ final class RadioClient {
             out.add(s);
         }
         String sig = String.valueOf(o.get("st"));
-        if (!sig.equals(lastSig)) { lastSig = sig; stamp++; }   // (a rebuild on every answer made the buttons click without end)
+        if (!sig.equals(lastSig)) {
+            if (!lastSig.isEmpty()) synchronized (FILES) { FILES.clear(); ASKED.clear(); STALE.addAll(PART.keySet()); }   // (0.73: the stations changed: a song held by its number may be another one now)
+            lastSig = sig; stamp++;
+        }   // (a rebuild on every answer made the buttons click without end)
         stations = out;
         if (!prefsLoaded) loadPrefs();
         if (st() == null && !out.isEmpty()) current = out.get(0).id;
         for (St s : out) if (s.logo) want("r:" + s.id + "|logo");
+        if (Minecraft.getInstance().screen instanceof RadioMaker rm) rm.listed();
     }
 
     /** The station chosen on your radio (the screen shows it, on or off). */
@@ -141,6 +147,8 @@ final class RadioClient {
     static final Map<String, byte[]> FILES = new LinkedHashMap<>(4, 0.75f, true);   // the last few tracks, in memory
     static final Map<String, ByteArrayOutputStream> PART = new HashMap<>();
     static final Set<String> ASKED = new HashSet<>();
+    /** On their way when the stations changed: what arrives is the old file, not kept. */
+    static final Set<String> STALE = new HashSet<>();
 
     static void want(String key) {
         synchronized (FILES) { if (FILES.containsKey(key) || !ASKED.add(key)) return; }
@@ -152,6 +160,7 @@ final class RadioClient {
         out.writeBytes(b.data());
         if (b.part() + 1 < b.total()) return;
         PART.remove(b.key());
+        if (STALE.remove(b.key())) { synchronized (FILES) { ASKED.remove(b.key()); } if (b.key().endsWith("|logo")) want(b.key()); return; }
         byte[] all = out.toByteArray();
         if (b.key().endsWith("|logo")) { logo(b.key().substring(2, b.key().length() - 5), all); return; }
         synchronized (FILES) {
@@ -278,7 +287,7 @@ final class RadioClient {
             status = "EN VIVO";
             String name = s.tr.get(idx).name;
             int dash = name.indexOf(" - ");
-            artist = dash > 0 ? name.substring(0, dash) : s.id;
+            artist = dash > 0 ? name.substring(0, dash) : s.name;
             title = dash > 0 ? name.substring(dash + 3) : name;
             trackIdx = idx;
             trackStart = clock() - off;

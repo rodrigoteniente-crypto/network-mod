@@ -406,20 +406,7 @@ public final class ClientEvents {
         /** A repeated shell or keyboard (a paper underneath): drawn as in the shop, the little notebook or the keys going, not as paper (0.72.1). */
         @SubscribeEvent
         static void decorations(net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent e) {
-            e.register(net.minecraft.world.item.Items.PAPER, (g, font, st, x, y) -> {
-                var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
-                String u = cd == null ? "" : cd.copyTag().getString(Stickers.UNLOCK);
-                int t = u.startsWith("shell:") ? 1 : u.startsWith("keys:") ? 2 : 0;
-                if (t == 0) return false;
-                int n;
-                try { n = Integer.parseInt(u.substring(u.indexOf(':') + 1)); } catch (NumberFormatException ex) { return false; }
-                g.pose().pushPose();
-                g.pose().translate(0, 0, 210);   // over the paper
-                g.fill(x, y, x + 16, y + 16, 0xFF0A0A0A);
-                StickerScreen.drawPrize(g, t, n, x + 8, y + 8, 22);
-                g.pose().popPose();
-                return true;
-            });
+            e.register(net.minecraft.world.item.Items.PAPER, (g, font, st, x, y) -> StickerScreen.unlockIcon(g, st, x, y));
         }
 
         @SubscribeEvent
@@ -537,6 +524,7 @@ public final class ClientEvents {
             while (INSPECT.consumeClick()) FirstPerson.inspectAt = Util.getMillis();   // [R]: look over what you hold
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
             EntryCam.tick(Minecraft.getInstance());
+            RadioMaker.pump();   // the owner's songs on their way up
             Minecraft.getInstance().options.pauseOnLostFocus = false;   // (alt-tab: the game stays as it was, no ESC menu)
             firstCity(Minecraft.getInstance());
             WorldMap.tick(Minecraft.getInstance());

@@ -281,14 +281,21 @@ final class HouseView {
 
     /** The twelve edges of a chest's block, straight onto the picture: walls or not, they are seen. */
     static void wire(GuiGraphics g, Box b, int color) {
-        float x = b.x() - 0.04f, y = b.y() - 0.04f, z = b.z() - 0.04f, e = 1.08f;
+        float x = b.x() - 0.04f, y = b.y() - 0.04f, z = b.z() - 0.04f, e = 1.08f, ex = e, ez = e;
+        int ci = (b.y() * D + b.z()) * W + b.x();
+        BlockState st = ci >= 0 && ci < cells.length ? cells[ci] : null;
+        if (st != null && st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && st.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) {   // a double one: round both halves (0.72.2)
+            var d = net.minecraft.world.level.block.ChestBlock.getConnectedDirection(st);
+            if (d.getStepX() != 0) { ex += 1; if (d.getStepX() < 0) x -= 1; }
+            if (d.getStepZ() != 0) { ez += 1; if (d.getStepZ() < 0) z -= 1; }
+        }
         for (int k = 0; k < 2; k++) {
             float yy = y + k * e;
-            seg(g, x, yy, z, x + e, yy, z, color); seg(g, x + e, yy, z, x + e, yy, z + e, color);
-            seg(g, x + e, yy, z + e, x, yy, z + e, color); seg(g, x, yy, z + e, x, yy, z, color);
+            seg(g, x, yy, z, x + ex, yy, z, color); seg(g, x + ex, yy, z, x + ex, yy, z + ez, color);
+            seg(g, x + ex, yy, z + ez, x, yy, z + ez, color); seg(g, x, yy, z + ez, x, yy, z, color);
         }
-        seg(g, x, y, z, x, y + e, z, color); seg(g, x + e, y, z, x + e, y + e, z, color);
-        seg(g, x + e, y, z + e, x + e, y + e, z + e, color); seg(g, x, y, z + e, x, y + e, z + e, color);
+        seg(g, x, y, z, x, y + e, z, color); seg(g, x + ex, y, z, x + ex, y + e, z, color);
+        seg(g, x + ex, y, z + ez, x + ex, y + e, z + ez, color); seg(g, x, y, z + ez, x, y + e, z + ez, color);
     }
 
     static void ring(GuiGraphics g, float yy, int color) {

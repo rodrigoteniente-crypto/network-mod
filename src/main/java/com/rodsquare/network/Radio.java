@@ -27,7 +27,8 @@ final class Radio {
     private Radio() { }
 
     record Track(Path file, String name, long ms) { }
-    record Station(String id, List<Track> tracks, Path logo) { }
+    /** id: its folder; name: what it is called (name.txt in the folder, else the folder's name), so a new name breaks no radio set to it. */
+    record Station(String id, String name, List<Track> tracks, Path logo) { }
 
     static final Map<String, Station> ST = new LinkedHashMap<>();
     static final Map<String, Long> MS = new HashMap<>();   // duration by "path|size|mtime": the files are read once
@@ -72,6 +73,12 @@ final class Radio {
                     }
                 }
                 mp3.sort(null);
+                String sid = d.getFileName().toString(), name = sid;
+                try {   // (0.73, the radio maker's) order.txt: the songs' order, a file a line; name.txt: the station's name
+                    Path of = d.resolve("order.txt"), nf = d.resolve("name.txt");
+                    if (Files.exists(of)) { List<String> ord = Files.readAllLines(of); mp3.sort(java.util.Comparator.comparingInt(f -> { int i = ord.indexOf(f.getFileName().toString()); return i < 0 ? Integer.MAX_VALUE : i; })); }   // (stable: the ones not in it stay last, by name)
+                    if (Files.exists(nf)) { String n = Files.readString(nf).strip(); if (!n.isEmpty()) name = n.length() > 40 ? n.substring(0, 40) : n; }
+                } catch (Exception e) { NetworkMod.LOG.warn("radio: {}: {}", d, e.toString()); }
                 List<Track> tr = new ArrayList<>();
                 for (Path f : mp3) {
                     long ms = duration(f);
@@ -79,7 +86,7 @@ final class Radio {
                     if (ms > 1000) tr.add(new Track(f, n.toLowerCase().endsWith(".mp3") ? n.substring(0, n.length() - 4) : n, ms));
                     else NetworkMod.LOG.warn("radio: {} is not an MP3 it can play", f);
                 }
-                if (!tr.isEmpty()) ST.put(d.getFileName().toString(), new Station(d.getFileName().toString(), tr, logo));
+                if (!tr.isEmpty()) ST.put(sid, new Station(sid, name, tr, logo));
             }
         } catch (Exception e) { NetworkMod.LOG.warn("radio scan failed: {}", e.toString()); }
     }
@@ -89,8 +96,10 @@ final class Radio {
         List<Object> list = new ArrayList<>();
         for (Station st : ST.values()) {
             List<Object> tr = new ArrayList<>();
-            for (Track t : st.tracks()) tr.add(Map.of("n", t.name(), "ms", t.ms()));
-            list.add(Map.of("id", st.id(), "logo", st.logo() != null, "tracks", tr));
+            for (Track t : st.tracks()) tr.add(Map.of("n", t.name(), "ms", t.ms(), "f", t.file().getFileName().toString()));
+            long lv = 0;
+            try { if (st.logo() != null) lv = Files.getLastModifiedTime(st.logo()).toMillis(); } catch (Exception ignored) { }
+            list.add(Map.of("id", st.id(), "name", st.name(), "logo", st.logo() != null, "lv", lv, "tracks", tr));
         }
         Net.send(p, "radio", Map.of("now", System.currentTimeMillis(), "st", list));
     }
