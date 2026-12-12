@@ -84,6 +84,7 @@ public final class NetClient {
             case "rdOpen" -> RadioMenu.open(o);
             case "rdSrc" -> RadioSpeakers.sources(o);
             case "me" -> me = o;
+            case "lotWalls" -> Plots.wallsClient(arr(o, "l"));
             case "lotWall" -> Plots.wallClient(o.get("x0").getAsDouble(), o.get("z0").getAsDouble(), o.get("x1").getAsDouble(), o.get("z1").getAsDouble());
             case "radio" -> RadioClient.onList(o);
             case "rmUp" -> RadioMaker.answered(o);

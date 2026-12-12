@@ -1304,6 +1304,23 @@ public final class Plots extends SavedData {
         WALLS.removeIf(w -> w[0] == x0 && w[1] == z0);
         WALLS.add(new double[]{x0, z0, x1, z1, System.currentTimeMillis() + 60000});
     }
+    /** All the closed lots near you, as the server tells them every second. */
+    static void wallsClient(com.google.gson.JsonArray a) {
+        WALLS.clear();
+        for (var e : a) { var q = e.getAsJsonArray(); WALLS.add(new double[]{q.get(0).getAsDouble(), q.get(1).getAsDouble(), q.get(2).getAsDouble(), q.get(3).getAsDouble(), System.currentTimeMillis() + 5000}); }
+    }
+    /** Before you move this tick: within reach of a closed lot, you are held off it and what carried you into it is taken away, so the step never lands inside. */
+    static void wallsPre(net.minecraft.world.entity.player.Player p) {
+        if (WALLS.isEmpty() || p.level().dimension() != WORLD || p.getY() < GROUND - 1) return;
+        final double m = 0.45;   // (more than a sprint moves you in a tick)
+        for (double[] w : WALLS) if (p.getX() > w[0] - m && p.getX() < w[2] + m && p.getZ() > w[1] - m && p.getZ() < w[3] + m) {
+            double[] to = pushOut(p.getX(), p.getZ(), w[0] - m, w[1] - m, w[2] + m, w[3] + m);
+            var v = p.getDeltaMovement();
+            boolean xs = to[0] != p.getX();
+            p.setPos(to[0], p.getY(), to[1]);
+            p.setDeltaMovement(xs ? 0 : v.x, v.y, xs ? v.z : 0);
+        }
+    }
     static void wallsTick(net.minecraft.world.entity.player.Player p) {
         if (WALLS.isEmpty() || p.level().dimension() != WORLD) return;
         long now = System.currentTimeMillis();
@@ -1348,7 +1365,23 @@ public final class Plots extends SavedData {
         out(p, true);
         if (p.tickCount % 20 != 0) return;
         sync(p);
-        if (p.level().dimension() == WORLD) lotMap(p);
+        if (p.level().dimension() == WORLD) { lotMap(p); walls(p); }
+    }
+
+    /** 0.73.3: every second, the lots near you that are closed to you: your game stops you at them before you are in (a wall for real, not a push back). */
+    static void walls(ServerPlayer p) {
+        if (staff(p)) { Net.send(p, "lotWalls", Map.of("l", List.of())); return; }
+        Plots d = get(p.server);
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        List<Object> l = new ArrayList<>();
+        for (int dx = -40; dx <= 40; dx += 8) for (int dz = -40; dz <= 40; dz += 8) {
+            Long k = lotAt(new BlockPos(p.getBlockX() + dx, GROUND, p.getBlockZ() + dz));
+            if (k == null || !seen.add(k)) continue;
+            UUID h = d.lots.get(k);
+            if (h == null || owns(p.server, p.getUUID(), h) || d.lets(p.server, h, p.getUUID())) continue;
+            l.add(List.of(lotX(ki(k)) - 0.31, lotZ(kj(k)) - 0.31, lotX(ki(k)) + LOT + 0.31, lotZ(kj(k)) + LOT + 0.31));
+        }
+        Net.send(p, "lotWalls", Map.of("l", l));
     }
 
     /**

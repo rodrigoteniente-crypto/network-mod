@@ -502,6 +502,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void pre(ClientTickEvent.Pre e) {
             Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) Plots.wallsPre(mc.player);   // (0.73.3) closed lots: held off before the step
             if (mc.player != null && (inShaft || NetClient.entryOn || falling)) while (mc.options.keyInventory.consumeClick()) { }   // nothing to open during the intro
             if (mc.player != null && mc.screen == null && prompt(mc) != null && mc.options.keyInventory.consumeClick()) {
                 if (LobbyFx.edit && LobbyFx.target >= 0 && mc.level.dimension() == Plots.WORLD) mc.setScreen(new BillboardScreen(LobbyFx.target));   // the admin editing a screen

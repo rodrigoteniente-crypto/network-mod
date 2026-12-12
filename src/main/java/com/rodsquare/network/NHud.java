@@ -656,9 +656,11 @@ public final class NHud {
         t(n1, x + pad + p(32), cy + p(2), 34, TEXT);
         {   // (0.73) no words: what you carry, and beside it what is kept at home, under a little roof
             int safe = NetClient.i(NetClient.roomPc, "safe", NetClient.i(NetClient.me, "safe", 0));
-            float hx = x + pad + p(32) + w(n1, 34) + p(14), hy = cy + p(10);
-            fill(hx, hy + p(8), p(14), p(10), a(CYAN, 0.9f)); fill(hx + p(2), hy + p(5), p(10), p(3), a(CYAN, 0.9f)); fill(hx + p(5), hy + p(2), p(4), p(3), a(CYAN, 0.9f)); fill(hx + p(5), hy + p(12), p(4), p(6), a(INK, 0.9f));
-            t(Integer.toString(safe), hx + p(20), cy + p(10), 22, CYAN);
+            // (0.73.3: cleaner) a thin rule, a chest, and the number the same size as the first, softer
+            float hx = x + pad + p(32) + w(n1, 34) + p(16);
+            fill(hx, cy + p(4), Math.max(1, p(1)), p(28), a(TEXT, 0.25f));
+            item(Items.CHEST, hx + p(12), cy + p(4), p(26));
+            t(Integer.toString(safe), hx + p(44), cy + p(2), 34, SOFT);
         }
         if (live) {
             String b = "EN VIVO";

@@ -582,6 +582,7 @@ public class RoomScreen extends DeckScreen {
                 g.pose().pushPose();
                 g.pose().translate(ix, ry, 0);
                 g.renderItem(stock(e), 0, 0);
+                qty(g, e.get(1).getAsInt(), 16, 16, 0.6f);   // (0.73.3) how many of each
                 g.pose().popPose();
             }
             DeckScreen.unclip(g);
@@ -814,7 +815,7 @@ public class RoomScreen extends DeckScreen {
             boolean over = mouseX >= x && mouseX < x + 13 && mouseY >= y && mouseY < y + 13;
             g.fill(x, y, x + 13, y + 13, alpha(0xFF0C0C0C, pa));
             g.renderOutline(x, y, 13, 13, alpha(over ? TEXT : LINE, pa));
-            if (pa > 0.5f) { g.pose().pushPose(); g.pose().translate(x + 1.5f, y + 1.5f, 0); g.pose().scale(0.625f, 0.625f, 1); g.renderItem(st, 0, 0); g.pose().popPose(); }
+            if (pa > 0.5f) { g.pose().pushPose(); g.pose().translate(x + 1.5f, y + 1.5f, 0); g.pose().scale(0.625f, 0.625f, 1); g.renderItem(st, 0, 0); g.pose().popPose(); g.pose().pushPose(); g.pose().translate(x, y, 0); qty(g, e.get(1).getAsInt(), 13, 13, 0.5f); g.pose().popPose(); }
             if (over) { hot = st; hx = Math.min(x, 440); hy = y + 16; }
         }
         for (int i = 0; !many && i < Math.min(45 - (cy0 > 0 ? 27 : 0), ch.size()); i++) {
@@ -923,6 +924,17 @@ public class RoomScreen extends DeckScreen {
         g.renderItem(st, x + 2, y + 2);
         if (count == null) g.renderItemDecorations(minecraft.font, st, x + 2, y + 2); else g.renderItemDecorations(minecraft.font, st, x + 2, y + 2, count);
         return over;
+    }
+
+    /** How many, small, in the corner of a square w × h (from 2 up; thousands as 3k). */
+    void qty(GuiGraphics g, int n, int w, int h, float sc) {
+        if (n < 2) return;
+        String t = n >= 1000 ? n / 1000 + "k" : String.valueOf(n);
+        g.pose().pushPose();
+        g.pose().translate(w - minecraft.font.width(t) * sc, h - 8 * sc, 220);
+        g.pose().scale(sc, sc, 1);
+        g.drawString(minecraft.font, t, 0, 0, 0xFFFFFFFF, true);
+        g.pose().popPose();
     }
 
     /** What a thing is, in a white card: its name, what it protects, how much use it has left, whether it is saved. */
