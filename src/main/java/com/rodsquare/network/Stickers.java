@@ -1129,7 +1129,7 @@ public final class Stickers extends SavedData {
             case "stAdd" -> {
                 String key = Net.s(o, "key", ""), name = Net.s(o, "name", "").trim();
                 if (!Media.exists(s, key)) return;
-                if (!op) {
+                if (!op || o.has("player") && o.get("player").getAsBoolean()) {   // (the owner seeing the game as a player goes through the workshop like anyone)
                     if (!d.makers.contains(me)) return;
                     if (!atHome(p)) { say(p, false, "El taller se usa desde tu casa: parate en tu parcela."); return; }
                     long have = d.defs.values().stream().filter(f -> f.makerId.equals(me.toString()) && f.state != 2 && !d.gone.contains(f.id)).count(), wait = d.defs.values().stream().filter(f -> f.makerId.equals(me.toString()) && f.state == 1).count();

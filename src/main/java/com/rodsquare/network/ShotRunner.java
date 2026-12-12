@@ -680,20 +680,19 @@ public final class ShotRunner {
         new Shot("45d_clan_con", 60, (s, p) -> { com.google.gson.JsonObject o = new com.google.gson.JsonObject(); o.addProperty("name", "PRUEBA"); o.addProperty("color", 0); Social.msg(p, "clanCreate", o); com.google.gson.JsonObject f = new com.google.gson.JsonObject(); f.addProperty("n", 10); Social.msg(p, "clanFund", f); Social.sync(p); }),
         new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); MapScreen.editing = true; m.importPanel = true; Minecraft.getInstance().setScreen(m); })),
         // ---- the player's workshop, as someone who is not the owner: bought, a design sent, looked at by the owner, copies made, one put up for sale, the design taken back
-        new Shot("47a_taller_comprar", 50, (s, p) -> { p.server.getPlayerList().deop(p.getGameProfile()); Stickers.TEST_HOME = true; for (int k = 0; k < 10; k++) p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 64)); Stickers.send(p);
-            client(() -> { StickerScreen.admin = false; StickerScreen.wonAt = 0; StickerScreen.inspect = false; StickerScreen.tab = StickerScreen.TALLER; StickerScreen.tlSel = -1; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+        new Shot("47a_taller_comprar", 50, (s, p) -> { Stickers.TEST_HOME = true; for (int k = 0; k < 10; k++) p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 64)); Stickers.send(p);
+            client(() -> { NetClient.asUser = true; StickerScreen.admin = false; StickerScreen.wonAt = 0; StickerScreen.inspect = false; StickerScreen.tab = StickerScreen.TALLER; StickerScreen.tlSel = -1; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
         new Shot("47b_taller_vacio", 40, (s, p) -> { Stickers.msg(p, "stTlBuy", new com.google.gson.JsonObject());
             NetworkMod.LOG.info("click test taller-comprar: {}", Stickers.get(p.server).makers.contains(p.getUUID()) ? "PASS comprado" : "FAILED"); }),
         new Shot("47c_taller_banco", 50, (s, p) -> client(() -> { StickerScreen.Maker.fresh(); StickerScreen.Maker.open(picture("taller", 0x53FC18, 0x101010)); StickerScreen.Maker.shape = 1; StickerScreen.Maker.name = "MI STICKER"; StickerScreen.Maker.step = 3; StickerScreen.tab = StickerScreen.CREAR; Minecraft.getInstance().setScreen(new StickerScreen()); })),   // the bench in a player's hands: no rarity, MANDAR A REVISIÓN
         new Shot("47d_taller_enviado", 90, (s, p) -> client(() -> StickerScreen.Maker.approve())),   // up it goes: back on the list, waiting
         new Shot("47e_taller_revisar", 50, (s, p) -> { var f = madeLast(p);
             NetworkMod.LOG.info("click test taller-enviar: {}", f != null && f.state() == 1 && !f.on() ? "PASS en revisión" : "FAILED");
-            p.server.getPlayerList().op(p.getGameProfile()); Stickers.send(p); int id = f == null ? -1 : f.id();
-            client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CATALOGO; StickerScreen.catCol = "@r"; StickerScreen.catFind = ""; StickerScreen sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.catPick(id); }); }),   // the owner's list: the ones waiting
+            int id = f == null ? -1 : f.id();
+            client(() -> { NetClient.asUser = false; StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CATALOGO; StickerScreen.catCol = "@r"; StickerScreen.catFind = ""; StickerScreen sc = new StickerScreen(); Minecraft.getInstance().setScreen(sc); sc.catPick(id); }); }),   // the owner's list: the ones waiting
         new Shot("47f_taller_aprobado", 50, (s, p) -> { var f = madeLast(p); int id = f == null ? -1 : f.id();
             Stickers.msg(p, "stTlReview", com.google.gson.JsonParser.parseString("{\"id\":" + id + ",\"ok\":true}").getAsJsonObject());
-            p.server.getPlayerList().deop(p.getGameProfile()); Stickers.send(p);
-            client(() -> { StickerScreen.admin = false; StickerScreen.catCol = ""; StickerScreen.tab = StickerScreen.TALLER; StickerScreen.tlSel = id; StickerScreen.tlN = 3; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+            client(() -> { NetClient.asUser = true; StickerScreen.admin = false; StickerScreen.catCol = ""; StickerScreen.tab = StickerScreen.TALLER; StickerScreen.tlSel = id; StickerScreen.tlN = 3; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
         new Shot("47g_taller_copias", 50, (s, p) -> { var f = madeLast(p); int id = f == null ? -1 : f.id();
             Stickers.msg(p, "stTlMint", com.google.gson.JsonParser.parseString("{\"id\":" + id + ",\"n\":3}").getAsJsonObject());
             int n = 0, slot = -1; for (int i = 0; i < 36; i++) { int h = Stickers.holds(p.getInventory().getItem(i), id); if (h > 0) { n += h; slot = i; } }
@@ -703,13 +702,12 @@ public final class ShotRunner {
             NetworkMod.LOG.info("click test taller-vender: {}", listed && slot >= 0 && p.getInventory().getItem(slot).getCount() == 2 ? "PASS una en venta, dos encima" : "FAILED");
             client(() -> Minecraft.getInstance().setScreen(new MarketScreen())); }),
         new Shot("47h_taller_retirado", 50, (s, p) -> { var f = madeLast(p); int id = f == null ? -1 : f.id();
-            p.server.getPlayerList().op(p.getGameProfile());
             Stickers.msg(p, "stRetire", com.google.gson.JsonParser.parseString("{\"id\":" + id + "}").getAsJsonObject());
             int n = 0; for (int i = 0; i < 36; i++) n += Stickers.holds(p.getInventory().getItem(i), id);
             boolean listed = Market.get(p.server).list.values().stream().anyMatch(x -> Stickers.holds(x.item(), id) > 0);
             NetworkMod.LOG.info("click test taller-retirar: {}", n == 0 && !listed ? "PASS sin copias y fuera del mercado" : "FAILED " + n + " " + listed);
             Stickers.TEST_HOME = false; p.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.DIAMOND), 65, p.inventoryMenu.getCraftSlots());
-            client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CATALOGO; StickerScreen.catCol = "@j"; StickerScreen.catSel = -1; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+            client(() -> { NetClient.asUser = false; StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CATALOGO; StickerScreen.catCol = "@j"; StickerScreen.catSel = -1; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
         new Shot("47i_taller_fin", 10, (s, p) -> client(() -> { StickerScreen.catCol = ""; StickerScreen.admin = false; Minecraft.getInstance().setScreen(null); })),
     };
 

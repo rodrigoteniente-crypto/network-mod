@@ -39,7 +39,7 @@ public class StickerScreen extends DeckScreen {
     static final int OPINV = 9, CAPS = 10;   // CAPS: the shop's capsules (only the owner)   // INVENTARIO OP: every thing there is (only the owner)
     static final int PEGAR = 0, CAPSULA = 1, CREAR = 2, CATALOGO = 3, COMPRAS = 4, ITEMS = 5, EXPO = 6, HUB = 7, PINTURAS = 8, NB = -2, BAG = -3, TEE = -5, PANTS = -6, WT = 1000;
     static final String[] KIND = {"STICKER", "PARCHE", "COLGANTE", "REMERA"};
-    static final String[] TABS = {"PEGAR", "CÁPSULA", "CREAR STICKER", "AJUSTES DE LA CÁPSULA", "COMPRAS", "ITEMS", "EXPOSITOR", "PERSONALIZAR", "CUADROS", "TODO", "CÁPSULAS", "TALLER"};
+    static final String[] TABS = {"PEGAR", "CÁPSULA", "CREAR STICKER", "CATÁLOGO", "COMPRAS", "ITEMS", "EXPOSITOR", "PERSONALIZAR", "CUADROS", "TODO", "CÁPSULAS", "TALLER"};
     static final int[] RAR = {0xFF9A9A96, 0xFF3B82F6, 0xFF9B4DFF, 0xFFFF8A1F};
     static final String[] RAR_NAME = {"COMÚN", "RARO", "ÉPICO", "LEGENDARIO"};
     /** What a player made is green, whatever else. */
@@ -1712,7 +1712,6 @@ public class StickerScreen extends DeckScreen {
         }
         if (sel != null && NetClient.i(sel, "state", 0) == 0) small(g, "Van a tu inventario. Para venderlas: MERCADO.", 396, 268, alpha(SOFT, a));
         if (!NetClient.b(state, "tlHome")) body(g, "El taller se usa desde tu casa: parate en tu parcela.", 104, 290, alpha(AMBER, a));
-        else if (said != null && !said.isEmpty() && Util.getMillis() - saidAt < 6000) body(g, said, 104, 290, alpha(saidOk ? CYAN : RED, a));
     }
 
     /** Every kind of thing you gave stickers to, as the next one you make will come out. */
@@ -2261,7 +2260,7 @@ public class StickerScreen extends DeckScreen {
             boolean holo = false;
             for (byte b : mask) if (b == 2 && kind != 3) { holo = true; break; }
             if (editing > 0 && !player) { NetClient.send("stDef", Map.of("id", editing, "key", key, "holo", holo)); editing = 0; tab = CATALOGO; return; }
-            NetClient.send("stAdd", Map.of("key", key, "name", name, "rar", rar, "holo", holo, "kind", kind));
+            NetClient.send("stAdd", Map.of("key", key, "name", name, "rar", rar, "holo", holo, "kind", kind, "player", player));
             if (player) { fresh(); tab = TALLER; stamp++; }   // (back to your list: it shows there, waiting)
         }
     }
