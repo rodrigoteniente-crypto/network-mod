@@ -954,6 +954,11 @@ public class RoomScreen extends DeckScreen {
             int carried = minecraft.player.getInventory().countItem(Items.DIAMOND), home = 0;
             for (var e : NetClient.arr(NetClient.roomPc, "chest")) if (e.getAsJsonArray().get(0).getAsString().equals("minecraft:diamond")) home += e.getAsJsonArray().get(1).getAsInt();
             lines.add("llevás " + carried); lines.add("en tu casa: " + home); lines.add("total: " + (carried + home));
+        } else if (minecraft.player != null && !st.isEmpty()) {   // 0.72.1: how many of it you have at home
+            String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
+            int home = 0;
+            for (var e : NetClient.arr(NetClient.roomPc, "chest")) if (e.getAsJsonArray().get(0).getAsString().equals(id)) home += e.getAsJsonArray().get(1).getAsInt();
+            lines.add("en tu casa: " + home);
         }
         var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
 // (no "SIN GUARDAR" line: asked)

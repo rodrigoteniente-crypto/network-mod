@@ -540,6 +540,7 @@ public final class ShotRunner {
             if (at >= 0) { Stickers.msg(p, "bagStore", com.google.gson.JsonParser.parseString("{\"slot\":" + at + "}").getAsJsonObject()); NetworkMod.LOG.info("click test mochila-guardar: {}", d.bagsOf(p.getUUID()).contains(3) ? "PASS" : "FAILED"); Stickers.msg(p, "bagPack", com.google.gson.JsonParser.parseString("{\"m\":3}").getAsJsonObject()); }
             client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p); }),
         new Shot("44g9_expositor_filtro", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.expoKind = 1; StickerScreen.expoSel = -1; StickerScreen.tab = StickerScreen.EXPO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("44g9b_expositor_teclados", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.expoKind = 5; StickerScreen.expoSel = -1; StickerScreen.tab = StickerScreen.EXPO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("44g9b_vuelta", 10, (s, p) -> client(() -> { StickerScreen.admin = false; StickerScreen.expoKind = -1; Minecraft.getInstance().setScreen(null); })),
         new Shot("44j1_tele", 60, (s, p) -> {
             var l = p.serverLevel();

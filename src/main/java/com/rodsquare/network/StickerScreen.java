@@ -496,8 +496,8 @@ public class StickerScreen extends DeckScreen {
                 if (expoSel < 0) {   // filters: each kind, each rarity
                     int fx = 130;
                     for (int k = 0; k < EXPO_KINDS.length; k++) { int v = k - 1; int w = font.width(ClientEvents.vt(EXPO_KINDS[k])) + 12; addRenderableWidget(new NButton(fx, 54, w, 13, ClientEvents.vt(EXPO_KINDS[k]), b -> { expoKind = v; page = 0; rebuildWidgets(); }, expoKind == v)); fx += w + 3; }
-                    fx += 10;
-                    for (int k = 0; k < EXPO_RARS.length; k++) { int v = k; int w = font.width(ClientEvents.vt(EXPO_RARS[k])) + 12; addRenderableWidget(new NButton(fx, 54, w, 13, ClientEvents.vt(EXPO_RARS[k]), b -> { expoRar = expoRar == v ? -1 : v; page = 0; rebuildWidgets(); }, expoRar == v).accent(RAR[k])); fx += w + 3; }
+                    fx = 330;   // (0.72.1: the rarities below, next to the pages: the kinds fill the top row)
+                    for (int k = 0; k < EXPO_RARS.length; k++) { int v = k; int w = font.width(ClientEvents.vt(EXPO_RARS[k])) + 12; addRenderableWidget(new NButton(fx, 306, w, 13, ClientEvents.vt(EXPO_RARS[k]), b -> { expoRar = expoRar == v ? -1 : v; page = 0; rebuildWidgets(); }, expoRar == v).accent(RAR[k])); fx += w + 3; }
                 }
             }
             case CAPS -> {   // the owner's capsules: one chosen on the left, what it is on the right
@@ -1427,8 +1427,16 @@ public class StickerScreen extends DeckScreen {
     /** What can come out of a capsule now. */
     /** EXPOSITOR's filters: which kind (-1 all) and which rarity (-1 all). */
     static int expoKind = -1, expoRar = -1;
-    static final String[] EXPO_KINDS = {"TODO", "STICKERS", "PARCHES", "COLGANTES", "REMERAS"}, EXPO_RARS = {"COMÚN", "RARO", "ÉPICO", "LEGEND."};
-    static List<JsonObject> onDefs() { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(state, "defs")) { JsonObject f = e.getAsJsonObject(); if (NetClient.b(f, "on") && (expoKind < 0 || NetClient.i(f, "kind", 0) == expoKind) && (expoRar < 0 || NetClient.i(f, "rar", 0) == expoRar)) l.add(f); } return l; }
+    static final String[] EXPO_KINDS = {"TODO", "STICKERS", "PARCHES", "COLGANTES", "REMERAS", "CARCASAS", "TECLADOS", "MOCHILAS"}, EXPO_RARS = {"COMÚN", "RARO", "ÉPICO", "LEGEND."};
+    static List<JsonObject> onDefs() { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(state, "defs")) { JsonObject f = e.getAsJsonObject(); if (NetClient.b(f, "on") && (expoKind < 0 || NetClient.i(f, "kind", 0) == expoKind) && (expoRar < 0 || NetClient.i(f, "rar", 0) == expoRar)) l.add(f); }
+        for (JsonObject o : poolOf(8 | 16 | 32)) {   // 0.72.1: the shells, keyboards and backpacks too (kinds 4, 5, 6 here)
+            int k = 3 + NetClient.i(o, "t", 0);
+            if ((expoKind < 0 || expoKind == k) && (expoRar < 0 || NetClient.i(o, "rar", 0) == expoRar)) { o.addProperty("kind", k); o.addProperty("on", true); l.add(o); }
+        }
+        return l; }
+    static final String[] SYN_KIND = {"", "CARCASA", "TECLADO", "MOCHILA"};
+    static String expoKindName(JsonObject f) { return f.has("t") ? SYN_KIND[Math.max(0, Math.min(3, NetClient.i(f, "t", 0)))] : KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))]; }
+
 
     /** The admin's showcase: what can come out now, five big at a time like PERSONALIZAR; the chosen one big, turning in the light. */
     void expo(GuiGraphics g, float a, long now, int mx, int my) {
@@ -1448,13 +1456,14 @@ public class StickerScreen extends DeckScreen {
                 g.renderOutline(r[0], r[1] + 8, r[2], r[3] - 8, alpha(hot ? TEXT : LINE, in));
                 g.fill(r[0], r[1] + 8, r[0] + r[2], r[1] + 10, alpha(rar[0], in));
                 float bob = (float) Math.sin(now / 500.0 + i) * 3 * (hot ? 1.6f : 1);
-                thumb(g, NetClient.s(f, "key", ""), r[0] + 14, Math.round(r[1] + 24 + bob), r[2] - 28);
+                if (f.has("t")) drawPrize(g, NetClient.i(f, "t", 0), NetClient.i(f, "n", 0), r[0] + r[2] / 2f, r[1] + 24 + bob + (r[2] - 28) / 2f, r[2] - 28);
+                else thumb(g, NetClient.s(f, "key", ""), r[0] + 14, Math.round(r[1] + 24 + bob), r[2] - 28);
                 float gl = (float) ((now / 1500.0 + i * 0.3) % 2.0);
                 if (gl < 1) { int gx = Math.round(r[0] + 14 + gl * (r[2] - 28)); g.fill(gx, r[1] + 24, gx + 3, r[1] + 24 + r[2] - 28, alpha(TEXT, 0.3f * (1 - Math.abs(gl - 0.5f) * 2) * in)); }
                 String n = NetClient.s(f, "name", "");
                 float ns = Math.min(1.2f, (r[2] - 8) / (float) Math.max(1, width(n, 1f)));
                 label(g, n, r[0] + (r[2] - width(n, ns)) / 2, r[1] + 132, ns, alpha(hot ? TEXT : SOFT, in));
-                String k = KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))] + " · " + RAR_NAME[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
+                String k = expoKindName(f) + " · " + RAR_NAME[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
                 float ks = Math.min(0.8f, (r[2] - 8) / (float) Math.max(1, width(k, 1f)));
                 label(g, k, r[0] + (r[2] - width(k, ks)) / 2, r[1] + 152, ks, alpha(rar[0], in));
             }
@@ -1473,11 +1482,12 @@ public class StickerScreen extends DeckScreen {
         g.pose().scale((float) Math.cos(now / 1500.0) * 0.12f + 0.95f, 1, 1);
         g.fill(-76, -76, 76, 76, 0xFF121212);
         g.renderOutline(-77, -77, 154, 154, rar);
-        thumb(g, NetClient.s(f, "key", ""), -70, -70, 140);
+        if (f.has("t")) drawPrize(g, NetClient.i(f, "t", 0), NetClient.i(f, "n", 0), 0, 0, 140);
+        else thumb(g, NetClient.s(f, "key", ""), -70, -70, 140);
         float gl = (float) ((now / 1300.0) % 1.8);   // the shine passing over
         if (gl < 1) for (int w = 0; w < 10; w++) { int gx = Math.round(-76 + gl * 152) + w - 5; g.fill(gx, -76, gx + 1, 76, alpha(TEXT, 0.25f * (1 - Math.abs(w - 5) / 5f))); }
         g.pose().popPose();
-        String name = NetClient.s(f, "name", ""), info = KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))] + " · " + RAR_NAME[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))] + " · " + (NetClient.b(f, "on") ? "SALE" : "NO SALE");
+        String name = NetClient.s(f, "name", ""), info = expoKindName(f) + " · " + RAR_NAME[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))] + " · " + (NetClient.b(f, "on") ? "SALE" : "NO SALE");
         label(g, name, cx - width(name, 1.6f) / 2, 244, 1.6f, alpha(TEXT, a));
         label(g, info, cx - width(info, 1f) / 2, 266, 1f, alpha(rar, a));
         body(g, (expoSel + 1) + " de " + defs.size(), 104, 310, alpha(MUTED, a));
