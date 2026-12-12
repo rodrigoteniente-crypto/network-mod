@@ -157,7 +157,7 @@ final class Tv {
             }
             case "tvHouse" -> house(p, byName(Net.s(o, "who", "")));
             case "tvStop" -> stop(p.getUUID(), null);
-            case "tvBuy" -> buy(p);
+            case "tvBuy" -> { if (!Social.shopOff(p, "tele")) buy(p); }
             case "tvSelf" -> { Live v = LIVE.get(p.getUUID()); if (v != null) v.self = o.has("on") && o.get("on").getAsBoolean(); }
             case "tvLiveGet" -> tell(p);
             default -> { }

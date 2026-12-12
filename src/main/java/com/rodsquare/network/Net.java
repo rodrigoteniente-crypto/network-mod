@@ -59,7 +59,7 @@ public final class Net {
                 case "roomPc" -> Rooms.pc(p, Net.i(o, "quiet", 0) == 1);
                 case "pcPeek" -> send(p, "pcPeek", java.util.Map.of("safe", Loot.safeDiamonds(p), "city", p.server.getLevel(Plots.WORLD) == null ? 0 : p.server.getLevel(Plots.WORLD).players().size()));
                 case "quitToRoom" -> Lobby.quitToRoom(p);
-                case "shopBuy" -> Rooms.buy(p, s(o, "item", ""));
+                case "shopBuy" -> { if (!Social.shopOff(p, "cuadros")) Rooms.buy(p, s(o, "item", "")); }
                 case "frameSet" -> Rooms.setFrame(p, i(o, "i", -1), s(o, "key", ""));
                 case "rank" -> rank(p);
                 case "houseView" -> Plots.houseView(p, i(o, "n", 0));

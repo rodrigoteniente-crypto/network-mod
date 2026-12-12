@@ -182,7 +182,7 @@ public class RoomScreen extends DeckScreen {
     /** The tabs that are screens of their own: CIUDAD (the lots: buy, grow), MAPA (the place you are in), RANKING, AMIGOS. */
     static final int[] PAGES = {INICIO, INVENTARIO, TIENDA, RADIO};   // the ones Q and E walk
     static net.minecraft.client.gui.screens.Screen jump(int t) {
-        return t == TELE ? new TvLiveScreen() : t == MERCADO ? new MarketScreen() : t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == CLAN ? MenuScreen.open(MenuScreen.CLAN) : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : t == DRESS ? dress() : null;
+        return t == TELE ? new TvLiveScreen() : t == MERCADO ? new MarketScreen() : t == CIUDAD ? new CityMapScreen() : t == MAPA ? new MapScreen() : t == RANKING ? MenuScreen.open(MenuScreen.RANKING) : t == AMIGOS ? MenuScreen.open(MenuScreen.AMIGOS) : t == CLAN ? new ClanScreen() : t == PERSONALIZAR ? MenuScreen.open(MenuScreen.AJUSTES) : t == CASA ? MenuScreen.open(MenuScreen.CASA) : t == DRESS ? dress() : null;
     }
     static net.minecraft.client.gui.screens.Screen dress() { StickerScreen.tab = StickerScreen.HUB; return new StickerScreen();
     }

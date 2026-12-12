@@ -149,7 +149,7 @@ public class StickerScreen extends DeckScreen {
     /** {key, face, x, y, rot, wear, purchase} */
     static Object[][] world(JsonArray a) {
         Object[][] out = new Object[a.size()][];
-        for (int i = 0; i < a.size(); i++) { JsonObject c = a.get(i).getAsJsonObject(); out[i] = new Object[]{NetClient.s(c, "k", ""), NetClient.i(c, "f", 0), (float) NetClient.d(c, "x", 0.5), (float) NetClient.d(c, "y", 0.5), (float) NetClient.d(c, "r", 0), (float) NetClient.d(c, "w", 0), NetClient.i(c, "p", 0), NetClient.i(c, "i", 0), NetClient.i(c, "t", 0)}; }
+        for (int i = 0; i < a.size(); i++) { JsonObject c = a.get(i).getAsJsonObject(); out[i] = new Object[]{NetClient.s(c, "k", ""), NetClient.i(c, "f", 0), (float) NetClient.d(c, "x", 0.5), (float) NetClient.d(c, "y", 0.5), (float) NetClient.d(c, "r", 0), (float) NetClient.d(c, "w", 0), NetClient.i(c, "p", 0), NetClient.i(c, "i", 0), NetClient.i(c, "t", 0), (float) NetClient.d(c, "s", 1)}; }
         return out;
     }
 

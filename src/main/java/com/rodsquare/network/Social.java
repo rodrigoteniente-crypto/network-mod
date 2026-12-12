@@ -28,6 +28,14 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
  */
 public final class Social extends SavedData {
     static final int GROW = 100;   // diamonds, among all, for 5 more places
+    /** 0.73: the owner switched this off in the shop (QUÉ SE VENDE): nobody buys it, whatever their game says. The capsules are on unless switched off; the rest, off unless switched on. Operators always can. */
+    static boolean shopOff(ServerPlayer p, String id) {
+        if (p.hasPermissions(2)) return false;
+        String v = get(p.server).cfg.get("shop_" + id);
+        boolean off = id.equals("capsulas") ? "off".equals(v) : !"on".equals(v);
+        if (off) Fx.err(p, "TIENDA", "Eso no está a la venta ahora.");
+        return off;
+    }
     static final int[] CLAN_COLORS = {0xFF1F3D, 0xFFD23F, 0xD8C8A8, 0xF4F4F2, 0x00E5FF, 0xB06CFF, 0xFF8A3D, 0x53FC18};
 
     final Map<UUID, Set<UUID>> friends = new HashMap<>(), requests = new HashMap<>();

@@ -697,7 +697,7 @@ public final class StickerFx extends RenderType {
                         if (use == null) break;
                         used.add(use);
                         pass = ps2 == 0 ? 0 : h ? 1 : 2;
-                        cube(ps.last(), buf.getBuffer(use), lt, f, (Float) l[i][2], (Float) l[i][3], BIG, (Float) l[i][4], 0.004f + i * 0.0012f + ps2 * 0.0004f, (Float) l[i][5]);
+                        cube(ps.last(), buf.getBuffer(use), lt, f, (Float) l[i][2], (Float) l[i][3], BIG * (l[i].length > 9 ? (Float) l[i][9] : 1f), (Float) l[i][4], 0.004f + i * 0.0012f + ps2 * 0.0004f, (Float) l[i][5]);   // (0.73: its own size on a block too)
                     }
                     pass = 0;
                     if (onLid) ps.popPose();

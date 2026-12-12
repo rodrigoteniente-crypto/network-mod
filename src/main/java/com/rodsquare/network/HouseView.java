@@ -253,7 +253,7 @@ final class HouseView {
                 int f = Math.max(0, Math.min(5, (Integer) s[1]));
                 if (s.length > 8 && (Integer) s[8] == 2) { StickerFx.shine = StickerFx.holo((Integer) s[7]); StickerFx.charm(ps, buf, 0xF000F0, (String) s[0], f, (Float) s[2], (Float) s[3], age, i); StickerFx.shine = false; continue; }
                 RenderType rt = StickerFx.type((String) s[0]);
-                if (rt != null) StickerFx.cube(ps.last(), buf.getBuffer(rt), StickerFx.six(0xF000F0), f, (Float) s[2], (Float) s[3], StickerFx.BIG, (Float) s[4], 0.004f + i * 0.0012f, (Float) s[5]);
+                if (rt != null) StickerFx.cube(ps.last(), buf.getBuffer(rt), StickerFx.six(0xF000F0), f, (Float) s[2], (Float) s[3], StickerFx.BIG * (s.length > 9 ? (Float) s[9] : 1f), (Float) s[4], 0.004f + i * 0.0012f, (Float) s[5]);
             }
             ps.popPose();
         }

@@ -466,9 +466,24 @@ final class TeeMaker {
         Layer l = cur();
         int iy = 72, bw = (w - gp * 4) / 5;
         if (st == 2) {
+            if (l == null) {   // (0.73) nothing chosen: two big ways to start, nothing else to read
+                add(s, new Chip(x, iy, w / 2 - 2, "+ SUBIR UNA IMAGEN", false, 0xFF53FC18, () -> { java.nio.file.Path p = Pick.file(); if (p != null) add(p); s.rebuild(); }));
+                add(s, new Chip(x + w / 2 + 2, iy, w - w / 2 - 2, "+ ESCRIBIR UN TEXTO", false, 0xFF00E5FF, () -> { addText("NETWORK"); s.rebuild(); }));
+            } else {
             chip(s, x, iy, bw, "+ IMAGEN", false, () -> { java.nio.file.Path p = Pick.file(); if (p != null) add(p); });
             chip(s, x + (bw + gp), iy, bw, "+ TEXTO", false, () -> addText("NETWORK"));
+            }
             if (l != null) {
+                {   // (0.73) where it goes, in one touch: the usual places of a print; and which is on top
+                    int py = l.text != null ? iy + 98 : more ? iy + 124 : iy + 84, qw = (w - gp * 4) / 5;
+                    float[][] spot = {{0.5f, 0.38f, 0.55f}, {0.3f, 0.24f, 0.22f}, {0.7f, 0.24f, 0.22f}, {0.5f, 0.45f, 0.9f}, {0.5f, 0.78f, 0.4f}};
+                    String[] sn = {"AL CENTRO", "LOGO IZQ.", "LOGO DER.", "GRANDE", "ABAJO"};
+                    for (int k = 0; k < 5; k++) { float[] sp = spot[k]; chip(s, x + k * (qw + gp), py, qw, sn[k], false, () -> { Layer c = cur(); c.cx = sp[0]; c.cy = sp[1]; c.size = sp[2]; c.rot = 0; dirty = true; }); }
+                    int tw = (w - gp * 2) / 3;
+                    chip(s, x, py + 16, tw, "TRAER AL FRENTE", false, () -> { Layer c = cur(); layers.remove(c); layers.add(c); sel = layers.size() - 1; dirty = true; });
+                    chip(s, x + tw + gp, py + 16, tw, "MANDAR AL FONDO", false, () -> { Layer c = cur(); layers.remove(c); layers.add(0, c); sel = 0; dirty = true; });
+                    chip(s, x + (tw + gp) * 2, py + 16, w - (tw + gp) * 2, "CENTRAR", false, () -> { cur().cx = 0.5f; dirty = true; });
+                }
                 chip(s, x + (bw + gp) * 2, iy, bw, "DUPLICAR", false, () -> { Layer c = cur().copy(); c.cx += 0.06f; c.cy += 0.06f; layers.add(c); sel = layers.size() - 1; });
                 chip(s, x + (bw + gp) * 3, iy, bw, l.flip ? "ESPEJO: SÍ" : "ESPEJAR", l.flip, () -> cur().flip = !cur().flip);
                 chip(s, x + (bw + gp) * 4, iy, bw, "BORRAR", false, () -> { layers.remove(cur()); sel = -1; });
@@ -569,6 +584,13 @@ final class TeeMaker {
         if (sel >= 0 && sel < layers.size() && layers.get(sel).face == face) { float[] b = box(layers.get(sel)); g.renderOutline(Math.round(b[0]), Math.round(b[1]), Math.round(b[2]), Math.round(b[3]), TEXT); }
         int st = StickerScreen.Maker.step;
         body(g, st == 2 ? "arrastrá: mover · rueda: tamaño · ctrl+z: deshacer" : "ctrl+z: deshacer", CX, CY + CH + 40, alpha(MUTED, a));
+        if (st == 2 && layers.isEmpty()) {   // (0.73) an empty garment says what to do
+            g.fill(CX + 6, CY + CH / 2 - 26, CX + CW - 6, CY + CH / 2 + 26, 0xD0070707);
+            String[] hs = {"ARRASTRÁ ACÁ", "UNA IMAGEN", "o tocá + SUBIR"};
+            for (int k = 0; k < 3; k++) label(g, hs[k], CX + (CW - Ui.width(hs[k], k < 2 ? 1f : 0.75f)) / 2, CY + CH / 2 - 20 + k * 14, k < 2 ? 1f : 0.75f, alpha(k < 2 ? TEXT : MUTED, a));
+        }
+        if (st == 2 && cur() == null && !layers.isEmpty()) body(g, "Tocá una estampa en la prenda para cambiarla.", 158, 96, alpha(MUTED, a));
+        if (st == 2 && cur() == null) { String[] how = {"1  Subí una imagen o escribí un texto.", "2  Elegí dónde va: AL CENTRO, LOGO, GRANDE…", "3  Tocá SIGUIENTE cuando te guste."}; for (int k = 0; k < 3; k++) body(g, how[k], 158, 116 + k * 13, alpha(k == 0 ? SOFT : MUTED, a)); }
         int sx = CX;
         for (int k = 0; k < 4; k++) { label(g, STEPS[k], sx, 314, 0.8f, alpha(k == st ? TEXT : k < st ? SOFT : MUTED, a)); sx += Ui.width(STEPS[k], 0.8f) + 7; }   // where you are
         int x = 158;

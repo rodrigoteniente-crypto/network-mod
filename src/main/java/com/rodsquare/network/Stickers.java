@@ -557,6 +557,7 @@ public final class Stickers extends SavedData {
         c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("t", t); c.putInt("f", Math.max(0, Math.min(5, Net.i(o, "f", 0))));
         c.putFloat("x", clamp(o, "x", 0, 1, 0.5f)); c.putFloat("y", clamp(o, "y", 0, 1, 0.5f)); c.putFloat("r", clamp(o, "r", -360, 360, 0));
         if (!dbl(bs)) c.putBoolean("b", true);   // the chest's (or block's) own now: it is unique, and comes back with it
+        c.putFloat("s", clamp(o, "s", 0.3f, 1.5f, 1));   // (0.73: its size, as on things)
         l.add(c);
         sk.shrink(1);
         d.setDirty();
@@ -894,6 +895,7 @@ public final class Stickers extends SavedData {
             case "stWGet" -> { var pos = new net.minecraft.core.BlockPos(Net.i(o, "wx", 0), Net.i(o, "wy", 0), Net.i(o, "wz", 0)); if (Plots.access(p, city(p), pos) == Plots.Access.OWNER) sendOne(p, city(p), pos); }
             case "stEquip" -> equip(p, Net.i(o, "slot", -1));
             case "stBuy" -> {
+                { int bk = Net.i(o, "kind", 0); if (Social.shopOff(p, bk == 1 ? "parches" : bk == 2 ? "colgantes" : bk == 3 ? "torso" : "stickers")) return; }
                 int sort = Math.max(0, Math.min(3, Net.i(o, "kind", 0)));
                 if (d.defs.values().stream().noneMatch(f -> f.on && f.kind == sort)) { say(p, false, "Todavía no hay " + (sort == 0 ? "stickers" : sort == 1 ? "parches" : sort == 2 ? "colgantes" : "remeras") + " para que salgan."); return; }
                 var coin = d.coin(sort);
@@ -1000,7 +1002,8 @@ public final class Stickers extends SavedData {
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
                 send(p);
             }
-            case "bagBuy" -> {   // a backpack from the shop: a thing in your inventory, worn over your own
+            case "bagBuy" -> {
+                if (Social.shopOff(p, "mochilas")) return;   // a backpack from the shop: a thing in your inventory, worn over your own
                 int m = Net.i(o, "m", 0);
                 if (m < 1 || m > BAG_PRICE.length) return;
                 d.unpackBags(p);
@@ -1033,7 +1036,8 @@ public final class Stickers extends SavedData {
                 if (m == d.bagOn(me)) return;
                 d.switchBag(p, m, d.presetOf(me, m));
             }
-            case "capBuy" -> {   // one of the owner's capsules, from the shop: paid in diamonds, opened at once
+            case "capBuy" -> {
+                if (Social.shopOff(p, "capsulas")) return;   // one of the owner's capsules, from the shop: paid in diamonds, opened at once
                 CompoundTag cap = d.capOf(Net.i(o, "id", 0));
                 if (cap == null || !cap.getBoolean("on")) return;
                 if (d.pool(cap.getInt("groups"), -1).isEmpty()) { say(p, false, "Esta cápsula todavía no tiene nada adentro."); return; }

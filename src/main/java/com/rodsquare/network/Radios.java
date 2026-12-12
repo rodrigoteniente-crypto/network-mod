@@ -38,7 +38,7 @@ public final class Radios {
 
     static void msg(ServerPlayer p, String kind, JsonObject o) {
         switch (kind) {
-            case "rdBuy" -> buy(p);
+            case "rdBuy" -> { if (!Social.shopOff(p, "radio")) buy(p); }
             case "rdSet" -> set(p, o);
             default -> { }
         }
