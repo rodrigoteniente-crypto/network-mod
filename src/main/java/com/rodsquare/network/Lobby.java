@@ -574,7 +574,7 @@ public final class Lobby extends SavedData {
                 for (int w = 0; w < 4; w++) for (int uf : new int[]{-7, 6}) {
                     for (int v : new int[]{39, 52}) for (int y = CityPlan.G + 5; y <= CityPlan.G + 11; y++) city.setBlock(wayPos(w, uf, y, v), city.getBlockState(wayPos(w, uf, CityPlan.G + 12, v)), 2);
                     for (int v : new int[]{33, 46}) city.setBlock(wayPos(w, uf, CityPlan.G + 3, v), city.getBlockState(wayPos(w, uf, CityPlan.G + 4, v)), 2);
-                    for (int v : new int[]{32, 44, 56}) for (int y = CityPlan.G + 1; y <= CityPlan.G + 4; y++) city.setBlock(wayPos(w, uf < 0 ? -4 : 3, y, v), Blocks.AIR.defaultBlockState(), 2);
+                    for (int v : new int[]{32, 44, 56}) for (int y = CityPlan.G + 4; y >= CityPlan.G + 1; y--) city.setBlock(wayPos(w, uf < 0 ? -4 : 3, y, v), Blocks.AIR.defaultBlockState(), 2);
                 }
             });
             queue(city, CityPlan::buildWays);

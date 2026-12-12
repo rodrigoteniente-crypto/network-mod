@@ -952,7 +952,7 @@ public final class Plots extends SavedData {
                 lamp(l, x, z, bi + bj);
             }
             if (sa && sc && ra == 1 && rc == 0) sign(l, new BlockPos(x, GROUND + 1, z), 8, net.minecraft.world.item.DyeColor.WHITE, "", "AV " + (bi + R + 1), "CALLE " + (bj + R + 1), "");
-            if (!(sa && sc) && (across == 1 || across == ROAD - 2) && Math.floorMod(along, 8) == 0 && along > 0 && along < PER * LOT) { if (Math.floorMod(along, 16) == 0) small(l, x, z, sa ? bi : bj + 7); else for (int y = 1; y <= 4; y++) set(l, x, GROUND + y, z, Blocks.AIR.defaultBlockState()); }   // (0.73: one every sixteen; the ones between come off)   // a small lamp every eight along each sidewalk, its street's own (0.72.1: the tall ones only on the corners)
+            if (!(sa && sc) && (across == 1 || across == ROAD - 2) && Math.floorMod(along, 8) == 0 && along > 0 && along < PER * LOT) { if (Math.floorMod(along, 16) == 0) small(l, x, z, sa ? bi : bj + 7); else for (int y = 4; y >= 1; y--) set(l, x, GROUND + y, z, Blocks.AIR.defaultBlockState()); }   // (from the top: taken from under it, the lantern fell as a thing)   // (0.73: one every sixteen; the ones between come off)   // a small lamp every eight along each sidewalk, its street's own (0.72.1: the tall ones only on the corners)
         }
     }
 
@@ -973,6 +973,15 @@ public final class Plots extends SavedData {
         for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, post);
         BlockState head = Blocks.SEA_LANTERN.defaultBlockState();   // (0.73: the corners' lamp, white)
         set(l, x, GROUND + 4, z, head);
+    }
+
+    /** 0.73.2: the lanterns that fell as things when their posts were taken away (and any left lying on a street): gone. Only on the streets and the centre, never inside a lot. */
+    @SubscribeEvent
+    public static void sweepLanterns(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e) {
+        if (e.getServer().getTickCount() % 100 != 7) return;
+        ServerLevel l = e.getServer().getLevel(WORLD);
+        if (l == null) return;
+        for (var en : l.getEntities(net.minecraft.world.entity.EntityType.ITEM, it -> it.getItem().is(net.minecraft.world.item.Items.LANTERN) && lotAt(it.blockPosition()) == null)) en.discard();
     }
 
     /** 0.60.6: the streets already built are redone (symmetric, and mended), one block of the city a second. */
