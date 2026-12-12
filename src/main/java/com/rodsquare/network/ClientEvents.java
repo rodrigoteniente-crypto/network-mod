@@ -58,7 +58,7 @@ public final class ClientEvents {
 
     static String route(Minecraft mc) {
         var d = mc.level.dimension();
-        return d == Lobby.WORLD ? "TU HABITACIÓN" : d == Plots.WORLD ? "LA CIUDAD" : "EL POZO";
+        return d == Lobby.WORLD ? "TU HABITACIÓN" : d == Plots.WORLD ? "LA CIUDAD" : "EL EXTERIOR";
     }
 
     /** What [E] does at the crosshair, or null to keep the normal inventory key. */
@@ -141,7 +141,7 @@ public final class ClientEvents {
         float a = easeOut((now - placeAt) / 350f);
         int y = g.guiHeight() - 92 - Math.round((1 - a) * 8);
         boolean away = NetClient.liftState >= 2 && now < NetClient.liftUntil;
-        String[] t = place == 0 ? (away ? new String[]{"ASCENSOR EN VIAJE", "Se fue con gente: mirá cómo vuelve", "VUELVE EN " + Math.max(1, (NetClient.liftUntil - now + 999) / 1000) + " S"} : new String[]{"EL POZO", "El ascensor baja con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"})
+        String[] t = place == 0 ? (away ? new String[]{"ASCENSOR EN VIAJE", "Se fue con gente: mirá cómo vuelve", "VUELVE EN " + Math.max(1, (NetClient.liftUntil - now + 999) / 1000) + " S"} : new String[]{"EL EXTERIOR", "El ascensor baja con todos los que estén adentro", "ENTRÁ Y USÁ LA PC"})
             : new String[]{"PVP", "Las arenas están cerradas, muy pronto", "TODAVÍA NO"};
         int accent = RED;
         centered(g, mc, hud(t[0]), y, 2.0f, alpha(accent, a));
@@ -192,7 +192,7 @@ public final class ClientEvents {
         g.pose().scale(sc, sc, 1);
         g.drawString(mc.font, vt("-" + Math.round(depth) + " M"), 0, 0, alpha(TEXT, a), false);
         g.pose().popPose();
-        g.drawString(mc.font, mono(NetClient.pozoMode == 1 ? "LA CIUDAD  ·  SUBIENDO" : "EL POZO  ·  BAJANDO"), x, y - Math.round(4 * sc) - 12, alpha(BONE, a), false);
+        g.drawString(mc.font, mono(NetClient.pozoMode == 1 ? "LA CIUDAD  ·  SUBIENDO" : "EL EXTERIOR  ·  SALIENDO"), x, y - Math.round(4 * sc) - 12, alpha(BONE, a), false);
     }
 
     /** Arriving in the city: black, then the street through cinema bars and its name, the HUD comes back after. */
@@ -283,7 +283,7 @@ public final class ClientEvents {
             int ah = Math.round(H * 0.5f), ay = Math.round(H * 0.25f - (float) Math.sin(u2 / 180.0) * 2);
             if (mc.player != null && in > 0.5f) net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventoryFollowsMouse(g, W / 2 - ah / 2, ay, W / 2 + ah / 2, ay + ah, Math.round(ah * 0.42f), 0.0625f, W / 2f, ay - 40, mc.player);
             g.fill(W / 2 - ah / 3, ay + ah, W / 2 + ah / 3, ay + ah + 2, alpha(TEXT, in));
-            centered(g, mc, vt("BAJANDO · VOLVÉS A NETWORK"), ay + ah + 12, Math.max(1.6f, W / 320f), alpha(TEXT, in));
+            centered(g, mc, vt("VIAJANDO · VOLVÉS A NETWORK"), ay + ah + 12, Math.max(1.6f, W / 320f), alpha(TEXT, in));
             if (u2 > 2700) g.fill(0, 0, W, H, alpha(0xFF050505, smooth((u2 - 2700) / 500f)));
         }
         }
@@ -305,7 +305,7 @@ public final class ClientEvents {
             g.pose().scale(sc, sc, 1);
             g.drawString(mc.font, vt("Y " + Math.round(y)), 0, 0, alpha(TEXT, a), false);
             g.pose().popPose();
-            g.drawString(mc.font, mono("EL POZO  ·  SUBIENDO"), x, cy - Math.round(4 * sc) - 12, alpha(BONE, a), false);
+            g.drawString(mc.font, mono("EL EXTERIOR  ·  SUBIENDO"), x, cy - Math.round(4 * sc) - 12, alpha(BONE, a), false);
         }
     }
 
@@ -941,7 +941,7 @@ if (t.contains("network_owner")) e.getToolTip().add(1, vt("CRAFTEADO POR " + t.g
             var mc = Minecraft.getInstance();
             boolean pozo = mc.level != null && Loot.inPozo(mc.level);
             mc.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(ok -> { if (ok) NetClient.send("quitToRoom", null); mc.setScreen(null); },
-                vt("RENDIRSE"), mono(pozo ? "Estás en EL POZO: vas a morir y todo lo que llevás queda tirado ahí. Volvés a tu habitación." : "Volvés a tu habitación y perdés todo lo que llevás SIN GUARDAR.")));
+                vt("RENDIRSE"), mono(pozo ? "Estás en EL EXTERIOR: vas a morir y todo lo que llevás queda tirado ahí. Volvés a tu habitación." : "Volvés a tu habitación y perdés todo lo que llevás SIN GUARDAR.")));
         }
 
         static void pauseGo(String id) {

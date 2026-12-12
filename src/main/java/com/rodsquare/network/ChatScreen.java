@@ -344,7 +344,7 @@ final class ChatScreen extends DeckScreen {
                 boolean live = k == 2 && System.currentTimeMillis() - t < Chat.CALL_MS;
                 String act = k == 1 ? "VER EN EL MAPA ›" : k == 2 ? (mineMsg ? (live ? "vale 5 minutos" : "venció") : live ? "IR AHORA ›" : "venció") : "";
                 String where = k == 1 ? place(NetClient.s(m, "dim", "")) + " · " + NetClient.i(m, "x", 0) + ", " + NetClient.i(m, "z", 0) : "";
-                int w = k == 0 ? 0 : k == 3 ? 26 + font.width(ClientEvents.mono(cut(NetClient.s(m, "s", ""), 220))) : Math.max(width(head, 0.9f), Math.max(font.width(ClientEvents.mono(where)), width(act, 0.9f)));
+                int w = k == 0 ? 0 : k == 3 ? 26 + font.width(ClientEvents.mono(cut(shown(m, thing(m, t)), 220))) : Math.max(width(head, 0.9f), Math.max(font.width(ClientEvents.mono(where)), width(act, 0.9f)));
                 for (var ln : lines) w = Math.max(w, font.width(ln));
                 int h = (named ? 10 : 0) + (k == 0 ? lines.size() * 10 : k == 3 ? 18 : k == 1 ? 32 : 22) + 6;
                 w = Math.max(w, 30) + 12;
@@ -357,7 +357,7 @@ final class ChatScreen extends DeckScreen {
                     if (named) { label(g, NetClient.s(m, "n", "?").toUpperCase(), x0 + 6, ty, 0.8f, BONE); ty += 10; }
                     if (k == 0) for (var ln : lines) { g.drawString(font, ln, x0 + 6, ty, TEXT, false); ty += 10; }
                     else if (k == 3) {
-                        ItemStack st = ITEMS.computeIfAbsent(t, q -> { try { return ItemStack.parse(minecraft.level.registryAccess(), net.minecraft.nbt.TagParser.parseTag(NetClient.s(m, "it", ""))).orElse(ItemStack.EMPTY); } catch (Exception ex) { return ItemStack.EMPTY; } });
+                        ItemStack st = thing(m, t);
                         int tint = StickerScreen.tint(st);   // (0.74.2) the colour of its rarity behind it, as in the inventory
                         if (tint != 0) g.fill(x0 + 4, ty - 2, x0 + 22, ty + 16, 0xFF000000 | tint);
                         g.renderItem(st, x0 + 5, ty - 1); g.renderItemDecorations(font, st, x0 + 5, ty - 1);
@@ -383,5 +383,7 @@ final class ChatScreen extends DeckScreen {
 
     /** The thing's name in your own language (the server's is in English), with how many. */
     static String shown(JsonObject m, ItemStack st) { return st.isEmpty() ? NetClient.s(m, "s", "") : st.getHoverName().getString() + (st.getCount() > 1 ? " ×" + st.getCount() : ""); }
+    /** The thing a message shows, read once. */
+    static ItemStack thing(JsonObject m, long t) { return ITEMS.computeIfAbsent(t, q -> { try { var mc = Minecraft.getInstance(); return ItemStack.parse(mc.level.registryAccess(), net.minecraft.nbt.TagParser.parseTag(NetClient.s(m, "it", ""))).orElse(ItemStack.EMPTY); } catch (Exception ex) { return ItemStack.EMPTY; } }); }
     static String place(String dim) { return dim.contains("overworld") ? "en el exterior" : dim.contains("ciudad") || dim.contains("city") ? "en la ciudad" : dim.contains("lobby") ? "en su habitación" : "en otro lado"; }
 }

@@ -183,7 +183,7 @@ public final class Rooms extends SavedData {
             boolean nb = item.equals("notebook");
             int price = nb ? NOTEBOOK_PRICE : Plots.HOME_PRICE;
             if (nb ? d.notebook.contains(p.getUUID()) : d.parcel.contains(p.getUUID()) || Plots.hasHome(p)) { Fx.err(p, "TIENDA", "Eso ya lo tenés."); return; }
-            if (!Plots.pay(p, price)) { Fx.err(p, "TIENDA", (nb ? "La notebook" : "La parcela") + " cuesta " + price + " diamantes. Tenés " + have + ": te faltan " + (price - have) + ". Salen de EL POZO."); return; }
+            if (!Plots.pay(p, price)) { Fx.err(p, "TIENDA", (nb ? "La notebook" : "La parcela") + " cuesta " + price + " diamantes. Tenés " + have + ": te faltan " + (price - have) + ". Salen de EL EXTERIOR."); return; }
             (nb ? d.notebook : d.parcel).add(p.getUUID());
             d.setDirty();
             Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.8f, nb ? 1.5f : 1.1f);

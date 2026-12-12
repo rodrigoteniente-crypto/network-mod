@@ -193,7 +193,7 @@ public final class CityPlan {
         screen(CX - 24, G + 11, CZ - 27, 48, 4, 'S', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
         screen(CX - 24, G + 11, CZ + 26, 48, 4, 'N', TEXT, 0xFF1F3D, "NETWORK");
         screen(CZ - 24, G + 11, CX - 27, 48, 4, 'E', TEXT, 0xFFD23F, "DIAMANTES  >  TU CASA  >  MÁS GRANDE");
-        screen(CZ - 24, G + 11, CX + 26, 48, 4, 'W', TEXT, 0xD8C8A8, "BAJÁ AL POZO  ·  VOLVÉ  ·  GUARDÁ");
+        screen(CZ - 24, G + 11, CX + 26, 48, 4, 'W', TEXT, 0xD8C8A8, "SALÍ AL EXTERIOR  ·  VOLVÉ  ·  GUARDÁ");
     }
 
     // ------------------------------------------------------------------ ground
@@ -417,9 +417,9 @@ public final class CityPlan {
         for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "polished_blackstone_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
         // over the lift's doors: four signs, a different one each side (0.72.1: their own words, not the lives)
         // white on black (0.72.1), on the box over the glass
-        named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 2, 'S', TEXT, 0xFF1F3D, "EL POZO  ·  ASCENSOR");
+        named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 2, 'S', TEXT, 0xFF1F3D, "EL EXTERIOR  ·  ASCENSOR");
         named("ASCENSOR N", CX - 3, G + 6, CZ - 3, 7, 2, 'N', TEXT, 0xF4F4F2, "NETWORK");
-        named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 2, 'E', TEXT, 0xFFD23F, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
+        named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 2, 'E', TEXT, 0xFFD23F, "SALÍ  ·  JUNTÁ  ·  VOLVÉ");
         named("ASCENSOR O", CZ - 3, G + 6, CX - 3, 7, 2, 'W', TEXT, 0xD8C8A8, "RODSQUARE.ONLINE");
         // 0.72.1: no PVP doors any more; its screen's number goes to the north corridor's sixth screen (so the others keep theirs)
         slot(0, new int[]{1, 53, 65}, 6);

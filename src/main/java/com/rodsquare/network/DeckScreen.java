@@ -96,10 +96,13 @@ abstract class DeckScreen extends Screen {
     /** How open the lid is, 0..1. */
     float open() {
         if (mode() == FLAT) return 1;
+        if (shotOpen >= 0) return shotOpen;
         float o = Ui.easeOut((Util.getMillis() - lidAt) / 620f);
         return closingAt > 0 ? o * (1 - Ui.easeOut((Util.getMillis() - closingAt) / SHUT)) : o;   // (0.73.5) and it shuts the way it opened
     }
     /** Shutting: since when (0: not), and how long the lid takes. While it does, nothing on it answers. */
+    /** For the photos: the lid held this far open (-1: as it goes). */
+    static float shotOpen = -1;
     long closingAt;
     static final float SHUT = 280f;
     @Override public void onClose() {
@@ -279,6 +282,7 @@ abstract class DeckScreen extends Screen {
             xy(bb, LID, -SX - 0.03f, S0 - 0.03f, SX + 0.03f, S1 + 0.03f, 0xFF000000, 0xFF000000);
         }
         BufferUploader.drawWithShader(bb.buildOrThrow());
+        if (!inside) cover(tnow);
 
         if (inside) {
             RenderSystem.setShader(GameRenderer::getPositionTexShader);
@@ -427,6 +431,7 @@ abstract class DeckScreen extends Screen {
                 RoomScreen.warm = true;
                 NetClient.send("roomPc", java.util.Map.of("quiet", 1));   // its numbers come fresh, and it opens on that tab
             }));
+            t.dot = i == RoomScreen.TELE && !TvClient.live.isEmpty();   // (0.75) someone is showing their screen right now
             x += t.getWidth();
         }
     }
@@ -441,6 +446,30 @@ abstract class DeckScreen extends Screen {
         RenderSystem.enableScissor(x0 * SS, (VH - y1) * SS, Math.max(0, x1 - x0) * SS, Math.max(0, y1 - y0) * SS);
     }
     static void unclip(GuiGraphics g) { g.flush(); RenderSystem.disableScissor(); }
+
+    /** (0.75) The stickers on your notebook's cover, on the lid while it is shut or shutting: where the others see them (face 0 of Laptop.LID: from its top left, seen from outside). */
+    static void cover(long now) {
+        var p = Minecraft.getInstance().player;
+        Object[][] l = p == null ? null : StickerFx.NOTEBOOKS.get(p.getUUID());
+        if (l == null) return;
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        for (Object[] e : l) {
+            if (e.length < 6 || (Integer) e[5] != 0) continue;
+            Images.Img im = Images.get((String) e[0]);
+            if (im == null) continue;
+            float side = 0.5f * LTOP * (e.length > 7 ? (Float) e[7] : 1), cx = LX * (1 - 2 * (Float) e[1]), cy = LTOP * (1 - (Float) e[2]);
+            float cos = (float) Math.cos(Math.toRadians((Float) e[3])), sin = (float) Math.sin(Math.toRadians((Float) e[3]));
+            RenderSystem.setShaderTexture(0, Images.texture(im, im.frame(now), 0, 1, 1));
+            BufferBuilder tb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            float[][] uv = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+            for (float[] q : uv) {   // (as StickerFx.face turns it: the picture's corner, back to where it lies on the cover; outside's right is our left)
+                float s2 = q[0] - 0.5f, t2 = q[1] - 0.5f, a = cos * s2 - sin * t2, b = sin * s2 + cos * t2;
+                tb.addVertex(LID, cx - a * side, cy - b * side, -0.004f).setUv(q[0], q[1]);
+            }
+            BufferUploader.drawWithShader(tb.buildOrThrow());
+        }
+        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+    }
 
     /** The stickers you stuck on your notebook's screen (PERSONALIZAR → NOTEBOOK, its inside): over everything, where you put them. */
     static void onScreen(GuiGraphics g) {

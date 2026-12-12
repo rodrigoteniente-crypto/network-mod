@@ -137,7 +137,7 @@ final class Tv {
             case "tvWatch" -> {   // staff: its pictures to your notebook too, from anywhere (one at a time)
                 for (Live v : LIVE.values()) v.watch.remove(p.getUUID());
                 Live v = byName(Net.s(o, "who", ""));
-                if (v != null && op(p)) v.watch.add(p.getUUID());
+                if (v != null && (op(p) || v.watch.size() < 24)) v.watch.add(p.getUUID());   // (0.75) anyone, from TVS EN VIVO (24 at a time; the staff always)
             }
             case "tvUnwatch" -> { for (Live v : LIVE.values()) v.watch.remove(p.getUUID()); }
             case "tvGame" -> {   // the one showing: MODO JUEGO, for how many (0 off)

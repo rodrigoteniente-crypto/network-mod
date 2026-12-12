@@ -227,6 +227,8 @@ public final class Ui {
             if (on && !label.equals(LAST.put(y, label))) SINCE.put(y, net.minecraft.Util.getMillis());
         }
         final int pad;
+        /** A red dot at its corner, beating (someone is live). */
+        boolean dot;
         @Override protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
             float A = this.alpha;
             if (A <= 0.01f) return;
@@ -239,6 +241,12 @@ public final class Ui {
             g.pose().scale(scale, scale, 1);
             g.drawString(Minecraft.getInstance().font, getMessage(), 0, 0, alpha(block ? INK : !active ? 0xFF4A4A48 : hot ? TEXT : color, A), false);
             g.pose().popPose();
+            if (dot) {   // a beat every second: the dot, and a ring that opens and fades
+                float ph = (net.minecraft.Util.getMillis() % 1000) / 1000f;
+                int dx = getX() + width - 2, dy = getY() - 1, r = Math.round(1 + ph * 3);
+                g.renderOutline(dx - r, dy - r, 2 * r + 2, 2 * r + 2, alpha(0xFFFF1F3D, (1 - ph) * 0.8f * A));
+                g.fill(dx - 1, dy - 1, dx + 3, dy + 3, alpha(0xFFFF1F3D, A));
+            }
         }
         @Override public void onClick(double mx, double my) { soft(); super.onClick(mx, my); }
     }

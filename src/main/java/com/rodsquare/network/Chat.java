@@ -202,6 +202,7 @@ final class Chat extends SavedData {
                     if (System.currentTimeMillis() - t > CALL_MS) { Fx.err(p, "CHAT", "Esa invitación ya venció."); return; }
                     if (!host.equals(pd.lots.get(k)) || pd.open(host) == 0) { Fx.err(p, "CHAT", "Esa parcela ya no recibe visitas."); return; }
                     if (Loot.inPozo(p.level())) { Fx.err(p, "CHAT", "Desde el exterior no: volvé primero."); return; }
+                    if (!host.equals(me) && !pd.lets(s, host, me) && pd.guestsOf(host).size() < pd.limit(host)) { pd.guestsOf(host).add(me); pd.setDirty(); }   // (0.75) called by its owner: a guest, so the house lets you in
                     front(p, host, k);
                     ServerPlayer h = Social.online(s, host);
                     if (h != null && h != p) Fx.toast(h, Fx.YELLOW, "TU CASA", p.getGameProfile().getName() + " llegó a tu parcela.");

@@ -305,7 +305,7 @@ public final class Computers extends SavedData {
         boolean fresh = d.foundBy(p.getUUID()).add(pc.key());
         if (fresh) {
             d.setDirty();
-            Fx.toast(p, Fx.BONE, "TERMINAL DESCUBIERTA", "TERMINAL #" + pc.num() + "|Quedó como spawnpoint. Al entrar al pozo podés aparecer acá.");
+            Fx.toast(p, Fx.BONE, "TERMINAL DESCUBIERTA", "TERMINAL #" + pc.num() + "|Quedó como spawnpoint. Al salir al exterior podés aparecer acá.");
             Fx.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.8f, 1.6f);
             syncList(p);
         }
@@ -336,7 +336,7 @@ public final class Computers extends SavedData {
         if (!d.foundBy(p.getUUID()).contains(k)) return;
         d.fav.put(p.getUUID(), k);
         d.setDirty();
-        Fx.toast(p, Fx.BONE, "SPAWNPOINT", "TERMINAL #" + byKey(k).num() + " aparece primera cuando entres al pozo.");
+        Fx.toast(p, Fx.BONE, "SPAWNPOINT", "TERMINAL #" + byKey(k).num() + " aparece primera cuando salgas al exterior.");
         syncList(p);
     }
 

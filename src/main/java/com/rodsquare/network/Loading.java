@@ -20,12 +20,12 @@ public final class Loading {
     static String title = "", sub, tip = "";
 
     static final String[] POZO = {
-        "Todo lo que juntás en el pozo está SIN GUARDAR hasta que lo guardes en tu casa.",
+        "Todo lo que juntás en el exterior está SIN GUARDAR hasta que lo guardes en tu casa.",
         "Las terminales pitan más rápido y más agudo cuanto más cerca estás.",
         "Cada terminal que descubrís queda como spawnpoint para tu próxima expedición.",
         "Desde una terminal descubierta podés volver a NETWORK sin morir.",
         "Los diamantes son mucho más escasos que en vanilla: bajá profundo.",
-        "Si morís en el pozo, lo que no guardaste queda tirado donde caíste."};
+        "Si morís en el exterior, lo que no guardaste queda tirado donde caíste."};
     static final String[] CASA = {
         "Para guardar, parate dentro de tu casa.",
         "Cada lote arranca en 8×8 y crece a 12×12 y a 16×16: 8 y 16 diamantes guardados.",
@@ -35,7 +35,7 @@ public final class Loading {
         "La casa más grande de la ciudad lleva una estrella en el mapa.",
         "Lo guardado vuelve con vos aunque mueras."};
     static final String[] VUELTA = {
-        "Lo que traés del pozo sigue sin guardar hasta que lo guardes en tu casa.",
+        "Lo que traés del exterior sigue sin guardar hasta que lo guardes en tu casa.",
         "Tu progreso suma cada vez que guardás un viaje.",
         "Para volver a bajar, subite al ascensor del centro de la ciudad: elegís en qué terminal salir.",
         "Al morir volvés a tu habitación: la PC te lleva de nuevo a la ciudad."};
@@ -43,7 +43,7 @@ public final class Loading {
         "Las arenas de PVP se están construyendo: la puerta roja de la plaza te avisa cuando abran."};
 
     static String[] tips(String t) {
-        if (t.contains("POZO") || t.contains("MUNDO")) return POZO;
+        if (t.contains("EXTERIOR") || t.contains("POZO") || t.contains("MUNDO")) return POZO;
         if (t.contains("BOTÍN") || t.contains("PARCELA") || t.contains("CASA")) return CASA;
         if (t.contains("PVP")) return PVP;
         return VUELTA;
@@ -63,7 +63,7 @@ public final class Loading {
         var d = mc.level.dimension();
         if (d == Lobby.WORLD) start("TU HABITACIÓN", Ui.BONE, 1800, null);
         else if (d == Plots.WORLD) return;   // the city has its own arrival (bars and its name)
-        else start("ENTRANDO AL POZO", Ui.BONE, 2300, null);
+        else start("SALIENDO AL EXTERIOR", Ui.BONE, 2300, null);
     }
 
     static ResourceLocation grainTex;

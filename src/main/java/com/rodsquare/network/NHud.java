@@ -185,7 +185,7 @@ public final class NHud {
 
     static void claimed(int house) {
         if (mc == null) mc = Minecraft.getInstance();
-        NetworkMod.toasts.add(new NetworkMod.Toast(0xFFD23F, "LA CIUDAD · TU CASA", "ES TUYA|Construí adentro del cuadrado. Lo que traés del pozo lo GUARDÁS acá: MANTENÉ [E] en el menú que flota."));
+        NetworkMod.toasts.add(new NetworkMod.Toast(0xFFD23F, "LA CIUDAD · TU CASA", "ES TUYA|Construí adentro del cuadrado. Lo que traés del exterior lo GUARDÁS acá: MANTENÉ [E] en el menú que flota."));
     }
 
     /** In the pozo, near a terminal you haven't found: signal bars that fill as you get closer. */
@@ -213,7 +213,7 @@ public final class NHud {
             float yy = y - n * (size + gap);
             fill(x - 1, yy - 1, size + 2, size + 2, t.clan ? Ui.YELLOW : CYAN);
             net.minecraft.client.gui.components.PlayerFaceRenderer.draw(g, MapData.skin(t.uuid), Math.round(x), Math.round(yy), size);
-            String where = t.dim.contains("overworld") ? "POZO" : t.dim.contains("ciudad") ? "CIUDAD" : t.dim.contains("lobby") ? "SU HABITACIÓN" : "";
+            String where = t.dim.contains("overworld") ? "EXTERIOR" : t.dim.contains("ciudad") ? "CIUDAD" : t.dim.contains("lobby") ? "SU HABITACIÓN" : "";
             String lbl = t.name.toUpperCase() + (where.isEmpty() ? "" : " · " + where);
             float lw = w(lbl, 16) + p(10);
             fill(x - lw - p(4), yy + size / 2f - p(10), lw, p(20), a(INK, 0.7f));
@@ -246,21 +246,24 @@ public final class NHud {
         float nw = w("N", 20) + p(12);
         fill(x + s / 2 - nw / 2, y - p(12), nw, p(20), INK);
         t("N", x + s / 2 - w("N", 20) / 2, y - p(10), 20, RED);
-        // info box
+        // (0.75) the box under it: as wide as the map; where you are, the coordinates, and the two keys side by side, the same size
         String route = ClientEvents.route(mc).replace(" // ", " · ");
-        String coords = "X " + mc.player.getBlockX() + "  Y " + mc.player.getBlockY() + "  Z " + mc.player.getBlockZ();
-        float by = y + s + p(8), bw = Math.max(w(route, 20), Math.max(w(coords, 20), w("(N) TU PC   (M) MAPA", 26))) + p(24);
-        fill(x, by, bw, p(4 + 22 * 2 + 6 + 30 + 6), a(INK, 0.82f));
-        fill(x, by, Math.max(1, p(2)), p(4 + 22 * 2 + 6 + 30 + 6), RED);
-        t(route, x + p(8), by + p(4), 20, TEXT);
-        t(coords, x + p(8), by + p(26), 20, SOFT);
-        float ky = by + p(52);
-        float kw = rich("[N]", x + p(8), ky + p(2), 26, TEXT);
-        t("TU PC", x + p(8) + kw + p(8), ky + p(2), 26, TEXT);
-        float mx0 = x + p(8) + kw + p(8) + w("TU PC", 26) + p(18);
-        chipMx = mx0 + p(28); chipMy = ky + p(10);
-        float kw2 = rich("[M]", mx0, ky + p(4), 20, TEXT);
-        t("MAPA", mx0 + kw2 + p(6), ky + p(4), 20, SOFT);
+        String coords = "X " + mc.player.getBlockX() + "   Y " + mc.player.getBlockY() + "   Z " + mc.player.getBlockZ();
+        float by = y + s + p(6), r1 = p(28), r2 = p(22), r3 = p(30), bh = r1 + r2 + r3, in2 = p(10);
+        fill(x, by, s, bh, a(INK, 0.82f));
+        frame(x, by, s, bh, 1, a(TEXT, 0.18f));
+        fill(x, by, Math.max(1, p(2)), bh, RED);
+        float rs = Math.min(22, 22 * (s - 2 * in2) / Math.max(1, w(route, 22))), cs = Math.min(16, 16 * (s - 2 * in2) / Math.max(1, w(coords, 16)));
+        t(route, x + in2, by + p(7), rs, TEXT);
+        t(coords, x + in2, by + r1 + p(2), cs, SOFT);
+        float ky = by + r1 + r2, half = s / 2;
+        fill(x + in2, ky, s - 2 * in2, 1, a(TEXT, 0.14f));
+        fill(x + half, ky + p(7), 1, r3 - p(14), a(TEXT, 0.14f));
+        float kw = rich("[N]", x + in2, ky + p(7), 18, TEXT);
+        t("TU PC", x + in2 + kw + p(6), ky + p(7), 18, SOFT);
+        float kw2 = rich("[M]", x + half + in2, ky + p(7), 18, TEXT);
+        t("MAPA", x + half + in2 + kw2 + p(6), ky + p(7), 18, SOFT);
+        chipMx = x + half + in2 + kw2 / 2; chipMy = ky + r3 / 2;
     }
 
     /** In your room: the room from above, the computer, the door, and you. */
@@ -299,9 +302,9 @@ public final class NHud {
     /** target: 0 the room's computer, 1 the pozo, -1 none. Each step is done by a state, so it never gets stuck. */
     static final Step[] STEPS = {
         new Step("TU HABITACIÓN", "Acá empezás siempre. La PC te muestra cómo vas y te lleva a la ciudad.", "E", "Usá la PC", 0),
-        new Step("LA CIUDAD", "Entrá a la ciudad: ahí están todos, las casas y el pozo.", "E", "PC → ENTRAR A LA CIUDAD", 0),
+        new Step("LA CIUDAD", "Entrá a la ciudad: ahí están todos, las casas y el ascensor al exterior.", "E", "PC → ENTRAR A LA CIUDAD", 0),
         new Step("EL MAPA", "En el mapa de la ciudad elegís dónde va tu casa.", "M", "Abrí el mapa", -1),
-        new Step("EL POZO", "Los diamantes salen de EL POZO. Tirate al pozo del centro.", "CAMINÁ", "Seguí el marcador EL POZO", 1),
+        new Step("EL EXTERIOR", "Los diamantes salen de EL EXTERIOR. Subite al ascensor del centro.", "CAMINÁ", "Seguí el marcador EL EXTERIOR", 1),
         new Step("VOLVER Y GUARDAR", "Volvé por una terminal prendida y guardá lo que trajiste en tu casa.", "M", "Buscá una terminal prendida", -1)};
     static final Step NO_LOT = new Step("ELEGÍ TU CASA", "Abrí el mapa y hacé doble click en un lote libre: ahí va tu casa. Cuesta " + Plots.HOME_PRICE + " diamantes.", "M", "Abrí el mapa", -1);
     static long plotAt;
@@ -375,7 +378,7 @@ public final class NHud {
         } else {
             NetworkMod.PlotInfo pi = NetworkMod.clientPlot;
             if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE && !pi.host().isEmpty()) { head = "LA CIUDAD · VECINO"; title = "HACER LUGAR"; body = "Pagá " + Plots.LOT_PRICE + " y la casa de " + pi.host() + " se muda entera a un lote libre: este pasa a ser tuyo."; chip = "E"; action = "en el menú que flota"; }
-            else if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) { boolean first = pi.myLots() == 0; head = "LA CIUDAD · EN VENTA"; title = "SE VENDE"; body = first ? "Tu casa: " + Plots.HOME_PRICE + " diamantes. Acá construís y guardás lo que traés del pozo." : "Sumalo por " + Plots.LOT_PRICE + " diamantes: pegado a tu casa o como terreno aparte."; chip = "M"; action = "mapa · doble click"; }
+            else if (pi.here() == NetworkMod.PlotInfo.HERE_BUYABLE) { boolean first = pi.myLots() == 0; head = "LA CIUDAD · EN VENTA"; title = "SE VENDE"; body = first ? "Tu casa: " + Plots.HOME_PRICE + " diamantes. Acá construís y guardás lo que traés del exterior." : "Sumalo por " + Plots.LOT_PRICE + " diamantes: pegado a tu casa o como terreno aparte."; chip = "M"; action = "mapa · doble click"; }
             else if (pi.here() == NetworkMod.PlotInfo.HERE_FREE) { head = "LA CIUDAD · LOTE LIBRE"; title = "BALDÍO"; body = "Solo se compran lotes pegados a los tuyos."; chip = null; action = null; }
             else if (!pi.host().isEmpty()) { head = "LA CIUDAD · DE OTRO"; title = pi.host().toUpperCase(); body = "Invitados " + pi.guests() + " de " + pi.limit() + "."; chip = null; action = null; }
             else return;
@@ -636,31 +639,26 @@ public final class NHud {
     }
 
     /** Right column: diamonds, what's at risk, your house and clan. Returns its bottom edge. */
-    /** 0.73.5, to choose from: how the diamonds kept at home show next to the ones you carry. 0 beside, 1 a row of its own, 2 a strip under the panel, 3 small under the number. */
-    static int diaStyle = 0;
     static float stats() {
         int carried = mc.player.getInventory().countItem(Items.DIAMOND), saved = NetClient.chestDia;   // (0.73.5: the big number is what you carry; the house's are told apart, and only if you have a house)
         shownHand += (carried - shownHand) * 0.2;
-        int risk = risk();
         boolean live = NetworkMod.clientLive;
         boolean pozo = mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
-        int st = NetworkMod.clientPlot.myLots() > 0 || saved > 0 ? diaStyle : -1;
-        float pw = p(268) + (st == 0 && live ? p(84) : 0), x = g.guiWidth() - p(24) - pw, y = p(24), pad = p(14);
+        boolean home = NetworkMod.clientPlot.myLots() > 0 || saved > 0;
+        float pw = p(268) + (home && live ? p(84) : 0), x = g.guiWidth() - p(24) - pw, y = p(24), pad = p(14);
         java.util.List<String[]> rows = new java.util.ArrayList<>();
-        if (st == 1) rows.add(new String[]{"DIAMANTES GUARDADOS", Integer.toString(saved)});
-        if (pozo) {
+        if (pozo) {   // (0.75) outside: how deep and for how long; nothing about "at risk" any more
             int depth = 63 - mc.player.getBlockY();
             long secs = (Util.getMillis() - pozoIn) / 1000;
-            rows.add(new String[]{"PROFUNDIDAD", depth > 0 ? depth + " M" : "SUPERFICIE"}); rows.add(new String[]{"EN RIESGO", risk > 0 ? Integer.toString(risk) : "NADA"}); rows.add(new String[]{"TIEMPO EN EL POZO", String.format("%02d:%02d", secs / 60, secs % 60)});
+            rows.add(new String[]{"PROFUNDIDAD", depth > 0 ? depth + " M" : "SUPERFICIE"}); rows.add(new String[]{"TIEMPO EN EL EXTERIOR", String.format("%02d:%02d", secs / 60, secs % 60)});
         }
-        float under = st == 3 ? p(16) : 0;
-        float h = p(12) + p(34) + p(12) + under + (rows.isEmpty() ? 0 : p(8) + p(24) * (rows.size() + (pozo && risk > 0 ? 1 : 0)));
+        float h = p(12) + p(34) + p(12) + (rows.isEmpty() ? 0 : p(8) + p(24) * rows.size());
         panel(x, y, pw, h, 1);
         float cy = y + p(12);
         item(Items.DIAMOND, x + pad, cy + p(4), p(26));   // (still: asked)
         String n1 = Long.toString(Math.round(shownHand));
         t(n1, x + pad + p(32), cy + p(2), 34, TEXT);
-        if (st == 0) {   // beside it: a thin rule, the number, and what it is in two short lines
+        if (home) {   // beside it: a thin rule, the number, and what it is in two short lines
             float hx = x + pad + p(32) + w(n1, 34) + p(14);
             String sv = Integer.toString(saved);
             fill(hx, cy + p(4), Math.max(1, p(1)), p(28), a(TEXT, 0.25f));
@@ -668,7 +666,6 @@ public final class NHud {
             float cx2 = hx + p(12) + w(sv, 24) + p(8);
             t("DIAMANTES", cx2, cy + p(6), 13, a(TEXT, 0.55f)); t("GUARDADOS", cx2, cy + p(20), 13, a(TEXT, 0.55f));
         }
-        if (st == 3) t(saved + " DIAMANTES GUARDADOS", x + pad + p(32), cy + p(36), 14, SOFT);
         if (live) {
             String b = "EN VIVO";
             float bw = w(b, 18) + p(26), bx = x + pw - pad - bw, byy = cy + p(6);
@@ -678,24 +675,14 @@ public final class NHud {
             t(b, bx + p(18), byy + p(3), 18, GREEN);
         }
         if (!rows.isEmpty()) {
-            cy += p(34) + p(12) + under;
+            cy += p(34) + p(12);
             fill(x + pad, cy, pw - 2 * pad, 1, a(TEXT, 0.14f));
             cy += p(8);
             for (String[] r : rows) {
                 t(r[0], x + pad, cy + p(3), 16, SOFT);
-                t(r[1], x + pw - pad - w(r[1], 18), cy + p(2), 18, r[0].equals("EN RIESGO") && risk > 0 ? RED : TEXT);
+                t(r[1], x + pw - pad - w(r[1], 18), cy + p(2), 18, TEXT);
                 cy += p(24);
-                if (r[0].equals("EN RIESGO") && risk > 0) { t("SE GUARDA AL VOLVER A TU CASA", x + pad, cy + p(3), 15, a(RED, 0.85f)); cy += p(24); }
             }
-        }
-        if (st == 2) {   // a strip of its own, hanging under the panel
-            float sy = y + h + p(4);
-            String sv = Integer.toString(saved);
-            fill(x, sy, pw, p(24), a(INK, 0.82f));
-            frame(x, sy, pw, p(24), 1, a(TEXT, 0.18f));
-            t("DIAMANTES GUARDADOS", x + pad, sy + p(5), 15, SOFT);
-            t(sv, x + pw - pad - w(sv, 17), sy + p(4), 17, TEXT);
-            return sy + p(24);
         }
         return y + h;
     }

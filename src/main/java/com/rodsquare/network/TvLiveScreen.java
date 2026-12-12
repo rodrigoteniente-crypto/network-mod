@@ -60,9 +60,9 @@ final class TvLiveScreen extends DeckScreen {
         String u = o == null ? "" : sel;
         if (u.equals(asked)) return;
         asked = u;
-        if (u.isEmpty()) { if (staff()) NetClient.send("tvUnwatch", null); return; }
+        if (u.isEmpty()) { NetClient.send("tvUnwatch", null); return; }
         NetClient.send("tvHouse", Map.of("who", u));
-        if (staff()) NetClient.send("tvWatch", Map.of("who", u));
+        NetClient.send("tvWatch", Map.of("who", u));   // (0.75) everyone sees the picture
     }
 
     @Override
@@ -171,15 +171,15 @@ final class TvLiveScreen extends DeckScreen {
         }
         JsonObject o = cur();
         if (o == null || staff() && ajustes) return;
-        // the middle: (staff) the picture as it comes, and the house with the TV in it
+        // the middle: the picture as it comes (0.75: for everyone), and the house with the TV in it
         int hy = 60, hh = 264;
-        if (staff()) {
+        {
             TvClient.Scr s = TvClient.screen(at(o));
             g.fill(204, 60, 444, 195, alpha(0xFF040404, a));
             g.renderOutline(204, 60, 240, 135, alpha(RED, a));
             if (s != null) g.blit(s.rl, 205, 61, 238, 133, 0, 0, s.w, s.h, s.w, s.h);
             else body(g, "Conectando con la imagen…", 214, 124, alpha(MUTED, a));
-            label(g, "OP · ● EN VIVO · SOLO LO VES VOS", 210, 64, 0.7f, alpha(RED, a));
+            label(g, "● EN VIVO", 210, 64, 0.7f, alpha(RED, 0.6f + 0.4f * (float) Math.sin(now / 260.0)));
             hy = 200; hh = 124;
         }
         if (houseOf.equals(sel)) HouseView.draw(g, 204, hy, 240, hh, mx, my, a, now);
@@ -233,7 +233,7 @@ final class TvLiveScreen extends DeckScreen {
     @Override
     public void removed() {
         super.removed();
-        if (staff()) NetClient.send("tvUnwatch", null);
+        NetClient.send("tvUnwatch", null);
         HouseView.dragging = false;
     }
 }

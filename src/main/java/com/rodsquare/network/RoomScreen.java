@@ -1337,7 +1337,7 @@ public class RoomScreen extends DeckScreen {
         float a = t(now, 40, 300);
         label(g, "TUS TERMINALES", 16, 50, 1.2f, alpha(TEXT, a));
         JsonArray pcs = NetClient.pcs;
-        if (pcs.isEmpty()) { body(g, "Todavía no descubriste ninguna.", 16, 78, alpha(MUTED, a)); body(g, "Bajá a EL POZO y encontrá una.", 16, 90, alpha(MUTED, a)); }
+        if (pcs.isEmpty()) { body(g, "Todavía no descubriste ninguna.", 16, 78, alpha(MUTED, a)); body(g, "Salí al exterior y encontrá una.", 16, 90, alpha(MUTED, a)); }
         for (int i = 0; i < Math.min(8, pcs.size()); i++) {
             JsonObject pc = pcs.get(i).getAsJsonObject();
             int ry = 74 + i * 20;

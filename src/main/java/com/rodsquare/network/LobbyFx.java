@@ -998,7 +998,7 @@ public final class LobbyFx {
         piece(b, cols, "● EN VIVO · " + led2.toUpperCase(), 0xFF1F3D);
         java.util.List<com.google.gson.JsonObject> l = new java.util.ArrayList<>(NetClient.feed);
         java.util.Collections.reverse(l);
-        if (l.isEmpty()) { piece(b, cols, sep, 0x5A5A58); piece(b, cols, "TODAVÍA NO PASÓ NADA: BAJÁ AL POZO", 0xD8C8A8); }
+        if (l.isEmpty()) { piece(b, cols, sep, 0x5A5A58); piece(b, cols, "TODAVÍA NO PASÓ NADA: SALÍ AL EXTERIOR", 0xD8C8A8); }
         int n = 0;
         for (com.google.gson.JsonObject e : l) {
             piece(b, cols, sep, 0x5A5A58);

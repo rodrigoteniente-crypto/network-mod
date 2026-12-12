@@ -694,7 +694,7 @@ public final class Lobby extends SavedData {
             var inv = p.getInventory();
             int n = 0;
             for (int i = 0; i < inv.getContainerSize(); i++) if (Loot.has(inv.getItem(i), Loot.RISK)) { n += inv.getItem(i).getCount(); inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY); }
-            if (n > 0) Fx.toast(p, Fx.RED, "EL POZO", "LO PERDISTE|Saliste sin pasar por una terminal: lo que traías de abajo quedó allá.");
+            if (n > 0) Fx.toast(p, Fx.RED, "EL EXTERIOR", "LO PERDISTE|Saliste sin pasar por una terminal: lo que traías de afuera quedó allá.");
         }
         if (e.getEntity() instanceof ServerPlayer p) { intro(p); ranking(p.server); PacketDistributor.sendToPlayer(p, new NetworkMod.Live(live)); }
     }

@@ -199,11 +199,6 @@ public final class ShotRunner {
         new Shot("07_llegada_ciudad", 50, (s, p) -> { walk(p); }),
         new Shot("08_callejon", 140, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1, CZ + 47.5, 180, -6)),
         new Shot("09_plaza", 120, (s, p) -> tp(p, Plots.WORLD, CX + 0.5, G + 1.5, CZ + 22.5, 180, -12)),
-        new Shot("09c0_hud_diamantes", 20, (s, p) -> client(() -> { NHud.diaStyle = 0; NetClient.chestDia = 1120; })),
-        new Shot("09c1_hud_diamantes", 20, (s, p) -> client(() -> { NHud.diaStyle = 1; NetClient.chestDia = 1120; })),
-        new Shot("09c2_hud_diamantes", 20, (s, p) -> client(() -> { NHud.diaStyle = 2; NetClient.chestDia = 1120; })),
-        new Shot("09c3_hud_diamantes", 20, (s, p) -> client(() -> { NHud.diaStyle = 3; NetClient.chestDia = 1120; })),
-        new Shot("09c9_fin", 3, (s, p) -> client(() -> { NHud.diaStyle = 0; NetClient.chestDia = 0; })),
         new Shot("09b_ticker", 60, (s, p) -> {   // the band of what everybody does, round the square
             Feed.add(s, "FaMax_oi", "a", 3, "minecraft:diamond"); Feed.add(s, "SanTwo", "c", 1, "minecraft:iron_pickaxe"); Feed.add(s, "Elget0_", "d", 0, "");
             Feed.add(s, "nNackozx", "l", 0, "Diamantes!"); Feed.add(s, "RodSquare_", "in", 0, ""); Feed.add(s, "SanTwo", "a", 64, "minecraft:cobblestone");
@@ -771,6 +766,8 @@ public final class ShotRunner {
         new Shot("45e1c_chat_elegir_item", 20, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 3; cs.rebuild(); } })),
         new Shot("45e1d_chat_fondo_elegir", 20, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 4; cs.rebuild(); } })),
         new Shot("45e1e_chat_vuelta", 5, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 0; cs.rebuild(); } })),
+        new Shot("45e1f_tapa_stickers", 30, (s, p) -> client(() -> { DeckScreen.shotOpen = 0.12f; })),
+        new Shot("45e1g_tapa_vuelta", 5, (s, p) -> client(() -> { DeckScreen.shotOpen = -1; })),
         new Shot("45e2_chat_sin_fondo", 20, (s, p) -> client(() -> { Settings.chatWall = false; if (Minecraft.getInstance().screen instanceof ChatScreen cs) cs.rebuild(); })),
         new Shot("45e3_chat_grupo_nuevo", 20, (s, p) -> client(() -> { Settings.chatWall = true; if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 1; cs.rebuild(); } })),
         new Shot("45e3b_chat_elegir_item", 20, (s, p) -> { p.getInventory().setItem(12, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 3));
