@@ -36,7 +36,7 @@ import org.w3c.dom.Node;
  * Images that aren't on disk are asked from the server (clan map, city screens).
  */
 public final class Images {
-    static final int MAX_BYTES = 2_500_000, MAX_SIDE = 256, MAX_FRAMES = 48, CHUNK = 30000;
+    static final int MAX_BYTES = 2_500_000, MAX_SIDE = 256, MAX_FRAMES = 96, CHUNK = 30000;
     static final long BUDGET = 48_000_000L;   // pixels kept in memory (CPU copy + one GPU copy each)
 
     static final class Img {
