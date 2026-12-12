@@ -71,6 +71,15 @@ public final class Market extends SavedData {
         return !st.isEmpty() && !t.contains(Stickers.CAPSULE) && (!t.getList(Stickers.TAG, 10).isEmpty() || t.contains(Stickers.UNLOCK) || t.contains(Stickers.BAGSKIN) || !t.getList(Stickers.TEEDATA, 10).isEmpty());
     }
 
+    /** The player's design that thing is a loose copy of (approved and not taken back), or null. */
+    static Stickers.Def made(net.minecraft.server.MinecraftServer s, ItemStack st) {
+        var t = Stickers.data(st);
+        if (st.isEmpty() || !t.contains(Stickers.STICKER)) return null;
+        Stickers d = Stickers.get(s);
+        Stickers.Def f = d.defs.get(t.getCompound(Stickers.STICKER).getInt("i"));
+        return f != null && f.made() && f.state() == 0 && !d.revoked.contains(f.buy()) ? f : null;
+    }
+
     static void send(ServerPlayer p) {
         Market m = get(p.server);
         List<Object> out = new ArrayList<>();
@@ -88,11 +97,13 @@ public final class Market extends SavedData {
                 if (price < 1 || price > MAX_PRICE) { Stickers.say(p, false, "El precio va de 1 a " + MAX_PRICE + " diamantes."); return; }
                 if (m.list.values().stream().filter(x -> x.seller().equals(p.getUUID())).count() >= MAX_EACH) { Stickers.say(p, false, "Tenés " + MAX_EACH + " cosas en venta: retirá una antes."); return; }
                 ItemStack st = p.getInventory().getItem(slot);
-                if (!sellable(st)) { Stickers.say(p, false, "En el mercado solo van cosas personalizadas (con stickers)."); return; }
+                Stickers.Def made = made(p.server, st);   // a copy of a design from the workshop: its maker sells it loose, one at a time
+                if (made != null && !made.makerId().equals(p.getStringUUID())) { Stickers.say(p, false, "Eso lo hizo " + made.maker() + ": solo vendés lo tuyo."); return; }
+                if (made == null && !sellable(st)) { Stickers.say(p, false, "En el mercado solo van cosas personalizadas (con stickers) o copias de tus diseños."); return; }
                 String maker = Stickers.data(st).getString("network_owner");
                 if (!maker.isEmpty() && !maker.equals(p.getGameProfile().getName())) { Stickers.say(p, false, "Eso lo hizo " + maker + ": solo vendés lo tuyo."); return; }
-                ItemStack taken = st.copy();
-                p.getInventory().setItem(slot, ItemStack.EMPTY);
+                ItemStack taken = made != null ? st.split(1) : st.copy();
+                if (made == null) p.getInventory().setItem(slot, ItemStack.EMPTY);
                 int id = m.nextId++;
                 m.list.put(id, new Listing(id, p.getUUID(), p.getGameProfile().getName(), taken, price, System.currentTimeMillis()));
                 m.setDirty();

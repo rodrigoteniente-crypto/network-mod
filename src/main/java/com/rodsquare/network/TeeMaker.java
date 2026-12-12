@@ -515,12 +515,12 @@ final class TeeMaker {
             return;
         }
         for (int k = 0; k < 3; k++) { int v = k; chip(s, rx + k * 47, 232, 46, RES[k], res == k, () -> res = v); }
-        add(s, new Chip(rx + 141, 232, 47, RAR_SHORT[StickerScreen.Maker.rar], true, StickerScreen.RAR[StickerScreen.Maker.rar], () -> { StickerScreen.Maker.rar = (StickerScreen.Maker.rar + 1) % 4; s.rebuild(); }));
+        if (!StickerScreen.Maker.player) add(s, new Chip(rx + 141, 232, 47, RAR_SHORT[StickerScreen.Maker.rar], true, StickerScreen.RAR[StickerScreen.Maker.rar], () -> { StickerScreen.Maker.rar = (StickerScreen.Maker.rar + 1) % 4; s.rebuild(); }));
         EditBox name = s.addRenderableWidget(new EditBox(Minecraft.getInstance().font, rx, 250, rw, 16, Component.literal("nombre")));
         name.setMaxLength(24); name.setValue(StickerScreen.Maker.name); name.setHint(Component.literal("nombre de la prenda")); name.setResponder(v -> StickerScreen.Maker.name = v);
         add(s, new Chip(rx, 270, hw, "◀ ATRÁS", false, 0, () -> { StickerScreen.Maker.step--; s.rebuild(); }));
         add(s, new Chip(rx + hw + 4, 270, hw, "EMPEZAR DE NUEVO", false, 0, () -> { layers.clear(); sel = -1; body = 0; sleeves = 1; face = 0; wear = 0; seamK = 50; seam = 3; pat = 0; pat2 = 1; general = false; preset(0); commit(); StickerScreen.Maker.step = 1; s.rebuild(); }));
-        s.addRenderableWidget(new NButton(rx, 288, rw, 20, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> approve(), false).primary(RED));
+        s.addRenderableWidget(new NButton(rx, 288, rw, 20, ClientEvents.vt(StickerScreen.Maker.player ? "MANDAR A REVISIÓN" : "APROBAR: A LA TIENDA"), b -> approve(), false).primary(RED));
     }
     static final String[] RAR_SHORT = {"COMÚN", "RARO", "ÉPICO", "LEGEND."};
 
@@ -561,7 +561,7 @@ final class TeeMaker {
             label(g, layers.isEmpty() ? "IMÁGENES Y TEXTOS" : (l != null && l.text != null ? "TEXTO " : "IMAGEN ") + (layers.indexOf(l) + 1) + " DE " + layers.size(), x, 62, 0.8f, alpha(MUTED, a));
             if (l == null) body(g, layers.isEmpty() ? "Agregá una imagen (o soltala acá) o un texto." : "Tocá una imagen o un texto de la prenda para cambiarlo.", x, 98, alpha(SOFT, a));
         }
-        if (st == 3) { label(g, "DEFINICIÓN Y RAREZA", 400, 222, 0.8f, alpha(MUTED, a)); body(g, "Ponele un nombre y aprobala: sale a la tienda.", x, 72, alpha(SOFT, a)); }
+        if (st == 3) { label(g, StickerScreen.Maker.player ? "DEFINICIÓN" : "DEFINICIÓN Y RAREZA", 400, 222, 0.8f, alpha(MUTED, a)); body(g, StickerScreen.Maker.player ? "Ponele un nombre y mandala: la revisa el admin antes de salir." : "Ponele un nombre y aprobala: sale a la tienda.", x, 72, alpha(SOFT, a)); }
         label(g, "PUESTA", 400, 78, 0.8f, alpha(MUTED, a));
         g.fill(392, 58, 393, 310, alpha(LINE, a)); g.fill(152, 58, 153, 310, alpha(LINE, a));
         var mc = Minecraft.getInstance();

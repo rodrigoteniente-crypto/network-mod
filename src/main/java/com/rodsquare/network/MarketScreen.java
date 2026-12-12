@@ -48,7 +48,7 @@ final class MarketScreen extends DeckScreen {
     List<Integer> sellable() {
         List<Integer> out = new ArrayList<>();
         if (minecraft.player == null) return out;
-        for (int i = 0; i < 36; i++) { ItemStack st = minecraft.player.getInventory().getItem(i); if (Market.sellable(st) && StickerScreen.mine(st)) out.add(i); }
+        for (int i = 0; i < 36; i++) { ItemStack st = minecraft.player.getInventory().getItem(i); if (Market.sellable(st) && StickerScreen.mine(st) || StickerScreen.myCopy(st)) out.add(i); }
         return out;
     }
 

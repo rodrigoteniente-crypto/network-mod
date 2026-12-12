@@ -136,7 +136,20 @@ public final class Stickers extends SavedData {
     static final int MAX = 5, NB_MAX = 10;   // (the notebook's cover takes more: they can be small)
 
     /** kind: 0 a sticker, 1 a patch (for the backpack and, later, clothes), 2 a charm (it hangs). */
-    record Def(int id, String name, String key, int rar, boolean on, boolean holo, int kind) { }
+    record Def(int id, String name, String key, int rar, boolean on, boolean holo, int kind, String col, String maker, String makerId, int state, int buy) {
+        Def(int id, String name, String key, int rar, boolean on, boolean holo, int kind) { this(id, name, key, rar, on, holo, kind, "", "", "", 0, 0); }
+        /** A player's, from the workshop at home: never out of a capsule, green instead of a rarity; its copies all carry one purchase number (buy), so taking it back takes them all. */
+        boolean made() { return !maker.isEmpty(); }
+        Def set(String name, String key, int rar, boolean on, boolean holo, String col, int state, int buy) { return new Def(id, name, key, rar, on, holo, kind, col, maker, makerId, state, buy); }
+    }
+    /** The workshop: what it costs once, what each copy costs, how many designs each may have (not counting the turned down), how many waiting at once. */
+    static final int TALLER = 500, COPY = 25, MAX_MADE = 12, MAX_WAIT = 3;
+    /** state: 0 in use, 1 waiting for the owner to look at it, 2 turned down. */
+    static final int GREEN = 0x53FC18;
+    /** Who bought the workshop. */
+    final Set<UUID> makers = new HashSet<>();
+    /** Copies made of each player's design. */
+    final Map<Integer, Integer> minted = new HashMap<>();
     static final String[] KIND = {"STICKER", "PARCHE", "COLGANTE", "REMERA"};
 
     final Map<Integer, Def> defs = new LinkedHashMap<>();
@@ -181,7 +194,10 @@ public final class Stickers extends SavedData {
         if (t.getIntArray("odds").length == 4) d.odds = t.getIntArray("odds");
         if (t.getIntArray("prices").length == 4) d.prices = t.getIntArray("prices"); else java.util.Arrays.fill(d.prices, d.price);
         for (int i = 0; i < 4; i++) if (!t.getString("coin" + i).isEmpty()) d.coins[i] = t.getString("coin" + i);
-        for (var e : t.getList("defs", 10)) { CompoundTag c = (CompoundTag) e; d.defs.put(c.getInt("id"), new Def(c.getInt("id"), c.getString("name"), c.getString("key"), c.getInt("rar"), c.getBoolean("on"), c.getBoolean("holo"), c.getInt("kind"))); }
+        for (var e : t.getList("defs", 10)) { CompoundTag c = (CompoundTag) e; d.defs.put(c.getInt("id"), new Def(c.getInt("id"), c.getString("name"), c.getString("key"), c.getInt("rar"), c.getBoolean("on"), c.getBoolean("holo"), c.getInt("kind"), c.getString("col"), c.getString("maker"), c.getString("makerId"), c.getInt("state"), c.getInt("buy"))); }
+        for (var e : t.getList("makers", 8)) try { d.makers.add(UUID.fromString(e.getAsString())); } catch (Exception ex) { }
+        CompoundTag mt = t.getCompound("minted");
+        for (String k : mt.getAllKeys()) try { d.minted.put(Integer.parseInt(k), mt.getInt(k)); } catch (Exception ex) { }
         CompoundTag o = t.getCompound("owned");
         for (String k : o.getAllKeys()) { int[] a = o.getIntArray(k); List<int[]> l = new ArrayList<>(); for (int i = 0; i + 1 < a.length; i += 2) l.add(new int[]{a[i], a[i + 1]}); d.owned.put(UUID.fromString(k), l); }
         CompoundTag ds = t.getCompound("designs");
@@ -204,8 +220,13 @@ public final class Stickers extends SavedData {
         t.putInt("price", price); t.putInt("nextId", nextId); t.putInt("nextBuy", nextBuy); t.putIntArray("odds", odds); t.putIntArray("prices", prices);
         for (int i = 0; i < 4; i++) t.putString("coin" + i, coins[i]);
         ListTag dl = new ListTag();
-        for (Def f : defs.values()) { CompoundTag c = new CompoundTag(); c.putInt("id", f.id); c.putString("name", f.name); c.putString("key", f.key); c.putInt("rar", f.rar); c.putBoolean("on", f.on); c.putBoolean("holo", f.holo); c.putInt("kind", f.kind); dl.add(c); }
+        for (Def f : defs.values()) { CompoundTag c = new CompoundTag(); c.putInt("id", f.id); c.putString("name", f.name); c.putString("key", f.key); c.putInt("rar", f.rar); c.putBoolean("on", f.on); c.putBoolean("holo", f.holo); c.putInt("kind", f.kind);
+            if (!f.col.isEmpty()) c.putString("col", f.col);
+            if (f.made()) { c.putString("maker", f.maker); c.putString("makerId", f.makerId); c.putInt("state", f.state); c.putInt("buy", f.buy); }
+            dl.add(c); }
         t.put("defs", dl);
+        ListTag mk = new ListTag(); for (UUID u : makers) mk.add(net.minecraft.nbt.StringTag.valueOf(u.toString())); t.put("makers", mk);
+        CompoundTag mt = new CompoundTag(); minted.forEach((k, v) -> mt.putInt(String.valueOf(k), v)); t.put("minted", mt);
         CompoundTag o = new CompoundTag();
         owned.forEach((u, l) -> { int[] a = new int[l.size() * 2]; for (int i = 0; i < l.size(); i++) { a[i * 2] = l.get(i)[0]; a[i * 2 + 1] = l.get(i)[1]; } o.putIntArray(u.toString(), a); });
         t.put("owned", o);
@@ -228,6 +249,56 @@ public final class Stickers extends SavedData {
 
     List<int[]> mine(UUID u) { return owned.computeIfAbsent(u, k -> new ArrayList<>()); }
     ListTag design(UUID u, String what) { return designs.computeIfAbsent(u, k -> new HashMap<>()).computeIfAbsent(what, k -> new ListTag()); }
+
+    /** How many of design id that thing is or carries (loose, or stuck on it). */
+    static int holds(ItemStack st, int id) {
+        if (st.isEmpty()) return 0;
+        CompoundTag t = data(st);
+        int n = t.contains(STICKER) && t.getCompound(STICKER).getInt("i") == id ? st.getCount() : 0;
+        for (var e : t.getList(TAG, 10)) if (((CompoundTag) e).getInt("i") == id) n++;
+        return n;
+    }
+
+    /** Purchase n is void: its stickers go from everywhere they are, stuck or loose, and from the market. */
+    void revoke(MinecraftServer s, int n) {
+        revoked.add(n);
+        owned.values().forEach(l -> l.removeIf(a -> a[1] == n));
+        designs.values().forEach(m -> m.values().forEach(this::strip));
+        world.values().forEach(m -> m.values().forEach(this::strip));
+        for (ServerPlayer t : s.getPlayerList().getPlayers()) {   // off what they carry now; anything put away stops showing it and cannot be used
+            for (int i = 0; i < t.getInventory().getContainerSize(); i++) {
+                ItemStack st = t.getInventory().getItem(i);
+                CompoundTag td = data(st);
+                if (td.getInt(CAPSULE) == n && td.contains(CAPSULE) || td.getCompound(STICKER).getInt("p") == n && td.contains(STICKER)) { t.getInventory().setItem(i, ItemStack.EMPTY); continue; }
+                if (!td.contains(TAG)) continue;
+                ListTag l = td.getList(TAG, 10);
+                if (strip(l)) write(st, l);
+            }
+        }
+        Market mk = Market.get(s);
+        if (mk.list.values().removeIf(x -> { CompoundTag td = data(x.item()); return td.contains(STICKER) && td.getCompound(STICKER).getInt("p") == n; })) mk.setDirty();
+        setDirty();
+    }
+
+    /** A purchase handed back: what it gave goes, what was paid returns (now, or when they come back). */
+    void refund(MinecraftServer s, CompoundTag c) {
+        c.putBoolean("back", true);
+        revoke(s, c.getInt("n"));
+        UUID buyer = c.getUUID("u");
+        ServerPlayer b = s.getPlayerList().getPlayer(buyer);
+        var paid = c.getString("coin").isEmpty() ? Items.DIAMOND : BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(c.getString("coin")));
+        if (b != null && paid != Items.DIAMOND) { for (int left = c.getInt("price"); left > 0; left -= 64) hand(b, new ItemStack(paid, Math.min(64, left))); Fx.toast(b, Fx.CYAN, "TIENDA", "REEMBOLSO|Te devolvieron lo que pagaste."); }
+        else if (b != null) { give(b, c.getInt("price")); Fx.toast(b, Fx.CYAN, "STICKERS", "REEMBOLSO|Te devolvieron " + c.getInt("price") + " diamantes."); }
+        else owed.merge(buyer, c.getInt("price"), Integer::sum);   // shortcut: someone away gets it back in diamonds whatever they paid in; keep the coin when shops sell in many
+        setDirty();
+    }
+
+    /** After taking things back: everyone sees the world, the notebooks and the lists as they are now. */
+    void told(MinecraftServer s) {
+        for (ServerPlayer t : s.getPlayerList().getPlayers()) sendWorld(t);
+        for (ServerPlayer t : s.getPlayerList().getPlayers()) for (ServerPlayer w : s.getPlayerList().getPlayers()) tellNotebook(t, w);
+        all(s);
+    }
 
     /** Takes the refunded ones off a list; true if any went. */
     boolean strip(ListTag l) { return l.removeIf(e -> revoked.contains(((CompoundTag) e).getInt("p"))); }
@@ -257,7 +328,8 @@ public final class Stickers extends SavedData {
     static ItemStack sticker(Def f, int n) {
         ItemStack st = new ItemStack(Items.PAPER);
         CustomData.update(DataComponents.CUSTOM_DATA, st, t -> { CompoundTag c = new CompoundTag(); c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", n); c.putInt("t", f.kind); t.put(STICKER, c); });
-        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(KIND[Math.max(0, Math.min(3, f.kind))] + " · " + f.name).withStyle(x -> x.withItalic(false).withColor(RAR[Math.max(0, Math.min(3, f.rar))])));
+        st.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal(KIND[Math.max(0, Math.min(3, f.kind))] + " · " + f.name).withStyle(x -> x.withItalic(false).withColor(f.made() ? GREEN : RAR[Math.max(0, Math.min(3, f.rar))])));
+        if (f.made()) st.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(net.minecraft.network.chat.Component.literal("HECHO POR " + f.maker.toUpperCase()).withStyle(x -> x.withItalic(false).withColor(GREEN)))));
         return st;
     }
 
@@ -541,8 +613,16 @@ public final class Stickers extends SavedData {
         Stickers d = get(p.server);
         Map<String, Object> m = new LinkedHashMap<>();
         List<Object> dl = new ArrayList<>();
-        for (Def f : d.defs.values()) dl.add(Map.of("id", f.id, "name", f.name, "key", f.key, "rar", f.rar, "on", f.on, "holo", f.holo, "kind", f.kind, "gone", d.gone.contains(f.id)));
+        boolean boss = p.hasPermissions(2);
+        for (Def f : d.defs.values()) {
+            if (f.made() && f.state != 0 && !boss && !f.makerId.equals(p.getStringUUID())) continue;   // one not looked at yet (or turned down): its maker and the owner only
+            Map<String, Object> fm = new LinkedHashMap<>(Map.of("id", f.id, "name", f.name, "key", f.key, "rar", f.rar, "on", f.on, "holo", f.holo, "kind", f.kind, "gone", d.gone.contains(f.id)));
+            if (!f.col.isEmpty()) fm.put("col", f.col);
+            if (f.made()) { fm.put("maker", f.maker); fm.put("mine", f.makerId.equals(p.getStringUUID())); fm.put("state", d.revoked.contains(f.buy) && f.buy > 0 ? 3 : f.state); fm.put("made", d.minted.getOrDefault(f.id, 0)); }
+            dl.add(fm);
+        }
         m.put("defs", dl);
+        m.put("taller", d.makers.contains(p.getUUID())); m.put("tlPrice", TALLER); m.put("tlCopy", COPY); m.put("tlHome", atHome(p) || boss);
         m.put("price", d.price); m.put("prices", d.prices); m.put("coins", d.coins); m.put("odds", d.odds); m.put("revoked", d.revoked);
         ListTag nb = d.design(p.getUUID(), NOTEBOOK);
         d.strip(nb);
@@ -1045,17 +1125,36 @@ public final class Stickers extends SavedData {
             }
             case "stAdd" -> {
                 String key = Net.s(o, "key", ""), name = Net.s(o, "name", "").trim();
-                if (!op || !Media.exists(s, key)) return;
+                if (!Media.exists(s, key)) return;
+                if (!op) {
+                    if (!d.makers.contains(me)) return;
+                    if (!atHome(p)) { say(p, false, "El taller se usa desde tu casa: parate en tu parcela."); return; }
+                    long have = d.defs.values().stream().filter(f -> f.makerId.equals(me.toString()) && f.state != 2 && !d.gone.contains(f.id)).count(), wait = d.defs.values().stream().filter(f -> f.makerId.equals(me.toString()) && f.state == 1).count();
+                    if (have >= MAX_MADE) { say(p, false, "Ya tenés " + MAX_MADE + " diseños: es el máximo."); return; }
+                    if (wait >= MAX_WAIT) { say(p, false, "Tenés " + MAX_WAIT + " diseños esperando revisión: esperá a que los miren."); return; }
+                    int nid = d.nextId++, kd = Math.max(0, Math.min(3, Net.i(o, "kind", 0)));
+                    String nm = name.isEmpty() ? KIND[kd] + " " + nid : name.substring(0, Math.min(24, name.length())).toUpperCase();
+                    d.defs.put(nid, new Def(nid, nm, key, 0, false, o.has("holo") && o.get("holo").getAsBoolean(), kd, "", p.getGameProfile().getName(), me.toString(), 1, 0));
+                    d.setDirty();
+                    NetworkMod.LOG.info("[taller] {} mandó a revisión #{} {}", p.getGameProfile().getName(), nid, nm);
+                    for (ServerPlayer t : s.getPlayerList().getPlayers()) if (t.hasPermissions(2)) Fx.toast(t, Fx.CYAN, "TALLER", "PARA REVISAR|" + p.getGameProfile().getName() + " mandó " + nm + ".");
+                    say(p, true, "Mandado a revisión. Cuando lo aprueben vas a poder fabricar copias.");
+                    all(s);
+                    return;
+                }
                 int id = d.nextId++;
                 d.defs.put(id, new Def(id, name.isEmpty() ? KIND[Math.max(0, Math.min(3, Net.i(o, "kind", 0)))] + " " + id : name.substring(0, Math.min(24, name.length())).toUpperCase(), key, Math.max(0, Math.min(3, Net.i(o, "rar", 0))), true, o.has("holo") && o.get("holo").getAsBoolean(), Math.max(0, Math.min(3, Net.i(o, "kind", 0)))));
                 d.setDirty();
                 Fx.toast(p, Fx.CYAN, "STICKERS", "APROBADO|Ya sale en la cápsula.");
                 all(s);
             }
-            case "stDef" -> {   // whether the capsule gives it, or another rarity
+            case "stDef" -> {   // the owner changes one: whether the capsule gives it, its rarity, its name, its collection, its picture (the ones already out keep the old one)
                 Def f = d.defs.get(Net.i(o, "id", 0));
                 if (!op || f == null) return;
-                d.defs.put(f.id, new Def(f.id, f.name, f.key, Math.max(0, Math.min(3, Net.i(o, "rar", f.rar))), o.has("on") ? o.get("on").getAsBoolean() : f.on, f.holo, f.kind));
+                String nm = o.has("name") ? Net.s(o, "name", "").trim().toUpperCase() : f.name, col = o.has("col") ? Net.s(o, "col", "").trim().toUpperCase() : f.col, key = o.has("key") && Media.exists(s, Net.s(o, "key", "")) ? Net.s(o, "key", "") : f.key;
+                if (nm.isEmpty()) nm = f.name;
+                boolean on = !f.made() && (o.has("on") ? o.get("on").getAsBoolean() : f.on);   // (a player's never comes out of a capsule)
+                d.defs.put(f.id, f.set(nm.substring(0, Math.min(24, nm.length())), key, Math.max(0, Math.min(3, Net.i(o, "rar", f.rar))), on, o.has("key") && o.has("holo") ? o.get("holo").getAsBoolean() : f.holo, col.substring(0, Math.min(16, col.length())), f.state, f.buy));
                 d.setDirty();
                 all(s);
             }
@@ -1077,7 +1176,7 @@ public final class Stickers extends SavedData {
             case "stDel" -> {   // the admin deletes a design: it stops coming out and leaves the list
                 Def f = d.defs.get(Net.i(o, "id", 0));
                 if (!op || f == null) return;
-                d.defs.put(f.id, new Def(f.id, f.name, f.key, f.rar, false, f.holo, f.kind));
+                d.defs.put(f.id, f.set(f.name, f.key, f.rar, false, f.holo, f.col, f.state, f.buy));
                 d.gone.add(f.id);
                 d.setDirty();
                 all(s);
@@ -1095,34 +1194,81 @@ public final class Stickers extends SavedData {
             case "stRefund" -> {
                 if (!op) return;
                 int n = Net.i(o, "n", 0);
-                for (CompoundTag c : d.log) if (c.getInt("n") == n && !c.getBoolean("back")) {
-                    c.putBoolean("back", true);
-                    d.revoked.add(n);
-                    d.owned.values().forEach(l -> l.removeIf(a -> a[1] == n));
-                    d.designs.values().forEach(m -> m.values().forEach(d::strip));
-                    d.world.values().forEach(m -> m.values().forEach(d::strip));
-                    for (ServerPlayer t : s.getPlayerList().getPlayers()) sendWorld(t);
-                    for (ServerPlayer t : s.getPlayerList().getPlayers()) {   // off what they carry now; anything put away stops showing it and cannot be used
-                        for (int i = 0; i < t.getInventory().getContainerSize(); i++) {
-                            ItemStack st = t.getInventory().getItem(i);
-                            CompoundTag td = data(st);
-                            if (td.getInt(CAPSULE) == n && td.contains(CAPSULE) || td.getCompound(STICKER).getInt("p") == n && td.contains(STICKER)) { t.getInventory().setItem(i, ItemStack.EMPTY); continue; }
-                            if (!td.contains(TAG)) continue;
-                            ListTag l = td.getList(TAG, 10);
-                            if (d.strip(l)) write(st, l);
-                        }
-                    }
-                    UUID buyer = c.getUUID("u");
-                    ServerPlayer b = s.getPlayerList().getPlayer(buyer);
-                    var paid = c.getString("coin").isEmpty() ? Items.DIAMOND : BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(c.getString("coin")));
-                    if (b != null && paid != Items.DIAMOND) { for (int left = c.getInt("price"); left > 0; left -= 64) hand(b, new ItemStack(paid, Math.min(64, left))); Fx.toast(b, Fx.CYAN, "TIENDA", "REEMBOLSO|Te devolvieron lo que pagaste."); }
-                    else if (b != null) { give(b, c.getInt("price")); Fx.toast(b, Fx.CYAN, "STICKERS", "REEMBOLSO|Te devolvieron " + c.getInt("price") + " diamantes."); }
-                    else d.owed.merge(buyer, c.getInt("price"), Integer::sum);   // shortcut: someone away gets it back in diamonds whatever they paid in; keep the coin when shops sell in many
-                    d.setDirty();
-                    for (ServerPlayer t : s.getPlayerList().getPlayers()) for (ServerPlayer w : s.getPlayerList().getPlayers()) tellNotebook(t, w);
-                    all(s);
-                    return;
-                }
+                for (CompoundTag c : d.log) if (c.getInt("n") == n && !c.getBoolean("back")) { d.refund(s, c); d.told(s); return; }
+            }
+            case "stRetire" -> {   // the owner takes a design back whole: the shop's with every purchase refunded; a player's with every copy gone (nobody paid the shop for those)
+                Def f = d.defs.get(Net.i(o, "id", 0));
+                if (!op || f == null) return;
+                int back = 0;
+                if (f.made()) { if (f.buy > 0) d.revoke(s, f.buy); }
+                else for (CompoundTag c : new ArrayList<>(d.log)) if (c.getInt("id") == f.id && !c.getBoolean("back")) { d.refund(s, c); back++; }
+                d.defs.put(f.id, f.set(f.name, f.key, f.rar, false, f.holo, f.col, f.made() ? 2 : f.state, f.buy));
+                d.gone.add(f.id);
+                d.setDirty();
+                NetworkMod.LOG.info("[stickers] {} retiró #{} {}{}", p.getGameProfile().getName(), f.id, f.name, f.made() ? " (de " + f.maker + ")" : ": " + back + " compras devueltas");
+                say(p, true, f.made() ? "Retirado: sus copias ya no se ven ni se usan." : "Retirado: " + back + " compras devueltas.");
+                d.told(s);
+            }
+            case "stHold" -> {   // for the owner: who got that one out of a capsule (and still has the purchase), how many are for sale, how many the people here carry
+                Def f = d.defs.get(Net.i(o, "id", 0));
+                if (!op || f == null) return;
+                Map<String, Integer> got = new LinkedHashMap<>();
+                for (CompoundTag c : d.log) if (c.getInt("id") == f.id && !c.getBoolean("back")) got.merge(c.getString("who"), 1, Integer::sum);
+                int carried = 0, sale = 0;
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) for (int i = 0; i < t.getInventory().getContainerSize(); i++) carried += holds(t.getInventory().getItem(i), f.id);
+                for (var x : Market.get(s).list.values()) sale += holds(x.item(), f.id);
+                List<Object> out = new ArrayList<>();
+                got.forEach((who, n) -> out.add(Map.of("who", who, "n", n)));
+                Net.send(p, "stHold", Map.of("id", f.id, "l", out, "carried", carried, "sale", sale, "made", d.minted.getOrDefault(f.id, 0)));
+            }
+            case "stTlBuy" -> {   // the workshop, once
+                if (d.makers.contains(me)) return;
+                int have = Loot.safeDiamonds(p);
+                if (!Loot.paySafe(p, TALLER)) { say(p, false, "El taller cuesta " + TALLER + " diamantes y tenés " + have + " guardados (encima y en los cofres de tu casa; los de arriba no cuentan)."); return; }
+                d.makers.add(me);
+                d.setDirty();
+                NetworkMod.LOG.info("[taller] {} compró el taller", p.getGameProfile().getName());
+                Fx.sound(p, net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6f, 1.4f);
+                say(p, true, "Taller comprado: creá tus diseños desde tu casa.");
+                send(p);
+            }
+            case "stTlMint" -> {   // copies of a design of yours that was approved: paid each, into your inventory (to stick, to give, to sell in the market)
+                Def f = d.defs.get(Net.i(o, "id", 0));
+                int n = Math.max(1, Math.min(10, Net.i(o, "n", 1)));
+                if (f == null || !f.made() || !f.makerId.equals(me.toString()) || f.state != 0 || d.gone.contains(f.id) || d.revoked.contains(f.buy)) return;
+                if (!atHome(p) && !op) { say(p, false, "El taller se usa desde tu casa: parate en tu parcela."); return; }
+                if (p.getInventory().getFreeSlot() < 0) { say(p, false, "Tenés el inventario lleno: hacé un lugar (no se te cobró nada)."); return; }
+                int cost = COPY * n, have = Loot.safeDiamonds(p);
+                if (!Loot.paySafe(p, cost)) { say(p, false, "Fabricar " + n + " cuesta " + cost + " diamantes y tenés " + have + " guardados."); return; }
+                ItemStack st = sticker(f, f.buy);
+                st.setCount(n);
+                hand(p, st);
+                d.minted.merge(f.id, n, Integer::sum);
+                d.setDirty();
+                Persist.soon(p);
+                NetworkMod.LOG.info("[taller] {} fabricó {} de #{} {}", p.getGameProfile().getName(), n, f.id, f.name);
+                Fx.sound(p, net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 0.6f, 1.2f);
+                say(p, true, "Fabricaste " + n + ": están en tu inventario. Para venderlas, MERCADO.");
+                send(p);
+            }
+            case "stTlDel" -> {   // one of yours that is waiting or was turned down: off your list
+                Def f = d.defs.get(Net.i(o, "id", 0));
+                if (f == null || !f.made() || !f.makerId.equals(me.toString()) || f.state == 0) return;
+                d.defs.remove(f.id);
+                d.setDirty();
+                all(s);
+            }
+            case "stTlReview" -> {   // the owner looks at a player's design: in (its copies get their purchase number now) or turned down
+                Def f = d.defs.get(Net.i(o, "id", 0));
+                if (!op || f == null || !f.made() || f.state != 1) return;
+                boolean ok = o.has("ok") && o.get("ok").getAsBoolean();
+                d.defs.put(f.id, f.set(f.name, f.key, 0, false, f.holo, f.col, ok ? 0 : 2, ok ? d.nextBuy++ : 0));
+                d.setDirty();
+                NetworkMod.LOG.info("[taller] {} {} #{} {} de {}", p.getGameProfile().getName(), ok ? "aprobó" : "rechazó", f.id, f.name, f.maker);
+                ServerPlayer mk = null;
+                try { mk = s.getPlayerList().getPlayer(UUID.fromString(f.makerId)); } catch (Exception ex) { }
+                if (mk != null) { if (ok) Fx.toast(mk, Fx.CYAN, "TALLER", "APROBADO|" + f.name + ": ya podés fabricar copias."); else Fx.err(mk, "TALLER", "RECHAZADO|" + f.name + " no fue aprobado."); }
+                all(s);
             }
             default -> { }
         }
