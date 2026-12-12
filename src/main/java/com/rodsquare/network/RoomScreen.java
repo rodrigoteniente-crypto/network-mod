@@ -278,7 +278,7 @@ public class RoomScreen extends DeckScreen {
                         }
                         add(new NButton(496, 228, 82, 14, ClientEvents.vt(String.valueOf(Tv.PRICE)), w -> NetClient.send("tvBuy", Map.of()), false).primary(RED).icon(Items.DIAMOND), 340);   // PARA TU CASA: the TV
                         add(new NButton(496, 276, 82, 14, ClientEvents.vt("VER"), w -> minecraft.setScreen(new ChestShop()), false).primary(RED), 360);   // and the chests' skins
-                        if (!Radios.OFF) add(new NButton(496, 318, 82, 14, ClientEvents.vt(String.valueOf(Radios.PRICE)), w -> NetClient.send("rdBuy", Map.of()), false).primary(RED).icon(Items.DIAMOND), 380);   // and the radio
+                        if (!Radios.offClient()) add(new NButton(496, 318, 82, 14, ClientEvents.vt(String.valueOf(Radios.PRICE)), w -> NetClient.send("rdBuy", Map.of()), false).primary(RED).icon(Items.DIAMOND), 380);   // and the radio
                     }
                     if (kind == -3) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt("VER"), w -> minecraft.setScreen(new BagShop()), false).primary(RED), 200 + k * 40);
                     if (kind == -2) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE))), w -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(RED).icon(Items.DIAMOND), 200 + k * 40);
@@ -402,6 +402,9 @@ public class RoomScreen extends DeckScreen {
         add(new NButton(276, 202, 224, 22, ClientEvents.vt(RadioClient.on ? "PAUSA" : "ESCUCHAR"), b -> { RadioClient.toggle(); rebuildWidgets(); }, false).primary(RED), 220);
         add(new NButton(504, 202, 40, 22, ClientEvents.vt("▶"), b -> { RadioClient.step(1); rebuildWidgets(); }, false).accent(BONE), 240);
         add(new Slider(232, 234, 352, "VOLUMEN", 0, 100, RadioClient.vol, v -> Math.round(v) + "%", RadioClient::setVol).accent(RadioClient.vol > 80 ? RED : RadioClient.vol > 50 ? YELLOW : GREEN), 260);
+        add(new Slider(232, 260, 352, "RADIOS DE OTROS JUGADORES", 0, 100, RadioClient.others, v -> Math.round(v) == 0 ? "SILENCIO" : Math.round(v) + "%", RadioClient::setOthers).accent(BONE), 280);   // how loud you hear the ones other people carry or leave on the floor
+        if (minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser) { boolean ro = Radios.offClient();   // the owner's switch for the portable radios
+            add(new NButton(232, 288, 352, 16, ClientEvents.vt(ro ? "RADIOS PORTÁTILES: APAGADAS · TOCÁ PARA PRENDERLAS" : "RADIOS PORTÁTILES: PRENDIDAS · TOCÁ PARA APAGARLAS"), b -> { NetClient.send("adminCfg", Map.of("k", "radios", "v", ro ? "on" : "off")); NetClient.cfg.put("radios", ro ? "on" : "off"); rebuildWidgets(); }, !ro).accent(ro ? BONE : RED), 300); }
     }
 
     void radio(GuiGraphics g, long now) {
@@ -1115,7 +1118,7 @@ public class RoomScreen extends DeckScreen {
             label(g, "SKINS DE COFRE", 496, cy + 6, 0.9f, alpha(TEXT, ra));
             label(g, ChestLooks.SKIN.length - 1 + " DISEÑOS · " + ChestLooks.PRICE + " ◆", 496, cy + 16, 0.6f, alpha(SOFT, ra));
             int ry = 296;   // the portable radio
-            if (!Radios.OFF) {
+            if (!Radios.offClient()) {
             card(g, 452, ry, 132, 40, ra);
             g.fill(452, ry, 584, ry + 2, alpha(RED, ra));
             ClientEvents.icon(g, NetworkMod.RADIO_ITEM.get(), 462, ry + 10, 1.4f);

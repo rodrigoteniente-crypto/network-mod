@@ -50,6 +50,8 @@ final class RadioClient {
     static volatile String current = "";
     static volatile boolean on;
     static volatile int vol = 50;
+    /** How loud you hear other people's radios (the ones they carry or leave on the floor): yours to choose, 0 is silence. */
+    static volatile int others = 70;
     static volatile float level;   // the live meter, 0..1
     static volatile float bass, treble;   // the same, for the low and the high end: the notebook's keys follow them
     static float lowZ, highZ, shownBass, shownTreble;
@@ -193,14 +195,16 @@ final class RadioClient {
         try {
             for (String l : Files.readAllLines(prefs())) {
                 if (l.startsWith("vol=")) vol = Math.max(0, Math.min(100, Integer.parseInt(l.substring(4).trim())));
+                if (l.startsWith("others=")) others = Math.max(0, Math.min(100, Integer.parseInt(l.substring(7).trim())));
                 if (l.startsWith("station=")) current = l.substring(8).trim();
             }
         } catch (Exception ignored) { }
     }
 
-    static void savePrefs() { try { Files.writeString(prefs(), "vol=" + vol + "\nstation=" + current + "\n"); } catch (Exception ignored) { } }
+    static void savePrefs() { try { Files.writeString(prefs(), "vol=" + vol + "\nothers=" + others + "\nstation=" + current + "\n"); } catch (Exception ignored) { } }
 
     static void setVol(double v) { vol = (int) Math.round(v); savePrefs(); }
+    static void setOthers(double v) { others = (int) Math.round(v); savePrefs(); }
 
     static void toggle() { if (on) stop(); else start(); }
 
@@ -403,7 +407,7 @@ final class RadioClient {
                 shown = c.level(); shownBass = c.bass(); shownTreble = c.treble();
             }
             float v = vol / 100f, master = mc.options.getSoundSourceVolume(SoundSource.RECORDS);   // (the game's master volume already acts on everything that sounds)
-            float gain = on ? v * v * (vol <= 80 ? 0.85f : 1f) * master : 0.7f * heardGain * master;   // someone else's: as loud as how near they are
+            float gain = on ? v * v * (vol <= 80 ? 0.85f : 1f) * master : 0.7f * heardGain * master * others / 100f;   // someone else's: as loud as how near they are
             AL10.alSourcef(src, AL10.AL_GAIN, gain);
             if (on) { AL10.alSourcei(src, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE); AL10.alSource3f(src, AL10.AL_POSITION, 0, 0, 0); }
             else {   // from where that player is: left, right, behind (the distance is our own curve, so OpenAL only places it)

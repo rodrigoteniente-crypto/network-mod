@@ -628,7 +628,7 @@ public final class ShotRunner {
         new Shot("44k3_cofre_cubos", 40, (s, p) -> client(() -> { StickerScreen.hubPick = 3; StickerScreen.openWorld(CHEST_AT); })),
         new Shot("44k4_tienda_cofres", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(new ChestShop()))),
         new Shot("44k5_mochila_inventario", 30, (s, p) -> { p.getInventory().setItem(13, Stickers.bagItem(2)); client(() -> Minecraft.getInstance().setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(Minecraft.getInstance().player))); }),
-        new Shot("44m1_radio_menu", 30, (s, p) -> { p.getInventory().setItem(p.getInventory().selected, new net.minecraft.world.item.ItemStack(NetworkMod.RADIO_ITEM.get())); client(() -> Minecraft.getInstance().setScreen(null)); Radios.open(p, null); }),
+        new Shot("44m1_radio_menu", 30, (s, p) -> { p.getInventory().setItem(p.getInventory().selected, new net.minecraft.world.item.ItemStack(NetworkMod.RADIO_ITEM.get())); client(() -> Minecraft.getInstance().setScreen(null)); Social.get(p.server).cfg.put("radios", "on"); Net.send(p, "cfg", Social.get(p.server).cfg); Radios.open(p, null); }),   // (the owner's switch on, for these two)
         new Shot("44m2_radio_piso", 30, (s, p) -> {
             var at = p.blockPosition().relative(p.getDirection(), 2);
             p.serverLevel().setBlock(at, NetworkMod.RADIO.get().defaultBlockState().setValue(RadioBlock.FACING, p.getDirection().getOpposite()), 3);
@@ -636,7 +636,7 @@ public final class ShotRunner {
             NetworkMod.LOG.info("click test radio-piso: {}", Radios.PLACED.size() > 0 ? "PASS" : "FAILED");
             client(() -> Minecraft.getInstance().setScreen(null));
         }),
-        new Shot("44k6_vuelta", 10, (s, p) -> { p.getInventory().setItem(13, net.minecraft.world.item.ItemStack.EMPTY); client(() -> Minecraft.getInstance().setScreen(null)); }),
+        new Shot("44k6_vuelta", 10, (s, p) -> { p.getInventory().setItem(13, net.minecraft.world.item.ItemStack.EMPTY); Social.get(p.server).cfg.put("radios", "off"); Net.send(p, "cfg", Social.get(p.server).cfg); client(() -> Minecraft.getInstance().setScreen(null)); }),
         new Shot("44j4_vuelta", 10, (s, p) -> { Tv.stop(p.getUUID(), null); client(() -> { TvClient.streaming = false; TvClient.live = java.util.List.of(); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().player.setXRot(0); }); }),
         new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
         new Shot("44c_mochila_asalto", 50, (s, p) -> {

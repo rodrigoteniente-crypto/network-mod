@@ -67,7 +67,7 @@ final class RadioSpeakers {
         for (Src s : SRC) {
             if (station(s.station()) == null) continue;
             double d = ear.distanceTo(new Vec3(s.x(), s.y(), s.z()));
-            float k = (float) Math.max(0, 1 - d / Radios.HEAR), g = k * k * s.vol;   // (its own volume)
+            float k = (float) Math.max(0, 1 - d / Radios.HEAR), g = k * k * s.vol * RadioClient.others / 100f;   // (its own volume, and how loud you chose to hear other people's)
             if (g <= 0) continue;
             float[] w = want.computeIfAbsent(s.station(), x -> new float[]{0, 0, 0, 0, 0});
             w[0] = 1 - (1 - w[0]) * (1 - g);   // more radios on it: louder, never twice
