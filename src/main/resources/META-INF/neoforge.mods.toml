@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All rights reserved"
 [[mods]]
 modId="network"
-version="0.73.3"
+version="0.73.4"
 displayName="NETWORK Client"
 description="RODSQUARE PRESENTA: NETWORK"
 [[mixins]]

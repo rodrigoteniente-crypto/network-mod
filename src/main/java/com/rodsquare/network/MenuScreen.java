@@ -160,31 +160,30 @@ public class MenuScreen extends DeckScreen {
                     if (nx > 0) addRenderableWidget(new NButton(356, 306, 132, 18, ClientEvents.vt("AGRANDAR · " + nx + " ◆"), b -> NetClient.send("houseUp", null), false).primary(YELLOW));
                     addRenderableWidget(new NButton(nx > 0 ? 492 : 356, 306, nx > 0 ? 92 : 228, 18, ClientEvents.vt("INVITADOS " + split(pi.myGuests()).size() + "/" + pi.limit() + " ›"), b -> { casaTab = 1; rebuildWidgets(); }, false).accent(YELLOW));
                     if (minecraft.level != null && minecraft.level.dimension() == Plots.WORLD) addRenderableWidget(new NButton(252, 64, 92, 16, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).primary(YELLOW));   // only in the city: from the pozo you come back by a terminal
-                } else {
+                } else {   // LOTES E INVITADOS (0.73.3): for the guests above all: who comes in, who is in, who to add; no IR A MI CASA nor EL MAPA here
                 int next = NetClient.i(NetClient.me, "next", 0);
-                if (has && next > 0) primary("AGRANDAR · " + next + " DIAMANTES", x, 204, w / 2 - 3, b -> NetClient.send("houseUp", null));
-                else if (!has) primary("ELEGIR DÓNDE EN EL MAPA", x, 204, w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
-                if (has) btn(lobbyOrPlots ? "IR A MI CASA" : "IR A MI CASA (DESDE NETWORK)", x + w / 2 + 3, 206, w / 4 - 3, b -> send(NetworkMod.GO_PLOT, "")).active = lobbyOrPlots;
-                btn("EL MAPA", x + w / 2 + 3 + (has ? w / 4 : 0), 206, has ? w / 4 - 3 : w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
-                if (has) {
+                int hw = w / 2 - 6, rx = x + w / 2 + 6;
+                if (!has) primary("ELEGIR DÓNDE EN EL MAPA", x, 204, w / 2 - 3, b -> minecraft.setScreen(new CityMapScreen()));
+                else {
                     List<String> guests = split(pi.myGuests());
-                    // a name to type, and under it: who is in already (to take out), then your friends, then whoever is on
-                    EditBox who = addRenderableWidget(new EditBox(font, x, 252, w / 2 - 72, 18, Component.literal("invitado")));
+                    int op = NetClient.i(NetClient.me, "open", 1);
+                    String[] ops = {"NADIE", "AMIGOS E INVITADOS", "TODOS"};
+                    int[] ow = {hw / 4, hw / 2, hw / 4};
+                    for (int i = 0, ox = x; i < 3; ox += ow[i], i++) { int v = i; addRenderableWidget(new NButton(ox, 96, ow[i] - 3, 16, ClientEvents.vt(ops[i]), b -> { send(NetworkMod.OPEN, "" + v); if (NetClient.me != null) NetClient.me.addProperty("open", v); rebuildWidgets(); }, op == i).accent(YELLOW)); }
+                    for (int i = 0; i < Math.min(6, guests.size()); i++) { String n = guests.get(i); addRenderableWidget(new NButton(x + hw - 62, 134 + i * 20, 62, 16, ClientEvents.vt("QUITAR"), b -> send(NetworkMod.UNINVITE, n), false).accent(RED)); }
+                    EditBox who = addRenderableWidget(new EditBox(font, x, 276, hw - 72, 18, Component.literal("invitado")));
                     who.setHint(ClientEvents.mono("nombre de usuario").withColor(MUTED));
                     who.setMaxLength(16);
-                    btn("INVITAR", x + w / 2 - 68, 252, 65, b -> { if (!who.getValue().isBlank()) send(NetworkMod.INVITE, who.getValue().trim()); });
-                    List<String> sug = new ArrayList<>(guests);
+                    btn("INVITAR", x + hw - 68, 276, 68, b -> { if (!who.getValue().isBlank()) send(NetworkMod.INVITE, who.getValue().trim()); });
+                    List<String> sug = new ArrayList<>();   // one touch: your friends who are on, then whoever else is
                     String meName = minecraft.player.getGameProfile().getName();
-                    for (var e : NetClient.arr(NetClient.social, "friends")) { String n = NetClient.s(e.getAsJsonObject(), "name", ""); if (NetClient.b(e.getAsJsonObject(), "online") && sug.stream().noneMatch(n::equalsIgnoreCase)) sug.add(n); }
-                    for (var info : minecraft.getConnection().getOnlinePlayers()) { String n = info.getProfile().getName(); if (!n.equals(meName) && sug.stream().noneMatch(n::equalsIgnoreCase)) sug.add(n); }
-                    for (int i = 0; i < Math.min(4, sug.size()); i++) {
-                        String n = sug.get(i);
-                        boolean in = guests.stream().anyMatch(n::equalsIgnoreCase);
-                        btn((in ? "QUITAR A " : "+ ") + n, x + (i % 2) * (w / 4), 274 + 20 * (i / 2), w / 4 - 3, b -> send(in ? NetworkMod.UNINVITE : NetworkMod.INVITE, n));
-                    }
+                    for (var e : NetClient.arr(NetClient.social, "friends")) { String n = NetClient.s(e.getAsJsonObject(), "name", ""); if (NetClient.b(e.getAsJsonObject(), "online") && guests.stream().noneMatch(n::equalsIgnoreCase) && sug.stream().noneMatch(n::equalsIgnoreCase)) sug.add(n); }
+                    for (var info : minecraft.getConnection().getOnlinePlayers()) { String n = info.getProfile().getName(); if (!n.equals(meName) && guests.stream().noneMatch(n::equalsIgnoreCase) && sug.stream().noneMatch(n::equalsIgnoreCase)) sug.add(n); }
+                    for (int i = 0; i < Math.min(8, sug.size()); i++) { String n = sug.get(i); btn("+ " + n, rx + (i % 2) * (hw / 2), 96 + 20 * (i / 2), hw / 2 - 3, b -> send(NetworkMod.INVITE, n)); }
+                    if (next > 0) btn("AGRANDAR MI LOTE · " + next + " DIAMANTES", rx, 286, hw, b -> NetClient.send("houseUp", null));
                 }
                 int j = 0;
-                for (String host : split(pi.invitedTo())) if (j < 3) btn("VISITAR A " + host, x + w / 2 + 3, 252 + 20 * j++, w / 2 - 3, b -> send(NetworkMod.VISIT, host));
+                for (String host : split(pi.invitedTo())) if (j < 3) btn("VISITAR A " + host, x + w / 2 + 6, 204 + 20 * j++, w / 2 - 6, b -> send(NetworkMod.VISIT, host));
                 }
             }
             case AMIGOS -> { if (clanPage) { clanInfo(FX, FW); clan(KX, FW); } else amigos(FX, FW); }   // two tabs: your friends, your clan
@@ -641,22 +640,26 @@ public class MenuScreen extends DeckScreen {
                     HouseView.draw(g, 16, 60, 332, 264, mx, my, a, now);
                     HouseView.panel(g, 356, 60, 228, 220, mx, my, a, now, rank, houses);
                     text(g, "INVITADOS:", 356, 289, SOFT, a);
-                } else {
+                } else {   // LOTES E INVITADOS: the guests
+                int hw = w / 2 - 6, rx = x + w / 2 + 6;
                 if (has) {
-                    title(g, lotsN + (lotsN == 1 ? " LOTE" : " LOTES") + " · " + size + " BLOQUES", x, y, 1.6f, YELLOW, a);
-                    text(g, next > 0 ? "agrandar un lote a " + nextArea + "×" + nextArea + ": " + next + " DIAMANTES guardados" : "lotes completos · sumá otro lote: " + Plots.LOT_PRICE + " DIAMANTES", x, y + 18, SOFT, a);
+                    List<String> gl = split(pi.myGuests());
+                    title(g, "INVITADOS · " + gl.size() + " DE " + pi.limit(), x, 62, 1.6f, YELLOW, a);
+                    text(g, "Quién puede entrar a tu casa:", x, 82, SOFT, a);
+                    title(g, "PUEDEN ENTRAR SIEMPRE", x, 120, 1f, SOFT, a);
+                    for (int i = 0; i < Math.min(6, gl.size()); i++) { g.fill(x, 134 + i * 20, x + hw, 150 + i * 20, alpha(i % 2 == 0 ? 0xFF111111 : 0xFF0C0C0C, a)); title(g, gl.get(i).toUpperCase(), x + 6, 138 + i * 20, 1f, TEXT, a); }
+                    if (gl.isEmpty()) { text(g, "Nadie todavía. Sumá a alguien con un toque", x, 138, MUTED, a); text(g, "o escribí su nombre acá abajo.", x, 150, MUTED, a); }
+                    if (gl.size() > 6) text(g, "y " + (gl.size() - 6) + " más", x, 256, MUTED, a);
+                    title(g, "INVITAR POR NOMBRE", x, 264, 1f, SOFT, a);
+                    title(g, "SUMAR CON UN TOQUE", rx, 62, 1.6f, TEXT, a);
+                    text(g, "tus amigos conectados y quien esté en el server", rx, 82, MUTED, a);
+                    title(g, "TE INVITARON A SU CASA", rx, 190, 1f, SOFT, a);
+                    if (split(pi.invitedTo()).isEmpty()) text(g, "Nadie todavía.", rx, 208, MUTED, a);
+                    text(g, lotsN + (lotsN == 1 ? " lote" : " lotes") + " · " + size + " bloques" + (next > 0 ? "" : " · lotes completos"), rx, 272, MUTED, a);
                 } else {
                     title(g, "SIN CASA TODAVÍA", x, y, 1.6f, YELLOW, a);
                     text(g, "Elegí dónde en el mapa: doble click en un lote libre. Cuesta " + Plots.HOME_PRICE + " DIAMANTES.", x, y + 18, SOFT, a);
                 }
-                // the three sizes of a lot, to scale: what the one you are on has, and what comes next
-                Houses.sizes(g, x, y + 36, w, has ? lvl : 0, a, now);
-                title(g, "VOS CONTRA LA CIUDAD", x, y + 84, 1f, TEXT, a);
-                List<Integer> sizes = new ArrayList<>();
-                for (var e : NetClient.arr(me, "sizes")) sizes.add(e.getAsInt());
-                Houses.chart(g, x, y + 94, w, 42, size, has, sizes, a, easeOut((now - sectionAt - 200) / 900f));
-                if (has) title(g, "INVITADOS · " + split(pi.myGuests()).size() + " DE " + pi.limit(), x, 238, 1f, SOFT, a);
-                if (!split(pi.invitedTo()).isEmpty()) title(g, "TE INVITARON", x + w / 2 + 3, 238, 1f, SOFT, a);
                 }
             }
             case AMIGOS -> {
