@@ -242,6 +242,7 @@ public final class ShotRunner {
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p) + ",\"to\":5,\"f\":2,\"x\":0.5,\"y\":0.5,\"r\":30}").getAsJsonObject());
             Stickers.msg(p, "stPut", com.google.gson.JsonParser.parseString("{\"from\":" + loose(p) + ",\"to\":7,\"f\":0,\"x\":0.5,\"y\":0.3,\"r\":0}").getAsJsonObject());
             client(() -> { StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.wonAt = 0; StickerScreen.target = 0; StickerScreen.yaw = 0.5f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+        new Shot("18g4a_sticker_ubicado", 30, (s, p) -> { int l = loose(p); client(() -> { StickerScreen.from = l; StickerScreen.pend = new float[]{0, 0.35f, 0.62f}; StickerScreen.rot = 20; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),   // one set down on the pick, waiting for PEGAR
         new Shot("18g4b_sticker_bloque", 30, (s, p) -> client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.target = 5; StickerScreen.yaw = 0.6f; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4c_sticker_notebook", 30, (s, p) -> client(() -> { StickerScreen.target = StickerScreen.NB; StickerScreen.yaw = 0.5f; })),
         new Shot("18g4c2_armadura_stickers", 50, (s, p) -> {   // a chestplate with two stickers, worn: they show on the chest, not on its picture
