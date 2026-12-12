@@ -312,6 +312,9 @@ public final class ShotRunner {
             client(() -> { Minecraft.getInstance().setScreen(null); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT); }); }),
         new Shot("18g4c3_armadura_vuelta", 20, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4d_sticker_escudo", 30, (s, p) -> client(() -> { StickerScreen.target = 7; StickerScreen.yaw = 0.4f; })),
+        new Shot("18g4d2_pechera", 30, (s, p) -> { int l = loose(p); client(() -> { StickerScreen.target = 38; StickerScreen.hubPick = 2; StickerScreen.from = l; StickerScreen.inspect = false; StickerScreen.yaw = 0.4f; StickerScreen.pitch = 0.35f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),   // the chestplate you wear: as worn, not its picture
+        new Shot("18g4d3_pechera_inspeccionar", 30, (s, p) -> client(() -> { StickerScreen.inspect = true; StickerScreen.from = -1; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g4d4_pechera_fin", 5, (s, p) -> client(() -> { StickerScreen.inspect = false; StickerScreen.target = 7; StickerScreen.hubPick = 2; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4g0_parches", 20, (s, p) -> {   // a patch and a charm made from the same picture, bought
             String key = Stickers.get(s).defs.get(1).key();
             Stickers.msg(p, "stAdd", com.google.gson.JsonParser.parseString("{\"key\":\"" + key + "\",\"name\":\"PARCHE\",\"rar\":2,\"kind\":1}").getAsJsonObject());
