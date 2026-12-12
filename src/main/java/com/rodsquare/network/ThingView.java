@@ -39,7 +39,7 @@ final class ThingView {
         ps.translate(0, -cy / 16, 0);
     }
     /** How big it is drawn, against a block. */
-    static float scale(ItemStack st) { return boat(st) ? 70 : armor(st) && slot(st) == EquipmentSlot.CHEST ? 140 : 170; }
+    static float scale(ItemStack st) { return boat(st) ? 70 : armor(st) && slot(st) == EquipmentSlot.CHEST ? 105 : 125; }   // (0.73: they filled the view and went out of it)
 
     static final Map<Boolean, HumanoidModel<?>> ARMOR = new HashMap<>();
     static HumanoidModel<?> model(boolean inner) {
