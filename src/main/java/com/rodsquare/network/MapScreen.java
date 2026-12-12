@@ -93,6 +93,7 @@ public class MapScreen extends DeckScreen {
         if (!placed || !dim().equals(camDim)) {   // every time it opens, the map is on you
             placed = true; camDim = dim();
             camX = camXT = minecraft.player.getX(); camZ = camZT = minecraft.player.getZ();
+            if (minecraft.level.dimension() == Plots.WORLD && CityMapScreen.shared()) { camX = camXT = CityMapScreen.shX; camZ = camZT = CityMapScreen.shZ; follow = CityMapScreen.shFollow; }   // (0.73) from CIUDAD: the same place, centred or not as it was there
             if (ping != null && Util.getMillis() - pingAt < 60000 && NetClient.s(ping, "dim", "").equals(dim())) {   // ...unless a friend has just sent where they are
                 camXT = NetClient.d(ping, "x", camX); camZT = NetClient.d(ping, "z", camZ); zoomT = Math.max(zoomT, 2.5f); follow = false;
             }
@@ -643,5 +644,5 @@ public class MapScreen extends DeckScreen {
     }
 
     @Override
-    public void removed() { MapData.save(); MapData.selected = null; super.removed(); }   // nothing stays chosen once the map is shut
+    public void removed() { if (minecraft != null && minecraft.level != null && minecraft.level.dimension() == Plots.WORLD) CityMapScreen.share(camXT, camZT, follow && !editing); MapData.save(); MapData.selected = null; super.removed(); }   // nothing stays chosen once the map is shut
 }

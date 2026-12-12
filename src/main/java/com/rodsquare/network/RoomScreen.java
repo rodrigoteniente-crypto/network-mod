@@ -260,30 +260,7 @@ public class RoomScreen extends DeckScreen {
                     minecraft.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
                 }).hover(), 500);
             }
-            case TIENDA -> {
-                for (int k = 0; k < SELL.length; k++) {   // bought here, opened at once
-                    int kind = SELL[k];
-                    if (kind >= 0 && sells(kind)) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(priceOf(kind))), w -> NetClient.send("stBuy", Map.of("kind", kind)), false).primary(RED).icon(coinOf(kind)), 200 + k * 40);
-                    if (k == 0) {   // the owner's capsules, at the right: bought here, opened at once
-                        List<JsonObject> cs = caps();
-                        capPage = Math.max(0, Math.min(capPage, (cs.size() - 1) / 2));
-                        for (int i = 0; i < 2 && capPage * 2 + i < cs.size(); i++) {
-                            JsonObject c = cs.get(capPage * 2 + i);
-                            int id = NetClient.i(c, "id", 0);
-                            add(new NButton(496, 58 + i * 64 + 40, 82, 14, ClientEvents.vt(String.valueOf(NetClient.i(c, "price", 10))), w -> NetClient.send("capBuy", Map.of("id", id)), false).primary(0xFF000000 | NetClient.i(c, "sign", 0xFFFFFF)).icon(Items.DIAMOND), 220 + i * 40);
-                        }
-                        if (cs.size() > 2) {
-                            add(new NButton(536, 184, 22, 12, ClientEvents.vt("▲"), w -> { capPage = Math.max(0, capPage - 1); rebuildWidgets(); }, false), 300);
-                            add(new NButton(562, 184, 22, 12, ClientEvents.vt("▼"), w -> { capPage = Math.min((cs.size() - 1) / 2, capPage + 1); rebuildWidgets(); }, false), 300);
-                        }
-                        add(new NButton(496, 228, 82, 14, ClientEvents.vt(String.valueOf(Tv.PRICE)), w -> NetClient.send("tvBuy", Map.of()), false).primary(RED).icon(Items.DIAMOND), 340);   // PARA TU CASA: the TV
-                        add(new NButton(496, 276, 82, 14, ClientEvents.vt("VER"), w -> minecraft.setScreen(new ChestShop()), false).primary(RED), 360);   // and the chests' skins
-                        if (!Radios.offClient()) add(new NButton(496, 318, 82, 14, ClientEvents.vt(String.valueOf(Radios.PRICE)), w -> NetClient.send("rdBuy", Map.of()), false).primary(RED).icon(Items.DIAMOND), 380);   // and the radio
-                    }
-                    if (kind == -3) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt("VER"), w -> minecraft.setScreen(new BagShop()), false).primary(RED), 200 + k * 40);
-                    if (kind == -2) add(new NButton(TX[k] + 6, TY[k] + 60, 68, 16, ClientEvents.vt(String.valueOf(NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE))), w -> NetClient.send("shopBuy", Map.of("item", "foto")), false).primary(RED).icon(Items.DIAMOND), 200 + k * 40);
-                }
-            }
+            case TIENDA -> shopBuild();
             case INVENTARIO -> {
                 int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1);
                 Object[][] sh = StickerFx.SHIRTS.get(minecraft.player.getUUID());
@@ -1050,94 +1027,134 @@ public class RoomScreen extends DeckScreen {
     static boolean sells(int kind) { return kind >= 0 && !onSale(kind).isEmpty(); }
 
     /** TIENDA: square windows, everything centred. What a window sells goes by in it, right to left; under the mouse each shows its rarity's colour. */
+    // ---- TIENDA (0.73): the capsules first and big; under them whatever else the owner has switched on, laid out by how many there are
+    static final String[] SHOP_ID = {"parches", "stickers", "colgantes", "notebooks", "cuadros", "cabeza", "torso", "piernas", "pies", "mochilas", "tele", "cofres", "radio"};
+    static final String[] SHOP_NAME = {"PARCHES", "STICKERS", "COLGANTES", "NOTEBOOKS", "CUADROS", "CABEZA", "TORSO", "PIERNAS", "PIES", "MOCHILAS", "TELEVISIÓN", "SKINS DE COFRE", "RADIO"};
+    static final String[] SHOP_SUB = {"para la mochila", "armas y bloques", "para la mochila", "colores y teclados", "con tu imagen", "gorras", "remeras", "pantalones", "zapatillas", "cinco modelos", "tu pantalla en vivo", "para tus cofres", "suena para todos"};
+    static boolean shopEdit;
+    static boolean capsOn() { return !"off".equals(NetClient.cfg.get("shop_capsulas")); }
+    static boolean shopOn(int i) { return "on".equals(NetClient.cfg.get("shop_" + SHOP_ID[i])); }   // (all off until the owner turns them on: the capsules are the shop now)
+    /** There is something of it to sell. */
+    static boolean shopHas(int i) { return i < 10 ? (SELL[i] >= 0 ? sells(SELL[i]) : SELL[i] == -2 || SELL[i] == -3) : i != 12 || !Radios.offClient(); }
+    static List<Integer> shopShown() { List<Integer> l = new ArrayList<>(); for (int i = 0; i < SHOP_ID.length; i++) if (shopOn(i) && shopHas(i)) l.add(i); return l; }
+    boolean owner() { return minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser; }
+    /** The capsules' cards now: {x, y, how many times their size}, three a page. */
+    static float[][] capRects(int n, boolean alone) {
+        float k = alone ? (n <= 2 ? 1.9f : 1.4f) : 1.25f, w = 132 * k, gap = 14, total = n * w + (n - 1) * gap, x0 = (VW - total) / 2f, y = alone ? 96 : 60;
+        float[][] r = new float[n][];
+        for (int i = 0; i < n; i++) r[i] = new float[]{x0 + i * (w + gap), y, k};
+        return r;
+    }
+    /** The other things' squares: up to seven a row, as wide as fit. */
+    static int[][] tileRects(int m, boolean caps) {
+        int[][] r = new int[m][];
+        int rows = (m + 6) / 7, top = caps ? 160 : 70, h = rows > 1 || caps ? 70 : 110;
+        for (int row = 0, at = 0; row < rows; row++) {
+            int n = Math.min(7, m - at), w = Math.min(caps ? 96 : 120, (568 - (n - 1) * 8) / n), total = n * w + (n - 1) * 8, x0 = (VW - total) / 2;
+            for (int k = 0; k < n; k++, at++) r[at] = new int[]{x0 + k * (w + 8), top + row * (h + 8), w, h};
+        }
+        return r;
+    }
+    void shopBuild() {
+        if (owner()) add(new NButton(16, 318, 130, 14, ClientEvents.vt(shopEdit ? "◀ LISTO" : "QUÉ SE VENDE"), b -> { shopEdit = !shopEdit; rebuildWidgets(); }, shopEdit).accent(YELLOW), 200);
+        if (shopEdit && owner()) {   // the owner's switches: one for each thing
+            for (int i = -1; i < SHOP_ID.length; i++) {
+                int k = i + 1, x = 16 + (k % 2) * 288, y = 66 + (k / 2) * 34, idx = i;
+                boolean on = i < 0 ? capsOn() : shopOn(i);
+                String key = "shop_" + (i < 0 ? "capsulas" : SHOP_ID[i]);
+                add(new Toggle(x, y, 270, (i < 0 ? "CÁPSULAS" : SHOP_NAME[i]) + (i >= 0 && !shopHas(idx) ? "  (nada para vender)" : ""), on, v -> { NetClient.cfg.put(key, v ? "on" : "off"); NetClient.send("adminCfg", Map.of("k", key, "v", v ? "on" : "off")); }), 200 + k * 20);
+            }
+            return;
+        }
+        List<Integer> shown = shopShown();
+        List<JsonObject> cs = capsOn() ? caps() : List.of();
+        capPage = Math.max(0, Math.min(capPage, (Math.max(1, cs.size()) - 1) / 3));
+        int n = Math.min(3, cs.size() - capPage * 3);
+        float[][] cr = n > 0 ? capRects(n, shown.isEmpty()) : new float[0][];
+        for (int i = 0; i < n; i++) {
+            JsonObject c = cs.get(capPage * 3 + i);
+            int id = NetClient.i(c, "id", 0);
+            float k = cr[i][2];
+            add(new NButton(Math.round(cr[i][0] + 44 * k), Math.round(cr[i][1] + 40 * k), Math.round(82 * k), Math.round(14 * k), ClientEvents.vt(String.valueOf(NetClient.i(c, "price", 10))), w -> NetClient.send("capBuy", Map.of("id", id)), false).primary(0xFF000000 | NetClient.i(c, "sign", 0xFFFFFF)).icon(Items.DIAMOND).big(k > 1.5f ? 1.5f : 1.1f), 220 + i * 60);
+        }
+        if (cs.size() > 3) {
+            add(new NButton(16, cr.length > 0 ? Math.round(cr[0][1] + 20) : 100, 22, 22, ClientEvents.vt("◀"), w -> { capPage = Math.max(0, capPage - 1); rebuildWidgets(); }, false), 300);
+            add(new NButton(VW - 38, cr.length > 0 ? Math.round(cr[0][1] + 20) : 100, 22, 22, ClientEvents.vt("▶"), w -> { capPage = Math.min((cs.size() - 1) / 3, capPage + 1); rebuildWidgets(); }, false), 300);
+        }
+        int[][] tr = tileRects(shown.size(), n > 0);
+        for (int t = 0; t < shown.size(); t++) {
+            int i = shown.get(t), bx = tr[t][0] + 6, by = tr[t][1] + tr[t][3] - 20, bw = tr[t][2] - 12, kind = i < 10 ? SELL[i] : -9;
+            NButton b = i == 10 ? new NButton(bx, by, bw, 16, ClientEvents.vt(String.valueOf(Tv.PRICE)), w -> NetClient.send("tvBuy", Map.of()), false).icon(Items.DIAMOND)
+                : i == 11 ? new NButton(bx, by, bw, 16, ClientEvents.vt("VER"), w -> minecraft.setScreen(new ChestShop()), false)
+                : i == 12 ? new NButton(bx, by, bw, 16, ClientEvents.vt(String.valueOf(Radios.PRICE)), w -> NetClient.send("rdBuy", Map.of()), false).icon(Items.DIAMOND)
+                : kind == -3 ? new NButton(bx, by, bw, 16, ClientEvents.vt("VER"), w -> minecraft.setScreen(new BagShop()), false)
+                : kind == -2 ? new NButton(bx, by, bw, 16, ClientEvents.vt(String.valueOf(NetClient.i(NetClient.roomState, "price", Rooms.FRAME_PRICE))), w -> NetClient.send("shopBuy", Map.of("item", "foto")), false).icon(Items.DIAMOND)
+                : new NButton(bx, by, bw, 16, ClientEvents.vt(String.valueOf(priceOf(kind))), w -> NetClient.send("stBuy", Map.of("kind", kind)), false).icon(coinOf(kind));
+            add(b.primary(RED), 320 + t * 30);
+        }
+    }
+
     void shop(GuiGraphics g, long now) {
         float a = t(now, 40, 300);
         String have = "TENÉS " + NetClient.i(NetClient.roomPc, "safe", 0);   // (encima y en los cofres: lo que se puede gastar)
         label(g, have, VW - 34 - width(have, 1.2f), 43, 1.2f, alpha(SOFT, a));
         if (a > 0.5f) ClientEvents.icon(g, Items.DIAMOND, VW - 30, 39, 1f);
-        Object[][] tiles = {
-            {"PARCHES", "para la mochila", null}, {"STICKERS", "armas y bloques", null}, {"COLGANTES", "para la mochila", null}, {"NOTEBOOKS", "colores y teclados", null}, {"CUADROS", "con tu imagen", Items.PAINTING},
-            {"CABEZA", "gorras", Items.LEATHER_HELMET}, {"TORSO", "remeras", Items.LEATHER_CHESTPLATE}, {"PIERNAS", "pantalones", Items.LEATHER_LEGGINGS}, {"PIES", "zapatillas", Items.LEATHER_BOOTS}, {"MOCHILAS", "cinco modelos", null}};
-        label(g, "ACCESORIOS", 16, 46, 1f, alpha(MUTED, a)); label(g, "ROPA", 16, 152, 1f, alpha(MUTED, a));
-        for (int i = 0; i < tiles.length; i++) {
-            float ra = t(now, 100 + i * 50, 260);
-            int x = TX[i], y = TY[i];
-            List<JsonObject> sale = SELL[i] < 0 ? List.of() : onSale(SELL[i]);
-            boolean on = !sale.isEmpty() || SELL[i] == -2 || SELL[i] == -3;
-            String nm = (String) tiles[i][0], ds = (String) tiles[i][1];
-            card(g, x, y, 80, 80, ra);
-            g.fill(x, y, x + 80, y + 2, alpha(on ? RED : LINE, ra));
-            label(g, nm, x + (80 - width(nm, 1.1f)) / 2, y + 7, 1.1f, alpha(on ? TEXT : MUTED, ra));
-            if (ra > 0.5f && !sale.isEmpty()) {   // what it sells, going by
-                int n = sale.size(), span = Math.max(n * 30, 90);
-                float off = (now / 45f) % span;
-                g.flush();
-                scissor(g, x + 3, y + 19, x + 77, y + 48);
-                for (int rep = 0; rep < 2; rep++) for (int j = 0; j < n; j++) {
-                    float px = x + 4 + j * (span / (float) n) + rep * span - off;
-                    if (px < x - 26 || px > x + 78) continue;
-                    JsonObject f = sale.get(j);
-                    boolean over = mouseX >= px && mouseX < px + 26 && mouseX >= x + 3 && mouseX < x + 77 && mouseY >= y + 20 && mouseY < y + 46;
-                    int rar = StickerScreen.RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))];
-                    g.pose().pushPose();
-                    g.pose().translate(px + 13, y + 33, 0);
-                    if (SELL[i] == 2) g.pose().scale(0.6f + 0.4f * (float) Math.abs(Math.cos(now / 900.0 + j)), 1, 1);   // a charm turns, never quite edge on
-                    if (over) { g.fill(-13, -13, 13, 13, alpha(rar, 0.35f)); g.fill(-13, 12, 13, 14, rar); }
-                    StickerScreen.thumb(g, NetClient.s(f, "key", ""), -12, -12, 24);
-                    g.pose().popPose();
+        if (shopEdit && owner()) {
+            label(g, "QUÉ SE VENDE EN LA TIENDA", 16, 46, 1.1f, alpha(TEXT, a));
+            body(g, "Prendé o apagá cada cosa: la tienda se acomoda sola.", 230, 48, alpha(MUTED, a));
+            return;
+        }
+        List<Integer> shown = shopShown();
+        List<JsonObject> cs = capsOn() ? caps() : List.of();
+        int n = Math.min(3, cs.size() - capPage * 3);
+        if (n > 0) {
+            float[][] cr = capRects(n, shown.isEmpty());
+            String tt = "CÁPSULAS";
+            float ts = shown.isEmpty() ? 2.2f : 1.1f;
+            label(g, tt, (VW - width(tt, ts)) / 2, shown.isEmpty() ? 56 : 46, ts, alpha(TEXT, a));
+            if (shown.isEmpty()) { String sub = "Se abren en el momento: sale algo al azar, por rareza, y va a tu inventario."; body(g, sub, (VW - font.width(ClientEvents.mono(sub))) / 2, 80, alpha(MUTED, a)); }
+            for (int i = 0; i < n; i++) {
+                float k = cr[i][2], ra = t(now, 150 + i * 80, 260);
+                float bob = shown.isEmpty() ? (float) Math.sin(now / 700.0 + i * 1.3) * 2 : 0;
+                boolean over = mouseX >= cr[i][0] && mouseX < cr[i][0] + 132 * k && mouseY >= cr[i][1] && mouseY < cr[i][1] + 60 * k;
+                g.pose().pushPose();
+                g.pose().translate(cr[i][0], cr[i][1] + bob, 0);
+                g.pose().scale(k, k, 1);
+                capCard(g, cs.get(capPage * 3 + i), 0, 0, ra, now, over);
+                g.pose().popPose();
+            }
+            if (cs.size() > 3) { String pg = (capPage + 1) + " / " + ((cs.size() + 2) / 3); label(g, pg, (VW - width(pg, 0.9f)) / 2, Math.round(cr[0][1] + 60 * cr[0][2] + 6), 0.9f, alpha(MUTED, a)); }
+        } else if (shown.isEmpty()) { String e = "LA TIENDA ABRE PRONTO"; label(g, e, (VW - width(e, 1.6f)) / 2, 150, 1.6f, alpha(MUTED, a)); }
+        int[][] tr = tileRects(shown.size(), n > 0);
+        if (!shown.isEmpty() && n > 0) label(g, "TAMBIÉN", 16, 148, 0.8f, alpha(MUTED, a));
+        for (int t = 0; t < shown.size(); t++) {
+            int i = shown.get(t), x = tr[t][0], y = tr[t][1], w = tr[t][2], h = tr[t][3];
+            float ra = t(now, 260 + t * 50, 260);
+            card(g, x, y, w, h, ra);
+            g.fill(x, y, x + w, y + 2, alpha(RED, ra));
+            float ns = Math.min(1f, (w - 8) / (float) Math.max(1, width(SHOP_NAME[i], 1f)));
+            label(g, SHOP_NAME[i], x + (w - width(SHOP_NAME[i], ns)) / 2, y + 6, ns, alpha(TEXT, ra));
+            if (ra > 0.5f) {
+                int ix = x + w / 2 - 12, iy = y + 18 + (h - 70) / 2;
+                List<JsonObject> sale = i < 10 && SELL[i] >= 0 ? onSale(SELL[i]) : List.of();
+                if (!sale.isEmpty()) StickerScreen.thumb(g, NetClient.s(sale.get((int) (now / 1500 % sale.size())), "key", ""), ix, iy, 24);   // what it sells, one after the other
+                else if (i == 3) fake(g, 1, x + w / 2 - 18, iy - 4, ra);
+                else if (i == 9) fake(g, 0, x + w / 2 - 18, iy - 4, ra);
+                else if (i != 10) ClientEvents.icon(g, i == 11 ? Items.CHEST : i == 12 ? NetworkMod.RADIO_ITEM.get() : i == 4 ? Items.PAINTING : i == 5 ? Items.LEATHER_HELMET : i == 6 ? Items.LEATHER_CHESTPLATE : i == 7 ? Items.LEATHER_LEGGINGS : Items.LEATHER_BOOTS, ix, iy, 1.5f);
+                if (i == 10) {   // the TV: its bars going
+                    g.fill(ix - 3, iy, ix + 27, iy + 18, alpha(0xFF0D0D0D, ra));
+                    int[] bars = {0xFFF2F2F2, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFF9B4DFF, 0xFFE11D3A};
+                    for (int k = 0; k < 6; k++) { int bx = ix - 1 + (int) ((k * 26 / 6 + now / 120) % 26); g.fill(bx, iy + 2, Math.min(ix + 25, bx + 5), iy + 16, alpha(bars[k], ra * 0.9f)); }
                 }
-                unscissor(g);
-            } else if (ra > 0.5f) {
-                if (tiles[i][2] != null) ClientEvents.icon(g, (Item) tiles[i][2], x + 28, y + 20, 1.5f);
-                else if (i == 3) fake(g, 1, x + 22, y + 14, ra);
-                else if (i == 9) fake(g, 0, x + 22, y + 14, ra);
             }
-            label(g, ds, x + (80 - width(ds, 0.8f)) / 2, y + 50, 0.8f, alpha(SOFT, ra));
-            if (!on) label(g, "PRONTO", x + (80 - width("PRONTO", 1f)) / 2, y + 64, 1f, alpha(0xFF4A4A48, ra));
-        }
-        body(g, "Lo que comprás acá se abre en el momento: sale uno al azar,", 16, 254, alpha(MUTED, a));
-        body(g, "por rareza, y va a tu inventario.", 16, 264, alpha(MUTED, a));
-        List<JsonObject> cs = caps();   // CÁPSULAS: the owner's, at the right
-        label(g, "CÁPSULAS", 452, 46, 1f, alpha(MUTED, a));
-        for (int i = 0; i < 2 && capPage * 2 + i < cs.size(); i++) {
-            JsonObject c = cs.get(capPage * 2 + i);
-            int y = 58 + i * 64;
-            capCard(g, c, 452, y, t(now, 150 + i * 60, 260), now, mouseX >= 452 && mouseX < 584 && mouseY >= y && mouseY < y + 60);
-        }
-        if (cs.isEmpty()) body(g, "Pronto.", 452, 62, alpha(MUTED, a));
-        {   // PARA TU CASA: the television
-            float ra = t(now, 300, 260);
-            int ty = 198;
-            label(g, "PARA TU CASA", 452, 188, 0.8f, alpha(MUTED, a));
-            card(g, 452, ty, 132, 48, ra);
-            g.fill(452, ty, 584, ty + 2, alpha(RED, ra));
-            int sx = 460, sy = ty + 9;   // a small TV, its picture moving
-            g.fill(sx, sy, sx + 30, sy + 18, alpha(0xFF0D0D0D, ra));
-            int[] bars = {0xFFF2F2F2, 0xFFFFD23F, 0xFF00E5FF, 0xFF53FC18, 0xFF9B4DFF, 0xFFE11D3A};
-            for (int k = 0; k < 6; k++) { int bx = sx + 2 + (int) ((k * 26 / 6 + now / 120) % 26); g.fill(bx, sy + 2, Math.min(sx + 28, bx + 5), sy + 16, alpha(bars[k], ra * 0.9f)); }
-            g.fill(sx + 13, sy + 18, sx + 17, sy + 22, alpha(0xFF1E1E1E, ra)); g.fill(sx + 8, sy + 22, sx + 22, sy + 24, alpha(0xFF161616, ra));
-            label(g, "TELEVISIÓN", 496, ty + 7, 0.9f, alpha(TEXT, ra));
-            label(g, "TU PANTALLA EN VIVO", 496, ty + 18, 0.6f, alpha(SOFT, ra));
-            int cy = 250;   // the chests' skins
-            card(g, 452, cy, 132, 44, ra);
-            g.fill(452, cy, 584, cy + 2, alpha(RED, ra));
-            ClientEvents.icon(g, Items.CHEST, 462, cy + 12, 1.5f);
-            label(g, "SKINS DE COFRE", 496, cy + 6, 0.9f, alpha(TEXT, ra));
-            label(g, ChestLooks.SKIN.length - 1 + " DISEÑOS · " + ChestLooks.PRICE + " ◆", 496, cy + 16, 0.6f, alpha(SOFT, ra));
-            int ry = 296;   // the portable radio
-            if (!Radios.offClient()) {
-            card(g, 452, ry, 132, 40, ra);
-            g.fill(452, ry, 584, ry + 2, alpha(RED, ra));
-            ClientEvents.icon(g, NetworkMod.RADIO_ITEM.get(), 462, ry + 10, 1.4f);
-            label(g, "RADIO PORTÁTIL", 496, ry + 6, 0.9f, alpha(TEXT, ra));
-            label(g, "SUENA PARA TODOS", 496, ry + 15, 0.6f, alpha(SOFT, ra));
-            }
+            if (h > 80) { float ss = Math.min(0.8f, (w - 8) / (float) Math.max(1, width(SHOP_SUB[i], 1f))); label(g, SHOP_SUB[i], x + (w - width(SHOP_SUB[i], ss)) / 2, y + h - 34, ss, alpha(SOFT, ra)); }
         }
         if (now - StickerScreen.saidAt < 6000 && !StickerScreen.said.isEmpty()) {   // what the shop answered (no alcanza, inventario lleno...)
             String sd = StickerScreen.said.toUpperCase(java.util.Locale.ROOT);
             float ss = Math.min(0.9f, 420f / Math.max(1, width(sd, 1f)));
-            g.fill(14, 274, 18 + Math.round(width(sd, ss)) + 8, 290, alpha(StickerScreen.saidOk ? CYAN : Ui.DANGER, a));
-            label(g, sd, 20, 278, ss, alpha(INK, a));
+            int sx = (VW - Math.round(width(sd, ss))) / 2;
+            g.fill(sx - 6, 298, sx + Math.round(width(sd, ss)) + 6, 314, alpha(StickerScreen.saidOk ? CYAN : Ui.DANGER, a));
+            label(g, sd, sx, 302, ss, alpha(INK, a));
         }
     }
 

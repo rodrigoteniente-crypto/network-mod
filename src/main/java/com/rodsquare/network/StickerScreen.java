@@ -202,6 +202,16 @@ public class StickerScreen extends DeckScreen {
     /** What each backpack you own but are not wearing has on (by model; 0 yours). */
     static final Map<Integer, Object[][]> BAGLOOK = new java.util.HashMap<>();
     static void chests(JsonObject o) { CHESTS.clear(); for (var e : NetClient.arr(o, "l")) { JsonObject c = e.getAsJsonObject(); CHESTS.add(new int[]{NetClient.i(c, "x", 0), NetClient.i(c, "y", 0), NetClient.i(c, "z", 0), NetClient.b(c, "d") ? 1 : 0}); } if (net.minecraft.client.Minecraft.getInstance().screen instanceof StickerScreen s) s.rebuild(); }
+    /** The little cross on a stuck sticker (0.73: its own drawing: as a button of words its mark fell outside its square). */
+    static final class Cross extends net.minecraft.client.gui.components.Button {
+        Cross(int x, int y, Runnable r) { super(x, y, 11, 11, Component.literal("despegar"), b -> r.run(), DEFAULT_NARRATION); }
+        @Override protected void renderWidget(GuiGraphics g, int mx, int my, float pt) {
+            boolean hot = isHovered();
+            g.fill(getX(), getY(), getX() + 11, getY() + 11, hot ? RED : 0xE0101010);
+            g.renderOutline(getX(), getY(), 11, 11, hot ? TEXT : LINE);
+            for (int k = 0; k < 5; k++) { g.fill(getX() + 3 + k, getY() + 3 + k, getX() + 4 + k, getY() + 4 + k, TEXT); g.fill(getX() + 7 - k, getY() + 3 + k, getX() + 8 - k, getY() + 4 + k, TEXT); }
+        }
+    }
     static final class ChestChip extends net.minecraft.client.gui.components.Button {
         final boolean dbl;
         ChestChip(int x, int y, boolean dbl, Runnable r) { super(x, y, 20, 20, Component.literal("cofre"), b -> r.run(), DEFAULT_NARRATION); this.dbl = dbl; setTooltip(net.minecraft.client.gui.components.Tooltip.create(ClientEvents.vt(dbl ? "COFRE DOBLE" : "COFRE"))); }
@@ -390,7 +400,7 @@ public class StickerScreen extends DeckScreen {
                 }
                 Object[][] st = target == -1 ? new Object[0][] : stuck();
                 for (int i = 0; i < st.length && !inspect; i++) { int idx = i; int[] q = slotRect(i);   // (the little cross on each: off it comes)
-                    addRenderableWidget(new NButton(q[0] + 19, q[1], 9, 9, ClientEvents.vt("✕"), b -> NetClient.send("stPeel", msg("to", dest(), "i", target == TEE ? idx + 1 : idx)), false)); }
+                    addRenderableWidget(new Cross(q[0] + 18, q[1], () -> NetClient.send("stPeel", msg("to", dest(), "i", target == TEE ? idx + 1 : idx)))); }
                 if (pend != null && !inspect) {   // set down: this is what sticks it (until then it can still be moved)
                     int by = slotRect(Math.max(4, max() - 1))[1] + 34;
                     NButton pb = addRenderableWidget(new NButton(wide() ? 464 : 226, wide() ? 265 : by, wide() ? 120 : 152, wide() ? 30 : 22, ClientEvents.vt("PEGAR"), b -> {

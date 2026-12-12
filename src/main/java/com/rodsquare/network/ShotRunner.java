@@ -175,6 +175,10 @@ public final class ShotRunner {
             client(() -> RoomScreen.tab = RoomScreen.INVENTARIO); Rooms.pc(p);
         }),
         new Shot("04h9_fin", 5, (s, p) -> { p.getInventory().clearOrCountMatchingItems(st -> st.is(net.minecraft.world.item.Items.PAPER), -1, p.inventoryMenu.getCraftSlots()); client(() -> Minecraft.getInstance().setScreen(null)); }),
+        new Shot("04i1_tienda_capsulas", 60, (s, p) -> { client(() -> { RoomScreen.shopEdit = false; RoomScreen.tab = RoomScreen.TIENDA; }); Rooms.pc(p); }),   // 0.73: the shop, the capsules alone
+        new Shot("04i2_tienda_que_se_vende", 30, (s, p) -> client(() -> { RoomScreen.shopEdit = true; if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
+        new Shot("04i3_tienda_con_mas", 40, (s, p) -> client(() -> { RoomScreen.shopEdit = false; for (String k : new String[]{"tele", "cofres", "mochilas", "cuadros"}) NetClient.cfg.put("shop_" + k, "on"); if (Minecraft.getInstance().screen instanceof RoomScreen rs) rs.refresh(); })),
+        new Shot("04i4_tienda_fin", 5, (s, p) -> client(() -> { for (String k : new String[]{"tele", "cofres", "mochilas", "cuadros"}) NetClient.cfg.remove("shop_" + k); Minecraft.getInstance().setScreen(null); })),
         new Shot("05_pc_cuadro_comprado", 60, (s, p) -> { Rooms.buy(p, "foto"); Rooms.buy(p, "foto"); client(() -> { var mc = Minecraft.getInstance(); if (mc.screen != null) mc.setScreen(null); }); }),
         new Shot("06_cuadros", 120, (s, p) -> {
             client(() -> {

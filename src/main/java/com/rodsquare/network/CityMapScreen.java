@@ -54,6 +54,14 @@ public class CityMapScreen extends DeckScreen {
     static final int COL = 190, TOP = 36;
 
     @Override
+    /** 0.73: CIUDAD and MAPA hand each other where they were looking and whether they were centred on you, when you go from one to the other. */
+    static double shX, shZ;
+    static boolean shFollow, follow;
+    static long shAt;
+    static void share(double x, double z, boolean f) { shX = x; shZ = z; shFollow = f; shAt = Util.getMillis(); }
+    static boolean shared() { return Util.getMillis() - shAt < 3000; }
+    @Override public void removed() { if (minecraft != null && minecraft.level != null && minecraft.level.dimension() == Plots.WORLD) share(camX, camZ, follow); super.removed(); }
+
     void build() {
         NetClient.send("cityMap", null);
         NetClient.cityDirty = false;
@@ -64,6 +72,8 @@ public class CityMapScreen extends DeckScreen {
         if (mine != null && inCity) addRenderableWidget(new NButton(x, height - 66, w, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).accent(YELLOW));
         if (!NetClient.s(NetClient.cityMap, "clanName", "").isEmpty())
             addRenderableWidget(new NButton(x, height - 46, w, 18, ClientEvents.vt(forClan ? "COMPRO PARA MI CLAN: SÍ" : "COMPRO PARA MI CLAN: NO"), b -> { forClan = !forClan; rebuildWidgets(); }, forClan).accent(0xFF000000 | NetClient.i(NetClient.cityMap, "clanColor", 0xFFD23F)));
+        if (inCity && shared()) { shAt = 0; centred = true; camX = shX; camZ = shZ; follow = shFollow; }
+        if (inCity) addRenderableWidget(new NButton(x, height - 106, w, 18, ClientEvents.vt(follow ? "CENTRADO EN VOS: SÍ" : "CENTRAR EN VOS"), b -> { follow = !follow; rebuildWidgets(); }, follow).accent(YELLOW));
         if (inCity && !centred && Math.abs(minecraft.player.getZ() - Plots.OZ) < 700) { centred = true; camX = minecraft.player.getX(); camZ = minecraft.player.getZ();   // always opens on you
             if (Math.abs(camX - CityPlan.CX) < 70 && Math.abs(camZ - CityPlan.CZ) < 70) { camX = Plots.OX + (Plots.CELL - Plots.ROAD) / 2.0; camZ = Plots.OZ + (Plots.CELL - Plots.ROAD) / 2.0; zoom = Math.min(mapW(), height - 70) / ((2 * Plots.R + 1) * Plots.CELL + Plots.ROAD + 16f); } }   // from the centre: the whole city at once, to choose where to go
         int nm = WorldMap.marksHere().size();
@@ -177,6 +187,7 @@ public class CityMapScreen extends DeckScreen {
     @Override
     void drawUi(GuiGraphics g, int mx, int my, float pt) {
         parse();
+        if (follow && !dragging && minecraft.player != null && minecraft.level.dimension() == Plots.WORLD) { camX = minecraft.player.getX(); camZ = minecraft.player.getZ(); }   // (0.73) centred on you
         if (NetClient.cityDirty) { NetClient.cityDirty = false; NetClient.send("cityMap", null); }
         long now = Util.getMillis();
         g.fill(0, 0, width, height, 0xFF050505);
@@ -635,7 +646,7 @@ public class CityMapScreen extends DeckScreen {
         if (super.dragged(mx, my, button, dx, dy)) return true;
         if (!pressed) return false;
         if (!dragging && Math.hypot(mx - pressX, my - pressY) > 3) dragging = true;
-        if (dragging) { camX -= dx / zoom; camZ -= dy / zoom; }
+        if (dragging) { camX -= dx / zoom; camZ -= dy / zoom; if (follow) { follow = false; rebuildWidgets(); } }
         return true;
     }
 
