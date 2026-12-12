@@ -202,7 +202,7 @@ public final class LobbyFx {
             if (cam.distanceToSqr(l[0] + 0.5, l[1] + 0.5, l[2] + 0.5) > 96 * 96) continue;
             float x = l[0] + 0.5f, z = l[2] + 0.5f;
             disc(x, CityPlan.G + 1.01f, z, 1, 0, 0, 0, 0, 1, 5.5f, 0xFFC27A, 0.30f);   // on the ground
-            disc(x, l[1] + 0.5f, z, lv.x(), lv.y(), lv.z(), uv.x(), uv.y(), uv.z(), 2.4f, 0xFFD9A0, 0.50f);   // round its head, facing you
+            disc(x, l[1] + 0.5f, z, lv.x(), lv.y(), lv.z(), uv.x(), uv.y(), uv.z(), 1.3f, 0xFFD9A0, 0.40f);   // round its head, facing you
         }
         for (int[] p : CityPlan.SPOTS) {
             if (cam.distanceToSqr(p[0] + 0.5, p[1] + 0.5, p[2] + 0.5) > 96 * 96) continue;

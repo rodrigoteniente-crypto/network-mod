@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 25, CENTER = 9, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
+    static final int VERSION = 25, CENTER = 10, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center, ways;
 
@@ -551,6 +551,16 @@ public final class Lobby extends SavedData {
             so.screens.keySet().removeIf(k -> k >= gone);
             so.screens.putAll(moved);
             so.setDirty();
+            d.center = 9; d.setDirty();
+        }
+        if (d.center == 9) {   // 0.73: the centre's lamps, low (only they are touched)
+            if (CityPlan.SCREENS.isEmpty()) CityPlan.layout();
+            List<int[]> lamps = new ArrayList<>(CityPlan.LAMPS);
+            PENDING.add(() -> { for (int[] l : lamps) {
+                city.setBlock(new BlockPos(l[0], CityPlan.G + 1, l[2]), Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState(), 2);
+                city.setBlock(new BlockPos(l[0], CityPlan.G + 2, l[2]), Blocks.LANTERN.defaultBlockState(), 2);
+                for (int y = 3; y <= 4; y++) city.setBlock(new BlockPos(l[0], CityPlan.G + y, l[2]), Blocks.AIR.defaultBlockState(), 2);
+            } });
             d.center = CENTER; d.setDirty();
         }
         if (d.center < CENTER) {

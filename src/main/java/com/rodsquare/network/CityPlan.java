@@ -175,9 +175,9 @@ public final class CityPlan {
 
     /** A street lamp, as in the reference: a thin bright post with a light on top; its glow for the client. */
     void lamp(int dx, int dz) {
-        for (int y = G + 1; y <= G + 3; y++) r(dx, y, dz, "end_rod[facing=up]");   // a thin bright post, a tube of light
-        r(dx, G + 4, dz, "ochre_froglight");
-        if (!real) LAMPS.add(new int[]{CX + dx, G + 4, CZ + dz});
+        r(dx, G + 1, dz, "polished_blackstone_wall");   // (0.73: low, a dark stub with a lantern: the tall ones took too much room)
+        r(dx, G + 2, dz, "lantern");
+        if (!real) LAMPS.add(new int[]{CX + dx, G + 2, CZ + dz});
     }
 
     // ------------------------------------------------------------------ the giant screens (numbers 0-7, as always)
