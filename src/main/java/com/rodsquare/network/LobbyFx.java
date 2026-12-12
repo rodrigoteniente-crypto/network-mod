@@ -80,11 +80,25 @@ public final class LobbyFx {
             if (key.equals("#chat")) { chat(ps, buf, mc.font, s); buf.endBatch(); continue; }
             Images.Img img = Images.get(key);
             if (img == null) continue;
-            net.minecraft.resources.ResourceLocation rl = Images.texture(img, img.frame(Util.getMillis()), 0, 1, 1);
-            VertexConsumer iv = buf.getBuffer(RenderType.entityTranslucentEmissive(rl));
+            // (0.73) from one picture to the next it slides, as the signs in the street do: the old one up and out, the new one in from below
+            String[] sw = SWAP.computeIfAbsent(i, k -> new String[]{key, null, "0"});
+            long nowMs = Util.getMillis();
+            if (!key.equals(sw[0])) { sw[1] = sw[0]; sw[0] = key; sw[2] = Long.toString(nowMs); }
+            float sp01 = Math.min(1, (nowMs - Long.parseLong(sw[2])) / 700f), ease = sp01 * sp01 * (3 - 2 * sp01);
             CityPlan.Spec sp = spec(i);
-            image(iv, s, img.w / (float) img.h, sp == null ? 0 : sp.fx(), t + i * 1.7f, sp == null ? 0 : sp.fit(), sp == null ? null : sp.crop().get(key));
+            Images.Img was = sp01 < 1 && sw[1] != null && !sw[1].startsWith("#") ? Images.get(sw[1]) : null;
+            if (was != null) {
+                net.minecraft.resources.ResourceLocation wl = Images.texture(was, was.frame(nowMs), 0, 1, 1);
+                slide = ease;
+                image(buf.getBuffer(RenderType.entityTranslucentEmissive(wl)), s, was.w / (float) was.h, 0, t + i * 1.7f, sp == null ? 0 : sp.fit(), sp == null ? null : sp.crop().get(sw[1]));
+                buf.endBatch(RenderType.entityTranslucentEmissive(wl));
+                slide = ease - 1;
+            }
+            net.minecraft.resources.ResourceLocation rl = Images.texture(img, img.frame(nowMs), 0, 1, 1);
+            VertexConsumer iv = buf.getBuffer(RenderType.entityTranslucentEmissive(rl));
+            image(iv, s, img.w / (float) img.h, was != null || sp == null ? 0 : sp.fx(), t + i * 1.7f, sp == null ? 0 : sp.fit(), sp == null ? null : sp.crop().get(key));
             buf.endBatch(RenderType.entityTranslucentEmissive(rl));
+            slide = 0;
         }
         // the corridors' screens: the lives going on, whole in the frame, with who it is under them
         for (int i : Halls.screens()) {
@@ -701,6 +715,9 @@ public final class LobbyFx {
     }
 
     /** An uploaded image or GIF frame, fit inside the screen and lit like a display, moving with the effect the admin chose. */
+    /** What each screen showed last: {now, before, since when}; and how far the picture being drawn is slid (in screens: 1 a whole one up, -1 a whole one down). */
+    static final java.util.Map<Integer, String[]> SWAP = new java.util.HashMap<>();
+    static float slide;
     static void image(VertexConsumer v, CityPlan.Screen s, float aspect, int fx, float t) { image(v, s, aspect, fx, t, 0, null); }
     /** fit 1 or a crop: the image fills the screen and what does not fit is cut ({centre x, centre y, zoom} of the part shown).
      *  SUBE / BAJA: as wide as the screen, running up or down through it without end, like a digital sign. */
@@ -750,6 +767,13 @@ public final class LobbyFx {
                 t0 = (float) Math.floorMod((long) ((run + (1 - f0) * wh) * 100000), 100000L) / 100000f;
                 t1 = t0 - wh / strips;
                 if (t1 < 0) { t1 = 0; }
+            }
+            if (slide != 0) {   // slid, and cut to the screen
+                float Y0 = cy + y0 + slide * s.h(), Y1 = cy + y1 + slide * s.h(), a0 = Math.max(Math.min(Y0, Y1), 0), a1 = Math.min(Math.max(Y0, Y1), s.h());
+                if (a1 <= a0 || Y1 == Y0) continue;
+                float ta = t0 + (t1 - t0) * (a0 - Y0) / (Y1 - Y0), tb = t0 + (t1 - t0) * (a1 - Y0) / (Y1 - Y0);
+                c = new float[][]{pt(s, cx, cy, x0, a0 - cy, tilt), pt(s, cx, cy, x1, a0 - cy, tilt), pt(s, cx, cy, x1, a1 - cy, tilt), pt(s, cx, cy, x0, a1 - cy, tilt)};
+                t0 = ta; t1 = tb;
             }
             float[][] uv = {{ua, t0}, {ub, t0}, {ub, t1}, {ua, t1}};
             int r = (int) ((rgb >> 16 & 255) * bright), gr = (int) ((rgb >> 8 & 255) * bright), b = (int) ((rgb & 255) * bright);
