@@ -225,7 +225,7 @@ public final class Plots extends SavedData {
         CompoundTag op = t.getCompound("open");
         for (String k : op.getAllKeys()) d.open.put(UUID.fromString(k), op.getInt(k));
         if (d.rules < 2) d.upgradeRules();
-        if (d.rules < 5) { for (long bk : d.builtBlocks) RESTREET.add(bk); d.rules = 5; d.setDirty(); }   // (0.60.6: symmetric and mended; 0.72: the lamps of the centre, and twice as many)
+        if (d.rules < 6) { for (long bk : d.builtBlocks) RESTREET.add(bk); d.rules = 6; d.setDirty(); }   // (0.60.6: symmetric and mended; 0.72: twice the lamps, darker, a little different street by street)
         if (d.rules < 3) { for (Long k2 : d.lots.keySet()) d.lotLevel.put(k2, LOT_MAX); d.lotBox.clear(); d.rules = 3; d.setDirty(); }   // 0.60.3 made every lot then owned whole (kept: their old sizes were not kept); new ones start 8×8 again
         return d;
     }
@@ -949,15 +949,23 @@ public final class Plots extends SavedData {
             set(l, x, GROUND, z, st);
             for (int y = GROUND - 3; y < GROUND; y++) if (l.getBlockState(new BlockPos(x, y, z)).isAir()) set(l, x, y, z, Blocks.BLACKSTONE.defaultBlockState());   // (a hole from a blast)
             if (sa && sc && (ra == 0 || ra == ROAD - 1) && (rc == 0 || rc == ROAD - 1)) {   // a neon post on each corner of the crossing
-                for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, Blocks.END_ROD.defaultBlockState());   // (0.72: thin bright posts, as in the centre)
-                set(l, x, GROUND + 4, z, ((bi + bj & 1) == 0 ? Blocks.PEARLESCENT_FROGLIGHT : Blocks.OCHRE_FROGLIGHT).defaultBlockState());
+                lamp(l, x, z, bi + bj);
             }
             if (sa && sc && ra == 1 && rc == 0) sign(l, new BlockPos(x, GROUND + 1, z), 8, net.minecraft.world.item.DyeColor.WHITE, "", "AV " + (bi + R + 1), "CALLE " + (bj + R + 1), "");
-            if (!(sa && sc) && (across == 1 || across == ROAD - 2) && Math.floorMod(along, 8) == 0 && along > 0 && along < PER * LOT) {   // a lamp every eight along each sidewalk (0.72: the centre's, and one between each two there were, so the lots are seen at night)
-                for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, Blocks.END_ROD.defaultBlockState());
-                set(l, x, GROUND + 4, z, Blocks.OCHRE_FROGLIGHT.defaultBlockState());
-            }
+            if (!(sa && sc) && (across == 1 || across == ROAD - 2) && Math.floorMod(along, 8) == 0 && along > 0 && along < PER * LOT) lamp(l, x, z, sa ? bi : bj + 7);   // a lamp every eight along each sidewalk, its street's own
         }
+    }
+
+    /**
+     * A street lamp (0.72): a dark post with a copper lamp on top, dim. Each street has its own, out of three close ones
+     * (the post's stone and the copper's age): the city is not all the same, and never loud.
+     */
+    void lamp(ServerLevel l, int x, int z, int street) {
+        int k = Math.floorMod(street, 3);
+        BlockState post = (k == 1 ? Blocks.DEEPSLATE_TILE_WALL : Blocks.POLISHED_BLACKSTONE_WALL).defaultBlockState();
+        for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, post);
+        BlockState head = (k == 2 ? Blocks.WAXED_EXPOSED_COPPER_BULB : Blocks.WAXED_WEATHERED_COPPER_BULB).defaultBlockState().setValue(net.minecraft.world.level.block.CopperBulbBlock.LIT, true);
+        set(l, x, GROUND + 4, z, head);
     }
 
     /** 0.60.6: the streets already built are redone (symmetric, and mended), one block of the city a second. */

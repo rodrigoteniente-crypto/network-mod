@@ -356,8 +356,9 @@ public final class StickerFx extends RenderType {
                     if (use == null) break;
                     pass = ps2 == 0 ? 0 : h ? 1 : 2;
                     float lift = 0.002f + n * 0.0007f + ps2 * 0.0003f;
-                    if (s == CUBE) cube(ps.last(), buf.getBuffer(use), six(light), f, c.getFloat("x"), c.getFloat("y"), BIG, c.getFloat("r"), lift, 0);
-                    else face(ps.last(), buf.getBuffer(use), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, c.getFloat("x"), c.getFloat("y"), s.su(f), s.sv(f), c.getFloat("r"), lift, 0);
+                    float sz = c.contains("s") ? c.getFloat("s") : 1;   // (0.72: its own size; the older ones have none)
+                    if (s == CUBE) cube(ps.last(), buf.getBuffer(use), six(light), f, c.getFloat("x"), c.getFloat("y"), BIG * sz, c.getFloat("r"), lift, 0);
+                    else face(ps.last(), buf.getBuffer(use), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, c.getFloat("x"), c.getFloat("y"), s.su(f) * sz, s.sv(f) * sz, c.getFloat("r"), lift, 0);
                 }
                 pass = 0;
             }
@@ -366,8 +367,9 @@ public final class StickerFx extends RenderType {
         if (g) {
             int f = Math.min(faces - 1, (Integer) ghost[1]);
             RenderType rt = type((String) ghost[0]);
-            if (rt != null && s == CUBE) cube(ps.last(), buf.getBuffer(rt), six(light), f, (Float) ghost[2], (Float) ghost[3], BIG, (Float) ghost[4], 0.002f + n * 0.0007f, 0);
-            else if (rt != null) face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, (Float) ghost[2], (Float) ghost[3], s.su(f), s.sv(f), (Float) ghost[4], 0.002f + n * 0.0007f, 0);
+            float gz = "#preview".equals(ghost[0]) ? 1 : StickerScreen.nbSize;   // (the one being set down: as big as chosen)
+            if (rt != null && s == CUBE) cube(ps.last(), buf.getBuffer(rt), six(light), f, (Float) ghost[2], (Float) ghost[3], BIG * gz, (Float) ghost[4], 0.002f + n * 0.0007f, 0);
+            else if (rt != null) face(ps.last(), buf.getBuffer(rt), light, s.o[f], s.u[f], s.v[f], s.n[f], s, f, (Float) ghost[2], (Float) ghost[3], s.su(f) * gz, s.sv(f) * gz, (Float) ghost[4], 0.002f + n * 0.0007f, 0);
             if (rt != null && "#preview".equals(ghost[0]) && StickerScreen.Maker.anyHolo()) {   // the one being made, holographic: its colours running, as it will be
                 pass = 1;
                 RenderType lr = light("#preview");

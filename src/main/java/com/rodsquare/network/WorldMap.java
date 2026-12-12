@@ -61,6 +61,27 @@ public final class WorldMap {
         } catch (Exception ignored) { }
     }
 
+    /** The whole city, from the server (CityPicture), in parts: put in place of what was walked, and drawn again. */
+    static final Map<Integer, String> PIC = new HashMap<>();
+    static int picV = -1;
+    static void cityPicture(com.google.gson.JsonObject o) {
+        int v = NetClient.i(o, "v", 0), n = NetClient.i(o, "n", 1);
+        if (v != picV) { PIC.clear(); picV = v; }
+        PIC.put(NetClient.i(o, "i", 0), NetClient.s(o, "d", ""));
+        if (PIC.size() < n) return;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < n; i++) sb.append(PIC.getOrDefault(i, ""));
+        PIC.clear();
+        try (var in = new java.io.DataInputStream(new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(sb.toString()))))) {
+            loadCity();
+            Map<Long, int[]> m = CHUNKS.computeIfAbsent(CITY, k -> new HashMap<>());
+            int c = in.readInt();
+            for (int i = 0; i < c; i++) { long k = in.readLong(); int[] a = new int[256]; for (int j = 0; j < 256; j++) a[j] = in.readInt(); m.put(k, a); }
+            cityDirty = true; saveCity();
+            if (CITY.equals(dim)) dim = "";   // (drawn again from it at the next tick)
+        } catch (Exception ignored) { }
+    }
+
     static void load() {
         if (loaded) return;
         loaded = true;

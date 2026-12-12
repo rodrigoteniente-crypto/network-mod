@@ -970,6 +970,7 @@ public final class Stickers extends SavedData {
                 c.putInt("i", f.id); c.putString("k", f.key); c.putInt("p", sc.getInt("p")); c.putInt("t", sort); c.putInt("f", Math.max(0, Math.min(5, Net.i(o, "f", 0))));
                 c.putFloat("x", clamp(o, "x", 0, 1, 0.5f)); c.putFloat("y", clamp(o, "y", 0, 1, 0.5f)); c.putFloat("r", clamp(o, "r", -360, 360, 0));
                 if (to == -1 || to == -2 || to == -6) c.putFloat("s", clamp(o, "s", 0.3f, 1, 1));   // on the notebook, the backpack, the trousers: how big (1 is as big as they go)
+                else c.putFloat("s", clamp(o, "s", 0.3f, 1.5f, 1));   // on a thing (0.72): smaller or bigger than it was
                 l.add(c);
                 sk.shrink(1);
                 d.store(p, to, l);

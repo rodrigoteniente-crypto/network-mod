@@ -391,7 +391,7 @@ public class StickerScreen extends DeckScreen {
                 if (pend != null && !inspect) {   // set down: this is what sticks it (until then it can still be moved)
                     int by = slotRect(Math.max(4, max() - 1))[1] + 34;
                     NButton pb = addRenderableWidget(new NButton(wide() ? 464 : 226, wide() ? 265 : by, wide() ? 120 : 152, wide() ? 30 : 22, ClientEvents.vt("PEGAR"), b -> {
-                        if (pend != null && from >= 0 && !sticker(from).isEmpty()) NetClient.send("stPut", msg("from", from, "to", dest(), "f", (int) pend[0], "x", pend[1], "y", pend[2], "r", rot, "s", target == NB || target == BAG || target == TEE || target == PANTS ? nbSize : 1f));
+                        if (pend != null && from >= 0 && !sticker(from).isEmpty()) NetClient.send("stPut", msg("from", from, "to", dest(), "f", (int) pend[0], "x", pend[1], "y", pend[2], "r", rot, "s", nbSize));
                         pend = null; rebuildWidgets(); }, true));
                     pb.accent(RED); pb.primary = true;
                 }
@@ -875,7 +875,10 @@ public class StickerScreen extends DeckScreen {
         if (tab == CREAR && Maker.step == 2 && Maker.over(mx, my)) { Maker.zoom = Math.max(0.3f, Math.min(8, Maker.zoom * (sy > 0 ? 1.1f : 1 / 1.1f))); Maker.dirtyBase = true; return true; }
         if (tab == PEGAR && inspect) { tzoom = Math.max(0.6f, Math.min(4f, tzoom * (sy > 0 ? 1.15f : 1 / 1.15f))); return true; }
         if (tab == PEGAR && overList(mx, my) && carried().length > 8) { stAt += sy > 0 ? -1 : 1; return true; }   // more than eight: the wheel over the list goes through them
-        if (tab == PEGAR) { rot = (rot + (sy > 0 ? 15 : -15)) % 360; return true; }   // the wheel only turns it: every sticker is the same size
+        if (tab == PEGAR && org.lwjgl.glfw.GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(), org.lwjgl.glfw.GLFW.GLFW_MOUSE_BUTTON_RIGHT) == org.lwjgl.glfw.GLFW.GLFW_PRESS) {   // right button held: the wheel makes it bigger or smaller
+            float top = target == NB || target == BAG || target == TEE || target == PANTS ? 1f : 1.5f;
+            nbSize = Math.max(0.3f, Math.min(top, Math.round((nbSize + (sy > 0 ? 0.1f : -0.1f)) * 10) / 10f)); return true; }
+        if (tab == PEGAR) { rot = (rot + (sy > 0 ? 15 : -15)) % 360; return true; }   // the wheel turns it
         return super.wheeled(mx, my, sx, sy);
     }
 
@@ -1060,7 +1063,7 @@ public class StickerScreen extends DeckScreen {
             }
         }
         if (inspect) { looking(g, a); body(g, "Arrastrá: girar · Botón derecho: mover · Rueda: zoom · Doble click: centrar", 104, 300, alpha(SOFT, a)); return; }
-        body(g, "Arrastrá: girar · Rueda: girar el sticker " + Math.round(rot) + "° · Click: ubicarlo", target == NB ? 226 : 104, target == NB ? 298 : 300, alpha(SOFT, a));
+        body(g, "Arrastrá: girar · Rueda: girar " + Math.round(rot) + "° · Click der. + rueda: tamaño " + Math.round(nbSize * 100) + "% · Click: ubicarlo", target == NB ? 226 : 104, target == NB ? 298 : 300, alpha(SOFT, a));
         body(g, "Despegado: un sticker se pierde; un parche o un colgante vuelve.", target == NB ? 226 : 104, target == NB ? 286 : 312, alpha(MUTED, a));
         label(g, w ? (cube() ? "TUS STICKERS Y COLGANTES" : "TUS STICKERS") : target == BAG ? "PARCHES Y COLGANTES" : target == TEE ? "PARCHES PARA LA REMERA" : target == PANTS ? "PARCHES PARA EL PANTALÓN" : cube() ? "STICKERS Y COLGANTES" : "STICKERS PARA PEGAR", w ? 16 : 226, w ? 254 : 64, 1f, alpha(TEXT, a));
         int n = 0, cn = carried().length;

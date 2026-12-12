@@ -88,6 +88,7 @@ public final class NetClient {
             case "radioNear" -> { java.util.UUID u = java.util.UUID.fromString(s(o, "u", "")); String st = s(o, "s", ""); if (st.isEmpty()) RadioClient.OTHERS.remove(u); else RadioClient.OTHERS.put(u, st); }
             case "houseView" -> HouseView.onData(o);
             case "apts" -> { boolean first = AptView.data == null; AptView.data = o; if (first && mc.screen instanceof MenuScreen ms && MenuScreen.casaTab == 3) ms.reb(); }
+            case "cityPic" -> WorldMap.cityPicture(o);
             case "st" -> StickerScreen.onState(o);
             case "mk" -> MarketScreen.state = o;
             case "stWon" -> { StickerScreen.tab = StickerScreen.CAPSULA; mc.setScreen(new StickerScreen()); StickerScreen.wonId = i(o, "id", 0); StickerScreen.wonCap = i(o, "cap", 0); StickerScreen.wonX = o.has("x") ? o.getAsJsonObject("x") : null; StickerScreen.wonAt = now; }   // (after: the screen it leaves clears an old one)
