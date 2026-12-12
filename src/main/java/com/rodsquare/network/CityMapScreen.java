@@ -53,7 +53,6 @@ public class CityMapScreen extends DeckScreen {
     /** The column on the right, and the header's height: the plan lives in what is left. */
     static final int COL = 190, TOP = 36;
 
-    @Override
     /** 0.73: CIUDAD and MAPA hand each other where they were looking and whether they were centred on you, when you go from one to the other. */
     static double shX, shZ;
     static boolean shFollow, follow;
@@ -62,6 +61,7 @@ public class CityMapScreen extends DeckScreen {
     static boolean shared() { return Util.getMillis() - shAt < 3000; }
     @Override public void removed() { if (minecraft != null && minecraft.level != null && minecraft.level.dimension() == Plots.WORLD) share(camX, camZ, follow); super.removed(); }
 
+    @Override
     void build() {
         NetClient.send("cityMap", null);
         NetClient.cityDirty = false;
