@@ -488,7 +488,7 @@ public final class CityPlan {
 
     // ------------------------------------------------------------------ the four corridors (0.70: as in the reference)
 
-    static final int[] TINT = {0xFF1F3D, 0xD8C8A8, 0xFFD23F, 0xF4F4F2, 0x00E5FF};
+    static final int[] TINT = {0xFF1F3D, 0xD8C8A8, 0xF4F4F2};   // (0.73.5: the house's three, no more: red, bone, white)
     /** The live screens down each corridor, on the towers' walls: {side (-1 left, 1 right), from, to} along it (the PVP's door is on the north one's right, 52-60). */
     static final int[][][] SLOTS = {   // (0.73: each wall its own mirror, as its fins are: 26-38, 40-51, 53-65 about its middle, 45.5)
         {{-1, 26, 38}, {-1, 40, 51}, {-1, 53, 65}, {1, 26, 38}, {1, 40, 51}},   // (its {1, 53, 65} is made in square())
@@ -522,7 +522,7 @@ public final class CityPlan {
                 if (!real) SPOTS.add(new int[]{CX + ldx(d, uf, vm), G + 3, CZ + ldz(d, uf, vm), side * (ldx(d, 1, 0) - ldx(d, 0, 0)), side * (ldz(d, 1, 0) - ldz(d, 0, 0))});
             }
             if (!real) HALL.add(SCREENS.size());
-            lscreen("PASILLO " + WAYS[d] + " " + n, d, sl[0] < 0 ? 2 : 3, sl[1], sl[2], uf, G + 5, 7, n % 2 == 0 ? MOSAIC : WAVE, TINT[(n + d) % 5], "");
+            lscreen("PASILLO " + WAYS[d] + " " + n, d, sl[0] < 0 ? 2 : 3, sl[1], sl[2], uf, G + 5, 7, n % 2 == 0 ? MOSAIC : WAVE, TINT[(n + d) % TINT.length], "");
         }
     }
 

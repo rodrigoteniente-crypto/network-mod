@@ -176,7 +176,7 @@ public final class LobbyFx {
         String key = custom(i);
         if (key != null) { Images.Img img = Images.get(key); if (img != null) return Images.average(img, img.frame(Util.getMillis())); }
         return switch (s.kind()) {
-            case CityPlan.WAVE -> hsv(hue(s.rgb()) + 0.12f * Mth.sin(t * 0.8f), 0.8f, 1f);
+            case CityPlan.WAVE -> s.rgb();   // (0.73.5: its own colour, as it is: turned through the hues it came out green, yellow, cyan)
             case CityPlan.MOSAIC -> s.rgb();
             default -> s.rgb();
         };
@@ -577,8 +577,9 @@ public final class LobbyFx {
             case CityPlan.WAVE -> {   // a slow wave of the screen's own colour, dark troughs
                 for (int u = 0; u < w; u++) for (int v = 0; v < h; v++) {
                     float wv = 0.5f + 0.5f * Mth.sin(u * 0.3f + t * 1.4f) * Mth.sin(v * 0.4f - t * 0.9f + u * 0.05f);
-                    float k = baseHue + 0.04f * Mth.sin(v * 0.3f + t);
-                    cell(s, u + 0.05f, v + 0.05f, u + 0.95f, v + 0.95f, hsv(k, 0.8f, 0.25f + 0.75f * wv), 0.35f + 0.5f * wv);
+                    float br = 0.25f + 0.75f * wv;
+                    int c0 = s.rgb(), cw = (int) ((c0 >> 16 & 255) * br) << 16 | (int) ((c0 >> 8 & 255) * br) << 8 | (int) ((c0 & 255) * br);
+                    cell(s, u + 0.05f, v + 0.05f, u + 0.95f, v + 0.95f, cw, 0.35f + 0.5f * wv);
                 }
             }
             case CityPlan.MOSAIC -> {   // tiles in the city's colours (red, bone, white, black), changing every couple of seconds
