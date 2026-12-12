@@ -86,6 +86,8 @@ public final class Stickers extends SavedData {
     java.util.List<Integer> keysOf(UUID u) { return ownList(u, "keyst"); }
     /** The notebook's shell and keyboard in use. */
     java.util.List<Integer> nbStyle(UUID u) { ListTag l = design(u, "nbsel"); return l.isEmpty() ? java.util.List.of(0, 0) : java.util.List.of(l.getCompound(0).getInt("s"), l.getCompound(0).getInt("k")); }
+    /** The look of your name in use (0: plain). */
+    int nameSel(UUID u) { ListTag l = design(u, "namesel"); return l.isEmpty() ? 0 : l.getCompound(0).getInt("n"); }
     void own(UUID u, String key, int n) { CompoundTag c = new CompoundTag(); c.putInt("n", n); design(u, key).add(c); setDirty(); }
     java.util.List<Integer> skinOf(UUID u) { ListTag l = design(u, "skin"); return l.isEmpty() ? java.util.List.of(-1, 0) : java.util.List.of(l.getCompound(0).getInt("rgb"), l.getCompound(0).getInt("tex")); }
     int bagOn(UUID u) { ListTag l = design(u, BAGSKIN); return l.isEmpty() ? 0 : l.getCompound(0).getInt("m"); }
@@ -121,7 +123,7 @@ public final class Stickers extends SavedData {
             if (!un.isEmpty()) {   // a shell or a keyboard: yours as soon as you lack it; one you have stays a thing (to sell)
                 String[] w = un.split(":");
                 int n = w.length == 2 ? Integer.parseInt(w[1]) : -1;
-                String key = w[0].equals("shell") ? "shells" : w[0].equals("keys") ? "keyst" : null;
+                String key = w[0].equals("shell") ? "shells" : w[0].equals("keys") ? "keyst" : w[0].equals("name") ? "names" : null;
                 if (key == null || n < 1 || ownList(p.getUUID(), key).contains(n)) continue;
                 p.getInventory().setItem(i, ItemStack.EMPTY);
                 own(p.getUUID(), key, n);
@@ -520,6 +522,10 @@ public final class Stickers extends SavedData {
                 sd.setDirty();
             }
             if (!so.cfg.containsKey("capsSplit")) { so.cfg.put("capsSplit", "1"); so.setDirty(); }
+            if (!so.cfg.containsKey("capsNames")) {   // 0.74, once: the names' looks come out of whichever capsule gives the keyboards
+                for (var ce : sd.caps) { CompoundTag cc = (CompoundTag) ce; if ((cc.getInt("groups") & 16) != 0) cc.putInt("groups", cc.getInt("groups") | 1024); }
+                so.cfg.put("capsNames", "1"); so.setDirty(); sd.setDirty();
+            }
         } catch (Exception ex) { NetworkMod.LOG.warn("capsules split: {}", ex.toString()); }
         try { if (net.minecraft.util.profiling.jfr.JvmProfiler.INSTANCE.isRunning()) { net.minecraft.util.profiling.jfr.JvmProfiler.INSTANCE.stop(); NetworkMod.LOG.info("[limpieza] grabación de rendimiento cortada"); } } catch (Throwable t) { NetworkMod.LOG.warn("[limpieza] jfr: {}", t.toString()); }
         java.nio.file.Path dir = e.getServer().getServerDirectory().resolve("debug");
@@ -690,6 +696,7 @@ public final class Stickers extends SavedData {
         m.put("bagp", d.presetOf(p.getUUID(), d.bagOn(p.getUUID())));
         m.put("skin", d.skinOf(p.getUUID()));
         m.put("shells", d.shellsOf(p.getUUID())); m.put("keyst", d.keysOf(p.getUUID())); m.put("nbs", d.nbStyle(p.getUUID()));
+        m.put("names", d.ownList(p.getUUID(), "names")); m.put("nmsel", d.nameSel(p.getUUID()));
         List<Object> cl = new ArrayList<>();
         for (var e : d.caps) { CompoundTag c = (CompoundTag) e; Map<String, Object> cm = new LinkedHashMap<>(Map.of("id", c.getInt("id"), "name", c.getString("name"), "price", c.getInt("price"), "pill", c.getInt("pill"), "sign", c.getInt("sign"), "font", c.getInt("font"), "groups", c.getInt("groups"), "on", c.getBoolean("on")));
             cm.put("desc", c.getString("desc"));
@@ -716,7 +723,7 @@ public final class Stickers extends SavedData {
         ListTag nb = d.design(owner.getUUID(), NOTEBOOK), bag = d.design(owner.getUUID(), BAG);
         ListTag shirt = d.design(owner.getUUID(), SHIRT), pants = d.design(owner.getUUID(), PANTS);
         d.strip(nb); d.strip(bag); d.strip(shirt); d.strip(pants);
-        Net.send(to, "stNb", Map.of("u", owner.getUUID().toString(), "list", plain(nb), "bag", plain(bag), "shirt", plain(shirt), "pants", plain(pants), "look", d.look(owner.getUUID()), "bagm", d.bagOn(owner.getUUID()), "skin", d.skinOf(owner.getUUID()), "nbs", d.nbStyle(owner.getUUID())));
+        Net.send(to, "stNb", Map.of("u", owner.getUUID().toString(), "list", plain(nb), "bag", plain(bag), "shirt", plain(shirt), "pants", plain(pants), "look", d.look(owner.getUUID()), "bagm", d.bagOn(owner.getUUID()), "skin", d.skinOf(owner.getUUID()), "nbs", d.nbStyle(owner.getUUID()), "nm", d.nameSel(owner.getUUID())));
     }
 
     static void login(ServerPlayer p) {
@@ -795,6 +802,7 @@ public final class Stickers extends SavedData {
         if ((groups & 8) != 0) for (int n = 1; n < NbStyle.SHELL.length; n++) if (!NbStyle.gone(n) && (r < 0 || NbStyle.SHELL_RAR[n] == r)) out.add(new int[]{1, n});
         if ((groups & 16) != 0) for (int n = 1; n < NbStyle.KEYS.length; n++) if (r < 0 || NbStyle.KEYS_RAR[n] == r) out.add(new int[]{2, n});
         if ((groups & 32) != 0) for (int n = 1; n <= BAG_PRICE.length; n++) if (r < 0 || NbStyle.BAG_RAR[n - 1] == r) out.add(new int[]{3, n});
+        if ((groups & 1024) != 0) for (int n = 1; n < NameStyle.NAMES.length; n++) if (r < 0 || NameStyle.RAR[n] == r) out.add(new int[]{4, n});   // (0.74) looks for your name
         return out;   // (CABEZA, PIERNAS, PIES: nothing yet)
     }
 
@@ -819,15 +827,15 @@ public final class Stickers extends SavedData {
             if (logged != null) logged.putInt("id", f.id);
             msg.put("id", f.id);
         } else {
-            String name, key = won[0] == 1 ? "shells" : won[0] == 2 ? "keyst" : null;
+            String name, key = won[0] == 1 ? "shells" : won[0] == 2 ? "keyst" : won[0] == 4 ? "names" : null;
             int rr;
             boolean had;
             if (won[0] == 3) { name = "MOCHILA " + BAG_NAME[won[1] - 1]; rr = NbStyle.BAG_RAR[won[1] - 1]; had = bagsOf(u).contains(won[1]); if (had) hand(p, bagItem(won[1])); else { CompoundTag c = new CompoundTag(); c.putInt("m", won[1]); design(u, "bags").add(c); } }
             else {
-                name = won[0] == 1 ? "CARCASA " + NbStyle.SHELL[won[1]] : "TECLADO " + NbStyle.KEYS[won[1]];
-                rr = won[0] == 1 ? NbStyle.SHELL_RAR[won[1]] : NbStyle.KEYS_RAR[won[1]];
+                name = won[0] == 1 ? "CARCASA " + NbStyle.SHELL[won[1]] : won[0] == 4 ? "NOMBRE " + NameStyle.NAMES[won[1]] : "TECLADO " + NbStyle.KEYS[won[1]];
+                rr = won[0] == 1 ? NbStyle.SHELL_RAR[won[1]] : won[0] == 4 ? NameStyle.RAR[won[1]] : NbStyle.KEYS_RAR[won[1]];
                 had = ownList(u, key).contains(won[1]);
-                if (had) hand(p, unlockItem((won[0] == 1 ? "shell:" : "keys:") + won[1], name + " (REPETIDA)")); else own(u, key, won[1]);
+                if (had) hand(p, unlockItem((won[0] == 1 ? "shell:" : won[0] == 4 ? "name:" : "keys:") + won[1], name + (won[0] == 4 ? " (REPETIDO)" : " (REPETIDA)"))); else own(u, key, won[1]);
             }
             if (logged != null) { logged.putInt("id", -1); logged.putString("prize", name + (had ? " (repetida)" : "")); }
             msg.put("id", 0);
@@ -1074,7 +1082,7 @@ public final class Stickers extends SavedData {
                     cur.putInt("price", Math.max(1, Math.min(5000, Net.i(o, "price", cur.getInt("price")))));
                     cur.putInt("pill", Net.i(o, "pill", cur.getInt("pill")) & 0xFFFFFF); cur.putInt("sign", Net.i(o, "sign", cur.getInt("sign")) & 0xFFFFFF);
                     cur.putInt("font", Math.max(0, Math.min(NbStyle.FONTS.length - 1, Net.i(o, "font", cur.getInt("font")))));
-                    cur.putInt("groups", Net.i(o, "groups", cur.getInt("groups")) & 1023);
+                    cur.putInt("groups", Net.i(o, "groups", cur.getInt("groups")) & 2047);
                     { String ds = o.has("desc") ? o.get("desc").getAsString().trim() : cur.getString("desc"); cur.putString("desc", ds.substring(0, Math.min(60, ds.length()))); }   // (0.73.3) its line in the shop: the owner's words
                     cur.putBoolean("on", o.has("on") ? o.get("on").getAsBoolean() : cur.getBoolean("on"));
                     String img = o.has("img") ? o.get("img").getAsString() : cur.getString("img");   // the picture behind it (one of the server's images) and how it sits
@@ -1085,6 +1093,16 @@ public final class Stickers extends SavedData {
                 }
                 d.setDirty();
                 for (ServerPlayer t : s.getPlayerList().getPlayers()) send(t);   // the shop changes for everyone
+            }
+            case "stName" -> {   // (0.74) the look of your name: among the ones you have
+                int n = Net.i(o, "n", 0);
+                if (!d.ownList(me, "names").contains(n)) return;
+                ListTag l = d.design(me, "namesel");
+                l.clear();
+                CompoundTag c = new CompoundTag(); c.putInt("n", n); l.add(c);
+                d.setDirty();
+                for (ServerPlayer t : s.getPlayerList().getPlayers()) tellNotebook(p, t);
+                send(p);
             }
             case "stNbStyle" -> {   // the notebook's shell and keyboard: among the ones you have
                 int sh = Net.i(o, "s", d.nbStyle(me).get(0)), ks = Net.i(o, "k", d.nbStyle(me).get(1));

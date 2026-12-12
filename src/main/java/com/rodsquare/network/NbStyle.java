@@ -18,7 +18,7 @@ final class NbStyle {
     static final int[] BAG_RAR = {0, 1, 1, 2, 2};
 
     /** What a capsule can hold: groups of things, never single ones. */
-    static final String[] GROUPS = {"STICKERS", "PARCHES", "COLGANTES", "CARCASAS", "TECLADOS", "MOCHILAS", "CABEZA", "TORSO", "PIERNAS", "PIES"};
+    static final String[] GROUPS = {"STICKERS", "PARCHES", "COLGANTES", "CARCASAS", "TECLADOS", "MOCHILAS", "CABEZA", "TORSO", "PIERNAS", "PIES", "NOMBRES"};
     static final String[] FONTS = {"VT323", "MONO", "MINECRAFT"};
 
     static int mix(int a, int b, float t) {

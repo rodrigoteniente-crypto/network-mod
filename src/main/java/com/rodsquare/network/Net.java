@@ -42,6 +42,7 @@ public final class Net {
                 case "radioGet" -> Radio.send(p);
                 case "radioOn" -> Radio.on(p, s(o, "s", ""));
                 case "rmDel", "rmName", "rmOrder" -> RadioAdmin.msg(p, m.kind(), o);
+                case "chList", "chOpen", "chSeen", "chSend", "chGo", "chNew", "chAdd", "chLeave" -> Chat.msg(p, m.kind(), o);
                 case "spawnGo" -> Computers.go(p, l(o, "key", 0), o.has("start") && o.get("start").getAsBoolean());
                 case "spawnCancel" -> Computers.cancel(p);
                 case "pcExtract" -> Computers.extract(p);

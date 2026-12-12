@@ -238,6 +238,8 @@ public class MenuScreen extends DeckScreen {
     int friendsTop() { return 94 + 20 * Math.min(2, NetClient.arr(NetClient.social, "requests").size()); }
 
     void amigos(int x, int w) {
+        addRenderableWidget(new NButton(KX, 40, FW, 22, ClientEvents.vt(ChatScreen.unread() > 0 ? "CHATS · " + ChatScreen.unread() + " SIN LEER" : "CHATS"), b -> minecraft.setScreen(new ChatScreen()), false).primary(RED));   // (0.74) one to one, groups, the clan's
+        ChatScreen.ask();
         nameBox = addRenderableWidget(new EditBox(font, x, 64, w - 84, 18, Component.literal("nombre")));
         nameBox.setHint(ClientEvents.mono("Nombre del jugador").withColor(MUTED));
         nameBox.setMaxLength(16);
@@ -262,7 +264,8 @@ public class MenuScreen extends DeckScreen {
             Button loc = btn("UBICACIÓN", x + w - 128, fy, 74, b -> NetClient.send("sendLoc", java.util.Map.of("uuid", u)));
             loc.active = NetClient.b(o, "online");
             btn("QUITAR", x + w - 50, fy, 50, b -> NetClient.send("friendRemove", java.util.Map.of("uuid", u)));
-            if (myClan != null && !clanMates.contains(u)) { String nm = NetClient.s(o, "name", ""); btn("AL CLAN", x + w - 186, fy, 54, b -> NetClient.send("clanInvite", java.util.Map.of("name", nm, "uuid", u))); }   // call a friend into your clan
+            btn("CHAT", x + w - 170, fy, 38, b -> minecraft.setScreen(new ChatScreen(ChatScreen.dm(u))));   // (0.74)
+            if (myClan != null && !clanMates.contains(u)) { String nm = NetClient.s(o, "name", ""); btn("AL CLAN", x + w - 228, fy, 54, b -> NetClient.send("clanInvite", java.util.Map.of("name", nm, "uuid", u))); }   // call a friend into your clan
             fy += 24;
         }
         java.util.Set<String> known = new java.util.HashSet<>();

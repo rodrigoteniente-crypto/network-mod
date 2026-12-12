@@ -253,6 +253,16 @@ public class RoomScreen extends DeckScreen {
         switch (tab) {
             case RADIO -> radioBuild();
             case INICIO -> {
+                {   // (0.74) the looks of your name that you have: one back, one on
+                    var own = NetClient.arr(StickerScreen.state, "names");
+                    if (own.size() > 1) for (int dir = -1; dir <= 1; dir += 2) { int dd = dir; add(new NButton(dir < 0 ? 556 : 571, 44, 13, 13, ClientEvents.vt(dir < 0 ? "<" : ">"), b -> {
+                        int cur = StickerFx.NAMESTYLE.getOrDefault(minecraft.player.getUUID(), 0), at = 0;
+                        for (int k = 0; k < own.size(); k++) if (own.get(k).getAsInt() == cur) at = k;
+                        int nx = own.get(Math.floorMod(at + dd, own.size())).getAsInt();
+                        StickerFx.NAMESTYLE.put(minecraft.player.getUUID(), nx);
+                        NetClient.send("stName", java.util.Map.of("n", nx));
+                    }, false), 160); }
+                }
                 if (entry || inRoom) {
                     add(new NButton(204, 218, 380, 34, ClientEvents.vt("ENTRAR A LA CIUDAD"), b -> enter("city"), false).primary(RED).big(2f), 120);
                     if (owned()) add(new NButton(204, 256, 380, 22, ClientEvents.vt("IR A MI CASA"), b -> enter("home"), false).accent(BONE), 200);
@@ -504,7 +514,18 @@ public class RoomScreen extends DeckScreen {
         label(g, ".ONLINE", 204 + w0 + 6, 48, 0.9f, alpha(INK, a));
         String name = minecraft.player == null ? "" : minecraft.player.getGameProfile().getName().toUpperCase();
         float ns = Math.min(3.8f, 380f / Math.max(1, width(name, 1f)));
-        label(g, name, 204, 59, ns, alpha(TEXT, a));   // (0.72.1: a little higher and smaller: it touched the cards)
+        {   // (0.74) your name wears its look here too; the arrows go through the ones you have
+            int stl = StickerFx.NAMESTYLE.getOrDefault(minecraft.player.getUUID(), 0), nx = 204;
+            for (int i = 0; i < name.length(); i++) {
+                String ch = name.substring(i, i + 1);
+                int col = stl == 0 ? TEXT : NameStyle.color(stl, i, name.length(), now, 1f, RadioClient.on ? RadioClient.level : 0.5f);
+                int dp = NameStyle.depth(stl);
+                for (int d2 = dp; d2 >= 1; d2--) label(g, ch, nx + d2, 59 + d2 - Math.round(NameStyle.lift(stl, i, now, 0.5f)), ns, alpha(NameStyle.behind(stl, col), a));
+                label(g, ch, nx, 59 - Math.round(NameStyle.lift(stl, i, now, 0.5f)), ns, alpha(col, a));
+                nx += width(ch, ns);
+            }
+            if (NetClient.arr(StickerScreen.state, "names").size() > 1) label(g, "NOMBRE: " + NameStyle.NAMES[Math.max(0, Math.min(NameStyle.NAMES.length - 1, stl))], 552 - width("NOMBRE: " + NameStyle.NAMES[Math.max(0, Math.min(NameStyle.NAMES.length - 1, stl))], 0.8f), 48, 0.8f, alpha(StickerScreen.RAR[NameStyle.RAR[Math.max(0, Math.min(NameStyle.NAMES.length - 1, stl))]], a));
+        }
 
         int cy = 98, cw = 121, ch = 76;
         float a1 = t(now, 120, 280), a2 = t(now, 200, 280), a3 = t(now, 280, 280);

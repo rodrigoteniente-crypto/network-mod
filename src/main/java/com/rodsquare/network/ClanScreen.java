@@ -80,6 +80,7 @@ final class ClanScreen extends DeckScreen {
         boolean sure = Util.getMillis() - leaveAt < 4000;
         NButton leave = new NButton(LX, 304, 150, 16, ClientEvents.vt(sure ? "¿SEGURO? TOCÁ DE NUEVO" : "SALIR DEL CLAN"), b -> { if (Util.getMillis() - leaveAt < 4000) NetClient.send("clanLeave", null); else leaveAt = Util.getMillis(); rebuildWidgets(); }, false);
         addRenderableWidget(sure ? leave.primary(RED) : leave.accent(RED));
+        addRenderableWidget(new NButton(LX + 154, 304, LW - 154, 16, ClientEvents.vt("CHAT DEL CLAN"), b -> minecraft.setScreen(new ChatScreen("c:" + NetClient.s(c, "id", ""))), false).primary(RED));   // (0.74) there by itself, with the clan
         // right: places, the parcel, friends
         addRenderableWidget(new NButton(RX + 8, 124, 128, 16, ClientEvents.vt("APORTAR 10"), b -> NetClient.send("clanFund", Map.of("n", 10)), false).icon(net.minecraft.world.item.Items.DIAMOND));
         addRenderableWidget(new NButton(RX + 140, 124, 128, 16, ClientEvents.vt("APORTAR 1"), b -> NetClient.send("clanFund", Map.of("n", 1)), false).icon(net.minecraft.world.item.Items.DIAMOND));

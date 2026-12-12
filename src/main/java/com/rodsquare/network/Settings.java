@@ -7,7 +7,7 @@ import net.minecraft.client.Minecraft;
 
 /** Client preferences (N → AJUSTES), saved in .minecraft/network-ajustes.properties. */
 public final class Settings {
-    static boolean gifs = true, friendsHud = true, compass = true, sway = true;
+    static boolean chatWall = true, gifs = true, friendsHud = true, compass = true, sway = true;
     /** The soft light of the city's lamps and screens (0.70): off for a slow computer. */
     static boolean cityLights = true;
     static boolean sgTuned, langSet, asUser;
@@ -25,6 +25,7 @@ public final class Settings {
             gifs = Boolean.parseBoolean(p.getProperty("gifs", "true"));
             cityLights = Boolean.parseBoolean(p.getProperty("cityLights", "true"));
             friendsHud = Boolean.parseBoolean(p.getProperty("friendsHud", "true"));
+            chatWall = Boolean.parseBoolean(p.getProperty("chatWall", "true"));
             compass = Boolean.parseBoolean(p.getProperty("compass", "true"));
             sway = Boolean.parseBoolean(p.getProperty("sway", "true"));
             hideArmor = Boolean.parseBoolean(p.getProperty("hideArmor", "true"));
@@ -45,6 +46,7 @@ public final class Settings {
         p.setProperty("gifs", Boolean.toString(gifs));
         p.setProperty("cityLights", Boolean.toString(cityLights));
         p.setProperty("friendsHud", Boolean.toString(friendsHud));
+        p.setProperty("chatWall", Boolean.toString(chatWall));
         p.setProperty("compass", Boolean.toString(compass));
         p.setProperty("sway", Boolean.toString(sway));
         p.setProperty("hideArmor", Boolean.toString(hideArmor));

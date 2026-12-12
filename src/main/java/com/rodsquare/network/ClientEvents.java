@@ -420,6 +420,47 @@ public final class ClientEvents {
 
     @EventBusSubscriber(modid = "network", value = Dist.CLIENT)
     public static final class Game {
+        /** (0.74) A name with a look of its own (NameStyle): drawn by us, letter by letter, in place of the game's. */
+        @SubscribeEvent
+        static void nameTag(net.neoforged.neoforge.client.event.RenderNameTagEvent e) {
+            if (!(e.getEntity() instanceof net.minecraft.world.entity.player.Player p)) return;
+            int st = StickerFx.NAMESTYLE.getOrDefault(p.getUUID(), 0);
+            if (st <= 0) return;
+            Minecraft mc = Minecraft.getInstance();
+            e.setCanRender(net.neoforged.neoforge.common.util.TriState.FALSE);
+            boolean sneaky = p.isDiscrete();
+            if (!Minecraft.renderNames() || p == mc.getCameraEntity() && !Laptop.gui || mc.player == null || p.isInvisibleTo(mc.player) || p.isVehicle() || mc.getEntityRenderDispatcher().distanceToSqr(p) > (sneaky ? 32 * 32 : 64 * 64)) return;
+            if (Laptop.gui) return;   // (your figure in the notebook: no name over it)
+            net.minecraft.world.phys.Vec3 at = p.getAttachments().getNullable(net.minecraft.world.entity.EntityAttachment.NAME_TAG, 0, p.getViewYRot(e.getPartialTick()));
+            if (at == null) return;
+            String name = e.getContent().getString();
+            var font = mc.font;
+            var ps = e.getPoseStack();
+            ps.pushPose();
+            ps.translate(at.x, at.y + 0.5, at.z);
+            ps.mulPose(mc.getEntityRenderDispatcher().cameraOrientation());
+            ps.scale(0.025f, -0.025f, 0.025f);
+            var m = ps.last().pose();
+            long now = Util.getMillis();
+            float hp = Math.max(0, Math.min(1, p.getHealth() / Math.max(1, p.getMaxHealth()))), beat = Math.max(0, Math.min(1, RadioClient.level));
+            float x0 = -font.width(name) / 2f;
+            int bg = (int) (mc.options.getBackgroundOpacity(0.25f) * 255) << 24, light = e.getPackedLight();
+            font.drawInBatch(name, x0, 0, 0x20FFFFFF, false, m, e.getMultiBufferSource(), sneaky ? net.minecraft.client.gui.Font.DisplayMode.NORMAL : net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH, bg, light);   // its plate (and the name faint through walls, as the game does)
+            if (!sneaky) {
+                int n = name.length(), dp = NameStyle.depth(st);
+                float x = x0;
+                for (int i = 0; i < n; i++) {
+                    String ch = name.substring(i, i + 1);
+                    int col = NameStyle.color(st, i, n, now, hp, beat);
+                    float y = -NameStyle.lift(st, i, now, beat);
+                    for (int d2 = dp; d2 >= 1; d2--) { ps.pushPose(); ps.translate(d2 * 0.55f, d2 * 0.55f, d2 * 0.02f); font.drawInBatch(ch, x, y, NameStyle.behind(st, col), false, ps.last().pose(), e.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, light); ps.popPose(); }
+                    font.drawInBatch(ch, x, y, col, false, m, e.getMultiBufferSource(), net.minecraft.client.gui.Font.DisplayMode.NORMAL, 0, light);
+                    x += font.width(ch);
+                }
+            }
+            ps.popPose();
+        }
+
         /** Someone with a radio on: its station's picture beside their name (or a little speaker, if the station has none). */
         @SubscribeEvent
         static void radioTag(net.neoforged.neoforge.client.event.RenderNameTagEvent e) {

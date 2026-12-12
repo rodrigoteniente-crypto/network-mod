@@ -747,6 +747,31 @@ public final class ShotRunner {
         new Shot("44k_pestana_deptos", 60, (s, p) -> client(() -> { MenuScreen.casaTab = 3; AptView.sel = 1; AptView.data = null; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CASA)); })),
         new Shot("45c_clan_sin", 40, (s, p) -> client(() -> Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.CLAN)))),
         new Shot("45d_clan_con", 60, (s, p) -> { com.google.gson.JsonObject o = new com.google.gson.JsonObject(); o.addProperty("name", "PRUEBA"); o.addProperty("color", 0); Social.msg(p, "clanCreate", o); com.google.gson.JsonObject f = new com.google.gson.JsonObject(); f.addProperty("n", 10); Social.msg(p, "clanFund", f); Social.sync(p); }),
+        // ---- 0.74: the chats (the clan's, by itself) and the looks of a name
+        new Shot("45e0_chat_armar", 30, (s, p) -> {
+            com.google.gson.JsonObject o = new com.google.gson.JsonObject(); o.addProperty("name", "PRUEBA"); o.addProperty("color", 0); Social.msg(p, "clanCreate", o); Social.sync(p);
+            String id = "c:" + Social.get(s).memberOf.get(p.getUUID());
+            Chat.selfCheck();
+            p.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_SWORD));
+            String[] say = {"{\"k\":0,\"s\":\"buenas, alguien para ir al exterior?\"}", "{\"k\":1}", "{\"k\":3}", "{\"k\":0,\"s\":\"miren lo que encontre, un mensaje largo para ver como corta las lineas cuando no entra en un solo renglon del chat\"}", "{\"k\":2}", "{\"k\":9}"};
+            for (String j : say) { Chat.LAST.clear(); com.google.gson.JsonObject m = com.google.gson.JsonParser.parseString(j).getAsJsonObject(); m.addProperty("id", id); Chat.msg(p, "chSend", m); }
+            Chat.Room r = Chat.get(s).rooms.get(id);
+            com.google.gson.JsonObject bad = new com.google.gson.JsonObject(); bad.addProperty("id", "c:nadie"); bad.addProperty("k", 0); bad.addProperty("s", "x"); Chat.LAST.clear(); Chat.msg(p, "chSend", bad);   // a clan that is not yours: nothing
+            boolean ok = r != null && r.msgs.size() == 3 && r.msgs.get(2).getInt("k") == 0 && r.msgs.get(1).contains("it") && !Chat.get(s).rooms.containsKey("c:nadie");   // (the call to a parcel, off one, and kind 9: refused)
+            NetworkMod.LOG.info("click test chat-clan: {}", ok ? "PASS" : "FAILED " + (r == null ? "sin sala" : r.msgs.size() + " mensajes"));
+            Stickers d = Stickers.get(s);
+            for (int n : new int[]{6, 10, 15, 19}) d.own(p.getUUID(), "names", n);
+            com.google.gson.JsonObject nm = new com.google.gson.JsonObject(); nm.addProperty("n", 15); Stickers.msg(p, "stName", nm);
+            nm.addProperty("n", 3); Stickers.msg(p, "stName", nm);   // one you do not have: stays
+            NetworkMod.LOG.info("click test nombre-efecto: {}", d.nameSel(p.getUUID()) == 15 ? "PASS" : "FAILED " + d.nameSel(p.getUUID()));
+            client(() -> { ChatScreen.cur = id; Minecraft.getInstance().setScreen(new ChatScreen(id)); }); }),
+        new Shot("45e1_chat_clan", 40, (s, p) -> { }),
+        new Shot("45e2_chat_sin_fondo", 20, (s, p) -> client(() -> { Settings.chatWall = false; if (Minecraft.getInstance().screen instanceof ChatScreen cs) cs.rebuild(); })),
+        new Shot("45e3_chat_grupo_nuevo", 20, (s, p) -> client(() -> { Settings.chatWall = true; if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 1; cs.rebuild(); } })),
+        new Shot("45e4_nombre_inicio", 30, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.INICIO; Minecraft.getInstance().setScreen(new RoomScreen()); })),
+        new Shot("45e5_nombres_expositor", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.expoKind = 7; StickerScreen.expoSel = -1; StickerScreen.tab = StickerScreen.EXPO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("45e6_amigos", 30, (s, p) -> client(() -> { StickerScreen.admin = false; StickerScreen.expoKind = -1; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.AMIGOS)); })),
+        new Shot("45e9_fin", 5, (s, p) -> client(() -> Minecraft.getInstance().setScreen(null))),
         new Shot("46_mapa_soltar", 40, (s, p) -> client(() -> { MapScreen.tool = MapScreen.HAND; MapScreen m = new MapScreen(); MapScreen.editing = true; m.importPanel = true; Minecraft.getInstance().setScreen(m); })),
         // ---- the player's workshop, as someone who is not the owner: bought, a design sent, looked at by the owner, copies made, one put up for sale, the design taken back
         new Shot("47a_taller_comprar", 50, (s, p) -> { Stickers.TEST_HOME = true; for (int k = 0; k < 10; k++) p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 64)); Stickers.send(p);

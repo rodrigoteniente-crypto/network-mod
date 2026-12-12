@@ -530,7 +530,7 @@ public class StickerScreen extends DeckScreen {
                     addRenderableWidget(new EdgeSwatch(180 + k * 17, 134, 15, v, "#" + Integer.toHexString(v), e[3] == v, () -> { e[3] = v; rebuildWidgets(); })); }
                 for (int k = 0; k < NbStyle.FONTS.length; k++) { int v = k; addRenderableWidget(new NButton(180 + k * 72, 164, 70, 14, RoomScreen.capText(NbStyle.FONTS[k], k), b -> { e[4] = v; rebuildWidgets(); }, e[4] == k)); }
                 for (int k = 0; k < NbStyle.GROUPS.length; k++) { int v = k;
-                    addRenderableWidget(new NButton(180 + k % 5 * 80, 196 + k / 5 * 18, 78, 16, ClientEvents.vt(NbStyle.GROUPS[k]), b -> { e[5] ^= 1 << v; rebuildWidgets(); }, (e[5] >> k & 1) == 1)); }
+                    addRenderableWidget(new NButton(180 + k % 6 * 66, 196 + k / 6 * 18, 64, 16, ClientEvents.vt(NbStyle.GROUPS[k]), b -> { e[5] ^= 1 << v; rebuildWidgets(); }, (e[5] >> k & 1) == 1)); }
                 addRenderableWidget(new NButton(180, 244, 150, 16, ClientEvents.vt(e[6] == 1 ? "EN LA TIENDA: SÍ" : "EN LA TIENDA: NO"), b -> { e[6] ^= 1; rebuildWidgets(); }, e[6] == 1));
                 addRenderableWidget(new NButton(180, 270, 150, 20, ClientEvents.vt("GUARDAR"), b -> {
                     Map<String, Object> m = new java.util.HashMap<>(Map.of("id", e[0], "name", cName, "price", e[1], "pill", e[2], "sign", e[3], "font", e[4], "groups", e[5]));
@@ -1241,6 +1241,7 @@ public class StickerScreen extends DeckScreen {
         if ((gr & 8) != 0) for (int k = 1; k < NbStyle.SHELL.length; k++) if (!NbStyle.gone(k) && NbStyle.SHELL_RAR[k] == r) n++;
         if ((gr & 16) != 0) for (int k = 1; k < NbStyle.KEYS.length; k++) if (NbStyle.KEYS_RAR[k] == r) n++;
         if ((gr & 32) != 0) for (int k = 0; k < NbStyle.BAG_RAR.length; k++) if (NbStyle.BAG_RAR[k] == r) n++;
+        if ((gr & 1024) != 0) for (int k = 1; k < NameStyle.NAMES.length; k++) if (NameStyle.RAR[k] == r) n++;
         return n;
     }
 
@@ -1254,6 +1255,7 @@ public class StickerScreen extends DeckScreen {
         if ((gr & 8) != 0) for (int n = 1; n < NbStyle.SHELL.length; n++) if (!NbStyle.gone(n)) out.add(synth(1, n, "CARCASA " + NbStyle.SHELL[n], NbStyle.SHELL_RAR[n]));
         if ((gr & 16) != 0) for (int n = 1; n < NbStyle.KEYS.length; n++) out.add(synth(2, n, "TECLADO " + NbStyle.KEYS[n], NbStyle.KEYS_RAR[n]));
         if ((gr & 32) != 0) for (int n = 1; n <= Stickers.BAG_NAME.length; n++) out.add(synth(3, n, "MOCHILA " + Stickers.BAG_NAME[n - 1], NbStyle.BAG_RAR[n - 1]));
+        if ((gr & 1024) != 0) for (int n = 1; n < NameStyle.NAMES.length; n++) out.add(synth(4, n, "NOMBRE " + NameStyle.NAMES[n], NameStyle.RAR[n]));
         return out;
     }
     static JsonObject synth(int t, int n, String name, int rar) { JsonObject o = new JsonObject(); o.addProperty("t", t); o.addProperty("n", n); o.addProperty("name", name); o.addProperty("rar", rar); return o; }
@@ -1262,7 +1264,7 @@ public class StickerScreen extends DeckScreen {
     static boolean unlockIcon(GuiGraphics g, ItemStack st, int x, int y) {
         var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
         String u = cd == null ? "" : cd.getUnsafe().getString(Stickers.UNLOCK);
-        int t = u.startsWith("shell:") ? 1 : u.startsWith("keys:") ? 2 : 0;
+        int t = u.startsWith("shell:") ? 1 : u.startsWith("keys:") ? 2 : u.startsWith("name:") ? 4 : 0;
         if (t == 0) return false;
         int n;
         try { n = Integer.parseInt(u.substring(u.indexOf(':') + 1)); } catch (NumberFormatException ex) { return false; }
@@ -1271,6 +1273,7 @@ public class StickerScreen extends DeckScreen {
         g.pose().translate(0, 0, 210);   // over the paper
         g.fill(x, y, x + 16, y + 16, 0xFF0A0A0A);
         if (t == 1) drawPrize(g, 1, n, x + 8, y + 8, 22);
+        else if (t == 4) drawPrize(g, 4, n, x + 8, y + 8, 16);
         else for (int r = 0; r < 4; r++) for (int c = 0; c < 5; c++)   // (0.72.2: at this size the shop's drawing left the keys no room: here five by four, two dots each)
             g.fill(x + 1 + c * 3, y + 2 + r * 3, x + 3 + c * 3, y + 4 + r * 3, 0xFF000000 | NbStyle.key(n, r + 1, c * 3, RED, 0.5f + 0.5f * (float) Math.sin(now / 200.0 + c), now));
         g.pose().popPose();
@@ -1281,6 +1284,22 @@ public class StickerScreen extends DeckScreen {
     static void drawPrize(GuiGraphics g, int t, int n, float cx, float cy, int sz) {
         long now = Util.getMillis();
         int h = sz / 2;
+        if (t == 4) {   // a name's look: "Aa" wearing it
+            var font = net.minecraft.client.Minecraft.getInstance().font;
+            String[] ch = {"A", "a"};
+            float k = sz / 16f, x0 = -font.width("Aa") / 2f;
+            g.pose().pushPose(); g.pose().translate(cx, cy, 0); g.pose().scale(k, k, 1);
+            int dp = NameStyle.depth(n);
+            for (int i = 0; i < 2; i++) {
+                int col = NameStyle.color(n, i, 2, now, 1f, 0.6f);
+                float yy = -4 - NameStyle.lift(n, i, now, 0.6f);
+                for (int d2 = dp; d2 >= 1; d2--) g.drawString(font, ch[i], Math.round(x0 + d2 * 0.6f), Math.round(yy + d2 * 0.6f), NameStyle.behind(n, col), false);
+                g.drawString(font, ch[i], Math.round(x0), Math.round(yy), col, false);
+                x0 += font.width(ch[i]);
+            }
+            g.pose().popPose();
+            return;
+        }
         if (t == 1) {
             for (int x = -h + 4; x < h - 4; x++) g.fill(Math.round(cx) + x, Math.round(cy) - h / 2, Math.round(cx) + x + 1, Math.round(cy) + h / 2, NbStyle.shell(n, now, (x + h) / (float) sz));
             g.renderOutline(Math.round(cx) - h + 4, Math.round(cy) - h / 2, sz - 8, h, 0xFF050505);
@@ -1461,15 +1480,15 @@ public class StickerScreen extends DeckScreen {
     /** What can come out of a capsule now. */
     /** EXPOSITOR's filters: which kind (-1 all) and which rarity (-1 all). */
     static int expoKind = -1, expoRar = -1;
-    static final String[] EXPO_KINDS = {"TODO", "STICKERS", "PARCHES", "COLGANTES", "REMERAS", "CARCASAS", "TECLADOS", "MOCHILAS"}, EXPO_RARS = {"COMÚN", "RARO", "ÉPICO", "LEGEND."};
+    static final String[] EXPO_KINDS = {"TODO", "STICKERS", "PARCHES", "COLGANTES", "REMERAS", "CARCASAS", "TECLADOS", "MOCHILAS", "NOMBRES"}, EXPO_RARS = {"COMÚN", "RARO", "ÉPICO", "LEGEND."};
     static List<JsonObject> onDefs() { List<JsonObject> l = new ArrayList<>(); for (var e : NetClient.arr(state, "defs")) { JsonObject f = e.getAsJsonObject(); if (NetClient.b(f, "on") && (expoKind < 0 || NetClient.i(f, "kind", 0) == expoKind) && (expoRar < 0 || NetClient.i(f, "rar", 0) == expoRar)) l.add(f); }
-        for (JsonObject o : poolOf(8 | 16 | 32)) {   // 0.72.1: the shells, keyboards and backpacks too (kinds 4, 5, 6 here)
+        for (JsonObject o : poolOf(8 | 16 | 32 | 1024)) {   // 0.72.1: the shells, keyboards and backpacks too (kinds 4, 5, 6 here)
             int k = 3 + NetClient.i(o, "t", 0);
             if ((expoKind < 0 || expoKind == k) && (expoRar < 0 || NetClient.i(o, "rar", 0) == expoRar)) { o.addProperty("kind", k); o.addProperty("on", true); l.add(o); }
         }
         return l; }
-    static final String[] SYN_KIND = {"", "CARCASA", "TECLADO", "MOCHILA"};
-    static String expoKindName(JsonObject f) { return f.has("t") ? SYN_KIND[Math.max(0, Math.min(3, NetClient.i(f, "t", 0)))] : KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))]; }
+    static final String[] SYN_KIND = {"", "CARCASA", "TECLADO", "MOCHILA", "NOMBRE"};
+    static String expoKindName(JsonObject f) { return f.has("t") ? SYN_KIND[Math.max(0, Math.min(4, NetClient.i(f, "t", 0)))] : KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))]; }
 
 
     /** The admin's showcase: what can come out now, five big at a time like PERSONALIZAR; the chosen one big, turning in the light. */

@@ -71,6 +71,8 @@ public final class StickerFx extends RenderType {
     static final Map<UUID, int[]> SKINS = new HashMap<>();
     /** Each one's notebook: {shell, keyboard} (NbStyle). */
     static final Map<UUID, int[]> NBSTYLE = new HashMap<>();
+    /** Each one's name's look (NameStyle). */
+    static final Map<UUID, Integer> NAMESTYLE = new HashMap<>();
     static int[] nbStyle(UUID u) { return NBSTYLE.getOrDefault(u, new int[]{0, 0}); }
     static int claspCol(UUID u) { return KEYCOLS[(LOOKS.getOrDefault(u, 1) >> 10) & 7]; }
     /** The shop's backpacks each one owns, and the setup (1..5) on the one they wear. */
