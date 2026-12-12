@@ -234,6 +234,12 @@ public final class ShotRunner {
         new Shot("18g1c_taller_que_es", 30, (s, p) -> client(() -> { StickerScreen.Maker.step = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g1d_taller_imagen", 30, (s, p) -> client(() -> { StickerScreen.Maker.step = 1; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g1e_taller_vuelve", 20, (s, p) -> client(() -> { StickerScreen.Maker.step = 3; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g1f_click_pasos", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.kind = 0; StickerScreen.Maker.step = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),   // the mouse on the steps: PARCHE on the first page goes on to the bench as a patch
+        new Shot("18g1g_click_pasos2", 20, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof StickerScreen sc) { boolean hit = clickWidget(sc, "PARCHE");
+            NetworkMod.LOG.info("click test taller-paso: {}", hit && StickerScreen.Maker.kind == 1 && StickerScreen.Maker.step == 2 ? "PASS al banco como parche" : "FAILED " + hit + " " + StickerScreen.Maker.kind + " " + StickerScreen.Maker.step);
+            boolean nx = clickWidget(sc, "SIGUIENTE ▶");
+            NetworkMod.LOG.info("click test taller-siguiente: {}", nx && StickerScreen.Maker.step == 3 ? "PASS a terminar" : "FAILED " + nx + " " + StickerScreen.Maker.step);
+            StickerScreen.Maker.kind = 0; StickerScreen.Maker.edge = 0; StickerScreen.Maker.dirtyBase = true; StickerScreen.Maker.step = 3; sc.rebuild(); } })),
         new Shot("18g2_sticker_aprobar", 60, (s, p) -> client(() -> { StickerScreen.Maker.name = "PRUEBA"; StickerScreen.Maker.rar = 3; StickerScreen.Maker.approve(); })),
         new Shot("18g3_sticker_capsula", 22, (s, p) -> {   // buy three, open them (the sticker is a thing in your inventory), with a block and the pickaxe to try them on
             p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE)); p.getInventory().setItem(5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS)); p.getInventory().setItem(7, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
@@ -249,6 +255,13 @@ public final class ShotRunner {
             client(() -> { StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.wonAt = 0; StickerScreen.target = 0; StickerScreen.yaw = 0.5f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
         new Shot("18g4a_sticker_ubicado", 30, (s, p) -> { int l = loose(p); client(() -> { StickerScreen.from = l; StickerScreen.pend = new float[]{0, 0.35f, 0.62f}; StickerScreen.rot = 20; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),   // one set down on the pick, waiting for PEGAR
         new Shot("18g4a2_elegir_item", 30, (s, p) -> client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.target = -1; StickerScreen.from = -1; StickerScreen.hubPick = 2; Minecraft.getInstance().setScreen(new StickerScreen()); })),   // first step: what to work on
+        // ---- the mouse itself: a click on the thing sets the sticker down, a click on PEGAR sticks it (through the screen's own handling, to the server and back)
+        new Shot("18g4a3_click_ubicar", 30, (s, p) -> { CNT[0] = stuck(p, 0); int l = loose(p); client(() -> { StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.inspect = false; StickerScreen.target = 0; StickerScreen.hubPick = 2; StickerScreen.from = l; StickerScreen.pend = null; StickerScreen.rot = 0; StickerScreen.yaw = 0.5f; StickerScreen.pitch = 0.35f; Minecraft.getInstance().setScreen(new StickerScreen()); }); }),
+        new Shot("18g4a4_click_pegar", 30, (s, p) -> client(() -> { if (!(Minecraft.getInstance().screen instanceof StickerScreen sc)) { NetworkMod.LOG.info("click test pegar-ubicar: FAILED sin pantalla"); return; }
+            for (int dy = 0; dy <= 36 && StickerScreen.pend == null; dy += 6) for (int dx = -36; dx <= 36 && StickerScreen.pend == null; dx += 6) for (int sg = -1; sg <= 1 && StickerScreen.pend == null; sg += 2) clickUi(sc, 300 + dx, 156 + dy * sg);   // (as someone aiming at the tool would: until it lands on it)
+            NetworkMod.LOG.info("click test pegar-ubicar: {}", StickerScreen.pend != null ? "PASS quedó apoyado" : "FAILED");
+            NetworkMod.LOG.info("click test pegar-boton: {}", clickWidget(sc, "PEGAR") ? "PASS apretado" : "FAILED no está el botón"); })),
+        new Shot("18g4a5_click_pegado", 20, (s, p) -> NetworkMod.LOG.info("click test pegar-confirmar: {}", stuck(p, 0) == CNT[0] + 1 ? "PASS pegado en el pico" : "FAILED " + stuck(p, 0) + " de " + CNT[0])),
         new Shot("18g4b_sticker_bloque", 30, (s, p) -> client(() -> { StickerScreen.wonAt = 0; StickerScreen.tab = StickerScreen.PEGAR; StickerScreen.target = 5; StickerScreen.yaw = 0.6f; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4c_sticker_notebook", 30, (s, p) -> client(() -> { StickerScreen.target = StickerScreen.NB; StickerScreen.hubPick = 1; StickerScreen.pend = null; StickerScreen.yaw = 0.5f; Minecraft.getInstance().setScreen(new StickerScreen()); })),   // (built again: its own page, not drawn over the one before)
         new Shot("18g4c2_armadura_stickers", 50, (s, p) -> {   // a chestplate with two stickers, worn: they show on the chest, not on its picture
@@ -757,6 +770,16 @@ public final class ShotRunner {
     }
 
     /** The slot of a loose sticker you carry (of that kind: 0 sticker, 1 patch, 2 charm). */
+    static final int[] CNT = new int[1];
+    /** How many stickers are stuck on the thing in that slot. */
+    static int stuck(ServerPlayer p, int slot) { return Stickers.data(p.getInventory().getItem(slot)).getList(Stickers.TAG, 10).size(); }
+    /** A click of the mouse at that point of the notebook's page, through the screen's own handling. */
+    static void clickUi(DeckScreen d, float ux, float uy) { float[] w = d.toWindow(ux, uy); d.mouseClicked(w[0], w[1], 0); d.mouseReleased(w[0], w[1], 0); }
+    /** A click on the button that says exactly that; false if it is not on the page. */
+    static boolean clickWidget(DeckScreen d, String label) {
+        for (var c : new java.util.ArrayList<>(d.children())) if (c instanceof net.minecraft.client.gui.components.AbstractWidget w && w.visible && w.active && w.getMessage().getString().equals(ClientEvents.vt(label).getString())) { clickUi(d, w.getX() + w.getWidth() / 2f, w.getY() + w.getHeight() / 2f); return true; }
+        return false;
+    }
     /** The newest design a player made. */
     static Stickers.Def madeLast(ServerPlayer p) { Stickers.Def out = null; for (Stickers.Def f : Stickers.get(p.server).defs.values()) if (f.made()) out = f; return out; }
     static int loose(ServerPlayer p) { return loose(p, 0); }

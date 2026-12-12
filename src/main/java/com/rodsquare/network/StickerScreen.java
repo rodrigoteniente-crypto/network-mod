@@ -1056,12 +1056,12 @@ public class StickerScreen extends DeckScreen {
                 String kn = NbStyle.KEYS[Math.max(0, Math.min(NbStyle.KEYS.length - 1, sty[1]))];
                 label(g, "TECLADO", VX, VY + VS + 43, 0.9f, alpha(MUTED, a));
                 label(g, kn, VX + 117 - width(kn, 1f) / 2, VY + VS + 43, 1f, alpha(RAR[NbStyle.KEYS_RAR[Math.max(0, Math.min(NbStyle.KEYS.length - 1, sty[1]))]], a));
-                if (NetClient.arr(state, "keyst").size() <= 1 && NetClient.arr(state, "shells").size() <= 1) body(g, "Más carcasas y teclados: en las cápsulas de la TIENDA.", VX + 52, VY + VS + 56, alpha(MUTED, a));
+                if (NetClient.arr(state, "keyst").size() <= 1 && NetClient.arr(state, "shells").size() <= 1) body(g, "Más carcasas y teclados: en las cápsulas de la TIENDA.", 104, 324, alpha(MUTED, a));   // (beside VOLVER, clear of it)
             }
         }
         if (inspect) { looking(g, a); body(g, "Arrastrá: girar · Botón derecho: mover · Rueda: zoom · Doble click: centrar", 104, 300, alpha(SOFT, a)); return; }
-        body(g, "Arrastrá: girar · Rueda: girar el sticker " + Math.round(rot) + "° · Click: ubicarlo", target == NB ? 226 : 104, target == NB ? 322 : 300, alpha(SOFT, a));
-        body(g, "Despegado: un sticker se pierde; un parche o un colgante vuelve.", target == NB ? 226 : 104, target == NB ? 310 : 312, alpha(MUTED, a));
+        body(g, "Arrastrá: girar · Rueda: girar el sticker " + Math.round(rot) + "° · Click: ubicarlo", target == NB ? 226 : 104, target == NB ? 298 : 300, alpha(SOFT, a));
+        body(g, "Despegado: un sticker se pierde; un parche o un colgante vuelve.", target == NB ? 226 : 104, target == NB ? 286 : 312, alpha(MUTED, a));
         label(g, w ? (cube() ? "TUS STICKERS Y COLGANTES" : "TUS STICKERS") : target == BAG ? "PARCHES Y COLGANTES" : target == TEE ? "PARCHES PARA LA REMERA" : target == PANTS ? "PARCHES PARA EL PANTALÓN" : cube() ? "STICKERS Y COLGANTES" : "STICKERS PARA PEGAR", w ? 16 : 226, w ? 254 : 64, 1f, alpha(TEXT, a));
         int n = 0, cn = carried().length;
         if (cn > 8) { String pg = (stAt + 1) + "–" + (stAt + 8) + " de " + cn + " · rueda"; small(g, pg, (w ? 290 : 382) - Math.round(width(pg, 0.8f)), w ? 255 : 65, alpha(SOFT, a)); }
