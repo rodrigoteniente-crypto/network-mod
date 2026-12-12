@@ -499,7 +499,7 @@ final class TeeMaker {
         add(s, new Chip(rx + 141, 232, 47, RAR_SHORT[StickerScreen.Maker.rar], true, StickerScreen.RAR[StickerScreen.Maker.rar], () -> { StickerScreen.Maker.rar = (StickerScreen.Maker.rar + 1) % 4; s.rebuild(); }));
         EditBox name = s.addRenderableWidget(new EditBox(Minecraft.getInstance().font, rx, 250, rw, 16, Component.literal("nombre")));
         name.setMaxLength(24); name.setValue(StickerScreen.Maker.name); name.setHint(Component.literal("nombre de la prenda")); name.setResponder(v -> StickerScreen.Maker.name = v);
-        add(s, new Chip(rx, 270, hw, "ES UN: REMERA", false, 0, () -> { StickerScreen.Maker.kind = 0; s.rebuild(); }));
+        add(s, new Chip(rx, 270, hw, "ES UN: REMERA", false, 0, () -> { StickerScreen.Maker.step = 0; s.rebuild(); }));
         add(s, new Chip(rx + hw + 4, 270, hw, "EMPEZAR DE NUEVO", false, 0, () -> { layers.clear(); sel = -1; body = 0; sleeves = 1; face = 0; wear = 0; seamK = 50; seam = 3; pat = 0; pat2 = 1; general = false; preset(0); commit(); s.rebuild(); }));
         s.addRenderableWidget(new NButton(rx, 288, rw, 20, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> approve(), false).primary(RED));
     }
@@ -556,7 +556,7 @@ final class TeeMaker {
             bi.setRGB(0, 0, AW, AH, atlas, 0, AW);
             java.nio.file.Path tmp = java.nio.file.Files.createTempFile("network-tee", ".png");
             javax.imageio.ImageIO.write(bi, "png", tmp.toFile());
-            StickerScreen.Maker.kind = 3;
+            StickerScreen.Maker.kind = 3; StickerScreen.Maker.step = 2;
             StickerScreen.Maker.pendingKey = Images.importFile(tmp);
             java.nio.file.Files.deleteIfExists(tmp);
             Images.upload(StickerScreen.Maker.pendingKey);

@@ -102,7 +102,7 @@ public class StickerScreen extends DeckScreen {
     /** While something bought is opening nothing gets you out: not ESC, not a key; only its two buttons, when they come. */
     @Override public boolean shouldCloseOnEsc() { return wonAt <= 0; }
     @Override public boolean keyPressed(int key, int scan, int mods) {
-        if (tab == CREAR && Maker.kind == 3 && (mods & 2) != 0 && (key == 90 || key == 89)) { if (key == 90 && (mods & 1) == 0) TeeMaker.undo(); else TeeMaker.redo(); rebuildWidgets(); return true; }   // ctrl+z, ctrl+y / ctrl+shift+z
+        if (tab == CREAR && Maker.tee() && (mods & 2) != 0 && (key == 90 || key == 89)) { if (key == 90 && (mods & 1) == 0) TeeMaker.undo(); else TeeMaker.redo(); rebuildWidgets(); return true; }   // ctrl+z, ctrl+y / ctrl+shift+z
         return wonAt > 0 || super.keyPressed(key, scan, mods);
     }
 
@@ -285,12 +285,16 @@ public class StickerScreen extends DeckScreen {
     static final String[] KIND_TAG = {"STICKER", "PARCHE", "COLGANTE"};
     static final int[] KIND_COL = {0xFFF2F4F4, 0xFFFFD23F, 0xFF00E5FF};
     /** The slots listed on the right, grouped by kind (stickers, then patches, then charms): eight at most. */
-    int[] shown() {
-        int[] out = new int[8];
+    int[] shown() { int[] all = carried(); stAt = Math.max(0, Math.min(stAt, all.length - 8)); return java.util.Arrays.copyOfRange(all, stAt, Math.min(all.length, stAt + 8)); }
+    /** Every one you carry that goes on this; the list shows eight of them from here on (the wheel over it moves on). */
+    static int stAt;
+    int[] carried() {
+        int[] out = new int[41];
         int n = 0;
-        for (int k = 0; k < 3 && n < 8; k++) for (int i = 0; i < 41 && n < 8; i++) { CompoundTag c = sticker(i); if (listed(c) && c.getInt("t") == k) out[n++] = i; }
+        for (int k = 0; k < 3; k++) for (int i = 0; i < 41; i++) { CompoundTag c = sticker(i); if (listed(c) && c.getInt("t") == k) out[n++] = i; }
         return java.util.Arrays.copyOf(out, n);
     }
+    boolean overList(double mx, double my) { return wide() ? mx >= 16 && mx < 290 && my >= 250 && my < 300 : mx >= 226 && mx < 384 && my >= 62 && my < 158; }
     boolean listed(CompoundTag c) { int k = c.getInt("t"); return !c.isEmpty() && k != 3 && (target == BAG ? k != 0 : target == TEE ? k == 1 : target == PANTS ? k == 1 : target == -1 || k == 0 || k == 2 && cube()); }
     /** Whether what you hold can go on what you look at. */
     boolean fits() { return target == BAG ? kind() != 0 : target == TEE ? kind() == 1 : target == PANTS ? kind() == 1 : kind() == 0 || kind() == 2 && cube(); }
@@ -416,8 +420,28 @@ public class StickerScreen extends DeckScreen {
             }
             case CAPSULA -> { }   // (only the opening: it is bought in TIENDA)
             case CREAR -> {
-                if (Maker.kind == 3) { TeeMaker.build(this); break; }   // a shirt has its own bench
+                if (Maker.step < 0) Maker.step = Maker.src != null || Maker.kind == 3 ? 2 : 0;   // (straight to the bench if there is work on it)
+                if (Maker.tee()) { TeeMaker.build(this); break; }   // a shirt has its own bench
+                if (Maker.step > 1 && Maker.src == null) Maker.step = 1;   // (nothing to work on yet)
+                if (Maker.step > 0) btn("◀ ATRÁS", 16, 304, 80, () -> { Maker.step--; rebuildWidgets(); });
+                if (Maker.step == 0) {   // first: what it is, and nothing else on the page
+                    for (int k = 0; k < 4; k++) { int v = k; addRenderableWidget(new NButton(16 + k * 143, 96, 137, 44, ClientEvents.vt(KIND[k]), b -> { Maker.kind = v; if (v == 1 && Maker.edge == 0) Maker.edge = 1; Maker.dirtyBase = true; Maker.step = v == 3 || Maker.src != null ? 2 : 1; rebuildWidgets(); }, Maker.kind == k)); }
+                    break;
+                }
+                String[] shapes = {"CUADRADO", "REDONDO", "REDONDEADO", "SILUETA"}, brushes = {"NINGUNO", "RELIEVE", "HOLO", "BRILLO", "BORRAR"}, edges = {"BLANCO", "NEGRO", "ROJO", "AMARILLO", "CIAN", "VERDE", "VIOLETA"};
+                int kx = 226, kw = 160, kcw = 39, kgp = 1;
+                if (Maker.step == 1) {   // then its picture
+                TeeMaker.add(this, new TeeMaker.Chip(220, 150, 160, Maker.src == null ? "+ ELEGIR IMAGEN" : "+ ELEGIR OTRA IMAGEN", false, 0, () -> { java.nio.file.Path p = Pick.file(); if (p != null) { Maker.open(p); rebuildWidgets(); } }));
+                    if (Maker.src != null) addRenderableWidget(new NButton(424, 296, 160, 20, ClientEvents.vt("SIGUIENTE ▶"), b -> { Maker.step = 2; rebuildWidgets(); }, false).primary(RED));
+                    break;
+                }
                 btn("◀", 396, 248, 18, () -> Maker.tryAt--); btn("▶", 566, 248, 18, () -> Maker.tryAt++);   // try it on another thing
+                if (Maker.step == 2) {   // then how it looks: three things to decide, the rest behind MÁS HERRAMIENTAS
+                for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 90, kcw, shapes[k], Maker.shape == k, 0, () -> { Maker.shape = v; Maker.dirtyBase = true; rebuildWidgets(); })); }
+                addRenderableWidget(new Slider(kx, 124, kw, "BORDE", 0, 16, Maker.border, v -> Math.round(v) == 0 ? "SIN BORDE" : Math.round(v) + "", v -> { if (Math.round(v) != Maker.border) { Maker.border = (int) Math.round(v); Maker.dirtyBase = true; } }).accent(RED));
+                for (int k = 0; k < edges.length; k++) { int v = k; TeeMaker.add(this, new EdgeSwatch(kx + k * 23, 146, 21, Maker.EDGES[k], edges[k], Maker.edge == k, () -> { Maker.edge = v; Maker.dirtyBase = true; rebuildWidgets(); })); }
+                int kbw = (kw - kgp * 4) / 5;
+                    if (Maker.more) {
                 String[] bg = {"VARITA", "GOMA", "AUTOMÁTICO", "DESHACER"};   // the background out, as in a picture editor
                 for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(Maker.CX + k * 50, Maker.CY + Maker.CS + 12, 49, bg[k], k < 2 && Maker.brush == 5 + k, 0, () -> {
                     if (Maker.src == null) return;
@@ -428,23 +452,20 @@ public class StickerScreen extends DeckScreen {
                     }
                     rebuildWidgets();
                 })); }
-                String[] shapes = {"CUADRADO", "REDONDO", "REDONDEADO", "SILUETA"}, brushes = {"NINGUNO", "RELIEVE", "HOLO", "BRILLO", "BORRAR"}, edges = {"BLANCO", "NEGRO", "ROJO", "AMARILLO", "CIAN", "VERDE", "VIOLETA"};
-                int kx = 226, kw = 160, kcw = 39, kgp = 1;
-                TeeMaker.add(this, new TeeMaker.Chip(kx, 62, kw, "+ ELEGIR IMAGEN (O SOLTALA ACÁ)", false, 0, () -> { java.nio.file.Path p = Pick.file(); if (p != null) Maker.open(p); }));
-                for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 90, kcw, shapes[k], Maker.shape == k, 0, () -> { Maker.shape = v; Maker.dirtyBase = true; rebuildWidgets(); })); }
                 int[] kpx = {0, 64, 32, 16}; String[] kpn = {"HD", "64 PX", "32 PX", "16 PX"};
                 for (int k = 0; k < 4; k++) { int v = kpx[k]; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 106, kcw, kpn[k], Maker.pixel == v, 0, () -> { Maker.pixel = v; Maker.dirtyBase = true; rebuildWidgets(); })); }
-                addRenderableWidget(new Slider(kx, 124, kw, "BORDE", 0, 16, Maker.border, v -> Math.round(v) == 0 ? "SIN BORDE" : Math.round(v) + "", v -> { if (Math.round(v) != Maker.border) { Maker.border = (int) Math.round(v); Maker.dirtyBase = true; } }).accent(RED));
-                for (int k = 0; k < edges.length; k++) { int v = k; TeeMaker.add(this, new EdgeSwatch(kx + k * 23, 146, 21, Maker.EDGES[k], edges[k], Maker.edge == k, () -> { Maker.edge = v; Maker.dirtyBase = true; rebuildWidgets(); })); }
-                int kbw = (kw - kgp * 4) / 5;
                 for (int k = 0; k < 5; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kbw + kgp), 176, kbw, brushes[k], Maker.brush == k, 0, () -> { Maker.brush = v; rebuildWidgets(); })); }
                 addRenderableWidget(new Slider(kx, 192, kw, "PINCEL", 3, 48, Maker.bsize, v -> Math.round(v) + "", v -> Maker.bsize = (int) Math.round(v)).accent(RED));
                 TeeMaker.add(this, new TeeMaker.Chip(kx, 214, kw, "EFECTO DEL PINCEL EN TODO EL STICKER", false, 0, () -> { java.util.Arrays.fill(Maker.mask, (byte) (Maker.brush == 4 ? 0 : Maker.brush)); Maker.dirtyOut = true; }));
-                for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 244, kcw, KIND[k], Maker.kind == k, 0, () -> { Maker.kind = v; if (v == 1 && Maker.edge == 0) Maker.edge = 1; Maker.dirtyBase = true; rebuildWidgets(); })); }
-                for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 260, kcw, TeeMaker.RAR_SHORT[k], Maker.rar == k, RAR[k], () -> { Maker.rar = v; rebuildWidgets(); })); }
-                name = addRenderableWidget(new EditBox(font, kx, 278, kw, 14, Component.literal("nombre")));
+                    } else for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 176, kcw, brushes[k], Maker.brush == k, 0, () -> { Maker.brush = v; java.util.Arrays.fill(Maker.mask, (byte) v); Maker.dirtyOut = true; rebuildWidgets(); })); }   // (plain: the effect goes on the whole of it)
+                    TeeMaker.add(this, new TeeMaker.Chip(kx, 244, kw, Maker.more ? "MENOS HERRAMIENTAS" : "MÁS HERRAMIENTAS", Maker.more, 0, () -> { Maker.more = !Maker.more; rebuildWidgets(); }));
+                    addRenderableWidget(new NButton(kx, 296, kw, 20, ClientEvents.vt("SIGUIENTE ▶"), b -> { Maker.step = 3; rebuildWidgets(); }, false).primary(RED));
+                    break;
+                }
+                for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 126, kcw, TeeMaker.RAR_SHORT[k], Maker.rar == k, RAR[k], () -> { Maker.rar = v; rebuildWidgets(); })); }
+                name = addRenderableWidget(new EditBox(font, kx, 92, kw, 14, Component.literal("nombre")));
                 name.setMaxLength(24); name.setValue(Maker.name); name.setHint(Component.literal("nombre del sticker")); name.setResponder(v -> Maker.name = v);
-                addRenderableWidget(new NButton(kx, 296, kw, 20, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> Maker.approve(), false).primary(RED)).active = Maker.src != null;
+                addRenderableWidget(new NButton(kx, 152, kw, 24, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> Maker.approve(), false).primary(RED)).active = Maker.src != null;
             }
             case EXPO -> {
                 if (expoSel >= 0) btn("◀ VOLVER", 16, 304, 80, () -> { expoSel = -1; rebuildWidgets(); });
@@ -568,7 +589,7 @@ public class StickerScreen extends DeckScreen {
     void pose(PoseStack ps) {
         ps.translate(VX + vw() / 2f, VY + vh() / 2f, 400);
         if (inspect) { ps.translate(panX, panY, 0); ps.scale(1.15f * izoom, 1.15f * izoom, 1.15f * izoom); }
-        else if (wide()) ps.scale(1.1f, 1.1f, 1.1f);
+        else if (wide()) { StickerFx.Surf wf = target >= 0 ? surf(inv(target)) : null; float k = target >= 0 && (wf == null || wf.flat()) ? 1.35f : 1.1f; ps.scale(k, k, k); }   // (a tool is thin: it can come closer than a block)
         if (target == PANTS) { ps.scale(230, 230, -230); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, 0); return; }   // the trousers on their own
         if (target == TEE) { ps.scale(230, 230, -230); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, 0); return; }   // the shirt on its own
         if (target == BAG) { ps.scale(215, 215, -215); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, -3.5f / 16); return; }
@@ -699,8 +720,8 @@ public class StickerScreen extends DeckScreen {
             }
             if (overView(mx, my)) return true;
         }
-        if (tab == CREAR && Maker.kind == 3 && TeeMaker.over(mx, my)) { TeeMaker.down(mx, my); rebuildWidgets(); return true; }
-        if (tab == CREAR && Maker.kind != 3 && Maker.over(mx, my) && Maker.src != null) { Maker.touch(mx, my, b); return true; }
+        if (tab == CREAR && Maker.tee() && TeeMaker.over(mx, my)) { TeeMaker.down(mx, my); rebuildWidgets(); return true; }
+        if (tab == CREAR && !Maker.tee() && Maker.step == 2 && Maker.over(mx, my) && Maker.src != null) { Maker.touch(mx, my, b); return true; }
         return super.down(mx, my, b);
     }
 
@@ -718,7 +739,7 @@ public class StickerScreen extends DeckScreen {
             drag = null;
             return true;
         }
-        if (tab == CREAR && Maker.kind == 3) { boolean r = super.up(mx, my, b); TeeMaker.commit(); rebuildWidgets(); return r; }   // one finished change: one step back
+        if (tab == CREAR && Maker.tee()) { boolean r = super.up(mx, my, b); TeeMaker.commit(); rebuildWidgets(); return r; }   // one finished change: one step back
         if (tab == PEGAR && b == 0 && !moved && !inspect && overView(mx, my)) {   // a click, not a turn: it goes there
             float[] h = hit(mx, my);
             if (h != null && from >= 0 && !sticker(from).isEmpty()) { pend = h; click(); rebuildWidgets(); }   // set down there: PEGAR sticks it, another click moves it
@@ -746,8 +767,8 @@ public class StickerScreen extends DeckScreen {
             }
             return true;
         }
-        if (tab == CREAR && Maker.kind == 3) { if (TeeMaker.over(downX, downY)) { TeeMaker.drag(dx, dy); return true; } return super.dragged(mx, my, b, dx, dy); }
-        if (tab == CREAR && Maker.over(mx, my) && Maker.src != null) {
+        if (tab == CREAR && Maker.tee()) { if (TeeMaker.over(downX, downY)) { TeeMaker.drag(dx, dy); return true; } return super.dragged(mx, my, b, dx, dy); }
+        if (tab == CREAR && Maker.step == 2 && Maker.over(mx, my) && Maker.src != null) {
             if (b == 1) { float k = Math.min(Maker.sw, Maker.sh) / Maker.zoom / 200f; Maker.ox -= (float) dx * k; Maker.oy -= (float) dy * k; Maker.dirtyBase = true; } else if (Maker.brush != 5) Maker.touch(mx, my, b);
             return true;
         }
@@ -757,9 +778,10 @@ public class StickerScreen extends DeckScreen {
     @Override
     boolean wheeled(double mx, double my, double sx, double sy) {
         if (tab == CAPS && cEdit != null && !cImg.isEmpty() && overCard(mx, my)) { cBg[2] = Math.max(1000, Math.min(4000, cBg[2] + (int) Math.round(sy * 100))); return true; }
-        if (tab == CREAR && Maker.kind == 3) { TeeMaker.wheel(sy); TeeMaker.commit(); rebuildWidgets(); return true; }
-        if (tab == CREAR && Maker.over(mx, my)) { Maker.zoom = Math.max(0.3f, Math.min(8, Maker.zoom * (sy > 0 ? 1.1f : 1 / 1.1f))); Maker.dirtyBase = true; return true; }
+        if (tab == CREAR && Maker.tee()) { TeeMaker.wheel(sy); TeeMaker.commit(); rebuildWidgets(); return true; }
+        if (tab == CREAR && Maker.step == 2 && Maker.over(mx, my)) { Maker.zoom = Math.max(0.3f, Math.min(8, Maker.zoom * (sy > 0 ? 1.1f : 1 / 1.1f))); Maker.dirtyBase = true; return true; }
         if (tab == PEGAR && inspect) { tzoom = Math.max(0.6f, Math.min(4f, tzoom * (sy > 0 ? 1.15f : 1 / 1.15f))); return true; }
+        if (tab == PEGAR && overList(mx, my) && carried().length > 8) { stAt += sy > 0 ? -1 : 1; return true; }   // more than eight: the wheel over the list goes through them
         if (tab == PEGAR) { rot = (rot + (sy > 0 ? 15 : -15)) % 360; return true; }   // the wheel only turns it: every sticker is the same size
         return super.wheeled(mx, my, sx, sy);
     }
@@ -770,7 +792,7 @@ public class StickerScreen extends DeckScreen {
             catch (Exception ex) { said = ex.getMessage() == null ? "No se pudo abrir la imagen." : ex.getMessage(); saidOk = false; saidAt = Util.getMillis(); }
             return;
         }
-        if (op() && !files.isEmpty()) { tab = CREAR; if (Maker.kind == 3) TeeMaker.add(files.get(0)); else Maker.open(files.get(0)); rebuildWidgets(); } }
+        if (op() && !files.isEmpty()) { tab = CREAR; if (Maker.kind == 3) TeeMaker.add(files.get(0)); else Maker.open(files.get(0)); Maker.step = 2; rebuildWidgets(); } }
 
     static void thumb(GuiGraphics g, String key, int x, int y, int s) {
         var tee = StickerFx.tee(key);
@@ -805,7 +827,7 @@ public class StickerScreen extends DeckScreen {
         switch (tab) {
             case PEGAR -> stick(g, mx, my, a);
             case CAPSULA -> capsule(g, a, now);
-            case CREAR -> { if (Maker.kind == 3) TeeMaker.draw(g, this, a); else Maker.draw(g, this, a); }
+            case CREAR -> { if (Maker.tee()) TeeMaker.draw(g, this, a); else Maker.draw(g, this, a); }
             case CATALOGO -> catalog(g, a);
             case COMPRAS -> purchases(g, a);
             case ITEMS -> items(g, a, mx, my);
@@ -947,7 +969,8 @@ public class StickerScreen extends DeckScreen {
         body(g, "Arrastrá: girar · Rueda: girar el sticker " + Math.round(rot) + "° · Click: ubicarlo", target == NB ? 226 : 104, target == NB ? 322 : 300, alpha(SOFT, a));
         body(g, "Despegado: un sticker se pierde; un parche o un colgante vuelve.", target == NB ? 226 : 104, target == NB ? 310 : 312, alpha(MUTED, a));
         label(g, w ? (cube() ? "TUS STICKERS Y COLGANTES" : "TUS STICKERS") : target == BAG ? "PARCHES Y COLGANTES" : target == TEE ? "PARCHES PARA LA REMERA" : target == PANTS ? "PARCHES PARA EL PANTALÓN" : cube() ? "STICKERS Y COLGANTES" : "STICKERS PARA PEGAR", w ? 16 : 226, w ? 254 : 64, 1f, alpha(TEXT, a));
-        int n = 0;
+        int n = 0, cn = carried().length;
+        if (cn > 8) { String pg = (stAt + 1) + "–" + (stAt + 8) + " de " + cn + " · rueda"; small(g, pg, (w ? 290 : 382) - Math.round(width(pg, 0.8f)), w ? 255 : 65, alpha(SOFT, a)); }
         for (int i : shown()) {
             CompoundTag c = sticker(i);
             JsonObject f = def(c.getInt("i"));
@@ -1759,6 +1782,18 @@ public class StickerScreen extends DeckScreen {
         static int[] src, base = new int[N * N], out = new int[N * N];
         static final byte[] mask = new byte[N * N];
         static int sw, sh, shape, border = 8, pixel, brush, bsize = 12, rar, kind, edge, tol = 48;
+        /** Where you are: 0 what it is, 1 its picture, 2 how it looks, 3 its name and out to the shop (-1: not started). */
+        static int step = -1;
+        /** The finer tools, out of the way until asked for. */
+        static boolean more;
+        static boolean tee() { return kind == 3 && step != 0; }
+        static final String[] STEPS = {"1 QUÉ ES", "2 IMAGEN", "3 AJUSTAR", "4 TERMINAR"};
+        static final String[][] WHAT = {{"Se pega en items, cubos,", "cofres y la notebook."}, {"Va cosido en la mochila", "y en la ropa."}, {"Cuelga de la mochila,", "de un cubo o del pantalón."}, {"Una prenda entera:", "corte, tela y estampas."}};
+        static void steps(GuiGraphics g, int x, float a) { for (int k = 0; k < 4; k++) { label(g, STEPS[k], x, 65, 0.8f, alpha(k == step ? TEXT : k < step ? SOFT : MUTED, a)); x += Math.round(width(STEPS[k], 0.8f)) + 7; } }
+        static void labels(GuiGraphics g, float a) {
+            if (step == 2) { label(g, more ? "FORMA Y DEFINICIÓN" : "FORMA", 226, 81, 0.8f, alpha(MUTED, a)); label(g, "COLOR DEL BORDE", 226, 138, 0.8f, alpha(MUTED, a)); label(g, more ? "PINCEL DE EFECTOS" : "EFECTO", 226, 167, 0.8f, alpha(MUTED, a)); }
+            else { label(g, "NOMBRE", 226, 82, 0.8f, alpha(MUTED, a)); label(g, "RAREZA", 226, 116, 0.8f, alpha(MUTED, a)); label(g, "ES UN " + KIND[kind] + ". Al aprobarlo sale a la tienda.", 226, 184, 0.8f, alpha(MUTED, a)); }
+        }
         /** The picture as it came, and the steps back (each before a cut of the background). */
         static int[] orig;
         static final java.util.ArrayDeque<int[]> undo = new java.util.ArrayDeque<>();
@@ -1913,6 +1948,19 @@ public class StickerScreen extends DeckScreen {
         }
 
         static void draw(GuiGraphics g, StickerScreen sc, float a) {
+            steps(g, step < 2 ? 16 : 226, a);
+            if (step == 0) {
+                label(g, "¿QUÉ VAS A CREAR?", 16, 80, 1f, alpha(TEXT, a));
+                for (int k = 0; k < 4; k++) { sc.small(g, WHAT[k][0], 18 + k * 143, 146, alpha(SOFT, a)); sc.small(g, WHAT[k][1], 18 + k * 143, 156, alpha(SOFT, a)); }
+                return;
+            }
+            if (step == 1) {
+                label(g, "ELEGÍ LA IMAGEN DE TU " + KIND[kind], 16, 80, 1f, alpha(TEXT, a));
+                g.renderOutline(16, 96, 568, 150, alpha(LINE, a));
+                String t = src == null ? "o soltá un PNG o una imagen acá" : "Ya hay una imagen cargada: seguí, o elegí otra.";
+                body(g, t, 300 - sc.font.width(ClientEvents.mono(t)) / 2, 176, alpha(MUTED, a));
+                return;
+            }
             for (int y = 0; y < 10; y++) for (int x = 0; x < 10; x++) g.fill(CX + x * 20, CY + y * 20, CX + x * 20 + 20, CY + y * 20 + 20, (x + y) % 2 == 0 ? 0xFF1C1C1C : 0xFF121212);
             g.renderOutline(CX - 1, CY - 1, CS + 2, CS + 2, alpha(LINE, a));
             if (src == null) { body(g, "Soltá un PNG o una imagen acá.", CX + 20, CY + 94, alpha(MUTED, a)); return; }
@@ -1924,15 +1972,15 @@ public class StickerScreen extends DeckScreen {
                 long t = Util.getMillis();
                 for (int i = 0; i < 3; i++) { int bx = CX + Math.floorMod((int) (t / 9) - i * 110, CS + 140) - 70; g.fill(Math.max(CX, bx), CY, Math.min(CX + CS, bx + 16), CY + CS, 0x18FFFFFF); }
             }
-            body(g, brush == 5 ? "varita: tocá el fondo para sacarlo" : brush == 6 ? "goma: pasala por lo que querés sacar" : "rueda: zoom · botón derecho: mover", CX, CY + CS + 30, alpha(MUTED, a));
+            if (step == 2) body(g, brush == 5 ? "varita: tocá el fondo para sacarlo" : brush == 6 ? "goma: pasala por lo que querés sacar" : "rueda: zoom · botón derecho: mover", CX, CY + CS + 30, alpha(MUTED, a));
             // on what it will go on, in 3D, turning: the sticker on its front
             Object on = tryOn(sc);
             label(g, "ASÍ QUEDA", 396, 64, 1f, alpha(TEXT, a));
             long now = Util.getMillis();
             if (on instanceof String what) {   // the notebook, the backpack or the shirt: drawn as they are, with it on
                 label(g, what, 418, 252, 0.8f, alpha(SOFT, a));
-                label(g, "FORMA Y DEFINICIÓN", 226, 81, 0.8f, alpha(MUTED, a)); label(g, "COLOR DEL BORDE", 226, 138, 0.8f, alpha(MUTED, a));
-                label(g, "PINCEL DE EFECTOS", 226, 167, 0.8f, alpha(MUTED, a)); label(g, "QUÉ ES Y RAREZA", 226, 235, 0.8f, alpha(MUTED, a));
+                labels(g, a);
+                
                 g.flush();
                 var ps = g.pose();
                 ps.pushPose();
@@ -1954,8 +2002,8 @@ public class StickerScreen extends DeckScreen {
             ItemStack st = (ItemStack) on;
             String nm = st.getHoverName().getString().toUpperCase(java.util.Locale.ROOT);
             label(g, nm.length() > 20 ? nm.substring(0, 19) + "…" : nm, 418, 252, 0.8f, alpha(SOFT, a));
-            label(g, "FORMA Y DEFINICIÓN", 226, 81, 0.8f, alpha(MUTED, a)); label(g, "COLOR DEL BORDE", 226, 138, 0.8f, alpha(MUTED, a));
-            label(g, "PINCEL DE EFECTOS", 226, 167, 0.8f, alpha(MUTED, a)); label(g, "QUÉ ES Y RAREZA", 226, 235, 0.8f, alpha(MUTED, a));
+            labels(g, a);
+            
             var mc = net.minecraft.client.Minecraft.getInstance();
             var model = mc.getItemRenderer().getModel(st, mc.level, null, 0);
             StickerFx.Surf sf = StickerFx.surf(st, model);

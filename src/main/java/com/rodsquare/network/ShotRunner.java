@@ -227,8 +227,13 @@ public final class ShotRunner {
         new Shot("18e1_uniforme", 40, (s, p) -> { client(() -> { Uniform.test = true; RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),   // as someone who is not an operator: the black top
         new Shot("18e1b_uniforme_fin", 10, (s, p) -> client(() -> Uniform.test = false)),
         new Shot("18g_sticker_crear", 80, (s, p) -> client(() -> {   // the maker with a test picture: round, white edge, holographic all over
-            StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.open(picture("sticker", 0xFF1F3D, 0x00E5FF)); StickerScreen.Maker.shape = 1; java.util.Arrays.fill(StickerScreen.Maker.mask, (byte) 2);
+            StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.step = 2; StickerScreen.Maker.more = false; StickerScreen.Maker.open(picture("sticker", 0xFF1F3D, 0x00E5FF)); StickerScreen.Maker.shape = 1; java.util.Arrays.fill(StickerScreen.Maker.mask, (byte) 2);
             Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g1a_taller_mas", 30, (s, p) -> client(() -> { StickerScreen.Maker.more = true; Minecraft.getInstance().setScreen(new StickerScreen()); })),   // the finer tools open
+        new Shot("18g1b_taller_terminar", 30, (s, p) -> client(() -> { StickerScreen.Maker.more = false; StickerScreen.Maker.step = 3; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g1c_taller_que_es", 30, (s, p) -> client(() -> { StickerScreen.Maker.step = 0; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g1d_taller_imagen", 30, (s, p) -> client(() -> { StickerScreen.Maker.step = 1; Minecraft.getInstance().setScreen(new StickerScreen()); })),
+        new Shot("18g1e_taller_vuelve", 20, (s, p) -> client(() -> { StickerScreen.Maker.step = 3; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g2_sticker_aprobar", 60, (s, p) -> client(() -> { StickerScreen.Maker.name = "PRUEBA"; StickerScreen.Maker.rar = 3; StickerScreen.Maker.approve(); })),
         new Shot("18g3_sticker_capsula", 22, (s, p) -> {   // buy three, open them (the sticker is a thing in your inventory), with a block and the pickaxe to try them on
             p.getInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE)); p.getInventory().setItem(5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS)); p.getInventory().setItem(7, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
@@ -293,7 +298,7 @@ public final class ShotRunner {
         }),
         new Shot("18g4i0_sin_armadura", 10, (s, p) -> { p.getInventory().armor.set(2, net.minecraft.world.item.ItemStack.EMPTY); p.getInventory().armor.set(3, net.minecraft.world.item.ItemStack.EMPTY); client(() -> { TeeMaker.sleeves = 1; TeeMaker.preset(1); }); }),
         new Shot("18g4i_remera", 60, (s, p) -> client(() -> {   // the shirt bench with a picture on the chest
-            StickerScreen.inspect = false; StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.kind = 3; TeeMaker.add(picture("remera", 0xF4F4F2, 0x00E5FF));
+            StickerScreen.inspect = false; StickerScreen.admin = true; StickerScreen.tab = StickerScreen.CREAR; StickerScreen.Maker.kind = 3; StickerScreen.Maker.step = 2; TeeMaker.add(picture("remera", 0xF4F4F2, 0x00E5FF));
             Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("18g4i2_remera_manga", 30, (s, p) -> client(() -> { TeeMaker.face = 3; TeeMaker.sleeves = 2; TeeMaker.preset(2); TeeMaker.body = 2; TeeMaker.preset(2); if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
         new Shot("18g4i3_remera_sin_blanco", 30, (s, p) -> client(() -> { TeeMaker.face = 0; TeeMaker.sleeves = 1; TeeMaker.body = 2; TeeMaker.preset(0); TeeMaker.Layer l = TeeMaker.cur(); if (l != null) { l.keyW = 25; l.keyB = 25; l.rot = -15; l.sat = 0.4f; } TeeMaker.dirty = true; if (Minecraft.getInstance().screen instanceof StickerScreen sc) sc.rebuild(); })),
@@ -464,7 +469,7 @@ public final class ShotRunner {
         new Shot("44b5_inventario_centrado", 70, (s, p) -> { client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); RoomScreen.tab = RoomScreen.INVENTARIO; }); Rooms.pc(p); }),
         new Shot("44c0_comprar_mochila", 30, (s, p) -> { p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 20)); DIA0 = Loot.safeDiamonds(p); client(() -> NetClient.send("bagBuy", java.util.Map.of("m", 1))); }),
         new Shot("44c0b_comprar_mochila_ok", 20, (s, p) -> { boolean has = Stickers.get(p.server).bagsOf(p.getUUID()).contains(1); int paid = DIA0 - Loot.safeDiamonds(p); NetworkMod.LOG.info("click test compra-mochila: {} (cobró {})", has && paid == Stickers.BAG_PRICE[0] ? "PASS" : "FAILED", paid); }),
-        new Shot("44c2_crear_varita", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CREAR; StickerScreen.admin = true; StickerScreen.Maker.kind = 0; StickerScreen.Maker.tryAt = 0;
+        new Shot("44c2_crear_varita", 40, (s, p) -> client(() -> { StickerScreen.tab = StickerScreen.CREAR; StickerScreen.admin = true; StickerScreen.Maker.kind = 0; StickerScreen.Maker.step = 2; StickerScreen.Maker.more = true; StickerScreen.Maker.tryAt = 0;
             int w = 64; int[] px = new int[w * w]; for (int i = 0; i < px.length; i++) { int x = i % w, y = i / w; px[i] = (x - 32) * (x - 32) + (y - 32) * (y - 32) < 300 ? 0xFFE03050 : 0xFF2050E0; }
             StickerScreen.Maker.src = px; StickerScreen.Maker.orig = px.clone(); StickerScreen.Maker.sw = w; StickerScreen.Maker.sh = w; StickerScreen.Maker.shape = 0; StickerScreen.Maker.autoBg();
             java.util.Arrays.fill(StickerScreen.Maker.mask, (byte) 2); StickerScreen.Maker.dirtyOut = true; Minecraft.getInstance().setScreen(new StickerScreen()); })),
@@ -706,7 +711,7 @@ public final class ShotRunner {
         if (nx < SHOTS.length) run(s, nx);
     }
 
-    static final java.util.Set<String> FB = java.util.Set.of("44k_pestana_deptos", "18g4a_sticker_ubicado", "18g4a2_elegir_item", "45c_clan_sin", "45d_clan_con", "18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g6c_personalizar", "18g6b2_expositor_uno", "18g6f_mochila", "18g6g_items_cofres", "18g6d_cofre_stickers", "18g6e_cofre_banco", "18g3a_capsula_ruleta", "18g3c_capsula_tienda", "18g6b_expositor", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4h_inspeccionar", "18e1c_tienda", "18g4i_remera", "18g4i2_remera_manga", "18g4i3_remera_sin_blanco", "18g4i4_remera_texto", "18g4i5_remera_camuflaje", "10c2_cartel_recorte", "10c4_cartel_sube_2", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
+    static final java.util.Set<String> FB = java.util.Set.of("44k_pestana_deptos", "18g1a_taller_mas", "18g1b_taller_terminar", "18g1c_taller_que_es", "18g1d_taller_imagen", "18g4a_sticker_ubicado", "18g4a2_elegir_item", "45c_clan_sin", "45d_clan_con", "18b_pc_inicio", "18e_pc_tienda", "18g3b_capsula_premio", "18g6c_personalizar", "18g6b2_expositor_uno", "18g6f_mochila", "18g6g_items_cofres", "18g6d_cofre_stickers", "18g6e_cofre_banco", "18g3a_capsula_ruleta", "18g3c_capsula_tienda", "18g6b_expositor", "18g_sticker_crear", "18g3_sticker_capsula", "18g4_sticker_pegar", "18g4b_sticker_bloque", "18g4c_sticker_notebook", "18g4d_sticker_escudo", "18g4g_mochila", "18g4h_inspeccionar", "18e1c_tienda", "18g4i_remera", "18g4i2_remera_manga", "18g4i3_remera_sin_blanco", "18g4i4_remera_texto", "18g4i5_remera_camuflaje", "10c2_cartel_recorte", "10c4_cartel_sube_2", "18g4e_inventario_menu", "18g5_sticker_compras", "18g6_sticker_catalogo", "21_menu_casa", "21b_casa_rayos_x", "21c_casa_cofre", "27_ranking");
 
     /** Buys a capsule and opens it as INVENTARIO does. */
     static void capsule(ServerPlayer p) {
