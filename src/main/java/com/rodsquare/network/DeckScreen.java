@@ -94,7 +94,18 @@ abstract class DeckScreen extends Screen {
     @Override public boolean isPauseScreen() { return false; }
 
     /** How open the lid is, 0..1. */
-    float open() { return mode() == FLAT ? 1 : Ui.easeOut((Util.getMillis() - lidAt) / 620f); }
+    float open() {
+        if (mode() == FLAT) return 1;
+        float o = Ui.easeOut((Util.getMillis() - lidAt) / 620f);
+        return closingAt > 0 ? o * (1 - Ui.easeOut((Util.getMillis() - closingAt) / SHUT)) : o;   // (0.73.5) and it shuts the way it opened
+    }
+    /** Shutting: since when (0: not), and how long the lid takes. While it does, nothing on it answers. */
+    long closingAt;
+    static final float SHUT = 280f;
+    @Override public void onClose() {
+        if (mode() == FLAT || closingAt > 0 || minecraft == null) { super.onClose(); return; }
+        closingAt = Util.getMillis();
+    }
 
     /** The world behind zooms in while your PC is open in front of you (and comes back when it shuts). */
     static float fovFactor() {
@@ -107,6 +118,7 @@ abstract class DeckScreen extends Screen {
     @Override
     public final void render(GuiGraphics g, int rmx, int rmy, float pt) {
         Minecraft mc = minecraft;
+        if (closingAt > 0 && Util.getMillis() - closingAt >= SHUT) { mc.setScreen(null); return; }
         int W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
         float open = open();
         place(W, H, open);
@@ -308,6 +320,7 @@ abstract class DeckScreen extends Screen {
     boolean look;
 
     @Override public final boolean mouseClicked(double x, double y, int b) {
+        if (closingAt > 0) return true;
         float[] m = toUi(x, y);
         look = mode() == SIDE && (m[0] < 0 || m[1] < 0 || m[0] >= VW || m[1] >= VH);
         if (!look && b == 0 && m[1] >= 8 && m[1] < 30 && m[0] >= VW - 70 && m[0] < VW - 8 && minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser) {   // the clock, for the admin: the hidden page
