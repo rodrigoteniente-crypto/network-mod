@@ -39,7 +39,7 @@ final class RadioClient {
     private RadioClient() { }
 
     static final class Tr { String name, file; long ms; }
-    static final class St { String id, name; boolean logo; final List<Tr> tr = new ArrayList<>(); long total; }
+    static final class St { String id, name; boolean logo; final List<Tr> tr = new ArrayList<>(); long total, bytes; }
 
     record Chunk(short[] pcm, int ch, int rate, float level, float bass, float treble) { }
 
@@ -74,6 +74,7 @@ final class RadioClient {
             s.id = NetClient.s(so, "id", "?");
             s.name = NetClient.s(so, "name", s.id);
             s.logo = NetClient.b(so, "logo");
+            s.bytes = NetClient.l(so, "bytes", 0);
             for (JsonElement t : NetClient.arr(so, "tracks")) {
                 Tr tr = new Tr();
                 tr.name = NetClient.s(t.getAsJsonObject(), "n", "?");

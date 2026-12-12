@@ -99,7 +99,9 @@ final class Radio {
             for (Track t : st.tracks()) tr.add(Map.of("n", t.name(), "ms", t.ms(), "f", t.file().getFileName().toString()));
             long lv = 0;
             try { if (st.logo() != null) lv = Files.getLastModifiedTime(st.logo()).toMillis(); } catch (Exception ignored) { }
-            list.add(Map.of("id", st.id(), "name", st.name(), "logo", st.logo() != null, "lv", lv, "tracks", tr));
+            long bytes = 0;   // (0.74.2) what it weighs on the server's disk: its songs and its picture
+            try { for (Track t : st.tracks()) bytes += Files.size(t.file()); if (st.logo() != null) bytes += Files.size(st.logo()); } catch (Exception ignored) { }
+            list.add(Map.of("id", st.id(), "name", st.name(), "logo", st.logo() != null, "lv", lv, "tracks", tr, "bytes", bytes));
         }
         Net.send(p, "radio", Map.of("now", System.currentTimeMillis(), "st", list));
     }

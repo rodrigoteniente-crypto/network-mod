@@ -124,6 +124,17 @@ public class RoomScreen extends DeckScreen {
 
     @Override
     boolean down(double mx, double my, int b) {
+        if (tab == RADIO && b == 0) for (int i = 0; i < Math.min(6, RadioClient.stations.size()); i++) {
+            int[] r = radioCard(i);
+            if (mx < r[0] || mx >= r[0] + r[2] || my < r[1] || my >= r[1] + r[3]) continue;
+            var st = RadioClient.stations.get(i);
+            click();
+            boolean arm = st.id.equals(radioDel) && Util.getMillis() - radioDelAt < 4000;
+            if (radioBoss() && my < r[1] + 16 && mx >= r[0] + r[2] - (arm ? 52 : 16)) {   // the X; a second touch, on ¿BORRAR?, does it
+                if (arm) { NetClient.send("rmDel", Map.of("st", st.id)); radioDel = ""; } else { radioDel = st.id; radioDelAt = Util.getMillis(); }
+            } else { RadioClient.select(st.id); rebuildWidgets(); }
+            return true;
+        }
         if (tab == TIENDA && b == 0 && capView == 0 && !shopEdit) {   // (0.73.3) a capsule's card, not its price: what it can give
             List<JsonObject> cs = capsOn() ? caps() : List.of();
             int n = Math.min(3, cs.size() - capPage * 3);
@@ -387,22 +398,11 @@ public class RoomScreen extends DeckScreen {
 
     /** The same radio for everyone: the stations are folders of MP3s on the server; where it is in the song comes from the clock. */
     void radioBuild() {
-        var list = RadioClient.stations;
-        int y = 52;
-        for (int i = 0; i < Math.min(6, list.size()); i++) {
-            var st = list.get(i);
-            boolean now = st.id.equals(RadioClient.current);
-            add(new NButton(232, y, 352, 20, ClientEvents.vt((now ? "▶ " : "") + st.name.toUpperCase()), b -> { RadioClient.select(st.id); rebuildWidgets(); }, false).accent(now ? RED : BONE), 60 + i * 30);
-            y += 24;
-        }
         add(new NButton(232, 202, 40, 22, ClientEvents.vt("◀"), b -> { RadioClient.step(-1); rebuildWidgets(); }, false).accent(BONE), 200);
         add(new NButton(276, 202, 224, 22, ClientEvents.vt(RadioClient.on ? "PAUSA" : "ESCUCHAR"), b -> { RadioClient.toggle(); rebuildWidgets(); }, false).primary(RED), 220);
         add(new NButton(504, 202, 40, 22, ClientEvents.vt("▶"), b -> { RadioClient.step(1); rebuildWidgets(); }, false).accent(BONE), 240);
         add(new Slider(232, 234, 352, "VOLUMEN", 0, 100, RadioClient.vol, v -> Math.round(v) + "%", RadioClient::setVol).accent(RadioClient.vol > 80 ? RED : RadioClient.vol > 50 ? YELLOW : GREEN), 260);
-        add(new Slider(232, 260, 352, "RADIOS DE OTROS JUGADORES", 0, 100, RadioClient.others, v -> Math.round(v) == 0 ? "SILENCIO" : Math.round(v) + "%", RadioClient::setOthers).accent(BONE), 280);   // how loud you hear the ones other people carry or leave on the floor
         if (minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser) add(new NButton(16, 296, 200, 16, ClientEvents.vt("+ ARMAR Y EDITAR RADIOS"), b -> minecraft.setScreen(new RadioMaker()), false).accent(YELLOW), 300);   // (0.73) the owner's radio maker
-        if (minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser) { boolean ro = Radios.offClient();   // the owner's switch for the portable radios
-            add(new NButton(232, 288, 352, 16, ClientEvents.vt(ro ? "RADIOS PORTÁTILES: APAGADAS · TOCÁ PARA PRENDERLAS" : "RADIOS PORTÁTILES: PRENDIDAS · TOCÁ PARA APAGARLAS"), b -> { NetClient.send("adminCfg", Map.of("k", "radios", "v", ro ? "on" : "off")); NetClient.cfg.put("radios", ro ? "on" : "off"); rebuildWidgets(); }, !ro).accent(ro ? BONE : RED), 300); }
     }
 
     void radio(GuiGraphics g, long now) {
@@ -436,6 +436,7 @@ public class RoomScreen extends DeckScreen {
         }
         body(g, "EN VIVO · todos oyen lo mismo", px + 12, ly + ls + 72, alpha(MUTED, a));
         // the meter: green to 50, yellow to 80, red above; it lights as far as the music is playing right now
+        radioCards(g, a);
         int segs = 40, mx = 232, my = 262, mw = 352;
         for (int i = 0; i < segs; i++) {
             float at = (i + 0.5f) / segs;
@@ -444,9 +445,41 @@ public class RoomScreen extends DeckScreen {
             int x0 = mx + i * (mw / segs);
             g.fill(x0, my, x0 + mw / segs - 2, my + 8, alpha(col, (lit ? 0.95f : 0.18f) * a));
         }
-        boolean loud = RadioClient.vol > 80;
-        body(g, loud ? "FUERTE · se oye entera, sin filtro" : "RADIO · suena como a tus espaldas", 232, 276, alpha(loud ? RED : SOFT, a));
-        body(g, "Empieza al 50%. En cuevas hay eco; en el bosque, un eco corto.", 232, 288, alpha(MUTED, a));
+    }
+
+    /** (0.74.2) The stations as squares: its picture, its name, how many songs and what it weighs; the owner's X takes one off the server. */
+    /** A chance as it reads: whole when it is 1 or more, one decimal under that (never "0" for something that can come out). */
+    static String pct(float p) { return p <= 0 ? "0" : p >= 1 ? String.valueOf(Math.round(p)) : String.format("%.1f", Math.max(0.1f, p)); }
+    static String radioDel = ""; static long radioDelAt;
+    static int[] radioCard(int i) { return new int[]{232 + i % 3 * 119, 52 + i / 3 * 72, 114, 68}; }
+    boolean radioBoss() { return minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser; }
+    static String weight(long b) { return b >= 1 << 20 ? String.format("%.1f MB", b / 1048576f) : Math.max(1, b / 1024) + " KB"; }
+    void radioCards(GuiGraphics g, float a) {
+        var list = RadioClient.stations;
+        long all = 0;
+        for (var st : list) all += st.bytes;
+        for (int i = 0; i < Math.min(6, list.size()); i++) {
+            var st = list.get(i);
+            int[] r = radioCard(i);
+            boolean cur = st.id.equals(RadioClient.current);
+            g.fill(r[0], r[1], r[0] + r[2], r[1] + r[3], alpha(cur ? 0xFF1C1C1C : 0xFF101010, a));
+            g.renderOutline(r[0], r[1], r[2], r[3], alpha(cur ? RED : LINE, a));
+            var lg = RadioClient.LOGOS.get(st.id);
+            g.fill(r[0] + 6, r[1] + 6, r[0] + 46, r[1] + 46, alpha(0xFF050505, a));
+            if (lg != null) { g.setColor(1, 1, 1, a); g.blit(lg[0], r[0] + 6, r[1] + 6, 0, 0, 40, 40, 40, 40); g.setColor(1, 1, 1, 1); }
+            if (cur && RadioClient.on) label(g, "▶", r[0] + 52, r[1] + 8, 0.9f, alpha(RED, a));
+            body(g, st.tr.size() + (st.tr.size() == 1 ? " tema" : " temas"), r[0] + 52, r[1] + 22, alpha(MUTED, a));
+            body(g, weight(st.bytes), r[0] + 52, r[1] + 34, alpha(SOFT, a));
+            String nm = st.name.toUpperCase();
+            while (nm.length() > 3 && width(nm, 0.9f) > r[2] - 12) nm = nm.substring(0, nm.length() - 1);
+            label(g, nm, r[0] + 6, r[1] + 54, 0.9f, alpha(TEXT, a));
+            if (radioBoss()) {
+                boolean arm = st.id.equals(radioDel) && Util.getMillis() - radioDelAt < 4000;
+                if (arm) { g.fill(r[0] + r[2] - 52, r[1] + 3, r[0] + r[2] - 3, r[1] + 15, alpha(RED, a)); label(g, "¿BORRAR?", r[0] + r[2] - 49, r[1] + 6, 0.7f, alpha(INK, a)); }
+                else label(g, "X", r[0] + r[2] - 11, r[1] + 5, 0.8f, alpha(MUTED, a));
+            }
+        }
+        if (radioBoss() && !list.isEmpty()) body(g, "Todas las radios: " + weight(all) + " en el server. La X borra una y libera ese espacio.", 232, 280, alpha(MUTED, a));
     }
 
     static float spin, spinVel = 0.35f;
@@ -1187,7 +1220,7 @@ public class RoomScreen extends DeckScreen {
         label(g, "PROBABILIDAD", 470, 96, 0.8f, alpha(MUTED, a));
         for (int r = 0; r < 4; r++) {
             int cnt = StickerScreen.capPoolCount(gr, r);
-            String l = StickerScreen.RAR_NAME[r] + (tot > 0 && r < odds.size() ? "  " + Math.round(odds.get(r).getAsInt() * 100f / tot) + "%" : "");
+            String l = StickerScreen.RAR_NAME[r] + (tot > 0 && r < odds.size() ? "  " + pct(odds.get(r).getAsInt() * 100f / tot) + "%" : "");
             g.fill(470, 112 + r * 22, 476, 126 + r * 22, alpha(StickerScreen.RAR[r], a));
             label(g, l, 482, 112 + r * 22, 0.9f, alpha(cnt > 0 ? TEXT : MUTED, a));
             body(g, cnt + (cnt == 1 ? " cosa" : " cosas"), 482, 122 + r * 22, alpha(MUTED, a));

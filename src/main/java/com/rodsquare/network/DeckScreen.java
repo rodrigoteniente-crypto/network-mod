@@ -361,7 +361,8 @@ abstract class DeckScreen extends Screen {
         String clock = String.format("%02d:%02d", lt.getHour(), lt.getMinute());
         int cx = VW - 16 - Ui.width(clock, 1.3f);
         Ui.label(g, clock, cx, 13, 1.3f, Ui.alpha(Ui.SOFT, a));
-        String on = String.valueOf(NetClient.i(NetClient.roomPc, "city", 0));
+        var conn = Minecraft.getInstance().getConnection();   // (0.74.2) everyone on the server: the ones outside too
+        String on = String.valueOf(conn != null ? conn.getOnlinePlayers().size() : NetClient.i(NetClient.roomPc, "city", 0));
         int ox = cx - 12 - Ui.width(on, 1.3f);
         Ui.label(g, on, ox, 13, 1.3f, Ui.alpha(Ui.TEXT, a));
         g.fill(ox - 9, 15, ox - 3, 21, Ui.alpha(Ui.GREEN, a));
