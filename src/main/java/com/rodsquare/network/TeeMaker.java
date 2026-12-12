@@ -490,7 +490,8 @@ final class TeeMaker {
                         slide(s, x, y + 60, sw, "QUITAR BLANCO", 0, 100, l.keyW, v -> v < 1 ? "NO" : Math.round(v) + "%", v -> cur().keyW = (int) Math.round(v));
                         slide(s, x2, y + 60, sw, "QUITAR NEGRO", 0, 100, l.keyB, v -> v < 1 ? "NO" : Math.round(v) + "%", v -> cur().keyB = (int) Math.round(v));
                     }
-                    add(s, new Chip(x, more ? y + 84 : y + 44, w, more ? "MENOS HERRAMIENTAS" : "MÁS HERRAMIENTAS", more, 0, () -> { more = !more; s.rebuild(); }));
+                    add(s, new Chip(x, more ? y + 84 : y + 44, w / 2 - 1, more ? "MENOS HERRAMIENTAS" : "MÁS HERRAMIENTAS", more, 0, () -> { more = !more; s.rebuild(); }));
+                    add(s, new Chip(x + w / 2 + 1, more ? y + 84 : y + 44, w - w / 2 - 1, wand ? "VARITA: TOCÁ EL FONDO" : "VARITA MÁGICA", wand, 0, () -> { wand = !wand; s.rebuild(); }));   // (0.73) as on stickers: touch the background, it goes
                 }
             }
             if (layers.size() > 1) {   // which picture: the arrows go through them
@@ -529,7 +530,23 @@ final class TeeMaker {
     static boolean over(double mx, double my) { return mx >= CX && mx < CX + CW && my >= CY && my < CY + CH; }
     static float[] box(Layer l) { int[] c = canvas(); float w = l.size * c[2], h = w * l.h / l.w; return new float[]{c[0] + l.cx * c[2] - w / 2, c[1] + l.cy * c[3] - h / 2, w, h}; }
 
+    /** The magic wand is on: a touch on the chosen picture takes away the colour there and all like it joined to it. */
+    static boolean wand;
     static void down(double mx, double my) {
+        if (wand && sel >= 0 && sel < layers.size()) {
+            Layer l = layers.get(sel);
+            float[] b = box(l);
+            if (l.px != null && l.text == null && mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3]) {   // shortcut: a turned picture is touched as if straight; turn it after the wand
+                int px = (int) ((mx - b[0]) / b[2] * l.w), py = (int) ((my - b[1]) / b[3] * l.h);
+                if (l.flip) px = l.w - 1 - px;
+                var img = new java.awt.image.BufferedImage(l.w, l.h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                img.setRGB(0, 0, l.w, l.h, l.px, 0, l.w);
+                RadioMaker.wipe(img, Math.max(0, Math.min(l.w - 1, px)), Math.max(0, Math.min(l.h - 1, py)), 30);
+                l.px = img.getRGB(0, 0, l.w, l.h, null, 0, l.w);   // (a new one: the steps back keep theirs)
+                dirty = true;
+                return;
+            }
+        }
         sel = -1;
         for (int i = layers.size() - 1; i >= 0; i--) {
             Layer l = layers.get(i);
@@ -567,8 +584,13 @@ final class TeeMaker {
         var mc = Minecraft.getInstance();
         if (mc.player == null || a < 0.5f) return;
         Uniform.preview = TEX; Uniform.previewInfo = new int[]{1, rows(), sleeves == 3 ? 1 : 0};   // your figure, turning, in it
-        try { net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, 490, 190, 58, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f).rotateY(Util.getMillis() / 1400f), null, mc.player); }
-        finally { Uniform.preview = null; }
+        // (0.73) still, showing the side you are working on: turning, the shirt could not be looked at
+        var pl = mc.player;
+        float by = pl.yBodyRot, byo = pl.yBodyRotO, hy = pl.yHeadRot, hyo = pl.yHeadRotO, yr = pl.getYRot(), xr = pl.getXRot();
+        float look = 180 + (face == 1 ? 180 : face == 3 ? 70 : face == 4 ? -70 : 0);
+        pl.yBodyRot = pl.yBodyRotO = pl.yHeadRot = pl.yHeadRotO = look; pl.setYRot(look); pl.setXRot(0);
+        try { net.minecraft.client.gui.screens.inventory.InventoryScreen.renderEntityInInventory(g, 490, 190, 58, new org.joml.Vector3f(), new org.joml.Quaternionf().rotateZ(3.14159f), null, pl); }
+        finally { Uniform.preview = null; pl.yBodyRot = by; pl.yBodyRotO = byo; pl.yHeadRot = hy; pl.yHeadRotO = hyo; pl.setYRot(yr); pl.setXRot(xr); }
     }
 
     /** Approved: the picture goes to the server, and when it has it, into the shop. */

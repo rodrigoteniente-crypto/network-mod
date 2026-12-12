@@ -556,10 +556,10 @@ public final class Lobby extends SavedData {
         if (d.center == 9) {   // 0.73: the centre's lamps, low (only they are touched)
             if (CityPlan.SCREENS.isEmpty()) CityPlan.layout();
             List<int[]> lamps = new ArrayList<>(CityPlan.LAMPS);
-            PENDING.add(() -> { for (int[] l : lamps) {
-                city.setBlock(new BlockPos(l[0], CityPlan.G + 1, l[2]), Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState(), 2);
-                city.setBlock(new BlockPos(l[0], CityPlan.G + 2, l[2]), Blocks.LANTERN.defaultBlockState(), 2);
-                for (int y = 3; y <= 4; y++) city.setBlock(new BlockPos(l[0], CityPlan.G + y, l[2]), Blocks.AIR.defaultBlockState(), 2);
+            PENDING.add(() -> { for (int[] lp : lamps) {
+                city.setBlock(new BlockPos(lp[0], CityPlan.G + 1, lp[2]), Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState(), 2);
+                city.setBlock(new BlockPos(lp[0], CityPlan.G + 2, lp[2]), Blocks.LANTERN.defaultBlockState(), 2);
+                for (int y = 3; y <= 4; y++) city.setBlock(new BlockPos(lp[0], CityPlan.G + y, lp[2]), Blocks.AIR.defaultBlockState(), 2);
             } });
             d.center = CENTER; d.setDirty();
         }
