@@ -438,69 +438,88 @@ final class TeeMaker {
         }
     }
 
-    /** The bench on one page: the garment and its picture on the left, how it is cut, its colours and the chosen picture in the middle, how it looks on you and the finishing on the right. */
+    /** The finer tools of a picture (light, colour, taking a background out): out of the way until asked for. */
+    static boolean more;
+    static final String[] STEPS = {"1 QUÉ ES", "2 CORTE Y TELA", "3 ESTAMPAS", "4 TERMINAR"};
+    /** The bench, a step at a time (StickerScreen.Maker.step): 1 how the garment is cut and its colours, 2 its pictures and texts, 3 its name and out to the shop.
+     *  Always there: the face being worked on (left), how it looks on you (right), the drafts and undo. */
     static void build(StickerScreen s) {
         if (hist.isEmpty()) commit();
+        int st = StickerScreen.Maker.step;
         int x = 158, w = 228, cw = 55, gp = 2;
         // the face being worked on, under it
         String[] faces = {"FRENTE", "ESPALDA", "M. DER.", "M. IZQ."}; int[] fv = {0, 1, 3, 4};
         for (int k = 0; k < 4; k++) { int v = fv[k]; chip(s, CX + k * 33, CY + CH + 4, 32, faces[k], face == v && !general, () -> { face = v; general = false; sel = -1; }); }
-        chip(s, CX, CY + CH + 20, CW, general ? "PARA TODA LA PRENDA: SÍ" : "PARA TODA LA PRENDA: NO", general, () -> general = !general);
-        // PRENDA
-        for (int k = 0; k < 4; k++) { int v = k; chip(s, x + k * (cw + gp), 70, cw, STYLE[k], style == k, () -> preset(v)); }
-        for (int k = 0; k < 4; k++) { int v = k; chip(s, x + k * (cw + gp), 86, cw, SLEEVE[k], sleeves == k, () -> sleeves = v); }
-        chip(s, x, 102, w - 34, "DISEÑO DE TELA: " + PATTERN[pat], pat > 0, () -> pat = (pat + 1) % PATTERN.length);
-        chip(s, x + w - 32, 102, 32, "◀", false, () -> pat = Math.floorMod(pat - 1, PATTERN.length));
-        // COLOR: which part, then the palette
-        int pw = (w - gp * 7) / 8;
-        for (int k = 0; k < 8; k++) { int v = k; chip(s, x + k * (pw + gp), 130, pw, PART[k], part == k, () -> part = v); }
-        for (int k = 0; k < COLOURS.length; k++) { int v = k; add(s, new Swatch(x + k * 14, 147, 13, k, partColour() == k, () -> { paint(v); s.rebuild(); })); }
+        if (st == 2) chip(s, CX, CY + CH + 20, CW, general ? "PARA TODA LA PRENDA: SÍ" : "PARA TODA LA PRENDA: NO", general, () -> general = !general);
+        if (st == 1) {
+            // PRENDA
+            for (int k = 0; k < 4; k++) { int v = k; chip(s, x + k * (cw + gp), 70, cw, STYLE[k], style == k, () -> preset(v)); }
+            for (int k = 0; k < 4; k++) { int v = k; chip(s, x + k * (cw + gp), 86, cw, SLEEVE[k], sleeves == k, () -> sleeves = v); }
+            chip(s, x, 102, w - 34, "DISEÑO DE TELA: " + PATTERN[pat], pat > 0, () -> pat = (pat + 1) % PATTERN.length);
+            chip(s, x + w - 32, 102, 32, "◀", false, () -> pat = Math.floorMod(pat - 1, PATTERN.length));
+            // COLOR: which part, then the palette
+            int pw = (w - gp * 7) / 8;
+            for (int k = 0; k < 8; k++) { int v = k; chip(s, x + k * (pw + gp), 130, pw, PART[k], part == k, () -> part = v); }
+            for (int k = 0; k < COLOURS.length; k++) { int v = k; add(s, new Swatch(x + k * 14, 147, 13, k, partColour() == k, () -> { paint(v); s.rebuild(); })); }
+        }
         // IMAGEN: the chosen picture or text
         Layer l = cur();
-        int iy = 176, bw = (w - gp * 4) / 5;
-        chip(s, x, iy, bw, "+ IMAGEN", false, () -> { java.nio.file.Path p = Pick.file(); if (p != null) add(p); });
-        chip(s, x + (bw + gp), iy, bw, "+ TEXTO", false, () -> addText("NETWORK"));
-        if (l != null) {
-            chip(s, x + (bw + gp) * 2, iy, bw, "DUPLICAR", false, () -> { Layer c = cur().copy(); c.cx += 0.06f; c.cy += 0.06f; layers.add(c); sel = layers.size() - 1; });
-            chip(s, x + (bw + gp) * 3, iy, bw, l.flip ? "ESPEJO: SÍ" : "ESPEJAR", l.flip, () -> cur().flip = !cur().flip);
-            chip(s, x + (bw + gp) * 4, iy, bw, "BORRAR", false, () -> { layers.remove(cur()); sel = -1; });
-            int sw = (w - 8) / 2, x2 = x + sw + 8, y = iy + 20;
-            slide(s, x, y, sw, "TAMAÑO", 0.1, 3, l.size, TeeMaker::pct, v -> cur().size = (float) v);
-            slide(s, x2, y, sw, "GIRO", -180, 180, l.rot, v -> Math.round(v) + "°", v -> cur().rot = Math.round(v / 5) * 5f);
-            slide(s, x, y + 20, sw, "OPACIDAD", 0, 1, l.op, TeeMaker::pct, v -> cur().op = (float) v);
-            if (l.text != null) {   // a text: what it says, its letter, outline and colour
-                EditBox tb = s.addRenderableWidget(new EditBox(Minecraft.getInstance().font, x2, y + 21, sw, 16, Component.literal("texto")));
-                tb.setMaxLength(32); tb.setValue(l.text); tb.setResponder(v -> { Layer c = cur(); if (c != null && c.text != null && !v.equals(c.text)) { c.text = v; render(c); dirty = true; } });
-                chip(s, x, y + 42, sw, "LETRA: " + FONT[l.font], false, () -> { cur().font = (cur().font + 1) % FONT.length; render(cur()); });
-                chip(s, x2, y + 42, sw, l.outline ? "CONTORNO: SÍ" : "CONTORNO: NO", l.outline, () -> { cur().outline = !cur().outline; render(cur()); });
-                for (int k = 0; k < COLOURS.length; k++) { int v = k; add(s, new Swatch(x + k * 14, y + 62, 13, k, l.tcol == k, () -> { cur().tcol = v; render(cur()); dirty = true; s.rebuild(); })); }
-            } else {
-                slide(s, x2, y + 20, sw, "BRILLO", -1, 1, l.bri, TeeMaker::signed, v -> cur().bri = (float) v);
-                slide(s, x, y + 40, sw, "CONTRASTE", -1, 1, l.con, TeeMaker::signed, v -> cur().con = (float) v);
-                slide(s, x2, y + 40, sw, "SATURACIÓN", -1, 1, l.sat, TeeMaker::signed, v -> cur().sat = (float) v);
-                slide(s, x, y + 60, sw, "QUITAR BLANCO", 0, 100, l.keyW, v -> v < 1 ? "NO" : Math.round(v) + "%", v -> cur().keyW = (int) Math.round(v));
-                slide(s, x2, y + 60, sw, "QUITAR NEGRO", 0, 100, l.keyB, v -> v < 1 ? "NO" : Math.round(v) + "%", v -> cur().keyB = (int) Math.round(v));
+        int iy = 72, bw = (w - gp * 4) / 5;
+        if (st == 2) {
+            chip(s, x, iy, bw, "+ IMAGEN", false, () -> { java.nio.file.Path p = Pick.file(); if (p != null) add(p); });
+            chip(s, x + (bw + gp), iy, bw, "+ TEXTO", false, () -> addText("NETWORK"));
+            if (l != null) {
+                chip(s, x + (bw + gp) * 2, iy, bw, "DUPLICAR", false, () -> { Layer c = cur().copy(); c.cx += 0.06f; c.cy += 0.06f; layers.add(c); sel = layers.size() - 1; });
+                chip(s, x + (bw + gp) * 3, iy, bw, l.flip ? "ESPEJO: SÍ" : "ESPEJAR", l.flip, () -> cur().flip = !cur().flip);
+                chip(s, x + (bw + gp) * 4, iy, bw, "BORRAR", false, () -> { layers.remove(cur()); sel = -1; });
+                int sw = (w - 8) / 2, x2 = x + sw + 8, y = iy + 20;
+                slide(s, x, y, sw, "TAMAÑO", 0.1, 3, l.size, TeeMaker::pct, v -> cur().size = (float) v);
+                slide(s, x2, y, sw, "GIRO", -180, 180, l.rot, v -> Math.round(v) + "°", v -> cur().rot = Math.round(v / 5) * 5f);
+                slide(s, x, y + 20, sw, "OPACIDAD", 0, 1, l.op, TeeMaker::pct, v -> cur().op = (float) v);
+                if (l.text != null) {   // a text: what it says, its letter, outline and colour
+                    EditBox tb = s.addRenderableWidget(new EditBox(Minecraft.getInstance().font, x2, y + 21, sw, 16, Component.literal("texto")));
+                    tb.setMaxLength(32); tb.setValue(l.text); tb.setResponder(v -> { Layer c = cur(); if (c != null && c.text != null && !v.equals(c.text)) { c.text = v; render(c); dirty = true; } });
+                    chip(s, x, y + 42, sw, "LETRA: " + FONT[l.font], false, () -> { cur().font = (cur().font + 1) % FONT.length; render(cur()); });
+                    chip(s, x2, y + 42, sw, l.outline ? "CONTORNO: SÍ" : "CONTORNO: NO", l.outline, () -> { cur().outline = !cur().outline; render(cur()); });
+                    for (int k = 0; k < COLOURS.length; k++) { int v = k; add(s, new Swatch(x + k * 14, y + 62, 13, k, l.tcol == k, () -> { cur().tcol = v; render(cur()); dirty = true; s.rebuild(); })); }
+                } else {
+                    if (more) {
+                        slide(s, x2, y + 20, sw, "BRILLO", -1, 1, l.bri, TeeMaker::signed, v -> cur().bri = (float) v);
+                        slide(s, x, y + 40, sw, "CONTRASTE", -1, 1, l.con, TeeMaker::signed, v -> cur().con = (float) v);
+                        slide(s, x2, y + 40, sw, "SATURACIÓN", -1, 1, l.sat, TeeMaker::signed, v -> cur().sat = (float) v);
+                        slide(s, x, y + 60, sw, "QUITAR BLANCO", 0, 100, l.keyW, v -> v < 1 ? "NO" : Math.round(v) + "%", v -> cur().keyW = (int) Math.round(v));
+                        slide(s, x2, y + 60, sw, "QUITAR NEGRO", 0, 100, l.keyB, v -> v < 1 ? "NO" : Math.round(v) + "%", v -> cur().keyB = (int) Math.round(v));
+                    }
+                    add(s, new Chip(x, more ? y + 84 : y + 44, w, more ? "MENOS HERRAMIENTAS" : "MÁS HERRAMIENTAS", more, 0, () -> { more = !more; s.rebuild(); }));
+                }
+            }
+            if (layers.size() > 1) {   // which picture: the arrows go through them
+                chip(s, x + w - 64, 59, 14, "◀", false, () -> sel = Math.floorMod(layers.indexOf(cur()) - 1, layers.size()));
+                chip(s, x + w - 14, 59, 14, "▶", false, () -> sel = Math.floorMod(layers.indexOf(cur()) + 1, layers.size()));
             }
         }
-        if (layers.size() > 1) {   // which picture: the arrows go through them
-            chip(s, x + w - 64, 163, 14, "◀", false, () -> sel = Math.floorMod(layers.indexOf(cur()) - 1, layers.size()));
-            chip(s, x + w - 14, 163, 14, "▶", false, () -> sel = Math.floorMod(layers.indexOf(cur()) + 1, layers.size()));
-        }
-        // the right: undo, finishing, name, approve
+        // the right: the drafts and undo (always), then what the step asks
         int rx = 396, rw = 188, hw = 92;
         int nd = drafts().size();
         add(s, new Chip(rx, 58, 62, "GUARDAR BORRADOR", false, 0, () -> { saveDraft(); s.rebuild(); }));
         add(s, new Chip(rx + 64, 58, 58, nd == 0 ? "SIN BORRADORES" : "ABRIR " + (draftAt % nd + 1) + "/" + nd, false, 0, () -> { loadDraft(); s.rebuild(); })).active = nd > 0;
         add(s, new Chip(rx + rw - 60, 58, 29, "↶", false, 0, () -> { undo(); s.rebuild(); })).active = at > 0;
         add(s, new Chip(rx + rw - 29, 58, 29, "↷", false, 0, () -> { redo(); s.rebuild(); })).active = at < hist.size() - 1;
-        slide(s, rx, 208, hw - 8, "COSTURAS", 0, 100, seamK, v -> Math.round(v) + "%", v -> seamK = (int) Math.round(v));
-        slide(s, rx + hw + 12, 208, hw - 8, "DESGASTE", 0, 100, wear, v -> Math.round(v) + "%", v -> wear = (int) Math.round(v));
+        if (st == 1) {
+            slide(s, rx, 208, hw - 8, "COSTURAS", 0, 100, seamK, v -> Math.round(v) + "%", v -> seamK = (int) Math.round(v));
+            slide(s, rx + hw + 12, 208, hw - 8, "DESGASTE", 0, 100, wear, v -> Math.round(v) + "%", v -> wear = (int) Math.round(v));
+        }
+        if (st != 3) {
+            add(s, new Chip(rx, 290, 60, "◀ ATRÁS", false, 0, () -> { StickerScreen.Maker.step--; s.rebuild(); }));
+            s.addRenderableWidget(new NButton(rx + 64, 288, rw - 64, 20, ClientEvents.vt("SIGUIENTE ▶"), b -> { StickerScreen.Maker.step++; s.rebuild(); }, false).primary(RED));
+            return;
+        }
         for (int k = 0; k < 3; k++) { int v = k; chip(s, rx + k * 47, 232, 46, RES[k], res == k, () -> res = v); }
         add(s, new Chip(rx + 141, 232, 47, RAR_SHORT[StickerScreen.Maker.rar], true, StickerScreen.RAR[StickerScreen.Maker.rar], () -> { StickerScreen.Maker.rar = (StickerScreen.Maker.rar + 1) % 4; s.rebuild(); }));
         EditBox name = s.addRenderableWidget(new EditBox(Minecraft.getInstance().font, rx, 250, rw, 16, Component.literal("nombre")));
         name.setMaxLength(24); name.setValue(StickerScreen.Maker.name); name.setHint(Component.literal("nombre de la prenda")); name.setResponder(v -> StickerScreen.Maker.name = v);
-        add(s, new Chip(rx, 270, hw, "ES UN: REMERA", false, 0, () -> { StickerScreen.Maker.step = 0; s.rebuild(); }));
-        add(s, new Chip(rx + hw + 4, 270, hw, "EMPEZAR DE NUEVO", false, 0, () -> { layers.clear(); sel = -1; body = 0; sleeves = 1; face = 0; wear = 0; seamK = 50; seam = 3; pat = 0; pat2 = 1; general = false; preset(0); commit(); s.rebuild(); }));
+        add(s, new Chip(rx, 270, hw, "◀ ATRÁS", false, 0, () -> { StickerScreen.Maker.step--; s.rebuild(); }));
+        add(s, new Chip(rx + hw + 4, 270, hw, "EMPEZAR DE NUEVO", false, 0, () -> { layers.clear(); sel = -1; body = 0; sleeves = 1; face = 0; wear = 0; seamK = 50; seam = 3; pat = 0; pat2 = 1; general = false; preset(0); commit(); StickerScreen.Maker.step = 1; s.rebuild(); }));
         s.addRenderableWidget(new NButton(rx, 288, rw, 20, ClientEvents.vt("APROBAR: A LA TIENDA"), b -> approve(), false).primary(RED));
     }
     static final String[] RAR_SHORT = {"COMÚN", "RARO", "ÉPICO", "LEGEND."};
@@ -531,15 +550,19 @@ final class TeeMaker {
         RenderSystem.enableBlend();
         g.blit(TEX, c[0], c[1], c[2], c[3], r[0] * S, r[1] * S, r[2] * S, r[3] * S, AW, AH);
         if (sel >= 0 && sel < layers.size() && layers.get(sel).face == face) { float[] b = box(layers.get(sel)); g.renderOutline(Math.round(b[0]), Math.round(b[1]), Math.round(b[2]), Math.round(b[3]), TEXT); }
-        body(g, "arrastrá: mover · rueda: tamaño · ctrl+z: deshacer", CX, CY + CH + 40, alpha(MUTED, a));
+        int st = StickerScreen.Maker.step;
+        body(g, st == 2 ? "arrastrá: mover · rueda: tamaño · ctrl+z: deshacer" : "ctrl+z: deshacer", CX, CY + CH + 40, alpha(MUTED, a));
+        int sx = CX;
+        for (int k = 0; k < 4; k++) { label(g, STEPS[k], sx, 314, 0.8f, alpha(k == st ? TEXT : k < st ? SOFT : MUTED, a)); sx += Ui.width(STEPS[k], 0.8f) + 7; }   // where you are
         int x = 158;
-        label(g, "PRENDA", x, 60, 0.8f, alpha(MUTED, a));
-        label(g, "COLOR DE", x, 120, 0.8f, alpha(MUTED, a));
         Layer l = cur();
-        label(g, layers.isEmpty() ? "IMÁGENES Y TEXTOS" : (l != null && l.text != null ? "TEXTO " : "IMAGEN ") + (layers.indexOf(l) + 1) + " DE " + layers.size(), x, 166, 0.8f, alpha(MUTED, a));
-        if (l == null) body(g, "Agregá una imagen (o soltala acá) o un texto.", x, 202, alpha(SOFT, a));
+        if (st == 1) { label(g, "PRENDA", x, 60, 0.8f, alpha(MUTED, a)); label(g, "COLOR DE", x, 120, 0.8f, alpha(MUTED, a)); label(g, "TERMINACIÓN", 400, 198, 0.8f, alpha(MUTED, a)); }
+        if (st == 2) {
+            label(g, layers.isEmpty() ? "IMÁGENES Y TEXTOS" : (l != null && l.text != null ? "TEXTO " : "IMAGEN ") + (layers.indexOf(l) + 1) + " DE " + layers.size(), x, 62, 0.8f, alpha(MUTED, a));
+            if (l == null) body(g, layers.isEmpty() ? "Agregá una imagen (o soltala acá) o un texto." : "Tocá una imagen o un texto de la prenda para cambiarlo.", x, 98, alpha(SOFT, a));
+        }
+        if (st == 3) { label(g, "DEFINICIÓN Y RAREZA", 400, 222, 0.8f, alpha(MUTED, a)); body(g, "Ponele un nombre y aprobala: sale a la tienda.", x, 72, alpha(SOFT, a)); }
         label(g, "PUESTA", 400, 78, 0.8f, alpha(MUTED, a));
-        label(g, "TERMINACIÓN", 400, 198, 0.8f, alpha(MUTED, a));
         g.fill(392, 58, 393, 310, alpha(LINE, a)); g.fill(152, 58, 153, 310, alpha(LINE, a));
         var mc = Minecraft.getInstance();
         if (mc.player == null || a < 0.5f) return;

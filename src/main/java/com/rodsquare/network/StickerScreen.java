@@ -420,12 +420,12 @@ public class StickerScreen extends DeckScreen {
             }
             case CAPSULA -> { }   // (only the opening: it is bought in TIENDA)
             case CREAR -> {
-                if (Maker.step < 0) Maker.step = Maker.src != null || Maker.kind == 3 ? 2 : 0;   // (straight to the bench if there is work on it)
-                if (Maker.tee()) { TeeMaker.build(this); break; }   // a shirt has its own bench
+                if (Maker.step < 0) Maker.step = Maker.src != null ? 2 : Maker.kind == 3 ? 1 : 0;   // (straight to the bench if there is work on it)
+                if (Maker.tee()) { Maker.step = Math.max(1, Math.min(3, Maker.step)); TeeMaker.build(this); break; }   // a shirt has its own bench
                 if (Maker.step > 1 && Maker.src == null) Maker.step = 1;   // (nothing to work on yet)
                 if (Maker.step > 0) btn("◀ ATRÁS", 16, 304, 80, () -> { Maker.step--; rebuildWidgets(); });
                 if (Maker.step == 0) {   // first: what it is, and nothing else on the page
-                    for (int k = 0; k < 4; k++) { int v = k; addRenderableWidget(new NButton(16 + k * 143, 96, 137, 44, ClientEvents.vt(KIND[k]), b -> { Maker.kind = v; if (v == 1 && Maker.edge == 0) Maker.edge = 1; Maker.dirtyBase = true; Maker.step = v == 3 || Maker.src != null ? 2 : 1; rebuildWidgets(); }, Maker.kind == k)); }
+                    for (int k = 0; k < 4; k++) { int v = k; addRenderableWidget(new NButton(16 + k * 143, 96, 137, 44, ClientEvents.vt(KIND[k]), b -> { Maker.kind = v; if (v == 1 && Maker.edge == 0) Maker.edge = 1; Maker.dirtyBase = true; Maker.step = v != 3 && Maker.src != null ? 2 : 1; rebuildWidgets(); }, Maker.kind == k)); }
                     break;
                 }
                 String[] shapes = {"CUADRADO", "REDONDO", "REDONDEADO", "SILUETA"}, brushes = {"NINGUNO", "RELIEVE", "HOLO", "BRILLO", "BORRAR"}, edges = {"BLANCO", "NEGRO", "ROJO", "AMARILLO", "CIAN", "VERDE", "VIOLETA"};
