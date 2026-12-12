@@ -560,7 +560,7 @@ public class RoomScreen extends DeckScreen {
         if (entry) { String esc = "ESC: OPCIONES"; label(g, esc, VW - 16 - width(esc, 1f), VH - 16, 1f, alpha(MUTED, a4)); }
         // the map as a square under you, and the bar of items, hearts and hunger under the three cards
         float a5 = t(now, 300, 300);
-        int ms = 100, mx = px + (pw - ms) / 2, my = py + ph + 6;
+        int ms = 134, mx = px + (pw - ms) / 2, my = py + ph + 6;   // (0.73: bigger: down to the foot of the screen)
         g.fill(mx - 2, my - 2, mx + ms + 2, my + ms + 2, alpha(0xD00C0C0C, a5));
         if (WorldMap.usable(minecraft) && minecraft.player != null) WorldMap.draw(g, mx, my, ms, ms, minecraft.player.getX(), minecraft.player.getZ(), 1f, false);
         else label(g, "SIN MAPA AQUÍ", mx + 8, my + ms / 2 - 4, 0.8f, alpha(MUTED, a5));
