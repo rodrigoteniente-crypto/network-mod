@@ -427,17 +427,17 @@ public class StickerScreen extends DeckScreen {
                 }
                 if (target == NB && !inspect) {   // the colour of its keys
                     int look = StickerFx.LOOKS.getOrDefault(minecraft.player.getUUID(), 1), cur = (look >> 5) & 7;
-                    for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 52 + k * 17, VY + VS + 6, 15, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cur == k, () -> { NetClient.send("stLook", Map.of("v", look & ~(7 << 5) | v << 5)); Ui.accent(StickerFx.KEYCOLS[v]); rebuildWidgets(); })); }   // (yours lit up as you type, and everyone sees them)
+                    for (int k = 0; k < 8; k++) { int v = k; addRenderableWidget(new EdgeSwatch(VX + 60 + k * 17, VY + VS + 4, 14, StickerFx.KEYCOLS[k], StickerFx.KEYNAMES[k], cur == k, () -> { NetClient.send("stLook", Map.of("v", look & ~(7 << 5) | v << 5)); Ui.accent(StickerFx.KEYCOLS[v]); rebuildWidgets(); })); }   // (yours lit up as you type, and everyone sees them)
                     int[] sty = StickerFx.nbStyle(minecraft.player.getUUID());   // its shell and its keyboard: the ones you got from capsules
                     var shells = NetClient.arr(state, "shells");
-                    for (int k = 0, at = 0; k < shells.size(); k++) { int v = shells.get(k).getAsInt(); if (NbStyle.gone(v)) continue; int kk = at++; addRenderableWidget(new EdgeSwatch(VX + 52 + kk * 13, VY + VS + 24, 11, NbStyle.SHELL_RGB[Math.max(0, Math.min(NbStyle.SHELL.length - 1, v))], NbStyle.SHELL[Math.max(0, Math.min(NbStyle.SHELL.length - 1, v))], sty[0] == v, () -> NetClient.send("stNbStyle", Map.of("s", v)))); }
+                    for (int k = 0, at = 0; k < shells.size(); k++) { int v = shells.get(k).getAsInt(); if (NbStyle.gone(v)) continue; int kk = at++; addRenderableWidget(new EdgeSwatch(VX + 60 + kk * 17, VY + VS + 22, 14, NbStyle.SHELL_RGB[Math.max(0, Math.min(NbStyle.SHELL.length - 1, v))], NbStyle.SHELL[Math.max(0, Math.min(NbStyle.SHELL.length - 1, v))], sty[0] == v, () -> NetClient.send("stNbStyle", Map.of("s", v)))); }
                     var kl = NetClient.arr(state, "keyst");
                     if (kl.size() > 1) {
                         int at = 0;
                         for (int k = 0; k < kl.size(); k++) if (kl.get(k).getAsInt() == sty[1]) at = k;
                         int prev = kl.get((at + kl.size() - 1) % kl.size()).getAsInt(), next = kl.get((at + 1) % kl.size()).getAsInt();
-                        btn("◀", VX + 52, VY + VS + 40, 14, () -> NetClient.send("stNbStyle", Map.of("k", prev)));
-                        btn("▶", VX + 168, VY + VS + 40, 14, () -> NetClient.send("stNbStyle", Map.of("k", next)));
+                        btn("◀", VX + 60, VY + VS + 40, 14, () -> NetClient.send("stNbStyle", Map.of("k", prev)));
+                        btn("▶", VX + 60 + 7 * 17, VY + VS + 40, 14, () -> NetClient.send("stNbStyle", Map.of("k", next)));
                     }
                 }
             }
@@ -1068,12 +1068,15 @@ public class StickerScreen extends DeckScreen {
             }
             if ((target == NB || target == BAG || target == TEE || target == PANTS) && !inspect) label(g, "TAMAÑO  " + Math.round(nbSize * 100) + "%", 226, 162, 1f, alpha(TEXT, a));
             if (target == NB && !inspect) {
-                label(g, "TECLAS", VX, VY + VS + 9, 0.9f, alpha(MUTED, a));
+                // (0.73: three even rows, the same squares, everything on one left edge)
+                label(g, "COLOR", VX, VY + VS + 8, 0.9f, alpha(MUTED, a));
                 label(g, "CARCASA", VX, VY + VS + 26, 0.9f, alpha(MUTED, a));
                 int[] sty = StickerFx.nbStyle(minecraft.player.getUUID());
                 String kn = NbStyle.KEYS[Math.max(0, Math.min(NbStyle.KEYS.length - 1, sty[1]))];
-                label(g, "TECLADO", VX, VY + VS + 43, 0.9f, alpha(MUTED, a));
-                label(g, kn, VX + 117 - width(kn, 1f) / 2, VY + VS + 43, 1f, alpha(RAR[NbStyle.KEYS_RAR[Math.max(0, Math.min(NbStyle.KEYS.length - 1, sty[1]))]], a));
+                label(g, "EFECTO", VX, VY + VS + 44, 0.9f, alpha(MUTED, a));
+                { var kl = NetClient.arr(state, "keyst"); int at = 0; for (int k = 0; k < kl.size(); k++) if (kl.get(k).getAsInt() == sty[1]) at = k;
+                  if (kl.size() > 1) { String of = (at + 1) + " de " + kl.size(); label(g, of, VX + 60 + 8 * 17 + 6, VY + VS + 45, 0.8f, alpha(MUTED, a)); } }
+                label(g, kn, VX + 60 + (7 * 17 + 14) / 2 - width(kn, 1f) / 2, VY + VS + 44, 1f, alpha(RAR[NbStyle.KEYS_RAR[Math.max(0, Math.min(NbStyle.KEYS.length - 1, sty[1]))]], a));
                 if (NetClient.arr(state, "keyst").size() <= 1 && NetClient.arr(state, "shells").size() <= 1) body(g, "Más carcasas y teclados: en las cápsulas de la TIENDA.", 104, 324, alpha(MUTED, a));   // (beside VOLVER, clear of it)
             }
         }

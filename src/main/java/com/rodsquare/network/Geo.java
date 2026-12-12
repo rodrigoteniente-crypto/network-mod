@@ -144,6 +144,18 @@ final class Geo {
         }
     }
 
+    /** How far in from its outermost back the model's back really is at (x, y), in its space (0.73): a patch sits on what is there, not in the air over it. 0 where nothing is behind. */
+    float sink(float x, float y, float zOut) {
+        float best = -1e9f;
+        for (float[] q : quads) {
+            if (q[22] < 0.5f) continue;   // faces looking back only
+            float ax = Math.min(Math.min(q[0], q[5]), Math.min(q[10], q[15])), bx = Math.max(Math.max(q[0], q[5]), Math.max(q[10], q[15]));
+            float ay = Math.min(Math.min(q[1], q[6]), Math.min(q[11], q[16])), by = Math.max(Math.max(q[1], q[6]), Math.max(q[11], q[16]));
+            if (x < ax || x > bx || y < ay || y > by) continue;
+            best = Math.max(best, (q[2] + q[7] + q[12] + q[17]) / 4);
+        }
+        return best < -1e8f ? 0 : best - zOut;
+    }
     StickerFx.Surf surf, side;
     /** Its back (top half, bottom half) and its two sides, as on your own backpack: worked out from the model's outline (straps over the chest left out). */
     void surfaces() {
@@ -209,7 +221,7 @@ final class Geo {
         int lt = gui ? 0xF000F0 : light;
         geo.render(ps, buf, lt);
         Object[][] on = on(st);
-        if (on != null && on.length > 0) Backpack.dress(ps, buf, lt, on, 0, 0, net.minecraft.Util.getMillis() / 50f, geo.surf, geo.side);
+        if (on != null && on.length > 0) Backpack.worn = geo; Backpack.dress(ps, buf, lt, on, 0, 0, net.minecraft.Util.getMillis() / 50f, geo.surf, geo.side); Backpack.worn = null;
         ps.popPose();
         return true;
     }
@@ -228,7 +240,7 @@ final class Geo {
         ps.translate(-(b[0] + b[3]) / 2, -(b[1] + b[4]) / 2, -(b[2] + b[5]) / 2);
         com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory();
         geo.render(ps, g.bufferSource(), 0xF000F0);
-        if (on != null && on.length > 0) Backpack.dress(ps, g.bufferSource(), 0xF000F0, on, 0, 0, net.minecraft.Util.getMillis() / 50f, geo.surf, geo.side);
+        if (on != null && on.length > 0) Backpack.worn = geo; Backpack.dress(ps, g.bufferSource(), 0xF000F0, on, 0, 0, net.minecraft.Util.getMillis() / 50f, geo.surf, geo.side); Backpack.worn = null;
         g.flush();
         com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
         ps.popPose();

@@ -108,6 +108,8 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
 
     /** The patches and charms on it (pose: the bag's own space). charm angles: back and sideways, in radians. */
     static void dress(PoseStack ps, MultiBufferSource buf, int light, Object[][] l, float back, float side, float age) { dress(ps, buf, light, l, back, side, age, SURF, SIDE); }
+    /** The bought backpack being dressed (its shape, for the patches to lie on), or null: your own. */
+    static Geo worn;
     static void dress(PoseStack ps, MultiBufferSource buf, int light, Object[][] l, float back, float side, float age, StickerFx.Surf SURF, StickerFx.Surf SIDE) {
         if (l == null) return;
         for (int i = 0; i < l.length; i++) {
@@ -120,7 +122,12 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
                 RenderType use = ps2 == 0 ? rt : StickerFx.light((String) e[0]);
                 if (use == null) break;
                 StickerFx.pass = ps2 == 0 ? 0 : StickerFx.shine ? 1 : 2;
-                StickerFx.patch(ps.last(), buf.getBuffer(use), light, f >= 2 ? SIDE : SURF, f, (Float) e[1], (Float) e[2], (Float) e[3], ((f == 1 ? 0.22f : 0.03f) + ps2 * 0.06f) / 16, (e.length > 7 ? (Float) e[7] : 1f));
+                float sink = 0;
+                if (worn != null && f < 2) {   // a bought one: down onto what its back has there
+                    float[] o = SURF.o()[f], uu = SURF.u()[f], vv = SURF.v()[f];
+                    sink = worn.sink(o[0] + uu[0] * (Float) e[1] + vv[0] * (Float) e[2], o[1] + uu[1] * (Float) e[1] + vv[1] * (Float) e[2], o[2]);
+                }
+                StickerFx.patch(ps.last(), buf.getBuffer(use), light, f >= 2 ? SIDE : SURF, f, (Float) e[1], (Float) e[2], (Float) e[3], sink + ((worn != null ? 0.03f : f == 1 ? 0.22f : 0.03f) + ps2 * 0.04f) / 16, (e.length > 7 ? (Float) e[7] : 1f));
                 StickerFx.pass = 0;
             }
             else {   // a charm: a short thread from where it was put, the picture hanging from it
@@ -161,7 +168,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         var me = Minecraft.getInstance().player;
         float t = net.minecraft.Util.getMillis() / 1000f;
         Geo over = me == null ? null : Geo.get(StickerFx.BAGM.getOrDefault(me.getUUID(), 0));
-        if (over != null) { over.render(ps, buf, light); dress(ps, buf, light, l, (float) Math.sin(t * 1.3f) * 0.12f, (float) Math.sin(t * 0.9f) * 0.18f, t * 20, over.surf, over.side); return; }   // the one you have on
+        if (over != null) { over.render(ps, buf, light); worn = over; dress(ps, buf, light, l, (float) Math.sin(t * 1.3f) * 0.12f, (float) Math.sin(t * 0.9f) * 0.18f, t * 20, over.surf, over.side); worn = null; return; }   // the one you have on
         if (shown == null) { shown = new Backpack(null); shown.bag.getChild("c1").visible = false; shown.bag.getChild("c2").visible = false; }
         shown.bag.getChild("straps").visible = true;
         shown.draw(ps, buf, light, me == null ? new java.util.UUID(0, 0) : me.getUUID());
@@ -211,7 +218,7 @@ public final class Backpack extends RenderLayer<AbstractClientPlayer, PlayerMode
         ps.pushPose();
         getParentModel().body.translateAndRotate(ps);
         Geo over = Geo.get(StickerFx.BAGM.getOrDefault(p.getUUID(), 0));
-        if (over != null) { over.render(ps, buf, light); dress(ps, buf, light, StickerFx.BAGS.get(p.getUUID()), s[0], s[2], age, over.surf, over.side); ps.popPose(); return; }   // a bought one: its own patches and charms on it
+        if (over != null) { over.render(ps, buf, light); worn = over; dress(ps, buf, light, StickerFx.BAGS.get(p.getUUID()), s[0], s[2], age, over.surf, over.side); worn = null; ps.popPose(); return; }   // a bought one: its own patches and charms on it
         draw(ps, buf, light, p.getUUID());
         dress(ps, buf, light, StickerFx.BAGS.get(p.getUUID()), s[0], s[2], age);
         ps.popPose();
