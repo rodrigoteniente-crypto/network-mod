@@ -768,6 +768,12 @@ public final class ShotRunner {
         new Shot("45e1_chat_clan", 40, (s, p) -> { }),
         new Shot("45e2_chat_sin_fondo", 20, (s, p) -> client(() -> { Settings.chatWall = false; if (Minecraft.getInstance().screen instanceof ChatScreen cs) cs.rebuild(); })),
         new Shot("45e3_chat_grupo_nuevo", 20, (s, p) -> client(() -> { Settings.chatWall = true; if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 1; cs.rebuild(); } })),
+        new Shot("45e3b_chat_elegir_item", 20, (s, p) -> { p.getInventory().setItem(12, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 3));
+            com.google.gson.JsonObject m = new com.google.gson.JsonObject(); String id = "c:" + Social.get(s).memberOf.get(p.getUUID()); m.addProperty("id", id); m.addProperty("k", 3); m.addProperty("slot", 12); Chat.LAST.clear(); Chat.msg(p, "chSend", m);
+            m.addProperty("slot", 30); Chat.LAST.clear(); Chat.msg(p, "chSend", m);   // an empty slot: nothing
+            var ms = Chat.get(s).rooms.get(id).msgs;
+            NetworkMod.LOG.info("click test chat-item-slot: {}", ms.size() == 5 && ms.get(4).getString("s").contains("×3") ? "PASS" : "FAILED " + ms.size());
+            client(() -> { if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 3; cs.rebuild(); } }); }),
         new Shot("45e4_nombre_inicio", 30, (s, p) -> client(() -> { RoomScreen.tab = RoomScreen.INICIO; Minecraft.getInstance().setScreen(new RoomScreen()); })),
         new Shot("45e5_nombres_expositor", 30, (s, p) -> client(() -> { StickerScreen.admin = true; StickerScreen.expoKind = 7; StickerScreen.expoSel = -1; StickerScreen.tab = StickerScreen.EXPO; Minecraft.getInstance().setScreen(new StickerScreen()); })),
         new Shot("45e6_amigos", 30, (s, p) -> client(() -> { StickerScreen.admin = false; StickerScreen.expoKind = -1; Minecraft.getInstance().setScreen(MenuScreen.open(MenuScreen.AMIGOS)); })),

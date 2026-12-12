@@ -30,7 +30,15 @@ final class ChatScreen extends DeckScreen {
     static final Map<Long, ItemStack> ITEMS = new HashMap<>();
     static final int LX = 16, LW = 156, RX = 180, RW = 404, TOP = 62, BOT = 268;
 
-    int mode;   // 0 the chat, 1 a new group, 2 adding people to this one
+    int mode;   // 0 the chat, 1 a new group, 2 adding people to this one, 3 choosing a thing of your inventory to show
+    static final int SX = RX + (RW - 9 * 22) / 2, SY = 100;
+    /** The inventory slot under the mouse in mode 3 (9-35 above, the bar 0-8 below), or -1. */
+    static int slotAt(double mx, double my) {
+        int c = (int) Math.floor((mx - SX) / 22);
+        if (c < 0 || c > 8) return -1;
+        if (my >= SY && my < SY + 66) return 9 + (int) ((my - SY) / 22) * 9 + c;
+        return my >= SY + 80 && my < SY + 102 ? c : -1;
+    }
     final Set<String> pick = new LinkedHashSet<>();
     int scroll, listAt, maxScroll;
     long leaveAt;
@@ -141,6 +149,7 @@ final class ChatScreen extends DeckScreen {
             addRenderableWidget(new NButton(RX, 284, 100, 16, ClientEvents.vt("‹ VOLVER"), b -> { mode = 0; rebuildWidgets(); }, false).accent(BONE));
             return;
         }
+        if (mode == 3) { addRenderableWidget(new NButton(RX, 284, 100, 16, ClientEvents.vt("‹ VOLVER"), b -> { mode = 0; rebuildWidgets(); }, false).accent(BONE)); return; }
         if (group) {
             addRenderableWidget(new NButton(RX + RW - 128, 40, 62, 14, ClientEvents.vt("+ SUMAR"), b -> { mode = 2; rebuildWidgets(); }, false).accent(BONE));
             addRenderableWidget(new NButton(RX + RW - 62, 40, 62, 14, ClientEvents.vt(Util.getMillis() - leaveAt < 3000 ? "¿SEGURO?" : "SALIR"), b -> {
@@ -149,7 +158,7 @@ final class ChatScreen extends DeckScreen {
         }
         addRenderableWidget(new NButton(RX, 274, 84, 16, ClientEvents.vt("UBICACIÓN"), b -> say(1), false).accent(BONE));
         inv = addRenderableWidget(new NButton(RX + 88, 274, 148, 16, ClientEvents.vt("INVITAR A MI PARCELA"), b -> say(2), false).accent(BONE));
-        addRenderableWidget(new NButton(RX + 240, 274, 96, 16, ClientEvents.vt("MOSTRAR ÍTEM"), b -> say(3), false).accent(BONE));
+        addRenderableWidget(new NButton(RX + 240, 274, 96, 16, ClientEvents.vt("MOSTRAR ÍTEM"), b -> { mode = 3; rebuildWidgets(); }, false).accent(BONE));
         addRenderableWidget(new NButton(RX + 340, 274, 64, 16, ClientEvents.vt("FONDO"), b -> { Settings.chatWall = !Settings.chatWall; Settings.save(); rebuildWidgets(); }, Settings.chatWall).accent(BONE));
         box = addRenderableWidget(new EditBox(font, RX, 296, RW - 76, 18, Component.literal("mensaje")));
         box.setHint(ClientEvents.mono("Escribí un mensaje").withColor(MUTED));
@@ -170,6 +179,10 @@ final class ChatScreen extends DeckScreen {
         if (b == 0 && mx >= LX && mx < LX + LW && my >= TOP && my < 300) {
             int i = listAt + (int) ((my - TOP) / 24);
             if (i >= 0 && i < rooms.size()) { click(); open(NetClient.s(rooms.get(i).getAsJsonObject(), "id", "")); return true; }
+        }
+        if (b == 0 && mode == 3 && !cur.isEmpty()) {
+            int sl = slotAt(mx, my);
+            if (sl >= 0 && !minecraft.player.getInventory().getItem(sl).isEmpty()) { click(); NetClient.send("chSend", Map.of("id", cur, "k", 3, "slot", sl)); mode = 0; rebuildWidgets(); return true; }
         }
         if (b == 0 && mode == 0) for (int[] h : hot) if (mx >= h[0] && mx < h[2] && my >= h[1] && my < h[3]) {
             List<JsonObject> l = HIST.get(cur);
@@ -243,6 +256,22 @@ final class ChatScreen extends DeckScreen {
         else for (var e : who) { if (sub.length() > 0) sub.append(", "); sub.append(NetClient.s(e.getAsJsonObject(), "name", "?")); }
         body(g, cut(sub.toString(), kind == 1 ? RW - 140 : RW), RX, 53, MUTED);
         if (mode == 2) { label(g, "SUMAR A ESTE GRUPO", RX, 72, 0.8f, MUTED); return; }
+        if (mode == 3) {   // your inventory: touch the thing to show
+            label(g, "ELEGÍ QUÉ MOSTRAR", RX, 76, 1f, TEXT);
+            label(g, "BARRA 1 A 9", SX, SY + 71, 0.7f, MUTED);
+            var inv = minecraft.player.getInventory();
+            int over = slotAt(mx, my);
+            for (int sl = 0; sl < 36; sl++) {
+                int x = SX + sl % 9 * 22, y = sl < 9 ? SY + 80 : SY + (sl / 9 - 1) * 22;
+                ItemStack st = inv.getItem(sl);
+                g.fill(x, y, x + 20, y + 20, sl == over && !st.isEmpty() ? 0xFF2A2926 : 0xFF161616);
+                if (sl == over && !st.isEmpty()) g.renderOutline(x, y, 20, 20, BONE);
+                if (sl < 9) label(g, "" + (sl + 1), x + 1, y + 1, 0.6f, MUTED);
+                if (!st.isEmpty()) { g.renderItem(st, x + 2, y + 2); g.renderItemDecorations(font, st, x + 2, y + 2); }
+            }
+            if (over >= 0 && !inv.getItem(over).isEmpty()) g.renderTooltip(font, inv.getItem(over), mx, my);
+            return;
+        }
 
         g.fill(RX, TOP + 2, RX + RW, BOT, 0xFF0B0B0B);
         scissor(g, RX, TOP + 2, RX + RW, BOT);

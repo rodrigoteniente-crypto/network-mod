@@ -172,8 +172,9 @@ final class Chat extends SavedData {
                         m.putInt("x", lot[0]); m.putInt("z", lot[1]); m.putInt("y", 0); m.putString("dim", "lot");
                     }
                     case 3 -> {
-                        ItemStack st = p.getMainHandItem();
-                        if (st.isEmpty()) { Fx.err(p, "CHAT", "No tenés nada en la mano para mostrar."); return; }
+                        int slot = Net.i(o, "slot", -1);   // (0.74.2) the one chosen in your inventory (0-8 the bar, 9-35 the rest); none: the one in your hand
+                        ItemStack st = slot >= 0 && slot < 36 ? p.getInventory().getItem(slot) : p.getMainHandItem();
+                        if (st.isEmpty()) { Fx.err(p, "CHAT", "Ahí no hay nada para mostrar."); return; }
                         String snbt = st.save(p.registryAccess()).toString();
                         if (snbt.length() > 6000) snbt = new ItemStack(st.getItem(), st.getCount()).save(p.registryAccess()).toString();   // (a full backpack: only what it is)
                         m.putString("it", snbt);
