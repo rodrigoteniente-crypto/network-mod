@@ -492,6 +492,21 @@ public final class Stickers extends SavedData {
         if (keep.size() != rm.getRecipes().size()) rm.replaceRecipes(keep);
     }
 
+    /**
+     * The server's performance recording (debug/*.jfr) was left running on the real server: 25 GB in a week filled its disk (12/2026).
+     * At start: any recording running is stopped, and only the three newest files are kept.
+     */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void noRecording(net.neoforged.neoforge.event.server.ServerStartedEvent e) {
+        try { if (net.minecraft.util.profiling.jfr.JvmProfiler.INSTANCE.isRunning()) { net.minecraft.util.profiling.jfr.JvmProfiler.INSTANCE.stop(); NetworkMod.LOG.info("[limpieza] grabación de rendimiento cortada"); } } catch (Throwable t) { NetworkMod.LOG.warn("[limpieza] jfr: {}", t.toString()); }
+        java.nio.file.Path dir = e.getServer().getServerDirectory().resolve("debug");
+        try (var st = java.nio.file.Files.list(dir)) {
+            var old = st.filter(p -> p.getFileName().toString().endsWith(".jfr")).sorted(java.util.Comparator.comparing((java.nio.file.Path p) -> { try { return java.nio.file.Files.getLastModifiedTime(p).toMillis(); } catch (Exception x) { return 0L; } }).reversed()).skip(3).toList();
+            for (var p : old) java.nio.file.Files.deleteIfExists(p);
+            if (!old.isEmpty()) NetworkMod.LOG.info("[limpieza] {} grabaciones viejas borradas de debug/", old.size());
+        } catch (java.nio.file.NoSuchFileException x) { } catch (Exception x) { NetworkMod.LOG.warn("[limpieza] debug: {}", x.toString()); }
+    }
+
     /** From the notebook's inventory: armour goes on (what was on comes back to that slot); anything else comes to your hand. */
     static void equip(ServerPlayer p, int slot) {
         var inv = p.getInventory();
