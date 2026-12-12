@@ -195,7 +195,7 @@ final class ChatScreen extends DeckScreen {
     static String cut(String s, int w) { var f = Minecraft.getInstance().font; if (f.width(ClientEvents.mono(s)) <= w) return s; while (s.length() > 1 && f.width(ClientEvents.mono(s + "…")) > w) s = s.substring(0, s.length() - 1); return s + "…"; }
 
     /** The stickers you have: the ones on your notebook and the ones in your inventory. */
-    List<String> mine() {
+    List<String> myKeys() {
         Set<String> k = new LinkedHashSet<>();
         Object[][] nb = StickerFx.NOTEBOOKS.get(minecraft.player.getUUID());
         if (nb != null) for (Object[] o : nb) k.add((String) o[0]);
@@ -248,7 +248,7 @@ final class ChatScreen extends DeckScreen {
         g.fill(RX, TOP + 2, RX + RW, BOT, 0xFF0B0B0B);
         scissor(g, RX, TOP + 2, RX + RW, BOT);
         if (Settings.chatWall) {   // your stickers, faint, behind what is said
-            List<String> keys = mine();
+            List<String> keys = myKeys();
             if (!keys.isEmpty()) {
                 int n = 0;
                 for (int row = 0, y = TOP + 8; y < BOT; row++, y += 34) for (int x = RX + 6 + (row % 2) * 20; x < RX + RW; x += 40) StickerScreen.thumb(g, keys.get(n++ % keys.size()), x, y, 24);
