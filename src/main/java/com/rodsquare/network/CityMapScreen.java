@@ -64,7 +64,8 @@ public class CityMapScreen extends DeckScreen {
         if (mine != null && inCity) addRenderableWidget(new NButton(x, height - 66, w, 18, ClientEvents.vt("IR A MI CASA"), b -> { NetClient.send("goHome", null); onClose(); }, false).accent(YELLOW));
         if (!NetClient.s(NetClient.cityMap, "clanName", "").isEmpty())
             addRenderableWidget(new NButton(x, height - 46, w, 18, ClientEvents.vt(forClan ? "COMPRO PARA MI CLAN: SÍ" : "COMPRO PARA MI CLAN: NO"), b -> { forClan = !forClan; rebuildWidgets(); }, forClan).accent(0xFF000000 | NetClient.i(NetClient.cityMap, "clanColor", 0xFFD23F)));
-        if (inCity && !centred && Math.abs(minecraft.player.getZ() - Plots.OZ) < 700) { centred = true; camX = minecraft.player.getX(); camZ = minecraft.player.getZ(); }   // always opens on you
+        if (inCity && !centred && Math.abs(minecraft.player.getZ() - Plots.OZ) < 700) { centred = true; camX = minecraft.player.getX(); camZ = minecraft.player.getZ();   // always opens on you
+            if (Math.abs(camX - CityPlan.CX) < 70 && Math.abs(camZ - CityPlan.CZ) < 70) { camX = Plots.OX + (Plots.CELL - Plots.ROAD) / 2.0; camZ = Plots.OZ + (Plots.CELL - Plots.ROAD) / 2.0; zoom = Math.min(mapW(), height - 70) / ((2 * Plots.R + 1) * Plots.CELL + Plots.ROAD + 16f); } }   // from the centre: the whole city at once, to choose where to go
         int nm = WorldMap.marksHere().size();
         if (nm > 0) addRenderableWidget(new NButton(x, height - 86, w, 18, ClientEvents.vt("SACAR " + (nm == 1 ? "LA MARCA" : "LAS " + nm + " MARCAS")), b -> { WorldMap.clearMarks(); rebuildWidgets(); }, false).accent(MUTED));   // the pins of the world map, here too
         addRenderableWidget(new NButton(x, height - 26, w / 2 - 2, 18, ClientEvents.vt("CÓMO ES"), b -> minecraft.setScreen(new TutorialScreen()), false));
@@ -635,7 +636,7 @@ public class CityMapScreen extends DeckScreen {
     boolean wheeled(double mx, double my, double sx, double sy) {
         if (mx >= mapW() || my < TOP) return super.wheeled(mx, my, sx, sy);
         double wx0 = wx(mx), wz0 = wz(my);
-        zoom = Math.max(0.5f, Math.min(5f, zoom * (sy > 0 ? 1.2f : 1 / 1.2f)));
+        zoom = Math.max(0.3f, Math.min(5f, zoom * (sy > 0 ? 1.2f : 1 / 1.2f)));
         camX = wx0 - (mx - mapW() / 2.0) / zoom;   // zoom around the mouse
         camZ = wz0 - (my - midY()) / zoom;
         return true;

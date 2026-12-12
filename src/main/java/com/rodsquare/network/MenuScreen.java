@@ -195,7 +195,8 @@ public class MenuScreen extends DeckScreen {
             }
             case AJUSTES -> {
                 int y = 66;
-                addRenderableWidget(new Toggle(x, y, w, "GIFS ANIMADOS", Settings.gifs, v -> { Settings.gifs = v; Settings.save(); }));
+                addRenderableWidget(new Toggle(x, y, w / 2 - 3, "GIFS ANIMADOS", Settings.gifs, v -> { Settings.gifs = v; Settings.save(); }));
+                addRenderableWidget(new Toggle(x + w / 2 + 3, y, w / 2 - 3, "LUCES DE LA CIUDAD", Settings.cityLights, v -> { Settings.cityLights = v; Settings.save(); }));   // (the soft light of lamps and screens: off, the game runs lighter)
                 addRenderableWidget(new Toggle(x, y + 20, w, "AMIGOS Y CLAN EN EL HUD", Settings.friendsHud, v -> { Settings.friendsHud = v; Settings.save(); }));
                 addRenderableWidget(new Toggle(x, y + 40, w, "MARCADORES EN EL MUNDO", Settings.compass, v -> { Settings.compass = v; Settings.save(); }));
                 addRenderableWidget(new Toggle(x, y + 60, w, "BALANCEO DE BRAZOS Y ARMAS", Settings.sway, v -> { Settings.sway = v; Settings.save(); }));

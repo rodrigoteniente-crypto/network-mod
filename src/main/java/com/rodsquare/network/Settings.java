@@ -8,6 +8,8 @@ import net.minecraft.client.Minecraft;
 /** Client preferences (N → AJUSTES), saved in .minecraft/network-ajustes.properties. */
 public final class Settings {
     static boolean gifs = true, friendsHud = true, compass = true, sway = true;
+    /** The soft light of the city's lamps and screens (0.70): off for a slow computer. */
+    static boolean cityLights = true;
     static boolean sgTuned, langSet, asUser;
     static boolean body = false;
     static boolean hideArmor = true;   // in the city, nobody's armour is drawn (on your screen only): the shirts show   // First Person Model: your own body when you look down
@@ -21,6 +23,7 @@ public final class Settings {
             Properties p = new Properties();
             if (Files.exists(file())) try (var in = Files.newInputStream(file())) { p.load(in); }
             gifs = Boolean.parseBoolean(p.getProperty("gifs", "true"));
+            cityLights = Boolean.parseBoolean(p.getProperty("cityLights", "true"));
             friendsHud = Boolean.parseBoolean(p.getProperty("friendsHud", "true"));
             compass = Boolean.parseBoolean(p.getProperty("compass", "true"));
             sway = Boolean.parseBoolean(p.getProperty("sway", "true"));
@@ -40,6 +43,7 @@ public final class Settings {
     static void save() {
         Properties p = new Properties();
         p.setProperty("gifs", Boolean.toString(gifs));
+        p.setProperty("cityLights", Boolean.toString(cityLights));
         p.setProperty("friendsHud", Boolean.toString(friendsHud));
         p.setProperty("compass", Boolean.toString(compass));
         p.setProperty("sway", Boolean.toString(sway));

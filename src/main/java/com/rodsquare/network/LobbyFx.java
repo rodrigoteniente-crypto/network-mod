@@ -105,7 +105,7 @@ public final class LobbyFx {
         glows(cam, t);
         buf.endBatch(RenderType.lightning());
         VC = buf.getBuffer(Through.GLOW);
-        softLights(cam, t);
+        if (Settings.cityLights) softLights(cam, t);
         buf.endBatch(Through.GLOW);
         // the admin's edit mode: every screen outlined with its number and name, the one you look at in white
         target = -1;
