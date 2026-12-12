@@ -452,6 +452,7 @@ final class RadioClient {
 
     // ---------------------------------------------------------------- the card at the top of the screen: grey, like a car radio's
 
+    static boolean cardShown(long now) { return on && cardAt != 0 && !title.isEmpty() && now - cardAt >= 0 && now - cardAt <= 5200; }
     static void hud(GuiGraphics g, Minecraft mc, long now) {
         if (!on || mc.screen instanceof DeckScreen || cardAt == 0 || title.isEmpty()) return;
         long age = now - cardAt;

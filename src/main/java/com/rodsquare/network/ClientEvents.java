@@ -67,7 +67,7 @@ public final class ClientEvents {
         if (!(mc.hitResult instanceof BlockHitResult hit) || mc.level == null || mc.player == null) return null;
         var st = mc.level.getBlockState(hit.getBlockPos());
         if (st.getBlock() instanceof StairBlock && !mc.player.isPassenger() && !st.is(net.minecraft.world.level.block.Blocks.POLISHED_BLACKSTONE_STAIRS)) return "SENTARSE";   // not the metro stairs
-        if (st.getBlock() instanceof ComputerBlock) return mc.level.dimension() == Lobby.WORLD ? "USAR LA PC" : mc.level.dimension() == Plots.WORLD ? "BAJAR AL POZO" : "USAR TERMINAL";
+        if (st.getBlock() instanceof ComputerBlock) return mc.level.dimension() == Lobby.WORLD ? "USAR LA PC" : mc.level.dimension() == Plots.WORLD ? "VIAJAR AL EXTERIOR" : "USAR TERMINAL";
         if (st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && mc.level.dimension() == Lobby.WORLD) return "SALIR A LA CIUDAD";
         return null;
     }
@@ -108,7 +108,7 @@ public final class ClientEvents {
         pozoFall(g, mc, now);
         lifts(g, mc, now);
         arrival(g, mc, now);
-        placeCard(g, mc, now);
+        // (0.73: no words in the middle of the screen near the lift: asked)
         if (landedAt > 0 && now - landedAt < 2000) g.fill(0, 0, g.guiWidth(), g.guiHeight(), alpha(0xFF070707, 1 - easeOut((now - landedAt) / 2000f)));
         Suck.overlay(g, mc, now);
         Loading.draw(g, mc, now);
@@ -559,10 +559,15 @@ public final class ClientEvents {
             float ap = appear(Util.getMillis()) * uncovered(Util.getMillis());
             if (ap <= 0) { e.setCanceled(true); return; }
             if (ap < 1) e.getGuiGraphics().setColor(1, 1, 1, ap);
-            if (SWING.contains(n.getPath())) {
-                int k = n.getPath().equals("player_health") || n.getPath().equals("armor_level") ? 1 : n.getPath().equals("food_level") || n.getPath().equals("air_level") || n.getPath().equals("vehicle_health") ? 2 : 0;
+            if (n.getPath().equals("tab_list") && RadioClient.cardShown(Util.getMillis())) {   // (0.73) the players' list under the radio's card, not behind it
                 e.getGuiGraphics().pose().pushPose();
-                e.getGuiGraphics().pose().translate(FirstPerson.hudX(k), FirstPerson.hudY(k) - NHud.LIFT + Ui.smooth(NHud.slide) * 90, 0);   // higher up; and down out of sight while the notebook is open
+                e.getGuiGraphics().pose().translate(0, 50, 0);
+                swung = true;
+            }
+            if (SWING.contains(n.getPath())) {
+                int k = n.getPath().equals("player_health") || n.getPath().equals("armor_level") ? 1 : n.getPath().equals("food_level") || n.getPath().equals("air_level") || n.getPath().equals("vehicle_health") ? 2 : n.getPath().startsWith("experience") ? 3 : 0;
+                e.getGuiGraphics().pose().pushPose();
+                e.getGuiGraphics().pose().translate(FirstPerson.hudX(k), FirstPerson.hudY(k) - NHud.LIFT - (k == 2 ? 2 : 0) + Ui.smooth(NHud.slide) * 90, 0);   // higher up; and down out of sight while the notebook is open
                 swung = true;
             }
         }
@@ -574,7 +579,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void layerPost(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Post e) {
             e.getGuiGraphics().setColor(1, 1, 1, 1);
-            if (swung && !e.getName().getNamespace().equals("network") && SWING.contains(e.getName().getPath())) { e.getGuiGraphics().pose().popPose(); swung = false; }
+            if (swung && !e.getName().getNamespace().equals("network") && (SWING.contains(e.getName().getPath()) || e.getName().getPath().equals("tab_list"))) { e.getGuiGraphics().pose().popPose(); swung = false; }
         }
 
         /** The hand slides up into view after landing; hidden during the intro. */

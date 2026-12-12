@@ -27,7 +27,7 @@ public final class FirstPerson {
     static float hudX() { return hudX(0); }
     static float hudY() { return hudY(0); }
     /** k: 0 the bar of items, 1 the hearts, 2 the hunger. Each has its own weight: they do not move as one piece. */
-    static final float[] HX = {2.2f, 3.6f, 1.3f}, HB = {1.2f, 0.6f, 2.0f}, HY = {1.8f, 0.9f, 2.8f}, HL = {16, 26, 9}, HP = {0, 1.3f, 2.6f};
+    static final float[] HX = {2.2f, 3.6f, 1.3f, 2.9f}, HB = {1.2f, 0.6f, 1.0f, 0.9f}, HY = {1.8f, 0.9f, 1.6f, 1.3f}, HL = {16, 26, 9, 21}, HP = {0, 1.3f, 2.6f, 0.7f};   // (0.73: 3 the experience, with a weight of its own; the hunger lighter: it hung low)
     static float hudX(int k) { return Settings.anim <= 0 ? 0 : Mth.clamp(-swayX * HX[k] + Mth.sin(bob + HP[k]) * bobAmp * HB[k], -14, 14); }
     static float hudY(int k) { return Settings.anim <= 0 ? 0 : Mth.clamp(swayY * HY[k] - landPos * HL[k] - air * (3 + 2 * k) + Math.abs(Mth.cos(bob + HP[k])) * bobAmp * HB[k], -16, 16); }
 
