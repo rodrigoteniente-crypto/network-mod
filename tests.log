@@ -1,0 +1,11 @@
+319:[12Dec2026 19:28:38.772] [Server thread/WARN] [com.rodsquare.network.NetworkMod/]: [seguridad] sev 1 radio Dev: canción en Prueba Maker: Uno - Primera demo.mp3
+320:[12Dec2026 19:28:38.863] [Server thread/WARN] [com.rodsquare.network.NetworkMod/]: [seguridad] sev 1 radio Dev: canción en Prueba Maker: Dos - Segunda.mp3
+321:[12Dec2026 19:28:38.912] [Server thread/WARN] [com.rodsquare.network.NetworkMod/]: [seguridad] sev 1 radio Dev: logo de Prueba Maker
+322:[12Dec2026 19:28:41.569] [Server thread/INFO] [com.rodsquare.network.NetworkMod/]: click test radio-subir: PASS
+323:[12Dec2026 19:28:47.081] [Server thread/INFO] [com.rodsquare.network.NetworkMod/]: click test radio-editar: PASS
+324:[12Dec2026 19:28:47.082] [Server thread/INFO] [com.rodsquare.network.NetworkMod/]: click test radio-rutas: PASS
+325:[12Dec2026 19:28:47.128] [Server thread/WARN] [com.rodsquare.network.NetworkMod/]: [seguridad] sev 1 radio Dev: borró la radio Prueba Maker
+326:[12Dec2026 19:28:49.081] [Server thread/INFO] [com.rodsquare.network.NetworkMod/]: click test radio-borrar: PASS
+328:[12Dec2026 19:29:44.408] [Server thread/INFO] [com.rodsquare.network.NetworkMod/]: click test chat-clan: PASS
+329:[12Dec2026 19:29:44.409] [Server thread/INFO] [com.rodsquare.network.NetworkMod/]: click test nombre-efecto: PASS
+330:[12Dec2026 19:29:55.369] [Server thread/INFO] [com.rodsquare.network.NetworkMod/]: click test chat-item-slot: PASS

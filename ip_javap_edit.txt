@@ -1,0 +1,212 @@
+Compiled from "PaintingEditPayload.java"
+public final class net.conczin.immersive_paintings.network.payload.c2s.PaintingEditPayload extends java.lang.Record implements net.conczin.immersive_paintings.network.payload.ImmersivePayload {
+  private final int entityId;
+
+  private final java.util.Map<net.conczin.immersive_paintings.network.payload.c2s.PaintingEditPayload$Option, java.lang.String> options;
+
+  public static final net.minecraft.network.protocol.common.custom.CustomPacketPayload$Type<net.conczin.immersive_paintings.network.payload.c2s.PaintingEditPayload> TYPE;
+
+  public static final net.minecraft.network.codec.StreamCodec<net.minecraft.network.FriendlyByteBuf, net.conczin.immersive_paintings.network.payload.c2s.PaintingEditPayload> STREAM_CODEC;
+
+  public net.conczin.immersive_paintings.network.payload.c2s.PaintingEditPayload(int, java.util.Map<net.conczin.immersive_paintings.network.payload.c2s.PaintingEditPayload$Option, java.lang.String>);
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Record."<init>":()V
+       4: aload_0
+       5: iload_1
+       6: putfield      #7                  // Field entityId:I
+       9: aload_0
+      10: aload_2
+      11: putfield      #13                 // Field options:Ljava/util/Map;
+      14: return
+
+  public void handle(net.minecraft.world.entity.player.Player, net.conczin.immersive_paintings.network.payload.ImmersivePayload$Runner);
+    Code:
+       0: aload_0
+       1: invokevirtual #17                 // Method entityId:()I
+       4: istore_3
+       5: aload_0
+       6: invokevirtual #20                 // Method options:()Ljava/util/Map;
+       9: astore        4
+      11: aload_2
+      12: aload_1
+      13: iload_3
+      14: aload         4
+      16: invokedynamic #23,  0             // InvokeDynamic #0:run:(Lnet/minecraft/world/entity/player/Player;ILjava/util/Map;)Ljava/lang/Runnable;
+      21: invokeinterface #27,  2           // InterfaceMethod net/conczin/immersive_paintings/network/payload/ImmersivePayload$Runner.run:(Ljava/lang/Runnable;)V
+      26: return
+
+  public net.minecraft.network.protocol.common.custom.CustomPacketPayload$Type<net.conczin.immersive_paintings.network.payload.c2s.PaintingEditPayload> type();
+    Code:
+       0: getstatic     #32                 // Field TYPE:Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;
+       3: areturn
+
+  public final java.lang.String toString();
+    Code:
+       0: aload_0
+       1: invokedynamic #169,  0            // InvokeDynamic #2:toString:(Lnet/conczin/immersive_paintings/network/payload/c2s/PaintingEditPayload;)Ljava/lang/String;
+       6: areturn
+
+  public final int hashCode();
+    Code:
+       0: aload_0
+       1: invokedynamic #173,  0            // InvokeDynamic #2:hashCode:(Lnet/conczin/immersive_paintings/network/payload/c2s/PaintingEditPayload;)I
+       6: ireturn
+
+  public final boolean equals(java.lang.Object);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: invokedynamic #177,  0            // InvokeDynamic #2:equals:(Lnet/conczin/immersive_paintings/network/payload/c2s/PaintingEditPayload;Ljava/lang/Object;)Z
+       7: ireturn
+
+  public int entityId();
+    Code:
+       0: aload_0
+       1: getfield      #7                  // Field entityId:I
+       4: ireturn
+
+  public java.util.Map<net.conczin.immersive_paintings.network.payload.c2s.PaintingEditPayload$Option, java.lang.String> options();
+    Code:
+       0: aload_0
+       1: getfield      #13                 // Field options:Ljava/util/Map;
+       4: areturn
+
+  private static void lambda$handle$1(net.minecraft.world.entity.player.Player, int, java.util.Map);
+    Code:
+       0: aload_0
+       1: invokevirtual #36                 // Method net/minecraft/world/entity/player/Player.level:()Lnet/minecraft/world/level/Level;
+       4: iload_1
+       5: invokevirtual #42                 // Method net/minecraft/world/level/Level.getEntity:(I)Lnet/minecraft/world/entity/Entity;
+       8: astore_3
+       9: aload_3
+      10: instanceof    #48                 // class net/conczin/immersive_paintings/entity/ImmersivePaintingEntity
+      13: ifeq          53
+      16: aload_3
+      17: checkcast     #48                 // class net/conczin/immersive_paintings/entity/ImmersivePaintingEntity
+      20: astore        4
+      22: aload_0
+      23: invokevirtual #50                 // Method net/minecraft/world/entity/player/Player.mayBuild:()Z
+      26: ifeq          53
+      29: aload_0
+      30: aload         4
+      32: dconst_1
+      33: invokevirtual #54                 // Method net/minecraft/world/entity/player/Player.canInteractWithEntity:(Lnet/minecraft/world/entity/Entity;D)Z
+      36: ifeq          53
+      39: aload_2
+      40: aload_0
+      41: aload         4
+      43: invokedynamic #58,  0             // InvokeDynamic #1:accept:(Lnet/minecraft/world/entity/player/Player;Lnet/conczin/immersive_paintings/entity/ImmersivePaintingEntity;)Ljava/util/function/BiConsumer;
+      48: invokeinterface #62,  2           // InterfaceMethod java/util/Map.forEach:(Ljava/util/function/BiConsumer;)V
+      53: return
+
+  private static void lambda$handle$0(net.minecraft.world.entity.player.Player, net.conczin.immersive_paintings.entity.ImmersivePaintingEntity, net.conczin.immersive_paintings.network.payload.c2s.PaintingEditPayload$Option, java.lang.String);
+    Code:
+       0: aload_2
+       1: invokevirtual #68                 // Method net/conczin/immersive_paintings/network/payload/c2s/PaintingEditPayload$Option.ordinal:()I
+       4: tableswitch   { // 0 to 4
+                     0: 40
+                     1: 172
+                     2: 183
+                     3: 208
+                     4: 194
+               default: 208
+          }
+      40: aload_3
+      41: invokestatic  #73                 // Method net/minecraft/resources/ResourceLocation.parse:(Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation;
+      44: astore        4
+      46: aload_0
+      47: invokevirtual #79                 // Method net/minecraft/world/entity/player/Player.getServer:()Lnet/minecraft/server/MinecraftServer;
+      50: aload         4
+      52: invokestatic  #83                 // Method net/conczin/immersive_paintings/ServerPaintingManager.getPainting:(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/resources/ResourceLocation;)Ljava/util/Optional;
+      55: astore        5
+      57: aload         5
+      59: invokevirtual #89                 // Method java/util/Optional.isEmpty:()Z
+      62: ifeq          68
+      65: goto          208
+      68: aload         5
+      70: invokevirtual #94                 // Method java/util/Optional.get:()Ljava/lang/Object;
+      73: checkcast     #98                 // class net/conczin/immersive_paintings/Painting
+      76: astore        6
+      78: aload         6
+      80: invokevirtual #100                // Method net/conczin/immersive_paintings/Painting.authorUUID:()Ljava/util/UUID;
+      83: aload_0
+      84: invokevirtual #104                // Method net/minecraft/world/entity/player/Player.getUUID:()Ljava/util/UUID;
+      87: invokevirtual #107                // Method java/util/UUID.equals:(Ljava/lang/Object;)Z
+      90: istore        7
+      92: aload_0
+      93: iconst_4
+      94: invokevirtual #113                // Method net/minecraft/world/entity/player/Player.hasPermissions:(I)Z
+      97: istore        8
+      99: aload         6
+     101: getstatic     #117                // Field net/conczin/immersive_paintings/Painting$Flag.HIDDEN:Lnet/conczin/immersive_paintings/Painting$Flag;
+     104: invokevirtual #123                // Method net/conczin/immersive_paintings/Painting.has:(Lnet/conczin/immersive_paintings/Painting$Flag;)Z
+     107: ifeq          120
+     110: iload         7
+     112: ifne          120
+     115: iload         8
+     117: ifeq          139
+     120: aload         6
+     122: getstatic     #127                // Field net/conczin/immersive_paintings/Painting$Flag.GRAFFITI:Lnet/conczin/immersive_paintings/Painting$Flag;
+     125: invokevirtual #123                // Method net/conczin/immersive_paintings/Painting.has:(Lnet/conczin/immersive_paintings/Painting$Flag;)Z
+     128: aload_1
+     129: invokevirtual #130                // Method net/conczin/immersive_paintings/entity/ImmersivePaintingEntity.isGraffiti:()Z
+     132: if_icmpne     139
+     135: iconst_1
+     136: goto          140
+     139: iconst_0
+     140: istore        9
+     142: iload         9
+     144: ifne          163
+     147: getstatic     #133                // Field net/conczin/immersive_paintings/Main.LOGGER:Lorg/apache/logging/log4j/Logger;
+     150: ldc           #139                // String Player {} tried to use inaccessible painting {}
+     152: aload_0
+     153: aload         4
+     155: invokeinterface #141,  4          // InterfaceMethod org/apache/logging/log4j/Logger.warn:(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V
+     160: goto          208
+     163: aload_1
+     164: aload         4
+     166: invokevirtual #147                // Method net/conczin/immersive_paintings/entity/ImmersivePaintingEntity.setMotive:(Lnet/minecraft/resources/ResourceLocation;)V
+     169: goto          208
+     172: aload_1
+     173: aload_3
+     174: invokestatic  #73                 // Method net/minecraft/resources/ResourceLocation.parse:(Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation;
+     177: invokevirtual #151                // Method net/conczin/immersive_paintings/entity/ImmersivePaintingEntity.setFrame:(Lnet/minecraft/resources/ResourceLocation;)V
+     180: goto          208
+     183: aload_1
+     184: aload_3
+     185: invokestatic  #73                 // Method net/minecraft/resources/ResourceLocation.parse:(Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation;
+     188: invokevirtual #154                // Method net/conczin/immersive_paintings/entity/ImmersivePaintingEntity.setMaterial:(Lnet/minecraft/resources/ResourceLocation;)V
+     191: goto          208
+     194: aload_1
+     195: aload_3
+     196: invokestatic  #157                // Method java/lang/Integer.parseInt:(Ljava/lang/String;)I
+     199: invokevirtual #163                // Method net/conczin/immersive_paintings/entity/ImmersivePaintingEntity.setDepthOffset:(I)V
+     202: goto          208
+     205: astore        10
+     207: return
+     208: return
+    Exception table:
+       from    to  target type
+         194   202   205   Class java/lang/NumberFormatException
+
+  static {};
+    Code:
+       0: new           #180                // class net/minecraft/network/protocol/common/custom/CustomPacketPayload$Type
+       3: dup
+       4: ldc           #182                // String painting_edit
+       6: invokestatic  #184                // Method net/conczin/immersive_paintings/Main.locate:(Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation;
+       9: invokespecial #187                // Method net/minecraft/network/protocol/common/custom/CustomPacketPayload$Type."<init>":(Lnet/minecraft/resources/ResourceLocation;)V
+      12: putstatic     #32                 // Field TYPE:Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type;
+      15: getstatic     #189                // Field net/minecraft/network/codec/ByteBufCodecs.INT:Lnet/minecraft/network/codec/StreamCodec;
+      18: invokedynamic #195,  0            // InvokeDynamic #3:apply:()Ljava/util/function/Function;
+      23: invokedynamic #199,  0            // InvokeDynamic #4:apply:()Ljava/util/function/IntFunction;
+      28: getstatic     #202                // Field net/conczin/immersive_paintings/network/payload/c2s/PaintingEditPayload$Option.STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec;
+      31: getstatic     #205                // Field net/minecraft/network/codec/ByteBufCodecs.STRING_UTF8:Lnet/minecraft/network/codec/StreamCodec;
+      34: invokestatic  #208                // InterfaceMethod net/minecraft/network/codec/ByteBufCodecs.map:(Ljava/util/function/IntFunction;Lnet/minecraft/network/codec/StreamCodec;Lnet/minecraft/network/codec/StreamCodec;)Lnet/minecraft/network/codec/StreamCodec;
+      37: invokedynamic #212,  0            // InvokeDynamic #5:apply:()Ljava/util/function/Function;
+      42: invokedynamic #213,  0            // InvokeDynamic #6:apply:()Ljava/util/function/BiFunction;
+      47: invokestatic  #216                // InterfaceMethod net/minecraft/network/codec/StreamCodec.composite:(Lnet/minecraft/network/codec/StreamCodec;Ljava/util/function/Function;Lnet/minecraft/network/codec/StreamCodec;Ljava/util/function/Function;Ljava/util/function/BiFunction;)Lnet/minecraft/network/codec/StreamCodec;
+      50: putstatic     #222                // Field STREAM_CODEC:Lnet/minecraft/network/codec/StreamCodec;
+      53: return
+}

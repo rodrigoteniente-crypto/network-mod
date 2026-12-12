@@ -1,0 +1,13 @@
+16:		FirstPerson 2.7.3 (firstperson)
+20:		NotEnoughAnimations 1.12.7 (notenoughanimations)
+21:		Spatial GUI 1.7.2 (spatial_gui)
+27:[12Dec2026 19:26:19.976] [main/WARN] [mixin/]: Reference map 'spatial-gui.refmap.json' for spatial-gui.mixins.json could not be read. If this is a development environment you can ignore this message
+32:[12Dec2026 19:26:20.401] [main/WARN] [mixin/]: @Mixin target io.wispforest.owo.shader.BlurProgram was not found spatial-gui.mixins.json:render.OwoBlurMixin from mod spatial_gui
+47:[12Dec2026 19:26:26.156] [modloading-worker-0/INFO] [spatial_gui/]: Initializing Spatial GUI
+172:[12Dec2026 19:26:27.023] [Render thread/INFO] [net.minecraft.server.packs.resources.ReloadableResourceManager/]: Reloading ResourceManager: vanilla, mod_resources, mod/firstperson, mod/trender, mod/cloth_config, mod/spatial_gui, mod/notenoughanimations, mod/neoforge, mod/transition, mod/network
+176:[12Dec2026 19:26:28.240] [Worker-Main-1/INFO] [FirstPersonModel/]: Loading FirstPerson Mod
+232:[12Dec2026 19:26:29.668] [Render thread/INFO] [FirstPersonModel/]: PlayerAnimator not found!
+233:[12Dec2026 19:26:29.669] [Render thread/INFO] [FirstPersonModel/]: Loaded Vanilla Hands items: []
+234:[12Dec2026 19:26:29.669] [Render thread/INFO] [FirstPersonModel/]: Loaded Auto Disable items: []
+235:[12Dec2026 19:26:31.671] [Render thread/INFO] [net.minecraft.server.packs.resources.ReloadableResourceManager/]: Reloading ResourceManager: vanilla, mod_resources, mod/firstperson, mod/trender, mod/cloth_config, mod/spatial_gui, mod/notenoughanimations, mod/neoforge, mod/transition, mod/network
+331:[12Dec2026 19:30:01.169] [Render thread/INFO] [com.rodsquare.network.NetworkMod/]: shots done; littletiles loaded: false
