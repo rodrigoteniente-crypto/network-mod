@@ -314,7 +314,7 @@ public final class Loot extends SavedData {
             l.setDirty();
             Fx.toast(p, Fx.BONE, "GUARDADO", kept + (kept == 1 ? " cosa guardada" : " cosas guardadas") + " en tu cofre: ya son tuyas.");
         }
-        if (back > 0) Fx.err(p, "SIN GUARDAR", "Lo que traés de arriba se guarda en los cofres de tu parcela: este cofre no es de tu casa.");
+        if (back > 0) Fx.err(p, "SIN GUARDAR", "Lo que traés del pozo se guarda en los cofres de tu parcela: este cofre no es de tu casa.");
     }
 
     @SubscribeEvent

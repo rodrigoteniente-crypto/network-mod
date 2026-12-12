@@ -109,6 +109,8 @@ public final class CityPlan {
     public static void build(Sink sink) { build(sink, false); }
     public static void build(Sink sink, boolean keepFlat) { CityPlan c = new CityPlan(sink); c.keepFlat = keepFlat; c.build(true); }
     /** The intro shaft lives in the lobby dimension; built on its own. */
+    /** 0.72.1: only the lift and its shaft again (the tube that went up comes down), the rest of the centre untouched. */
+    public static void buildLift(Sink sink) { CityPlan c = new CityPlan(sink); c.real = true; c.pozo(); }
     public static void buildShaft(Sink sink) { CityPlan c = new CityPlan(sink); c.real = true; c.shaft(); }
 
     /** The intro: an endless dark field of grass (the fog hides where it ends), barely lit. In the lobby dimension. */
@@ -190,7 +192,7 @@ public final class CityPlan {
         screen(CX - 24, G + 11, CZ - 27, 48, 4, 'S', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
         screen(CX - 24, G + 11, CZ + 26, 48, 4, 'N', TEXT, 0xFF1F3D, "NETWORK");
         screen(CZ - 24, G + 11, CX - 27, 48, 4, 'E', TEXT, 0xFFD23F, "DIAMANTES  >  TU CASA  >  MÁS GRANDE");
-        screen(CZ - 24, G + 11, CX + 26, 48, 4, 'W', TEXT, 0xD8C8A8, "SUBÍ  ·  VOLVÉ  ·  GUARDÁ");
+        screen(CZ - 24, G + 11, CX + 26, 48, 4, 'W', TEXT, 0xD8C8A8, "BAJÁ AL POZO  ·  VOLVÉ  ·  GUARDÁ");
     }
 
     // ------------------------------------------------------------------ ground
@@ -414,9 +416,9 @@ public final class CityPlan {
         for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "polished_blackstone_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
         // over the lift's doors, on its tube: four screens with the lives going on (with none, their words)
         if (!real) for (int k = 0; k < 4; k++) HALL.add(SCREENS.size() + k);
-        named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 4, 'S', TEXT, 0xFF1F3D, "ARRIBA  ·  ASCENSOR");
+        named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 4, 'S', TEXT, 0xFF1F3D, "EL POZO  ·  ASCENSOR");
         named("ASCENSOR N", CX - 3, G + 6, CZ - 3, 7, 4, 'N', TEXT, 0xF4F4F2, "NETWORK");
-        named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 4, 'E', TEXT, 0xFFD23F, "SUBÍ  ·  JUNTÁ  ·  VOLVÉ");
+        named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 4, 'E', TEXT, 0xFFD23F, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
         named("ASCENSOR O", CZ - 3, G + 6, CX - 3, 7, 4, 'W', TEXT, 0xD8C8A8, "RODSQUARE.ONLINE");
         // PVP: a red frame in the north wall, red glass, closed (as always)
         int px = PVP[0] - CX;
@@ -538,26 +540,29 @@ public final class CityPlan {
 
     /** A square black shaft with red rings every ten blocks and a black floor far below; on top, the lift cage. */
     void pozo() {
-        // 0.72: the hole is gone (filled), the lift goes UP a glass tube with a line of light up each corner
-        for (int dx = -POZO_R - 1; dx <= POZO_R + 1; dx++) for (int dz = -POZO_R - 1; dz <= POZO_R + 1; dz++) {
-            boolean wall = Math.max(Math.abs(dx), Math.abs(dz)) == POZO_R + 1;
-            if (!wall) for (int y = G - POZO_DEPTH; y < G; y++) r(dx, y, dz, "black_concrete");
+        int bottom = G - POZO_DEPTH;
+        for (int y = bottom; y <= G; y++) {
+            boolean ring = (G - y) % 10 == 5;
+            if (!real && ring) RINGS.add(y);
+            for (int dx = -POZO_R - 1; dx <= POZO_R + 1; dx++) for (int dz = -POZO_R - 1; dz <= POZO_R + 1; dz++) {
+                boolean wall = Math.max(Math.abs(dx), Math.abs(dz)) == POZO_R + 1;
+                if (y == bottom) r(dx, y, dz, "black_concrete");
+                else if (wall) { if (y < G) r(dx, y, dz, ring ? "red_concrete" : "black_concrete"); }
+                else r(dx, y, dz, ring && Math.abs(dx) == POZO_R && Math.abs(dz) == POZO_R ? "light[level=9]" : "air");
+            }
         }
-        // the cabin's place: a floor, four posts, the gate line around it (the server opens and shuts it), its computer on the north side
+        // the lift (0.72.1): a short glass box over the shaft. The grate you stand on; below, the gate (the server opens and
+        // shuts it); above, clear glass, the four screens over its doors, a dark roof edged in red; its corners lit
         for (int dx = -POZO_R; dx <= POZO_R; dx++) for (int dz = -POZO_R; dz <= POZO_R; dz++) {
             boolean edge = Math.max(Math.abs(dx), Math.abs(dz)) == POZO_R, corner = Math.abs(dx) == POZO_R && Math.abs(dz) == POZO_R;
-            r(dx, G, dz, edge ? "polished_blackstone" : (dx + dz) % 2 == 0 ? "smooth_stone" : "polished_andesite");
-            for (int y = G + 1; y <= G + 4; y++) r(dx, y, dz, corner ? "end_rod[facing=up]" : "air");
-            for (int y = G + 5; y <= TUBE; y++)
-                r(dx, y, dz, corner ? "end_rod[facing=up]" : edge ? ((y - G) % 10 == 5 ? "red_stained_glass" : "glass") : "air");
-            if (edge) r(dx, TUBE + 1, dz, "red_concrete");
+            r(dx, G, dz, "iron_trapdoor[half=top]");
+            for (int y = G + 1; y <= G + 9; y++) r(dx, y, dz, corner ? "pearlescent_froglight" : edge && y >= G + 3 ? "light_gray_stained_glass" : "air");
+            r(dx, G + 10, dz, edge ? "red_concrete" : "polished_blackstone");
         }
-        if (!real) for (int y = G + 5; y <= TUBE; y += 10) RINGS.add(y);
+        r(0, G + 3, 0, "light[level=11]");
         r(0, G + 1, -POZO_R, "polished_blackstone");
         r(0, G + 2, -POZO_R, "network:computer[facing=south,lit=true]");
     }
-    /** The top of the lift's tube. */
-    public static final int TUBE = G + 64;
 
     // ------------------------------------------------------------------ everything added after: its screens go last so the old numbers stay
 

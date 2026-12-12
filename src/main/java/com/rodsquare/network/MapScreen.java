@@ -254,7 +254,7 @@ public class MapScreen extends DeckScreen {
             if (inMap(mx, my) && drag == Drag.NONE && !gps) { camX = wx - (mx - bx() - bw() / 2.0) / zoom; camZ = wz - (my - by() - bh() / 2.0) / zoom; camXT = camX; camZT = camZ; }
         }
         g.fill(0, 0, width, height, 0xFF070707);
-        String place = dim().contains("overworld") ? "ARRIBA" : dim().contains("ciudad") ? "LA CIUDAD" : dim().contains("nether") ? "NETHER" : dim().isEmpty() ? "—" : "OTRO";
+        String place = dim().contains("overworld") ? "EL POZO" : dim().contains("ciudad") ? "LA CIUDAD" : dim().contains("nether") ? "NETHER" : dim().isEmpty() ? "—" : "OTRO";
         header(g, in);
         if (editing) {
             g.fill(0, 36, 124, height, SIDEBAR);

@@ -960,7 +960,6 @@ public class StickerScreen extends DeckScreen {
             if (!ow.isEmpty()) sub = "CRAFTEADO POR " + ow.toUpperCase();
             if (st.getItem() instanceof net.minecraft.world.item.ArmorItem ar) lines.add("armadura +" + ar.getDefense());
             if (st.isEnchanted()) lines.add("encantado");
-            if (st.getCount() > 1) lines.add("llevás " + st.getCount());
         }
         int tn = target >= 0 ? tint(inv(target)) : 0;
         float sc = width(name, 1.8f) > 350 ? 350f / width(name, 1f) : 1.8f;

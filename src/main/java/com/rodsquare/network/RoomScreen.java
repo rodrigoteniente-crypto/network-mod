@@ -290,7 +290,7 @@ public class RoomScreen extends DeckScreen {
                 Images.Img si = sh == null || sh.length == 0 ? null : Images.get((String) sh[0][0]);
                 int[] gi = si == null ? null : Uniform.info(si);
                 if (gi != null && gi[2] == 1) add(new NButton(116, 266, 110, 16, ClientEvents.vt((look & 8) != 0 ? "CAPUCHA: PUESTA" : "CAPUCHA: BAJA"), b -> NetClient.send("stLook", Map.of("v", look ^ 8)), (look & 8) != 0), 500);   // (COLOR DE PIEL is gone: the tone stays as it was)
-                add(new Toggle(16, 286, 360, "OCULTAR MI ARMADURA EN LA CIUDAD (TODOS TE VEN CON TU ROPA)", (look & 16) != 0, v -> NetClient.send("stLook", Map.of("v", v ? look | 16 : look & ~16))), 470);
+                add(new Toggle(16, 286, 360, "OCULTAR MI ARMADURA EN LA CIUDAD", (look & 16) != 0, v -> NetClient.send("stLook", Map.of("v", v ? look | 16 : look & ~16))), 470);
                 if (ClientEvents.fpCore() != null) add(new Toggle(16, 306, 360, "VER TUS PIES Y TU CUERPO EN PRIMERA PERSONA", Settings.body, v -> { Settings.body = v; Settings.save(); ClientEvents.fpSet(v); }), 520);
             }
             case MAPA -> {
@@ -954,7 +954,7 @@ public class RoomScreen extends DeckScreen {
             int carried = minecraft.player.getInventory().countItem(Items.DIAMOND), home = 0;
             for (var e : NetClient.arr(NetClient.roomPc, "chest")) if (e.getAsJsonArray().get(0).getAsString().equals("minecraft:diamond")) home += e.getAsJsonArray().get(1).getAsInt();
             lines.add("llevás " + carried); lines.add("en tu casa: " + home); lines.add("total: " + (carried + home));
-        } else if (st.getCount() > 1) lines.add("llevás " + st.getCount());
+        }
         var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
 // (no "SIN GUARDAR" line: asked)
         int nst = StickerScreen.count(st);
@@ -1141,7 +1141,7 @@ public class RoomScreen extends DeckScreen {
         float a = t(now, 40, 300);
         label(g, "TUS TERMINALES", 16, 50, 1.2f, alpha(TEXT, a));
         JsonArray pcs = NetClient.pcs;
-        if (pcs.isEmpty()) { body(g, "Todavía no descubriste ninguna.", 16, 78, alpha(MUTED, a)); body(g, "Subí y encontrá una.", 16, 90, alpha(MUTED, a)); }
+        if (pcs.isEmpty()) { body(g, "Todavía no descubriste ninguna.", 16, 78, alpha(MUTED, a)); body(g, "Bajá a EL POZO y encontrá una.", 16, 90, alpha(MUTED, a)); }
         for (int i = 0; i < Math.min(8, pcs.size()); i++) {
             JsonObject pc = pcs.get(i).getAsJsonObject();
             int ry = 74 + i * 20;

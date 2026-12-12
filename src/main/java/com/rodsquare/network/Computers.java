@@ -298,7 +298,7 @@ public final class Computers extends SavedData {
         boolean fresh = d.foundBy(p.getUUID()).add(pc.key());
         if (fresh) {
             d.setDirty();
-            Fx.toast(p, Fx.BONE, "TERMINAL DESCUBIERTA", "TERMINAL #" + pc.num() + "|Quedó como spawnpoint. Al subir podés aparecer acá.");
+            Fx.toast(p, Fx.BONE, "TERMINAL DESCUBIERTA", "TERMINAL #" + pc.num() + "|Quedó como spawnpoint. Al entrar al pozo podés aparecer acá.");
             Fx.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.8f, 1.6f);
             syncList(p);
         }
@@ -329,7 +329,7 @@ public final class Computers extends SavedData {
         if (!d.foundBy(p.getUUID()).contains(k)) return;
         d.fav.put(p.getUUID(), k);
         d.setDirty();
-        Fx.toast(p, Fx.BONE, "SPAWNPOINT", "TERMINAL #" + byKey(k).num() + " aparece primera cuando subas.");
+        Fx.toast(p, Fx.BONE, "SPAWNPOINT", "TERMINAL #" + byKey(k).num() + " aparece primera cuando entres al pozo.");
         syncList(p);
     }
 
@@ -441,7 +441,7 @@ public final class Computers extends SavedData {
 
     /** Closed the spawn list without choosing: back up on the square, next to the pozo. */
     static void cancel(ServerPlayer p) {
-        if (p.level().dimension() == Plots.WORLD && p.getY() > CityPlan.G + 4 && Lobby.overPozo(p.getX(), p.getZ())) {
+        if (p.level().dimension() == Plots.WORLD && p.getY() < CityPlan.G + 0.5 && Lobby.overPozo(p.getX(), p.getZ())) {
             Fx.travel(p);
             p.teleportTo(CityPlan.CX + 0.5, CityPlan.G + 1, CityPlan.CZ + CityPlan.POZO_R + 3.5);
             p.fallDistance = 0;
@@ -475,7 +475,7 @@ public final class Computers extends SavedData {
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
         syncList(p);
-        if (Lobby.inCage(p) || p.level().dimension() == Plots.WORLD && (p.getY() > CityPlan.G + 4 || p.getY() < CityPlan.G) && Lobby.overPozo(p.getX(), p.getZ())) {   // (below: where the old hole was)   // came back inside the lift (it could be leaving): on the square, beside it
+        if (Lobby.inCage(p) || p.level().dimension() == Plots.WORLD && p.getY() < CityPlan.G - 2 && Lobby.overPozo(p.getX(), p.getZ())) {   // came back inside the lift (it could be leaving): on the square, beside it
             p.teleportTo(CityPlan.CX + 0.5, CityPlan.G + 1, CityPlan.CZ + CityPlan.POZO_R + 3.5);
             p.setNoGravity(false); p.fallDistance = 0;
         }

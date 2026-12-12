@@ -34,7 +34,7 @@ public class TutorialScreen extends Screen {
         {"PERO CASI NO HAY DIAMANTES", "Aparecen bastante menos que en el juego normal."},
         {"LOS DIAMANTES SON LA PLATA", "Con ellos comprás tu parcela y la hacés cada vez más grande."},
         {"UNA CIUDAD ENTRE TODOS", "Todas las casas juntas. La tuya puede ser la más grande."},
-        {"ASÍ SE JUEGA", "Subís en el ascensor, juntás, volvés por una terminal y guardás en tu casa."}};
+        {"ASÍ SE JUEGA", "Bajás en el ascensor, juntás, volvés por una terminal y guardás en tu casa."}};
 
     final int kind;
     int page;

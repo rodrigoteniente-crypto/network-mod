@@ -25,7 +25,7 @@ public class SpawnScreen extends Screen {
     boolean chosen;
 
     SpawnScreen(JsonArray list) {
-        super(Component.literal("ARRIBA"));
+        super(Component.literal("EL POZO"));
         for (var e : list) {
             JsonObject o = e.getAsJsonObject();
             spots.add(new Spot(NetClient.l(o, "key", 0), NetClient.i(o, "num", 0), NetClient.i(o, "x", 0), NetClient.i(o, "z", 0), NetClient.b(o, "fav"), NetClient.b(o, "start")));
@@ -44,7 +44,7 @@ public class SpawnScreen extends Screen {
         g.fill(0, 0, width, height, alpha(0xF0070707, in));
         Loading.grain(g, width, height, 0.5f * in);
         int slide = Math.round((1 - in) * -14);
-        label(g, "ARRIBA", 24 + slide, 22, 3f, alpha(BONE, in));
+        label(g, "EL POZO", 24 + slide, 22, 3f, alpha(BONE, in));
         label(g, "ELEGÍ DÓNDE APARECER", 24 + slide, 52, 1f, alpha(SOFT, in));
         body(g, "Cada terminal que descubrís queda acá.", 24 + slide, 66, alpha(MUTED, in));
         body(g, "Lo que juntes queda SIN GUARDAR hasta tu casa.", 24 + slide, 76, alpha(MUTED, in));
@@ -63,7 +63,7 @@ public class SpawnScreen extends Screen {
             // the icon: pozo mark for the start, a little monitor for terminals
             if (s.start()) Loading.pozo(g, x + 15, y + 15, 16, alpha(TEXT, ci), alpha(RED, ci), 0.5f);
             else monitor(g, x + 8, y + 8, alpha(hot ? BONE : SOFT, ci));
-            label(g, s.start() ? "INICIO DE ARRIBA" : "TERMINAL #" + s.num(), x + 30, y + 5, 1.3f, alpha(TEXT, ci));
+            label(g, s.start() ? "INICIO DEL POZO" : "TERMINAL #" + s.num(), x + 30, y + 5, 1.3f, alpha(TEXT, ci));
             int dist = (int) Math.round(Math.hypot(s.x() - spots.get(0).x(), s.z() - spots.get(0).z()));
             body(g, s.x() + ", " + s.z() + (s.start() ? "  ·  spawn del mundo" : "  ·  a " + dist + " m del inicio"), x + 30, y + 19, alpha(MUTED, ci));
             if (!s.start()) {   // favourite star
@@ -138,7 +138,7 @@ public class SpawnScreen extends Screen {
     void go(Spot s) {
         chosen = true;
         boolean first = NetClient.i(NetClient.me, "exp", 0) == 0 && spots.size() == 1;
-        Loading.start(first ? "GENERANDO MUNDO" : "SUBIENDO", BONE, 2600, s.start() ? "inicio de arriba" : "terminal #" + s.num());
+        Loading.start(first ? "GENERANDO MUNDO" : "ENTRANDO AL POZO", BONE, 2600, s.start() ? "inicio del pozo" : "terminal #" + s.num());
         NetClient.send("spawnGo", java.util.Map.of("key", s.key(), "start", s.start()));
         onClose();
     }
