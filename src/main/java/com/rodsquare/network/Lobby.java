@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 25, CENTER = 11, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
+    static final int VERSION = 25, CENTER = 12, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center, ways;
 
@@ -112,6 +112,7 @@ public final class Lobby extends SavedData {
      * Clears what stands above `floor` in a box (x0..x1, z0..z1), a chunk a job: containers emptied first so nothing
      * drops, and what stands loose there (frames, stands) taken away. Not the box `keep` (x0, y0, z0, x1, z1), if any.
      */
+    static BlockPos wayPos(int d, int u, int y, int v) { return new BlockPos(CityPlan.CX + CityPlan.ldx(d, u, v), y, CityPlan.CZ + CityPlan.ldz(d, u, v)); }
     static void wipeBox(ServerLevel l, int x0, int z0, int x1, int z1, int floor, int[] keep) {
         for (int cx = x0 >> 4; cx <= x1 >> 4; cx++) for (int cz = z0 >> 4; cz <= z1 >> 4; cz++) {
             int fcx = cx, fcz = cz;
@@ -566,6 +567,17 @@ public final class Lobby extends SavedData {
         if (d.center == 10) {   // 0.73: the lift as it was before (bars, roof, signs): only it is built again
             wipeBox(city, CityPlan.CX - 5, CityPlan.CZ - 5, CityPlan.CX + 4, CityPlan.CZ + 4, CityPlan.G + 1, null);
             queue(city, CityPlan::buildLift);
+            d.center = 11; d.setDirty();
+        }
+        if (d.center == 11) {   // 0.73: the corridors' walls symmetric: what was where it no longer goes comes off (the wall as it is just above), then the new
+            PENDING.add(() -> {
+                for (int w = 0; w < 4; w++) for (int uf : new int[]{-7, 6}) {
+                    for (int v : new int[]{39, 52}) for (int y = CityPlan.G + 5; y <= CityPlan.G + 11; y++) city.setBlock(wayPos(w, uf, y, v), city.getBlockState(wayPos(w, uf, CityPlan.G + 12, v)), 2);
+                    for (int v : new int[]{33, 46}) city.setBlock(wayPos(w, uf, CityPlan.G + 3, v), city.getBlockState(wayPos(w, uf, CityPlan.G + 4, v)), 2);
+                    for (int v : new int[]{32, 44, 56}) for (int y = CityPlan.G + 1; y <= CityPlan.G + 4; y++) city.setBlock(wayPos(w, uf < 0 ? -4 : 3, y, v), Blocks.AIR.defaultBlockState(), 2);
+                }
+            });
+            queue(city, CityPlan::buildWays);
             d.center = CENTER; d.setDirty();
         }
         if (d.center < CENTER) {

@@ -110,6 +110,8 @@ public final class CityPlan {
     public static void build(Sink sink, boolean keepFlat) { CityPlan c = new CityPlan(sink); c.keepFlat = keepFlat; c.build(true); }
     /** The intro shaft lives in the lobby dimension; built on its own. */
     /** 0.72.1: only the lift and its shaft again (the tube that went up comes down), the rest of the centre untouched. */
+    /** 0.73: only the corridors' screens, lights and lamps (and their floors), in their new places. */
+    public static void buildWays(Sink sink) { CityPlan c = new CityPlan(sink); c.real = true; for (int d = 0; d < 4; d++) c.corridor(d); c.slot(0, new int[]{1, 53, 65}, 6); }
     public static void buildLift(Sink sink) { CityPlan c = new CityPlan(sink); c.real = true; c.pozo(); }
     public static void buildShaft(Sink sink) { CityPlan c = new CityPlan(sink); c.real = true; c.shaft(); }
 
@@ -420,7 +422,7 @@ public final class CityPlan {
         named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 2, 'E', TEXT, 0xFFD23F, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
         named("ASCENSOR O", CZ - 3, G + 6, CX - 3, 7, 2, 'W', TEXT, 0xD8C8A8, "RODSQUARE.ONLINE");
         // 0.72.1: no PVP doors any more; its screen's number goes to the north corridor's sixth screen (so the others keep theirs)
-        slot(0, new int[]{1, 54, 65}, 6);
+        slot(0, new int[]{1, 53, 65}, 6);
     }
 
     /**
@@ -488,11 +490,11 @@ public final class CityPlan {
 
     static final int[] TINT = {0xFF1F3D, 0xD8C8A8, 0xFFD23F, 0xF4F4F2, 0x00E5FF};
     /** The live screens down each corridor, on the towers' walls: {side (-1 left, 1 right), from, to} along it (the PVP's door is on the north one's right, 52-60). */
-    static final int[][][] SLOTS = {
-        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}},   // (its {1, 54, 65} is made in square())
-        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}},
-        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}},
-        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}}};
+    static final int[][][] SLOTS = {   // (0.73: each wall its own mirror, as its fins are: 26-38, 40-51, 53-65 about its middle, 45.5)
+        {{-1, 26, 38}, {-1, 40, 51}, {-1, 53, 65}, {1, 26, 38}, {1, 40, 51}},   // (its {1, 53, 65} is made in square())
+        {{-1, 26, 38}, {-1, 40, 51}, {-1, 53, 65}, {1, 26, 38}, {1, 40, 51}, {1, 53, 65}},
+        {{-1, 26, 38}, {-1, 40, 51}, {-1, 53, 65}, {1, 26, 38}, {1, 40, 51}, {1, 53, 65}},
+        {{-1, 26, 38}, {-1, 40, 51}, {-1, 53, 65}, {1, 26, 38}, {1, 40, 51}, {1, 53, 65}}};
 
     /**
      * Corridor d, from the square to the city's streets, as in the reference: a black road between dark sidewalks,
@@ -503,8 +505,7 @@ public final class CityPlan {
             l(d, u, G, v, u < -3 || u > 2 ? "polished_blackstone" : "black_concrete");
             l(d, u, G - 1, v, "black_concrete");
         }
-        for (int v = 32; v <= 56; v += 12) for (int side = -1; side <= 1; side += 2) {   // (none right in front of the PVP's door)
-            if (d == 0 && side > 0 && v >= 50 && v <= 62) continue;
+        for (int v : new int[]{32, 59}) for (int side = -1; side <= 1; side += 2) {   // (0.73: in front of the outer screens' lights, the same on both walls)
             int u = side < 0 ? -4 : 3;
             lamp(ldx(d, u, v), ldz(d, u, v));
         }
@@ -515,9 +516,11 @@ public final class CityPlan {
     /** One screen on a corridor's wall, with its small light under it. */
     void slot(int d, int[] sl, int n) {
         {
-            int uf = sl[0] < 0 ? -7 : 6, vm = (sl[1] + sl[2]) / 2, side = sl[0] < 0 ? 1 : -1;
-            l(d, uf, G + 3, vm, "ochre_froglight");   // the small light under it, looking across the corridor
-            if (!real) SPOTS.add(new int[]{CX + ldx(d, uf, vm), G + 3, CZ + ldz(d, uf, vm), side * (ldx(d, 1, 0) - ldx(d, 0, 0)), side * (ldz(d, 1, 0) - ldz(d, 0, 0))});
+            int uf = sl[0] < 0 ? -7 : 6, side = sl[0] < 0 ? 1 : -1;
+            for (int vm = (sl[1] + sl[2]) / 2; vm <= (sl[1] + sl[2] + 1) / 2; vm++) {   // the small light under it, in its middle (two where its middle falls between two blocks), between two fins
+                l(d, uf, G + 3, vm, "ochre_froglight");
+                if (!real) SPOTS.add(new int[]{CX + ldx(d, uf, vm), G + 3, CZ + ldz(d, uf, vm), side * (ldx(d, 1, 0) - ldx(d, 0, 0)), side * (ldz(d, 1, 0) - ldz(d, 0, 0))});
+            }
             if (!real) HALL.add(SCREENS.size());
             lscreen("PASILLO " + WAYS[d] + " " + n, d, sl[0] < 0 ? 2 : 3, sl[1], sl[2], uf, G + 5, 7, n % 2 == 0 ? MOSAIC : WAVE, TINT[(n + d) % 5], "");
         }
