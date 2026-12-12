@@ -403,6 +403,25 @@ public final class ClientEvents {
             e.register(ResourceLocation.fromNamespaceAndPath("network", "city"), new NightEffects.City());
         }
 
+        /** A repeated shell or keyboard (a paper underneath): drawn as in the shop, the little notebook or the keys going, not as paper (0.72.1). */
+        @SubscribeEvent
+        static void decorations(net.neoforged.neoforge.client.event.RegisterItemDecorationsEvent e) {
+            e.register(net.minecraft.world.item.Items.PAPER, (g, font, st, x, y) -> {
+                var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+                String u = cd == null ? "" : cd.copyTag().getString(Stickers.UNLOCK);
+                int t = u.startsWith("shell:") ? 1 : u.startsWith("keys:") ? 2 : 0;
+                if (t == 0) return false;
+                int n;
+                try { n = Integer.parseInt(u.substring(u.indexOf(':') + 1)); } catch (NumberFormatException ex) { return false; }
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 210);   // over the paper
+                g.fill(x, y, x + 16, y + 16, 0xFF0A0A0A);
+                StickerScreen.drawPrize(g, t, n, x + 8, y + 8, 22);
+                g.pose().popPose();
+                return true;
+            });
+        }
+
         @SubscribeEvent
         static void layers(RegisterGuiLayersEvent e) {
             e.registerAboveAll(ResourceLocation.fromNamespaceAndPath("network", "hud"), (g, dt) -> {

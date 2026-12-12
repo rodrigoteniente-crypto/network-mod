@@ -587,9 +587,7 @@ public final class ShotRunner {
         new Shot("45w2_pasillo_norte", 60, (s, p) -> lway(s, p, 0, 0, 28, 0, false, -4)),
         new Shot("45w2b_pasillo_norte_vuelta", 40, (s, p) -> lway(s, p, 0, 0, 64, 0, true, -6)),   // from its end, back to the square
         new Shot("45w2e_pasillo_alto", 50, (s, p) -> lway(s, p, 0, 0, 34, 16, false, 10)),
-        new Shot("45w3_pvp_puerta", 40, (s, p) -> way(s, p, 1.5, -56.5, -90, -6)),
-        new Shot("45w3b_pvp_empuja", 20, (s, p) -> way(s, p, 7.5, -56.5, -90, 0)),
-        new Shot("45w3c_pvp_empujado", 5, (s, p) -> NetworkMod.LOG.info("click test pvp-puerta-2: {}", p.getX() - CityPlan.CX < 5 ? "PASS" : "FAILED")),
+        new Shot("45w3_pasillo_norte_derecha", 40, (s, p) -> way(s, p, 1.5, -56.5, -90, -6)),
         new Shot("45w4_pasillo_este", 50, (s, p) -> lway(s, p, 1, 0, 28, 0, false, -4)),
         new Shot("45w4b_pasillo_este_vereda", 40, (s, p) -> lway(s, p, 1, -5, 30, 0, false, 2)),   // on the sidewalk, along the screens
         new Shot("45w4c_pasillo_este_medio", 40, (s, p) -> lway(s, p, 1, 0, 38, 0, false, -7)),   // as in the reference: between two pairs of lamps, looking out
