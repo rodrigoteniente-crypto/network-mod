@@ -415,10 +415,10 @@ public final class CityPlan {
         for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "polished_blackstone_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
         // over the lift's doors: four signs, a different one each side (0.72.1: their own words, not the lives)
         // white on black (0.72.1), on the box over the glass
-        named("ASCENSOR S", CX - 3, G + 7, CZ + 3, 7, 4, 'S', TEXT, 0xF4F4F2, "EL POZO  ·  ASCENSOR");
-        named("ASCENSOR N", CX - 3, G + 7, CZ - 3, 7, 4, 'N', TEXT, 0xF4F4F2, "NETWORK");
-        named("ASCENSOR E", CZ - 3, G + 7, CX + 3, 7, 4, 'E', TEXT, 0xF4F4F2, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
-        named("ASCENSOR O", CZ - 3, G + 7, CX - 3, 7, 4, 'W', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
+        named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 2, 'S', TEXT, 0xFF1F3D, "EL POZO  ·  ASCENSOR");
+        named("ASCENSOR N", CX - 3, G + 6, CZ - 3, 7, 2, 'N', TEXT, 0xF4F4F2, "NETWORK");
+        named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 2, 'E', TEXT, 0xFFD23F, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
+        named("ASCENSOR O", CZ - 3, G + 6, CX - 3, 7, 2, 'W', TEXT, 0xD8C8A8, "RODSQUARE.ONLINE");
         // 0.72.1: no PVP doors any more; its screen's number goes to the north corridor's sixth screen (so the others keep theirs)
         slot(0, new int[]{1, 54, 65}, 6);
     }
@@ -543,9 +543,10 @@ public final class CityPlan {
         for (int dx = -POZO_R; dx <= POZO_R; dx++) for (int dz = -POZO_R; dz <= POZO_R; dz++) {
             boolean edge = Math.max(Math.abs(dx), Math.abs(dz)) == POZO_R, corner = Math.abs(dx) == POZO_R && Math.abs(dz) == POZO_R;
             r(dx, G, dz, "iron_trapdoor[half=top]");
-            for (int y = G + 1; y <= G + 6; y++) r(dx, y, dz, corner ? "pearlescent_froglight" : edge && y >= G + 3 ? "light_gray_stained_glass" : "air");
-            for (int y = G + 7; y <= G + 10; y++) r(dx, y, dz, edge ? "black_concrete" : "air");   // the signs' box
-            r(dx, G + 11, dz, edge ? "red_concrete" : "polished_blackstone");
+            // (0.73: as it was before it went up: four posts of bars, a roof, the box of signs on top)
+            for (int y = G + 1; y <= G + 4; y++) r(dx, y, dz, corner ? "iron_bars" : "air");
+            r(dx, G + 5, dz, edge ? "polished_blackstone" : "iron_trapdoor[half=bottom]");
+            for (int y = G + 6; y <= G + 7; y++) r(dx, y, dz, edge ? "black_concrete" : "air");
         }
         r(0, G + 3, 0, "light[level=11]");
         r(0, G + 1, -POZO_R, "polished_blackstone");

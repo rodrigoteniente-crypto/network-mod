@@ -460,7 +460,7 @@ public class RoomScreen extends DeckScreen {
     boolean dragged(double mx, double my, int b, double dx, double dy) {
         boolean over = tab == INICIO ? mx >= 16 && mx < 186 && my >= 46 && my < 184 : tab == INVENTARIO && menuSlot == -1 && (zoomNow > 1.05f || b == 1 ? mx >= ZX0 && mx < ZX1 && my >= ZY0 && my < ZY1 : mx >= 130 && mx < 330 && my >= 46 && my < 250);
         if (over && tab == INVENTARIO && b == 1) {   // right button: moved by hand (up, down, aside), as when inspecting
-            float lim = 92 * zoomNow;
+            float lim = 92 * Math.max(0, zoomNow - 1);
             panX = Math.max(-lim, Math.min(lim, panX + (float) dx)); panY = Math.max(-lim * 1.4f, Math.min(lim * 1.4f, panY + (float) dy));
             return true;
         }
@@ -729,7 +729,9 @@ public class RoomScreen extends DeckScreen {
         int cx = Math.round(101 + 113 * mv), feet = Math.round(270 - 32 * mv), late = walk ? 260 : 0;
         float zs = 92 - 4 * mv, mid = feet - zs * 1.3f;   // your chest stays put as you come closer (the face stays in view)
         if (zoomTo <= 1.001f) { panX *= 0.85f; panY *= 0.85f; }   // (all the way out: it comes back to its place)
-        int zcx = Math.round(cx + ((ZX0 + ZX1) / 2f - cx) * hide + panX), zfeet = Math.round(mid + zs * zoomNow + panY);
+        { float lim = 92 * Math.max(0, zoomNow - 1); panX = Math.max(-lim, Math.min(lim, panX)); panY = Math.max(-lim * 1.4f, Math.min(lim * 1.4f, panY)); }   // (0.73: as it zooms out it comes back with it, never left below)
+        float head0 = feet - 0.3f * zs - 1.6f * zs, headAt = head0 + ((ZY0 + ZY1) / 2f - head0) * hide;   // (0.73) the zoom goes to your head: it stays where it is, then glides to the middle
+        int zcx = Math.round(cx + ((ZX0 + ZX1) / 2f - cx) * hide + panX), zfeet = Math.round(headAt + 1.6f * zs * zoomNow + panY);
         if (zoomNow > 1.001f) { g.flush(); scissor(g, ZX0, ZY0, ZX1, ZY1); }
         ring(g, zcx, zfeet, Math.round(54 * zoomNow), Math.round(8 * zoomNow), alpha(RED, 0.75f * Math.max(a, walk ? 1 : 0)));
         if (a > 0.5f || walk) avatar(g, zcx, zfeet, zs * zoomNow, now, 0.28f);

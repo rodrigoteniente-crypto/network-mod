@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 25, CENTER = 10, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
+    static final int VERSION = 25, CENTER = 11, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center, ways;
 
@@ -561,6 +561,11 @@ public final class Lobby extends SavedData {
                 city.setBlock(new BlockPos(lp[0], CityPlan.G + 2, lp[2]), Blocks.LANTERN.defaultBlockState(), 2);
                 for (int y = 3; y <= 4; y++) city.setBlock(new BlockPos(lp[0], CityPlan.G + y, lp[2]), Blocks.AIR.defaultBlockState(), 2);
             } });
+            d.center = 10; d.setDirty();
+        }
+        if (d.center == 10) {   // 0.73: the lift as it was before (bars, roof, signs): only it is built again
+            wipeBox(city, CityPlan.CX - 5, CityPlan.CZ - 5, CityPlan.CX + 4, CityPlan.CZ + 4, CityPlan.G + 1, null);
+            queue(city, CityPlan::buildLift);
             d.center = CENTER; d.setDirty();
         }
         if (d.center < CENTER) {

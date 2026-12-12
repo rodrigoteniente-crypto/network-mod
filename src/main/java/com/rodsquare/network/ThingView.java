@@ -43,7 +43,7 @@ final class ThingView {
 
     static final Map<Boolean, HumanoidModel<?>> ARMOR = new HashMap<>();
     static HumanoidModel<?> model(boolean inner) {
-        return ARMOR.computeIfAbsent(inner, k -> new HumanoidModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(k ? ModelLayers.PLAYER_INNER_ARMOR : ModelLayers.PLAYER_OUTER_ARMOR)));
+        return ARMOR.computeIfAbsent(inner, k -> { var m = new HumanoidModel<>(Minecraft.getInstance().getEntityModels().bakeLayer(k ? ModelLayers.PLAYER_INNER_ARMOR : ModelLayers.PLAYER_OUTER_ARMOR)); m.young = false; return m; });   // (a model starts as a child's: drawn half the size and lower, so the stickers floated over it)
     }
     static final Map<String, ListModel<Boat>> BOATS = new HashMap<>();
 
