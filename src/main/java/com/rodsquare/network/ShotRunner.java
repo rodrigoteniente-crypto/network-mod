@@ -646,10 +646,10 @@ public final class ShotRunner {
             var at = p.blockPosition().relative(p.getDirection(), 2);
             p.serverLevel().setBlock(at, NetworkMod.RADIO.get().defaultBlockState().setValue(RadioBlock.FACING, p.getDirection().getOpposite()), 3);
             if (p.serverLevel().getBlockEntity(at) instanceof RadioBlockEntity be) { be.station = "prueba"; be.on = true; be.setChanged(); }
-            NetworkMod.LOG.info("click test radio-piso: {}", Radios.PLACED.size() > 0 ? "PASS" : "FAILED");
             client(() -> Minecraft.getInstance().setScreen(null));
         }),
-        new Shot("44k6_vuelta", 10, (s, p) -> { p.getInventory().setItem(13, net.minecraft.world.item.ItemStack.EMPTY); Social.get(p.server).cfg.put("radios", "off"); Net.send(p, "cfg", Social.get(p.server).cfg); client(() -> Minecraft.getInstance().setScreen(null)); }),
+        new Shot("44k6_vuelta", 10, (s, p) -> { NetworkMod.LOG.info("click test radio-piso: {}", Radios.PLACED.size() > 0 ? "PASS" : "FAILED");   // (asked here, a moment after it was put down: a block's own things are set up on the tick after)
+            p.getInventory().setItem(13, net.minecraft.world.item.ItemStack.EMPTY); Social.get(p.server).cfg.put("radios", "off"); Net.send(p, "cfg", Social.get(p.server).cfg); client(() -> Minecraft.getInstance().setScreen(null)); }),
         new Shot("44j4_vuelta", 10, (s, p) -> { Tv.stop(p.getUUID(), null); client(() -> { TvClient.streaming = false; TvClient.live = java.util.List.of(); Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().player.setXRot(0); }); }),
         new Shot("44c1_tienda_mochilas", 60, (s, p) -> client(() -> { Minecraft.getInstance().options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); Minecraft.getInstance().setScreen(new BagShop()); })),
         new Shot("44c_mochila_asalto", 50, (s, p) -> {
