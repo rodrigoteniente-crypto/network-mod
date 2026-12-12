@@ -49,7 +49,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Lobby extends SavedData {
     /** The lobby dimension now holds the rooms and the intro shaft. */
     static final ResourceKey<Level> WORLD = ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath("network", "lobby"));
-    static final int VERSION = 25, CENTER = 8, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
+    static final int VERSION = 25, CENTER = 9, WAYS = 2;   // 4: the flat and its hall; 6 (0.70): the centre redone, minimal, with its four corridors (the ways are part of it now)
     static final ArrayDeque<Runnable> PENDING = new ArrayDeque<>();
     int built, plotCity, center, ways;
 
@@ -468,25 +468,6 @@ public final class Lobby extends SavedData {
     @SubscribeEvent
     public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) { if (e.getEntity() instanceof ServerPlayer p && p.level().dimension() == WORLD) e.setCanceled(true); }
 
-    static void pvpDoor(ServerPlayer p, long now) {
-        double dx = Math.abs(p.getX() - (CityPlan.PVP[0] + 0.5)), dz = CityPlan.PVP[1] + 0.5 - p.getZ();
-        if (dx > 3.5 || dz < 0.2 || dz > 4 || p.getY() > CityPlan.G + 6) return;
-        if (COOLDOWN.getOrDefault(p.getUUID(), 0L) > now) return;
-        COOLDOWN.put(p.getUUID(), now + 60);
-        Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto.");
-        p.teleportTo(p.getX(), CityPlan.G + 1, CityPlan.PVP[1] + 3.5);
-    }
-
-    /** The PVP's second door, near the end of its corridor: as closed as the first one. */
-    static void pvpGate(ServerPlayer p, long now) {
-        double rx = p.getX() - CityPlan.CX, rz = p.getZ() - CityPlan.CZ;
-        if (rz < -61 || rz > -52 || rx < 5.6 || rx > 10 || p.getY() > CityPlan.G + 6) return;
-        if (COOLDOWN.getOrDefault(p.getUUID(), 0L) > now) return;
-        COOLDOWN.put(p.getUUID(), now + 60);
-        Fx.err(p, "PVP", "Las arenas se están construyendo. Volvé pronto.");
-        p.teleportTo(CityPlan.CX + 3.5, CityPlan.G + 1, p.getZ());
-    }
-
     @SubscribeEvent
     public static void onFall(LivingFallEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer p)) return;
@@ -551,6 +532,25 @@ public final class Lobby extends SavedData {
         if (d.center == 7) {   // 0.72.1: the lift goes down again: the glass tube comes off and the shaft is dug again; the towers and their flats are not touched
             wipeBox(city, CityPlan.CX - 5, CityPlan.CZ - 5, CityPlan.CX + 4, CityPlan.CZ + 4, CityPlan.G + 1, null);
             queue(city, CityPlan::buildLift);
+            d.center = 8; d.setDirty();
+        }
+        if (d.center == 8) {   // 0.72.1: the PVP doors go; each hole is filled with its mirror across the centre (it is symmetric), the towers and flats not touched
+            int cx = CityPlan.CX, cz = CityPlan.CZ, g = CityPlan.G;
+            PENDING.add(() -> {
+                BlockPos.MutableBlockPos a = new BlockPos.MutableBlockPos(), b = new BlockPos.MutableBlockPos();
+                for (int dx = -21; dx <= -11; dx++) for (int dz = -31; dz <= -27; dz++) for (int y = g; y <= g + 9; y++)   // the square's door: from the south wall
+                    city.setBlock(a.set(cx + dx, y, cz + dz), city.getBlockState(b.set(cx + dx, y, cz - 1 - dz)).mirror(net.minecraft.world.level.block.Mirror.LEFT_RIGHT), 2);
+                for (int dx = 6; dx <= 9; dx++) for (int dz = -70; dz <= -26; dz++) for (int y = g; y <= g + 9; y++)   // the north corridor's east wall (the second door, its lights): from its west wall
+                    city.setBlock(a.set(cx + dx, y, cz + dz), city.getBlockState(b.set(cx - 1 - dx, y, cz + dz)).mirror(net.minecraft.world.level.block.Mirror.FRONT_BACK), 2);
+            });
+            Social so = Social.get(s);   // the last built-in screen (PVP 2) is gone: the admin's added ones move down one
+            if (CityPlan.SCREENS.isEmpty()) CityPlan.layout();
+            int gone = CityPlan.BASE;
+            Map<Integer, String> moved = new HashMap<>();
+            so.screens.forEach((k, v) -> { if (k > gone) moved.put(k - 1, v); });
+            so.screens.keySet().removeIf(k -> k >= gone);
+            so.screens.putAll(moved);
+            so.setDirty();
             d.center = CENTER; d.setDirty();
         }
         if (d.center < CENTER) {
@@ -592,7 +592,6 @@ public final class Lobby extends SavedData {
             for (ServerPlayer p : List.copyOf(l.players())) if (p.getY() < Rooms.Y - 30 && !FALLING.containsKey(p.getUUID())) send(p);   // fell out of the room somehow
         if (s.getLevel(Plots.WORLD) instanceof ServerLevel city) {
             lift(s, city, now);
-            if (now % 2 == 0) for (ServerPlayer p : List.copyOf(city.players())) { pvpDoor(p, now); pvpGate(p, now); }
             boolean cars = !"off".equals(Social.get(s).cfg.get("cars"));   // admin switch
             if (!cars && !TRAIN.isEmpty()) { TRAIN.forEach(Entity::discard); TRAIN.clear(); OFFSETS.clear(); CARS.clear(); }
             if (PENDING.isEmpty() && !city.players().isEmpty()) {

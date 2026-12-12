@@ -137,7 +137,6 @@ public final class CityPlan {
         hall();
         if (!keepFlat) flatTop();
         for (int d = 0; d < 4; d++) corridor(d);
-        pvpGate();
         if (!real) shaft();   // only its glow list: the shaft itself is built in the lobby dimension
     }
 
@@ -415,18 +414,13 @@ public final class CityPlan {
         for (int[] c : new int[][]{{-18, -6}, {-18, 5}, {17, -6}, {17, 5}, {-6, -18}, {5, -18}, {-6, 17}, {5, 17}, {-22, -22}, {-22, 21}, {21, 21}}) lamp(c[0], c[1]);   // (none at 21,-22: the hall's door is there)
         for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "polished_blackstone_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
         // over the lift's doors: four signs, a different one each side (0.72.1: their own words, not the lives)
-        named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 4, 'S', TEXT, 0xFF1F3D, "EL POZO  ·  ASCENSOR");
-        named("ASCENSOR N", CX - 3, G + 6, CZ - 3, 7, 4, 'N', TEXT, 0xF4F4F2, "NETWORK");
-        named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 4, 'E', TEXT, 0xFFD23F, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
-        named("ASCENSOR O", CZ - 3, G + 6, CX - 3, 7, 4, 'W', TEXT, 0xD8C8A8, "RODSQUARE.ONLINE");
-        // PVP: a red frame in the north wall, red glass, closed (as always)
-        int px = PVP[0] - CX;
-        for (int dx = px - 4; dx <= px + 4; dx++) for (int y = G + 1; y <= G + 8; y++) for (int k = 0; k <= 3; k++) {
-            boolean frame = Math.abs(dx - px) == 4 || y == G + 8;
-            r(dx, y, -27 - k, frame ? "red_concrete" : k == 3 ? "red_stained_glass" : "air");
-        }
-        for (int dx = px - 3; dx <= px + 3; dx++) { for (int k = 0; k <= 3; k++) r(dx, G, -27 - k, "red_concrete"); r(dx, G + 7, -30, "light[level=12]"); }
-        named("PVP PLAZA", CX + px - 3, G + 2, CZ - 30, 7, 5, 'S', DEST, 0xFF1F3D, "PVP");
+        // white on black (0.72.1), on the box over the glass
+        named("ASCENSOR S", CX - 3, G + 7, CZ + 3, 7, 4, 'S', TEXT, 0xF4F4F2, "EL POZO  ·  ASCENSOR");
+        named("ASCENSOR N", CX - 3, G + 7, CZ - 3, 7, 4, 'N', TEXT, 0xF4F4F2, "NETWORK");
+        named("ASCENSOR E", CZ - 3, G + 7, CX + 3, 7, 4, 'E', TEXT, 0xF4F4F2, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");
+        named("ASCENSOR O", CZ - 3, G + 7, CX - 3, 7, 4, 'W', TEXT, 0xF4F4F2, "RODSQUARE.ONLINE");
+        // 0.72.1: no PVP doors any more; its screen's number goes to the north corridor's sixth screen (so the others keep theirs)
+        slot(0, new int[]{1, 54, 65}, 6);
     }
 
     /**
@@ -495,7 +489,7 @@ public final class CityPlan {
     static final int[] TINT = {0xFF1F3D, 0xD8C8A8, 0xFFD23F, 0xF4F4F2, 0x00E5FF};
     /** The live screens down each corridor, on the towers' walls: {side (-1 left, 1 right), from, to} along it (the PVP's door is on the north one's right, 52-60). */
     static final int[][][] SLOTS = {
-        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 40, 49}},
+        {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}},   // (its {1, 54, 65} is made in square())
         {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}},
         {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}},
         {{-1, 28, 39}, {-1, 41, 52}, {-1, 54, 65}, {1, 28, 39}, {1, 41, 52}, {1, 54, 65}}};
@@ -515,24 +509,18 @@ public final class CityPlan {
             lamp(ldx(d, u, v), ldz(d, u, v));
         }
         int n = 0;
-        for (int[] sl : SLOTS[d]) {
+        for (int[] sl : SLOTS[d]) slot(d, sl, ++n);
+    }
+
+    /** One screen on a corridor's wall, with its small light under it. */
+    void slot(int d, int[] sl, int n) {
+        {
             int uf = sl[0] < 0 ? -7 : 6, vm = (sl[1] + sl[2]) / 2, side = sl[0] < 0 ? 1 : -1;
             l(d, uf, G + 3, vm, "ochre_froglight");   // the small light under it, looking across the corridor
             if (!real) SPOTS.add(new int[]{CX + ldx(d, uf, vm), G + 3, CZ + ldz(d, uf, vm), side * (ldx(d, 1, 0) - ldx(d, 0, 0)), side * (ldz(d, 1, 0) - ldz(d, 0, 0))});
             if (!real) HALL.add(SCREENS.size());
-            lscreen("PASILLO " + WAYS[d] + " " + ++n, d, sl[0] < 0 ? 2 : 3, sl[1], sl[2], uf, G + 5, 7, n % 2 == 0 ? MOSAIC : WAVE, TINT[(n + d) % 5], "");
+            lscreen("PASILLO " + WAYS[d] + " " + n, d, sl[0] < 0 ? 2 : 3, sl[1], sl[2], uf, G + 5, 7, n % 2 == 0 ? MOSAIC : WAVE, TINT[(n + d) % 5], "");
         }
-    }
-
-    /** The PVP's second door: in the east wall near the end of its corridor, red, closed like the first one. */
-    void pvpGate() {
-        int pz = PVP2[1] - CZ;
-        for (int dz = pz - 4; dz <= pz + 4; dz++) for (int y = G + 1; y <= G + 8; y++) for (int d = 0; d <= 3; d++) {
-            boolean frame = Math.abs(dz - pz) == 4 || y == G + 8;
-            r(6 + d, y, dz, frame ? "red_concrete" : d == 3 ? "red_stained_glass" : "air");
-        }
-        for (int dz = pz - 3; dz <= pz + 3; dz++) { for (int d = 0; d <= 3; d++) r(6 + d, G, dz, "red_concrete"); r(9, G + 7, dz, "light[level=12]"); }
-        named("PVP 2", CZ + pz - 3, G + 2, CX + 9, 7, 5, 'W', DEST, 0xFF1F3D, "PVP");
     }
 
     // ------------------------------------------------------------------ the pozo
@@ -555,8 +543,9 @@ public final class CityPlan {
         for (int dx = -POZO_R; dx <= POZO_R; dx++) for (int dz = -POZO_R; dz <= POZO_R; dz++) {
             boolean edge = Math.max(Math.abs(dx), Math.abs(dz)) == POZO_R, corner = Math.abs(dx) == POZO_R && Math.abs(dz) == POZO_R;
             r(dx, G, dz, "iron_trapdoor[half=top]");
-            for (int y = G + 1; y <= G + 9; y++) r(dx, y, dz, corner ? "pearlescent_froglight" : edge && y >= G + 3 ? "light_gray_stained_glass" : "air");
-            r(dx, G + 10, dz, edge ? "red_concrete" : "polished_blackstone");
+            for (int y = G + 1; y <= G + 6; y++) r(dx, y, dz, corner ? "pearlescent_froglight" : edge && y >= G + 3 ? "light_gray_stained_glass" : "air");
+            for (int y = G + 7; y <= G + 10; y++) r(dx, y, dz, edge ? "black_concrete" : "air");   // the signs' box
+            r(dx, G + 11, dz, edge ? "red_concrete" : "polished_blackstone");
         }
         r(0, G + 3, 0, "light[level=11]");
         r(0, G + 1, -POZO_R, "polished_blackstone");

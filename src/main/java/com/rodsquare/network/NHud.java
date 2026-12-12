@@ -169,7 +169,6 @@ public final class NHud {
         card(now);
         float bottom = stats();
         toast(now, bottom + p(12));
-        crosshair();
         g.pose().pushPose();
         g.pose().translate(FirstPerson.hudX(), FirstPerson.hudY() - LIFT + Ui.smooth(slide) * 90, 0);
         hotbar();

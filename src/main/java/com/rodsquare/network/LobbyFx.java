@@ -513,7 +513,7 @@ public final class LobbyFx {
      *  buffer can't tell small gaps apart, so the gaps grow with the square of the distance. */
     static float layer(Vec3 cam, CityPlan.Screen s, int layer) {
         float d2 = dist2(cam, s);
-        return 0.03f * Math.max(0, d2 / 25600 - 1) + layer * 0.015f * Math.max(1, d2 / 6400);
+        return 0.03f * Math.max(0, d2 / 25600 - 1) + layer * 0.025f * Math.max(1, d2 / 6400);
     }
 
     /** Edit mode: how thick a screen's outline is and how big its label, so both are seen from afar too. */

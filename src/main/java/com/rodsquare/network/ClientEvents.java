@@ -134,7 +134,6 @@ public final class ClientEvents {
             double x = mc.player.getX(), y = mc.player.getY(), z = mc.player.getZ();
             double dp = Math.hypot(x - CityPlan.CX - 0.5, z - CityPlan.CZ - 0.5);
             if (dp < 10) near = 0;
-            else if (Math.hypot(x - CityPlan.PVP[0] - 0.5, z - CityPlan.PVP[1] - 2) < 7 || Math.hypot(x - CityPlan.PVP2[0] + 1.5, z - CityPlan.PVP2[1] - 0.5) < 6) near = 1;
         }
         if (now < NetClient.liftLeaves) near = -1;   // the lift's countdown has the screen
         if (near != place) { place = near; placeAt = now; }
@@ -401,6 +400,7 @@ public final class ClientEvents {
         @SubscribeEvent
         static void effects(net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent e) {
             e.register(ResourceLocation.fromNamespaceAndPath("network", "night"), new NightEffects());
+            e.register(ResourceLocation.fromNamespaceAndPath("network", "city"), new NightEffects.City());
         }
 
         @SubscribeEvent
@@ -546,7 +546,8 @@ public final class ClientEvents {
         static void layer(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre e) {
             var n = e.getName();
             if (n.getNamespace().equals("network")) return;
-            if (n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR) || n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR)) { e.setCanceled(true); return; }
+            if (n.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR))   // (0.72.1: the game's own crosshair again)
+                 { e.setCanceled(true); return; }
             float ap = appear(Util.getMillis()) * uncovered(Util.getMillis());
             if (ap <= 0) { e.setCanceled(true); return; }
             if (ap < 1) e.getGuiGraphics().setColor(1, 1, 1, ap);

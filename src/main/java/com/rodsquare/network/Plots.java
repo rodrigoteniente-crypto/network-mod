@@ -225,7 +225,7 @@ public final class Plots extends SavedData {
         CompoundTag op = t.getCompound("open");
         for (String k : op.getAllKeys()) d.open.put(UUID.fromString(k), op.getInt(k));
         if (d.rules < 2) d.upgradeRules();
-        if (d.rules < 6) { for (long bk : d.builtBlocks) RESTREET.add(bk); d.rules = 6; d.setDirty(); }   // (0.60.6: symmetric and mended; 0.72: twice the lamps, darker, a little different street by street)
+        if (d.rules < 7) { for (long bk : d.builtBlocks) RESTREET.add(bk); d.rules = 7; d.setDirty(); }   // (0.60.6: symmetric and mended; 0.72: twice the lamps, darker, a little different street by street)
         if (d.rules < 3) { for (Long k2 : d.lots.keySet()) d.lotLevel.put(k2, LOT_MAX); d.lotBox.clear(); d.rules = 3; d.setDirty(); }   // 0.60.3 made every lot then owned whole (kept: their old sizes were not kept); new ones start 8×8 again
         return d;
     }
@@ -952,7 +952,7 @@ public final class Plots extends SavedData {
                 lamp(l, x, z, bi + bj);
             }
             if (sa && sc && ra == 1 && rc == 0) sign(l, new BlockPos(x, GROUND + 1, z), 8, net.minecraft.world.item.DyeColor.WHITE, "", "AV " + (bi + R + 1), "CALLE " + (bj + R + 1), "");
-            if (!(sa && sc) && (across == 1 || across == ROAD - 2) && Math.floorMod(along, 8) == 0 && along > 0 && along < PER * LOT) lamp(l, x, z, sa ? bi : bj + 7);   // a lamp every eight along each sidewalk, its street's own
+            if (!(sa && sc) && (across == 1 || across == ROAD - 2) && Math.floorMod(along, 8) == 0 && along > 0 && along < PER * LOT) small(l, x, z, sa ? bi : bj + 7);   // a small lamp every eight along each sidewalk, its street's own (0.72.1: the tall ones only on the corners)
         }
     }
 
@@ -960,6 +960,13 @@ public final class Plots extends SavedData {
      * A street lamp (0.72): a dark post with a copper lamp on top, dim. Each street has its own, out of three close ones
      * (the post's stone and the copper's age): the city is not all the same, and never loud.
      */
+    /** The sidewalks' lamp (0.72.1): low, a dark stub with a lantern, so it does not stand in front of the houses. */
+    void small(ServerLevel l, int x, int z, int street) {
+        int k = Math.floorMod(street, 3);
+        set(l, x, GROUND + 1, z, (k == 1 ? Blocks.DEEPSLATE_TILE_WALL : Blocks.POLISHED_BLACKSTONE_WALL).defaultBlockState());
+        set(l, x, GROUND + 2, z, Blocks.LANTERN.defaultBlockState());
+        for (int y = 3; y <= 4; y++) set(l, x, GROUND + y, z, Blocks.AIR.defaultBlockState());   // (the tall one that stood here)
+    }
     void lamp(ServerLevel l, int x, int z, int street) {
         int k = Math.floorMod(street, 3);
         BlockState post = (k == 1 ? Blocks.DEEPSLATE_TILE_WALL : Blocks.POLISHED_BLACKSTONE_WALL).defaultBlockState();
