@@ -1284,6 +1284,29 @@ public final class Plots extends SavedData {
     static final Map<UUID, double[]> SAFE = new HashMap<>();
     static final Map<UUID, Long> SAID = new HashMap<>();
 
+    /** The nearest place outside a box, from inside it (by the side that is closest). */
+    static double[] pushOut(double x, double z, double x0, double z0, double x1, double z1) {
+        double a = x - x0, b = x1 - x, c = z - z0, d = z1 - z, m = Math.min(Math.min(a, b), Math.min(c, d));
+        return m == a ? new double[]{x0, z} : m == b ? new double[]{x1, z} : m == c ? new double[]{x, z0} : new double[]{x, z1};
+    }
+    /** Your side (0.73): the closed lots you have walked into, for a minute each: you are stopped at them before the server has to. */
+    static final java.util.List<double[]> WALLS = new java.util.ArrayList<>();
+    static void wallClient(double x0, double z0, double x1, double z1) {
+        WALLS.removeIf(w -> w[0] == x0 && w[1] == z0);
+        WALLS.add(new double[]{x0, z0, x1, z1, System.currentTimeMillis() + 60000});
+    }
+    static void wallsTick(net.minecraft.world.entity.player.Player p) {
+        if (WALLS.isEmpty() || p.level().dimension() != WORLD) return;
+        long now = System.currentTimeMillis();
+        WALLS.removeIf(w -> w[4] < now);
+        for (double[] w : WALLS) if (p.getX() > w[0] && p.getX() < w[2] && p.getZ() > w[1] && p.getZ() < w[3] && p.getY() >= GROUND - 1) {
+            double[] to = pushOut(p.getX(), p.getZ(), w[0], w[1], w[2], w[3]);
+            var v = p.getDeltaMovement();
+            p.setPos(to[0], p.getY(), to[1]);
+            p.setDeltaMovement(to[0] != p.xo && Math.abs(to[0] - w[0]) < 1e-6 || Math.abs(to[0] - w[2]) < 1e-6 ? 0 : v.x, v.y, Math.abs(to[1] - w[1]) < 1e-6 || Math.abs(to[1] - w[3]) < 1e-6 ? 0 : v.z);
+        }
+    }
+
     /** Someone else's lot that does not let you in, under your feet: back to where you were (a wall), or out to the street when that is far (the owner closed it with you inside). */
     static void out(ServerPlayer p, boolean wall) {
         if (p.level().dimension() != WORLD || staff(p) || p.getY() < GROUND - 1) { SAFE.remove(p.getUUID()); return; }   // only someone else's lot is private; streets and free lots are open to everyone
@@ -1295,8 +1318,12 @@ public final class Plots extends SavedData {
         double[] b = SAFE.get(p.getUUID());
         long now = System.currentTimeMillis();
         if (wall && b != null && p.distanceToSqr(b[0], b[1], b[2]) < 25) {
-            p.connection.teleport(b[0], b[1], b[2], 0, 0, java.util.EnumSet.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));   // (the camera stays where you look)
-            p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            // (0.73) a wall, not a step back: out by the side you came in, the least there is to move; along it you keep walking.
+            // Your game is told where that wall is and from then on stops you itself, so nothing pulls you back.
+            double x0 = lotX(ki(k)) - 0.31, z0 = lotZ(kj(k)) - 0.31, x1 = lotX(ki(k)) + LOT + 0.31, z1 = lotZ(kj(k)) + LOT + 0.31;
+            double[] to = pushOut(p.getX(), p.getZ(), x0, z0, x1, z1);
+            p.connection.teleport(to[0], p.getY(), to[1], 0, 0, java.util.EnumSet.of(net.minecraft.world.entity.RelativeMovement.X_ROT, net.minecraft.world.entity.RelativeMovement.Y_ROT));   // (the camera stays where you look)
+            Net.send(p, "lotWall", Map.of("x0", x0, "z0", z0, "x1", x1, "z1", z1));
         } else {
             int x = OX + (Math.floorDiv(p.getBlockX() - OX, CELL) + 1) * CELL - ROAD / 2;   // nearest street to the east
             p.teleportTo(x + 0.5, GROUND + 1, p.getZ());

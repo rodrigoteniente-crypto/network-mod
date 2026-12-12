@@ -525,6 +525,7 @@ public final class ClientEvents {
             while (MAP.consumeClick()) Minecraft.getInstance().setScreen(cityMap() ? new CityMapScreen() : new MapScreen());
             EntryCam.tick(Minecraft.getInstance());
             RadioMaker.pump();   // the owner's songs on their way up
+            if (Minecraft.getInstance().player != null) Plots.wallsTick(Minecraft.getInstance().player);   // closed lots: a wall
             Minecraft.getInstance().options.pauseOnLostFocus = false;   // (alt-tab: the game stays as it was, no ESC menu)
             firstCity(Minecraft.getInstance());
             WorldMap.tick(Minecraft.getInstance());
