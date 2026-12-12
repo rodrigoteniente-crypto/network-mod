@@ -83,6 +83,11 @@ public final class Computers extends SavedData {
         if (e instanceof ServerPlayer sp) Fx.err(sp, "TERMINAL", "Las terminales no se rompen.");
         return true;
     }
+    /** (0.75.1) Nor does a blast (a creeper beside it) take a terminal or what it stands on. */
+    @SubscribeEvent public static void noBlast(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate e) {
+        if (!(e.getLevel() instanceof ServerLevel sl) || sl.dimension() != Level.OVERWORLD) return;
+        e.getAffectedBlocks().removeIf(b -> sl.getBlockState(b).is(NetworkMod.COMPUTER.get()) || sl.getBlockState(b.above()).is(NetworkMod.COMPUTER.get()));
+    }
     @SubscribeEvent public static void noBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) { if (terminal(e.getPlayer(), e.getLevel(), e.getPos()) || guard(e.getPlayer(), e.getLevel(), e.getPos())) e.setCanceled(true); }
     @SubscribeEvent public static void noPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) { if (guard(e.getEntity(), e.getLevel(), e.getPos())) e.setCanceled(true); }
     @SubscribeEvent public static void noPour(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {

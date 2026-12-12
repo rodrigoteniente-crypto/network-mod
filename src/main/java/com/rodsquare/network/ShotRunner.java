@@ -766,8 +766,13 @@ public final class ShotRunner {
         new Shot("45e1c_chat_elegir_item", 20, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 3; cs.rebuild(); } })),
         new Shot("45e1d_chat_fondo_elegir", 20, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 4; cs.rebuild(); } })),
         new Shot("45e1e_chat_vuelta", 5, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 0; cs.rebuild(); } })),
-        new Shot("45e1f_tapa_stickers", 30, (s, p) -> client(() -> { DeckScreen.shotOpen = 0.12f; })),
-        new Shot("45e1g_tapa_vuelta", 5, (s, p) -> client(() -> { DeckScreen.shotOpen = -1; })),
+        new Shot("45e1f_tapa_cerrando", 30, (s, p) -> client(() -> {   // the shutting, held half way: the cover towards you, with what is stuck on it
+            var mc = Minecraft.getInstance(); java.util.List<Object[]> l = new java.util.ArrayList<>(); var inv = mc.player.getInventory();
+            for (int i = 0; i < inv.getContainerSize() && l.size() < 4; i++) { String k = Stickers.data(inv.getItem(i)).getCompound(Stickers.STICKER).getString("k"); if (!k.isEmpty()) l.add(new Object[]{k, 0.2f + l.size() * 0.2f, 0.3f + (l.size() % 2) * 0.35f, l.size() * 15f, 0, 0, 0, 1f}); }
+            StickerFx.NOTEBOOKS.put(mc.player.getUUID(), l.toArray(new Object[0][]));
+            DeckScreen.shotClose = 0.68f; })),
+        new Shot("45e1f2_tapa_bajando", 10, (s, p) -> client(() -> { DeckScreen.shotClose = 0.9f; })),
+        new Shot("45e1g_tapa_vuelta", 5, (s, p) -> client(() -> { DeckScreen.shotClose = -1; })),
         new Shot("45e2_chat_sin_fondo", 20, (s, p) -> client(() -> { Settings.chatWall = false; if (Minecraft.getInstance().screen instanceof ChatScreen cs) cs.rebuild(); })),
         new Shot("45e3_chat_grupo_nuevo", 20, (s, p) -> client(() -> { Settings.chatWall = true; if (Minecraft.getInstance().screen instanceof ChatScreen cs) { cs.mode = 1; cs.rebuild(); } })),
         new Shot("45e3b_chat_elegir_item", 20, (s, p) -> { p.getInventory().setItem(12, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_APPLE, 3));

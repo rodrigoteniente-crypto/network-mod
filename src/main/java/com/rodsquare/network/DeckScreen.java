@@ -96,15 +96,19 @@ abstract class DeckScreen extends Screen {
     /** How open the lid is, 0..1. */
     float open() {
         if (mode() == FLAT) return 1;
-        if (shotOpen >= 0) return shotOpen;
         float o = Ui.easeOut((Util.getMillis() - lidAt) / 620f);
-        return closingAt > 0 ? o * (1 - Ui.easeOut((Util.getMillis() - closingAt) / SHUT)) : o;   // (0.73.5) and it shuts the way it opened
+        float c = closing();
+        return c >= 0 ? o * (1 - Ui.smooth(c / 0.4f)) : o;   // (0.75.1) shutting: the lid comes down in the first part of it
     }
     /** Shutting: since when (0: not), and how long the lid takes. While it does, nothing on it answers. */
-    /** For the photos: the lid held this far open (-1: as it goes). */
-    static float shotOpen = -1;
+    /** For the photos: the shutting held at this point of it, 0..1 (-1: as it goes). */
+    static float shotClose = -1;
     long closingAt;
-    static final float SHUT = 280f;
+    static final float SHUT = 520f;
+    /** How far into shutting, 0..1 (-1: not shutting). */
+    float closing() { return shotClose >= 0 ? shotClose : closingAt > 0 ? Math.min(1, (Util.getMillis() - closingAt) / SHUT) : -1; }
+    /** (0.75.1) Shut, the notebook is lifted and tipped towards you, so its cover (and what you stuck on it) is seen; then it goes down out of sight. */
+    static float tip;
     @Override public void onClose() {
         if (mode() == FLAT || closingAt > 0 || minecraft == null) { super.onClose(); return; }
         closingAt = Util.getMillis();
@@ -179,9 +183,12 @@ abstract class DeckScreen extends Screen {
         float sy = (float) Math.sin(Math.toRadians(17)), cy = (float) Math.cos(Math.toRadians(17));
         float xs = (ds - LX * sy) * tan * aspect - LX * cy - 0.22f;
         float d = df + (ds - df) * s, x = xs * s, y = (-df * tan + 0.62f) * (1 - s) + (-ds * tan + 0.9f) * s;
+        float cl = closing(), show = cl < 0 ? 0 : Ui.smooth((cl - 0.15f) / 0.4f), drop = cl < 0 ? 0 : Ui.smooth((cl - 0.8f) / 0.2f);
+        tip = (float) Math.toRadians(40) * show;
+        d += 3.4f * show; y += 2.4f * show - 6f * drop; x *= 1 - 0.5f * show;
         x += FirstPerson.hudX() * 0.012f + (float) Math.sin(t * 0.9) * 0.015f;   // it is in your hand: it trails the look and the step a little
         y += -FirstPerson.hudY() * 0.012f + (float) Math.sin(t * 1.3) * 0.012f;
-        LID.identity().translate(x, y, -d).rotateY((float) Math.toRadians(-5 - 12 * s + Math.sin(t * 0.6) * 0.5)).rotateX(phi);
+        LID.identity().translate(x, y, -d).rotateY((float) Math.toRadians(-5 - 12 * s + Math.sin(t * 0.6) * 0.5)).rotateX(phi + tip);
     }
 
     /** Window point -> the notebook screen's own units (it may fall outside the screen: then nothing is under it). */
@@ -241,7 +248,7 @@ abstract class DeckScreen extends Screen {
         // the deck: same hinge as the lid, lying towards you
         Vector3f hinge = LID.transformPosition(new Vector3f());
         float yaw = (float) Math.atan2(LID.m02(), LID.m00());   // the lid's turn, without its tilt
-        Matrix4f deck = new Matrix4f().translate(hinge).rotateY(-yaw).rotateX((float) Math.toRadians(7));
+        Matrix4f deck = new Matrix4f().translate(hinge).rotateY(-yaw).rotateX((float) Math.toRadians(7) + tip);
         float lit = Math.max(0, (open - 0.5f) * 2);   // the screen's light comes on in the second half of the opening
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
