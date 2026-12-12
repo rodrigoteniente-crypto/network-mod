@@ -580,13 +580,15 @@ public final class NHud {
                     double d = Math.hypot(NetClient.d(o, "x", 0) + 0.5 - me.x, NetClient.d(o, "z", 0) + 0.5 - me.z);
                     if (d < bd) { bd = d; best = o; }
                 }
-                if (best != null && bd > 3) {
+                if (best != null && bd > 3 && SHOW_TERMINAL) {   // (0.74.2: not shown in the world any more)
                     int left = Math.max(0, NetClient.i(best, "left", 0) - (int) ((now - NetClient.nearAt) / 1000));
                     pin("TERMINAL PRENDIDA · " + Math.round(bd) + " M · " + Computers.mmss(left), new Vec3(NetClient.d(best, "x", 0) + 0.5, me.y, NetClient.d(best, "z", 0) + 0.5), Ui.RED, pulse);
                 }
             }
         }
     }
+
+    static final boolean SHOW_TERMINAL = false;
 
     /** Your map images show up in the world: a thumbnail (animated if it's a GIF) over a line to the spot. */
     static void imagePin(MapData.El e, Vec3 me, float pulse) {

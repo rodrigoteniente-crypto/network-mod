@@ -159,6 +159,7 @@ public final class ShotRunner {
             NetworkMod.LOG.info("click test radio-subir: {}", st != null && st.tracks().size() == 2 && st.logo() != null && st.tracks().get(0).name().startsWith("Uno") ? "PASS" : "FAILED " + (st == null ? "sin radio" : st.tracks().size() + " canciones, logo " + (st.logo() != null)));
             client(() -> { if (Minecraft.getInstance().screen instanceof RadioMaker rm) { rm.move(0, 1); rm.name = "Otro Nombre"; rm.apply(); } });
         }),
+        new Shot("04h5b_radio_cuadrados", 50, (s, p) -> { Radio.send(p); client(() -> { RoomScreen.tab = RoomScreen.RADIO; Minecraft.getInstance().setScreen(new RoomScreen()); }); }),
         new Shot("04h6_armar_cambiada", 40, (s, p) -> {
             var st = Radio.ST.get("Prueba Maker");
             NetworkMod.LOG.info("click test radio-editar: {}", st != null && st.name().equals("Otro Nombre") && st.tracks().get(0).name().startsWith("Dos") ? "PASS" : "FAILED " + (st == null ? "sin radio" : st.name() + " / " + st.tracks().get(0).name()));

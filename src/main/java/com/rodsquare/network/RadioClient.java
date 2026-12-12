@@ -285,6 +285,7 @@ final class RadioClient {
             byte[] data;
             synchronized (FILES) { data = FILES.get(key); }
             if (data == null) { status = "DESCARGANDO"; want(key); sleep(150); continue; }
+            if (gen != g) return;   // (0.74.2) another station was chosen meanwhile: its own thread says what plays, not this one
             status = "EN VIVO";
             String name = s.tr.get(idx).name;
             int dash = name.indexOf(" - ");

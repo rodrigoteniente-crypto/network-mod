@@ -1972,11 +1972,33 @@ public class StickerScreen extends DeckScreen {
         }
         if (!hover.isEmpty() && drag == null) {   // the thing under the mouse, big and turning, with its stickers
             String nm = hover.getHoverName().getString().toUpperCase(java.util.Locale.ROOT);
-            int bw = Math.max(110, width(nm, 0.9f) + 12), bx = Math.min(mx + 14, VW - 16 - bw), by = Math.max(60, my - 130);
+            // (0.74.2) what was added to it, one line each in its rarity's colour: the more it carries, the more it shows
+            List<Object[]> extra = new ArrayList<>();
+            var added = Stickers.data(hover).getList(Stickers.TAG, 10);
+            for (int i = 0; i < added.size() && extra.size() < 6; i++) { CompoundTag c = added.getCompound(i); JsonObject f = def(c.getInt("i")); if (f != null) extra.add(new Object[]{c.getString("k"), KIND[Math.max(0, Math.min(3, NetClient.i(f, "kind", 0)))] + " · " + NetClient.s(f, "name", "?").toUpperCase(java.util.Locale.ROOT), RAR[Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))]}); }
+            List<String> notes = new ArrayList<>();
+            if (added.size() > extra.size()) notes.add("+ " + (added.size() - extra.size()) + " MÁS");
+            String owner = data(hover).getString("network_owner");
+            if (!owner.isEmpty()) notes.add("CRAFTEADO POR " + owner.toUpperCase(java.util.Locale.ROOT));
+            if (hover.isEnchanted()) notes.add("ENCANTADO");
+            int more = (added.isEmpty() ? 0 : 12) + extra.size() * 14 + notes.size() * 10 + (extra.isEmpty() && notes.isEmpty() ? 0 : 4);
+            int bw = Math.max(110, width(nm, 0.9f) + 12);
+            for (Object[] x : extra) bw = Math.max(bw, width((String) x[1], 0.8f) + 30);
+            for (String x : notes) bw = Math.max(bw, width(x, 0.7f) + 12);
+            int bx = Math.min(mx + 14, VW - 16 - bw), by = Math.max(40, Math.min(my - 130, VH - 12 - 124 - more));
             g.pose().pushPose(); g.pose().translate(0, 0, 400);
-            g.fill(bx, by, bx + bw, by + 124, 0xF0080808);
-            g.renderOutline(bx, by, bw, 124, alpha(RAR[Math.max(0, Math.min(3, best(hover)))], a));
+            g.fill(bx, by, bx + bw, by + 124 + more, 0xF0080808);
+            g.renderOutline(bx, by, bw, 124 + more, alpha(RAR[Math.max(0, Math.min(3, best(hover)))], a));
             label(g, nm, bx + 6, by + 6, 0.9f, alpha(TEXT, a));
+            int ey = by + 122;
+            if (!added.isEmpty()) { label(g, added.size() + (added.size() == 1 ? " AGREGADO" : " AGREGADOS"), bx + 6, ey, 0.7f, alpha(MUTED, a)); ey += 12; }
+            for (Object[] x : extra) {
+                g.fill(bx + 4, ey, bx + 6, ey + 12, alpha((int) x[2], a));
+                if (!((String) x[0]).isEmpty()) thumb(g, (String) x[0], bx + 9, ey, 12);
+                label(g, (String) x[1], bx + 25, ey + 3, 0.8f, alpha((int) x[2], a));
+                ey += 14;
+            }
+            for (String x : notes) { label(g, x, bx + 6, ey + 1, 0.7f, alpha(SOFT, a)); ey += 10; }
             g.pose().popPose();
             spin(g, hover, bx + bw / 2f, by + 70, 62);
         }
