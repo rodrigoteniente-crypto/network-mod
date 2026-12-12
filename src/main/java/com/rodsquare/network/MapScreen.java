@@ -528,6 +528,10 @@ public class MapScreen extends DeckScreen {
         velX = velZ = 0;
         mouseX = mx; mouseY = my;
         if (super.down(mx, my, button)) return true;
+        if (button == 0 && !editing && minecraft.player != null && Math.abs(mx - sx(minecraft.player.getX())) < 8 && Math.abs(my - sy(minecraft.player.getZ())) < 8) {   // (0.73.2) twice on your own square: as CENTRAR
+            if (Util.getMillis() - CityMapScreen.meAt < 400) { follow = true; camXT = minecraft.player.getX(); camZT = minecraft.player.getZ(); CityMapScreen.meAt = 0; return true; }
+            CityMapScreen.meAt = Util.getMillis();
+        }
         if (editing && wheelClick(mx, my)) return true;
         if (!inMap(mx, my) || !WorldMap.usable(minecraft)) return false;
         downX = mx; downY = my; moved = false;

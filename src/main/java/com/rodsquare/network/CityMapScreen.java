@@ -54,6 +54,8 @@ public class CityMapScreen extends DeckScreen {
     static final int COL = 190, TOP = 36;
 
     /** 0.73: CIUDAD and MAPA hand each other where they were looking and whether they were centred on you, when you go from one to the other. */
+    static long meAt;
+    boolean onMe(double mx, double my) { return minecraft.player != null && minecraft.level.dimension() == Plots.WORLD && Math.abs(mx - sx(minecraft.player.getX())) < 8 && Math.abs(my - sy(minecraft.player.getZ())) < 8; }
     static double shX, shZ;
     static boolean shFollow, follow;
     static long shAt;
@@ -535,6 +537,10 @@ public class CityMapScreen extends DeckScreen {
     @Override
     boolean down(double mx, double my, int button) {
         if (super.down(mx, my, button)) return true;
+        if (button == 0 && onMe(mx, my)) {   // (0.73.2) twice on your own square: centred on you, and it follows you (as CENTRAR)
+            if (Util.getMillis() - meAt < 400) { follow = true; camX = minecraft.player.getX(); camZ = minecraft.player.getZ(); meAt = 0; rebuildWidgets(); return true; }
+            meAt = Util.getMillis();
+        }
         if (button == 0 && marked(mx, my)) return true;   // a TV or a favourite: marked, to go there
         if (mx >= mapW() || my < TOP) return false;
         pressed = true; dragging = false; pressX = mx; pressY = my;
