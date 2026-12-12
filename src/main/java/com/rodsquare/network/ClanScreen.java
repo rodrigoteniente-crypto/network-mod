@@ -25,6 +25,7 @@ final class ClanScreen extends DeckScreen {
     static int invAt, guestAt;
     long leaveAt;
     int seen;
+    boolean had = NetClient.obj(NetClient.social, "clan") != null;
 
     ClanScreen() { super(Component.literal("CLAN")); }
     @Override int tabIndex() { return RoomScreen.CLAN; }
@@ -125,8 +126,8 @@ final class ClanScreen extends DeckScreen {
         g.fill(0, 0, VW, VH, 0xFF070707);
         header(g, 1);
         int h = NetClient.social.hashCode();
-        if (h != seen) { boolean first = seen == 0; seen = h; if (!first && !(getFocused() instanceof EditBox)) rebuildWidgets(); }
         JsonObject c = clan();
+        if (h != seen || (c != null) != had) { boolean first = seen == 0, turned = (c != null) != had; seen = h; had = c != null; if (turned || !first && !(getFocused() instanceof EditBox)) rebuildWidgets(); }   // (in or out of a clan: the page is another one, whatever you were typing)
         if (c == null) {
             String t1 = "ARMÁ TU CLAN";
             label(g, t1, (VW - width(t1, 2.4f)) / 2, 52, 2.4f, alpha(TEXT, a));
