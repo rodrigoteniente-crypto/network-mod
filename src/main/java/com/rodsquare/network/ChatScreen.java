@@ -358,8 +358,10 @@ final class ChatScreen extends DeckScreen {
                     if (k == 0) for (var ln : lines) { g.drawString(font, ln, x0 + 6, ty, TEXT, false); ty += 10; }
                     else if (k == 3) {
                         ItemStack st = ITEMS.computeIfAbsent(t, q -> { try { return ItemStack.parse(minecraft.level.registryAccess(), net.minecraft.nbt.TagParser.parseTag(NetClient.s(m, "it", ""))).orElse(ItemStack.EMPTY); } catch (Exception ex) { return ItemStack.EMPTY; } });
+                        int tint = StickerScreen.tint(st);   // (0.74.2) the colour of its rarity behind it, as in the inventory
+                        if (tint != 0) g.fill(x0 + 4, ty - 2, x0 + 22, ty + 16, 0xFF000000 | tint);
                         g.renderItem(st, x0 + 5, ty - 1); g.renderItemDecorations(font, st, x0 + 5, ty - 1);
-                        body(g, cut(NetClient.s(m, "s", ""), 220), x0 + 26, ty + 4, TEXT);
+                        body(g, cut(shown(m, st), 220), x0 + 26, ty + 4, TEXT);
                         if (mx >= x0 && mx < x0 + w && my >= y0 && my < y && my > TOP && my < BOT) tip = st;
                     } else {
                         label(g, head, x0 + 6, ty, 0.9f, TEXT); ty += 10;
@@ -379,5 +381,7 @@ final class ChatScreen extends DeckScreen {
         if (!tip.isEmpty()) g.renderTooltip(font, tip, mx, my);
     }
 
+    /** The thing's name in your own language (the server's is in English), with how many. */
+    static String shown(JsonObject m, ItemStack st) { return st.isEmpty() ? NetClient.s(m, "s", "") : st.getHoverName().getString() + (st.getCount() > 1 ? " ×" + st.getCount() : ""); }
     static String place(String dim) { return dim.contains("overworld") ? "en el exterior" : dim.contains("ciudad") || dim.contains("city") ? "en la ciudad" : dim.contains("lobby") ? "en su habitación" : "en otro lado"; }
 }

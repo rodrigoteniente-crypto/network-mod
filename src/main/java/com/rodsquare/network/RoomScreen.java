@@ -90,7 +90,7 @@ public class RoomScreen extends DeckScreen {
             int i = -100 - slot, m = i < bags.length ? bags[i] : 0;
             if (m != StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0)) opts.add(new Object[]{"PONÉRMELA", (Runnable) () -> NetClient.send(m == 0 ? "bagOff" : "bagWear", Map.of("m", m))});
             if (m == StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0)) opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(BAG)});
-            else opts.add(new Object[]{"INSPECCIONAR (TE LA PONE)", (Runnable) () -> { NetClient.send(m == 0 ? "bagOff" : "bagWear", Map.of("m", m)); look(BAG); }});
+            else opts.add(new Object[]{"EQUIPAR", (Runnable) () -> { NetClient.send(m == 0 ? "bagOff" : "bagWear", Map.of("m", m)); look(BAG); }});
             if (m > 0) opts.add(new Object[]{"SACAR", (Runnable) () -> NetClient.send("bagPack", Map.of("m", m))});
             return opts;
         }
@@ -450,6 +450,7 @@ public class RoomScreen extends DeckScreen {
     /** (0.74.2) The stations as squares: its picture, its name, how many songs and what it weighs; the owner's X takes one off the server. */
     /** A chance as it reads: whole when it is 1 or more, one decimal under that (never "0" for something that can come out). */
     static String pct(float p) { return p <= 0 ? "0" : p >= 1 ? String.valueOf(Math.round(p)) : String.format("%.1f", Math.max(0.1f, p)); }
+    static final Map<String, ItemStack> HOME_PARSED = new java.util.HashMap<>();
     static String radioDel = ""; static long radioDelAt;
     static int[] radioCard(int i) { return new int[]{232 + i % 3 * 119, 52 + i / 3 * 72, 114, 68}; }
     boolean radioBoss() { return minecraft.player != null && minecraft.player.hasPermissions(2) && !NetClient.asUser; }
@@ -1012,7 +1013,17 @@ public class RoomScreen extends DeckScreen {
         } else if (minecraft.player != null && !st.isEmpty()) {   // 0.72.1: how many of it you have at home
             String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).toString();
             int home = 0;
-            for (var e : NetClient.arr(NetClient.roomPc, "chest")) if (e.getAsJsonArray().get(0).getAsString().equals(id)) home += e.getAsJsonArray().get(1).getAsInt();
+            for (var e : NetClient.arr(NetClient.roomPc, "chest")) {
+                var ea = e.getAsJsonArray();
+                if (!ea.get(0).getAsString().equals(id)) continue;
+                if (tcd != null) {   // (0.74.2) a sticker, a capsule, a thing with stickers: only the ones that are this same one, not every paper
+                    ItemStack other = ea.size() > 2 ? HOME_PARSED.computeIfAbsent(ea.get(2).getAsString(), k -> { try { return ItemStack.parse(minecraft.level.registryAccess(), net.minecraft.nbt.TagParser.parseTag(k)).orElse(ItemStack.EMPTY); } catch (Exception ex) { return ItemStack.EMPTY; } }) : ItemStack.EMPTY;
+                    var ocd = other.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);
+                    boolean stk = tcd.getUnsafe().contains(Stickers.STICKER);
+                    if (ocd == null || (stk ? ocd.getUnsafe().getCompound(Stickers.STICKER).getInt("i") != tcd.getUnsafe().getCompound(Stickers.STICKER).getInt("i") || !ocd.getUnsafe().contains(Stickers.STICKER) : !ItemStack.isSameItemSameComponents(other, st))) continue;
+                }
+                home += ea.get(1).getAsInt();
+            }
             lines.add("en tu casa: " + home);
         }
         var cd = st.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA);

@@ -76,7 +76,14 @@ public final class Computers extends SavedData {
         if (e instanceof ServerPlayer sp && sp.tickCount % 10 == 0) Fx.err(sp, "ASCENSOR", "El hueco del ascensor no se toca.");
         return true;
     }
-    @SubscribeEvent public static void noBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) { if (guard(e.getPlayer(), e.getLevel(), e.getPos())) e.setCanceled(true); }
+    /** (0.74.2) A terminal outside, and the block it stands on: nobody breaks them (the owner in creative can). */
+    static boolean terminal(net.minecraft.world.entity.Entity e, net.minecraft.world.level.LevelAccessor l, BlockPos p) {
+        if (!(l instanceof ServerLevel sl) || sl.dimension() != Level.OVERWORLD || e instanceof ServerPlayer sp && sp.isCreative()) return false;
+        if (!l.getBlockState(p).is(NetworkMod.COMPUTER.get()) && !l.getBlockState(p.above()).is(NetworkMod.COMPUTER.get())) return false;
+        if (e instanceof ServerPlayer sp) Fx.err(sp, "TERMINAL", "Las terminales no se rompen.");
+        return true;
+    }
+    @SubscribeEvent public static void noBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) { if (terminal(e.getPlayer(), e.getLevel(), e.getPos()) || guard(e.getPlayer(), e.getLevel(), e.getPos())) e.setCanceled(true); }
     @SubscribeEvent public static void noPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) { if (guard(e.getEntity(), e.getLevel(), e.getPos())) e.setCanceled(true); }
     @SubscribeEvent public static void noPour(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
         if (e.getItemStack().getItem() instanceof net.minecraft.world.item.BucketItem && guard(e.getEntity(), e.getLevel(), e.getPos().relative(e.getFace() == null ? Direction.UP : e.getFace()))) e.setCanceled(true);
