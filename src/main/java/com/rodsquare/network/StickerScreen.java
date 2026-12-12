@@ -59,7 +59,13 @@ public class StickerScreen extends DeckScreen {
     /** How many go on what you look at. */
     int max() { return target == TEE ? 4 : target == NB ? Stickers.NB_MAX : Stickers.MAX + (target == BAG && StickerFx.BAGM.getOrDefault(minecraft.player.getUUID(), 0) != 0 ? 3 : 0); }
     /** The squares of what is stuck on it: five in a row. */
-    static int[] slotRect(int i) { return new int[]{226 + (i % 5) * 31, 190 + (i / 5) * 31, 28, 28}; }
+    int[] slotRect(int i) { return wide() ? new int[]{300 + i * 31, 266, 28, 28} : new int[]{226 + (i % 5) * 31, 190 + (i / 5) * 31, 28, 28}; }
+    /** A thing of yours (a tool, a block, a chest): the whole width for it, alone; what goes on it in a strip underneath. The notebook, the backpack and the clothes keep their own page. */
+    boolean wide() { return tab == PEGAR && !inspect && target != NB && target != BAG && target != TEE && target != PANTS; }
+    /** The stickers you carry: a row under the thing, or the list beside it. */
+    int[] stRect(int n) { return wide() ? new int[]{16 + n * 33, 266, 30, 30} : new int[]{226 + (n % 4) * 39, 78 + (n / 4) * 39, 36, 36}; }
+    /** Your inventory's squares: big and in the middle while you choose what to work on. */
+    int[] invRect(int i) { return wide() ? new int[]{183 + (i % 9) * 26, 104 + (i / 9) * 26 + (i >= 27 ? 6 : 0), 24, 24} : new int[]{394 + (i % 9) * 21, 100 + (i / 9) * 21 + (i >= 27 ? 4 : 0), 20, 20}; }
     /** A shirt thing in the inventory being looked at on its own (INSPECCIONAR), or null: the one you wear. */
     static net.minecraft.world.item.ItemStack teeItem;
     /** The view follows these smoothly (and keeps turning a little after you let go): where the mouse took it. */
@@ -343,13 +349,14 @@ public class StickerScreen extends DeckScreen {
                 } else {
                 if (target >= 0 && target != WT && inv(target).isEmpty()) target = -1;   // (a thing that takes no stickers can still be looked at)
                 btn("◀ VOLVER", 16, target == NB ? 320 : 304, 80, () -> { tab = HUB; from = -1; rebuildWidgets(); });   // (the notebook's shell and keyboard sit above it)   // back to PERSONALIZAR
-                if (hubPick == 3) {   // the chests on your lots: one each (a double chest is one, worked whole)
+                if (wide() && target != -1) btn("◀ OTRO ITEM", 494, 66, 86, () -> { target = -1; from = -1; pend = null; rebuildWidgets(); });   // back to choosing what to work on
+                if (hubPick == 3 && target == -1) {   // the chests on your lots: one each (a double chest is one, worked whole)
                     if (chestsAt == 0) { chestsAt = 1; NetClient.send("stChests", null); }
                     int n = 0;
                     for (int[] c : CHESTS) {
                         if (n >= 8) break;
-                        int cx = 396 + n * 22, kk = n;
-                        TeeMaker.add(this, new ChestChip(cx, 224, c[3] == 1, () -> openWorld(new net.minecraft.core.BlockPos(CHESTS.get(kk)[0], CHESTS.get(kk)[1], CHESTS.get(kk)[2]))));
+                        int cx = 183 + n * 26, kk = n;
+                        TeeMaker.add(this, new ChestChip(cx, 240, c[3] == 1, () -> openWorld(new net.minecraft.core.BlockPos(CHESTS.get(kk)[0], CHESTS.get(kk)[1], CHESTS.get(kk)[2]))));
                         n++;
                     }
                 }
@@ -359,7 +366,7 @@ public class StickerScreen extends DeckScreen {
                     addRenderableWidget(new NButton(q[0] + 19, q[1], 9, 9, ClientEvents.vt("✕"), b -> NetClient.send("stPeel", msg("to", dest(), "i", target == TEE ? idx + 1 : idx)), false)); }
                 if (pend != null && !inspect) {   // set down: this is what sticks it (until then it can still be moved)
                     int by = slotRect(Math.max(4, max() - 1))[1] + 34;
-                    NButton pb = addRenderableWidget(new NButton(226, by, 152, 22, ClientEvents.vt("PEGAR"), b -> {
+                    NButton pb = addRenderableWidget(new NButton(wide() ? 464 : 226, wide() ? 265 : by, wide() ? 120 : 152, wide() ? 30 : 22, ClientEvents.vt("PEGAR"), b -> {
                         if (pend != null && from >= 0 && !sticker(from).isEmpty()) NetClient.send("stPut", msg("from", from, "to", dest(), "f", (int) pend[0], "x", pend[1], "y", pend[2], "r", rot, "s", target == NB || target == BAG || target == TEE || target == PANTS ? nbSize : 1f));
                         pend = null; rebuildWidgets(); }, true));
                     pb.accent(RED); pb.primary = true;
@@ -373,14 +380,14 @@ public class StickerScreen extends DeckScreen {
                 if (target == WT && !inspect && wpos != null && wItem instanceof net.minecraft.world.item.BlockItem wbi && wbi.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) {   // a chest: its colour (free) and its skin (yours, from the TIENDA)
                     int[] lk = ChestSkin.lookAt(wpos);
                     int cs = lk == null ? 0 : lk[0], cc = lk == null ? 0 : lk[1];
-                    addRenderableWidget(new EdgeSwatch(VX, VY + VS + 4, 14, 0x2A2A2A, "SIN COLOR", cc == 0, () -> NetClient.send("ckSet", msg("s", cs, "c", 0))));
-                    for (int k = 0; k < ChestLooks.COLORS.length; k++) { int v = k + 1; addRenderableWidget(new EdgeSwatch(VX + 15 + k * 15, VY + VS + 4, 14, ChestLooks.COLORS[k], ChestLooks.COLOR_NAME[k], cc == v, () -> NetClient.send("ckSet", msg("s", cs, "c", v)))); }
+                    addRenderableWidget(new EdgeSwatch(VX, VY + vh() - 38, 14, 0x2A2A2A, "SIN COLOR", cc == 0, () -> NetClient.send("ckSet", msg("s", cs, "c", 0))));
+                    for (int k = 0; k < ChestLooks.COLORS.length; k++) { int v = k + 1; addRenderableWidget(new EdgeSwatch(VX + 15 + k * 15, VY + vh() - 38, 14, ChestLooks.COLORS[k], ChestLooks.COLOR_NAME[k], cc == v, () -> NetClient.send("ckSet", msg("s", cs, "c", v)))); }
                     java.util.List<Integer> have = new java.util.ArrayList<>();
                     for (int s = 0; s < ChestLooks.SKIN.length; s++) if (ChestSkin.owns(s) || s == cs) have.add(s);
                     int at = Math.max(0, have.indexOf(cs)), prev = have.get((at + have.size() - 1) % have.size()), next = have.get((at + 1) % have.size());
-                    btn("◀", VX, VY + VS + 21, 16, () -> NetClient.send("ckSet", msg("s", prev, "c", cc)));
-                    addRenderableWidget(new NButton(VX + 18, VY + VS + 21, VS - 36, 16, ClientEvents.vt("SKIN: " + ChestLooks.SKIN[cs]), b -> { }, cs > 0)).accent(RED);
-                    btn("▶", VX + VS - 16, VY + VS + 21, 16, () -> NetClient.send("ckSet", msg("s", next, "c", cc)));
+                    btn("◀", VX, VY + vh() - 21, 16, () -> NetClient.send("ckSet", msg("s", prev, "c", cc)));
+                    addRenderableWidget(new NButton(VX + 18, VY + vh() - 21, VS - 36, 16, ClientEvents.vt("SKIN: " + ChestLooks.SKIN[cs]), b -> { }, cs > 0)).accent(RED);
+                    btn("▶", VX + VS - 16, VY + vh() - 21, 16, () -> NetClient.send("ckSet", msg("s", next, "c", cc)));
                 }
                 if ((target == TEE || target == PANTS) && !inspect) {   // ROPA: which piece
                     NButton re = addRenderableWidget(new NButton(VX, VY + VS + 4, VS / 2 - 1, 16, ClientEvents.vt("REMERA"), b -> { target = TEE; from = -1; rebuildWidgets(); }, false));   // as wide as the view between them, the name in the middle
@@ -553,14 +560,15 @@ public class StickerScreen extends DeckScreen {
 
     /** Inspecting: the wheel comes closer. */
     static float izoom = 1;
-    int vw() { return inspect ? 568 : VS; }
-    int vh() { return inspect ? 236 : VS; }
+    int vw() { return inspect || wide() ? 568 : VS; }
+    int vh() { return inspect ? 236 : wide() ? 188 : VS; }
     boolean overView(double mx, double my) { return mx >= VX && mx < VX + vw() && my >= VY && my < VY + vh(); }
 
     /** Turned as the mouse left it: the thing's own space (or the notebook's cover's) to the screen's. */
     void pose(PoseStack ps) {
         ps.translate(VX + vw() / 2f, VY + vh() / 2f, 400);
         if (inspect) { ps.translate(panX, panY, 0); ps.scale(1.15f * izoom, 1.15f * izoom, 1.15f * izoom); }
+        else if (wide()) ps.scale(1.1f, 1.1f, 1.1f);
         if (target == PANTS) { ps.scale(230, 230, -230); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, 0); return; }   // the trousers on their own
         if (target == TEE) { ps.scale(230, 230, -230); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, 0); return; }   // the shirt on its own
         if (target == BAG) { ps.scale(215, 215, -215); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, -3.5f / 16); return; }
@@ -680,14 +688,14 @@ public class StickerScreen extends DeckScreen {
         if (tab == PEGAR && b == 0) {
             int n = 0;
             for (int i : inspect ? new int[0] : shown()) {   // the ones you carry that go on this
-                int x = 226 + (n % 4) * 39, y = 78 + (n / 4) * 39;
-                if (mx >= x && mx < x + 36 && my >= y && my < y + 36) { from = i; pend = null; click(); rebuildWidgets(); return true; }
+                int[] q = stRect(n);
+                if ((!wide() || n < 8) && in(q, mx, my)) { from = i; pend = null; click(); rebuildWidgets(); return true; }
                 n++;
             }
-            for (int i = 0; i < 36 && !inspect; i++) {   // what to stick it on
-                int slot = i < 27 ? i + 9 : i - 27, x = 394 + (i % 9) * 21, y = 100 + (i / 9) * 21 + (i >= 27 ? 4 : 0);
-                if (mx >= x && mx < x + 20 && my >= y && my < y + 20 && (hubPick == 0 || hubPick == 1) && usable(inv(slot))) { from = slot; pend = null; click(); rebuildWidgets(); return true; }   // the bag or the notebook: a sticker to put on it
-                if (mx >= x && mx < x + 20 && my >= y && my < y + 20 && hubPick != 0 && hubPick != 1 && shows(inv(slot))) { target = slot; pend = null; yaw = 0.5f; pitch = 0.35f; click(); rebuildWidgets(); return true; }
+            for (int i = 0; i < 36 && !inspect && (!wide() || target == -1); i++) {   // what to stick it on
+                int slot = i < 27 ? i + 9 : i - 27; int[] iq = invRect(i); int x = iq[0], y = iq[1];
+                if (in(iq, mx, my) && (hubPick == 0 || hubPick == 1) && usable(inv(slot))) { from = slot; pend = null; click(); rebuildWidgets(); return true; }   // the bag or the notebook: a sticker to put on it
+                if (in(iq, mx, my) && hubPick != 0 && hubPick != 1 && shows(inv(slot))) { target = slot; pend = null; yaw = 0.5f; pitch = 0.35f; click(); rebuildWidgets(); return true; }
             }
             if (overView(mx, my)) return true;
         }
@@ -855,6 +863,8 @@ public class StickerScreen extends DeckScreen {
 
     void stick(GuiGraphics g, int mx, int my, float a) {
         ease();
+        boolean w = wide();
+        if (w && target == -1) { things(g, mx, my, a); return; }   // first: what to work on, alone on the page
         if (inspect) {   // a little stage: light from above, its shadow on the floor
             g.fillGradient(VX, VY, VX + vw(), VY + vh(), 0xFF17171B, 0xFF060607);
             RoomScreen.halo(g, VX + vw() / 2f + panX, VY + vh() / 2f + panY - 10, 150 * izoom, 0x22FFFFFF, 0.8f);
@@ -917,9 +927,10 @@ public class StickerScreen extends DeckScreen {
                     else label(g, "+", q[0] + 11, q[1] + 10, 1f, alpha(MUTED, a));
                 }
                 JsonObject of = over < 0 ? null : def((Integer) on[over][4]);
-                label(g, "PEGADOS  " + on.length + "/" + mxn, 226, 178, 1f, alpha(TEXT, a));
-                if (over >= 0) { String nm = of == null ? "STICKER" : NetClient.s(of, "name", ""); label(g, nm, 380 - width(nm, 1f), 178, 1f, alpha(of == null ? TEXT : RAR[NetClient.i(of, "rar", 0)], a)); }   // (its name: the one under the mouse)
-                if (!sk.isEmpty() && pend == null && on.length < mxn) small(g, "Tocá el objeto donde va.", 226, slotRect(Math.max(4, mxn - 1))[1] + 40, alpha(SOFT, a));
+                label(g, "PEGADOS  " + on.length + "/" + mxn, w ? 300 : 226, w ? 254 : 178, 1f, alpha(TEXT, a));
+                if (over >= 0) { String nm = of == null ? "STICKER" : NetClient.s(of, "name", ""); label(g, nm, (w ? 455 : 380) - width(nm, 1f), w ? 254 : 178, 1f, alpha(of == null ? TEXT : RAR[NetClient.i(of, "rar", 0)], a)); }   // (its name: the one under the mouse)
+                if (w) { if (fits() || from < 0) body(g, sk.isEmpty() ? (shown().length == 0 ? "" : "Elegí un sticker de abajo.") : on.length >= mxn ? "Ya tiene todos los que lleva: despegá uno." : pend == null ? "Tocá el objeto donde va." : "Otro click lo mueve · la rueda lo gira · PEGAR lo confirma.", VX + 8, VY + 8, alpha(SOFT, a)); }
+                else if (!sk.isEmpty() && pend == null && on.length < mxn) small(g, "Tocá el objeto donde va.", 226, slotRect(Math.max(4, mxn - 1))[1] + 40, alpha(SOFT, a));
             }
             if ((target == NB || target == BAG || target == TEE || target == PANTS) && !inspect) label(g, "TAMAÑO  " + Math.round(nbSize * 100) + "%", 226, 162, 1f, alpha(TEXT, a));
             if (target == NB && !inspect) {
@@ -935,39 +946,50 @@ public class StickerScreen extends DeckScreen {
         if (inspect) { looking(g, a); body(g, "Arrastrá: girar · Botón derecho: mover · Rueda: zoom · Doble click: centrar", 104, 300, alpha(SOFT, a)); return; }
         body(g, "Arrastrá: girar · Rueda: girar el sticker " + Math.round(rot) + "° · Click: ubicarlo", target == NB ? 226 : 104, target == NB ? 322 : 300, alpha(SOFT, a));
         body(g, "Despegado: un sticker se pierde; un parche o un colgante vuelve.", target == NB ? 226 : 104, target == NB ? 310 : 312, alpha(MUTED, a));
-        label(g, target == BAG ? "PARCHES Y COLGANTES" : target == TEE ? "PARCHES PARA LA REMERA" : target == PANTS ? "PARCHES PARA EL PANTALÓN" : cube() ? "STICKERS Y COLGANTES" : "STICKERS PARA PEGAR", 226, 64, 1f, alpha(TEXT, a));
+        label(g, w ? (cube() ? "TUS STICKERS Y COLGANTES" : "TUS STICKERS") : target == BAG ? "PARCHES Y COLGANTES" : target == TEE ? "PARCHES PARA LA REMERA" : target == PANTS ? "PARCHES PARA EL PANTALÓN" : cube() ? "STICKERS Y COLGANTES" : "STICKERS PARA PEGAR", w ? 16 : 226, w ? 254 : 64, 1f, alpha(TEXT, a));
         int n = 0;
         for (int i : shown()) {
             CompoundTag c = sticker(i);
             JsonObject f = def(c.getInt("i"));
-            int x = 226 + (n % 4) * 39, y = 78 + (n / 4) * 39;
-            g.fill(x, y, x + 36, y + 36, 0xFF0C0C0C);
-            thumb(g, c.getString("k"), x + 4, y + 2, 28);
-            g.fill(x, y + 34, x + 36, y + 36, alpha(RAR[f == null ? 0 : NetClient.i(f, "rar", 0)], a));
-            g.renderOutline(x, y, 36, 36, alpha(i == from ? TEXT : LINE, a));
+            int[] q = stRect(n); int x = q[0], y = q[1], z = q[2];
+            if (w && n >= 8) break;   // (the row takes eight)
+            g.fill(x, y, x + z, y + z, 0xFF0C0C0C);
+            thumb(g, c.getString("k"), x + 4, y + 2, z - 8);
+            g.fill(x, y + z - 2, x + z, y + z, alpha(RAR[f == null ? 0 : NetClient.i(f, "rar", 0)], a));
+            g.renderOutline(x, y, z, z, alpha(i == from ? TEXT : LINE, a));
+            if (w) { if (inv(i).getCount() > 1) label(g, "×" + inv(i).getCount(), x + 2, y + 2, 0.8f, TEXT); n++; continue; }   // (in the row: no tag, its picture says it)
             if (inv(i).getCount() > 1) label(g, "×" + inv(i).getCount(), x + 2, y + 2, 0.8f, TEXT);
             String kn = KIND_TAG[Math.max(0, Math.min(2, c.getInt("t")))];   // which kind it is: they come grouped, and each says so
             g.fill(x + 1, y + 26, x + 35, y + 34, 0xD0000000);
             label(g, kn, x + (36 - width(kn, 0.6f)) / 2, y + 27, 0.6f, alpha(RAR[f == null ? 0 : Math.max(0, Math.min(3, NetClient.i(f, "rar", 0)))], a));   // the colour of its rarity, not of your notebook
             n++;
         }
-        if (n == 0) { body(g, "No llevás ninguno.", 226, 82, alpha(MUTED, a)); body(g, "Se compran en la", 226, 94, alpha(MUTED, a)); body(g, "TIENDA.", 226, 106, alpha(MUTED, a)); }
-        card(g, 388, 60, 196, 204, a);
-        label(g, "INVENTARIO", 396, 66, 1f, alpha(TEXT, a));
+        if (n == 0 && w) body(g, "No llevás ninguno: se compran en la TIENDA.", 16, 276, alpha(MUTED, a));
+        else if (n == 0) { body(g, "No llevás ninguno.", 226, 82, alpha(MUTED, a)); body(g, "Se compran en la", 226, 94, alpha(MUTED, a)); body(g, "TIENDA.", 226, 106, alpha(MUTED, a)); }
+        if (!w) things(g, mx, my, a);
+    }
+
+    /** Your inventory, to choose what to work on (or, on the notebook's and the backpack's page, what to put on it). */
+    void things(GuiGraphics g, int mx, int my, float a) {
+        boolean w = wide();
+        int tx = w ? 172 : 396;
+        if (w) card(g, 160, 66, 280, 222, a); else card(g, 388, 60, 196, 204, a);
+        label(g, w ? "ELEGÍ QUÉ PERSONALIZAR" : "INVENTARIO", tx, w ? 76 : 66, 1f, alpha(TEXT, a));
         for (int i = 0; i < 36; i++) {
-            int slot = i < 27 ? i + 9 : i - 27, x = 394 + (i % 9) * 21, y = 100 + (i / 9) * 21 + (i >= 27 ? 4 : 0);
+            int slot = i < 27 ? i + 9 : i - 27; int[] q = invRect(i); int x = q[0], y = q[1], z = q[2], pd = (z - 16) / 2;
             ItemStack st = inv(slot);
-            boolean bench = hubPick == 0 || hubPick == 1, pick = true, ok = bench ? usable(st) : shows(st), over = mx >= x && mx < x + 20 && my >= y && my < y + 20;   // everything you carry; what works here in yellow
-            g.fill(x, y, x + 20, y + 20, pick && ok ? 0xFF1A1608 : 0xFF0C0C0C);
-            g.renderOutline(x, y, 20, 20, alpha(slot == target || bench && slot == from ? RED : pick && ok ? YELLOW : over && ok ? TEXT : LINE, a));
-            if (a > 0.5f && (ok || pick && !st.isEmpty())) { g.renderItem(st, x + 2, y + 2); if (pick && !ok) g.fill(x + 1, y + 1, x + 19, y + 19, 0xC00C0C0C); }   // the bag or the notebook: what goes on it stands out
+            boolean bench = hubPick == 0 || hubPick == 1, pick = true, ok = bench ? usable(st) : shows(st), over = in(q, mx, my);   // everything you carry; what works here in yellow
+            g.fill(x, y, x + z, y + z, pick && ok ? 0xFF1A1608 : 0xFF0C0C0C);
+            g.renderOutline(x, y, z, z, alpha(slot == target || bench && slot == from ? RED : over && ok ? TEXT : pick && ok ? YELLOW : LINE, a));
+            if (a > 0.5f && (ok || pick && !st.isEmpty())) { g.renderItem(st, x + pd, y + pd); if (pick && !ok) g.fill(x + 1, y + 1, x + z - 1, y + z - 1, 0xC00C0C0C); }   // the bag or the notebook: what goes on it stands out
         }
         String[][] help = {{"Parches y colgantes de tu inventario,", "en amarillo: tocá uno y después la mochila."}, {"Stickers de tu inventario, en amarillo:", "tocá uno y después la tapa de la notebook."},
             {"Lo que usás con la mano: picos, hachas,", "espadas, arcos, y también armaduras."}, {"Un bloque solo (sin número) o un cofre.", "Abajo, los cofres de tus lotes:"}};
         String[] hl = target == TEE ? new String[]{"Parches de tu inventario, en amarillo:", "tocá uno y después donde va en la remera."} : target == PANTS ? new String[]{"Parches de tu inventario, en amarillo:", "tocá uno y después donde va en el pantalón."} : hubPick >= 0 && hubPick < 4 ? help[hubPick] : new String[]{"Armas, herramientas, armaduras, cofres,", "y un bloque entero si es uno solo."};
-        small(g, hl[0], 396, 196, alpha(MUTED, a)); small(g, hl[1], 396, 206, alpha(MUTED, a));
-        if (hubPick == 3) { if (CHESTS.isEmpty()) small(g, "(no tenés cofres puestos en tus lotes)", 396, 222, alpha(MUTED, a)); }
-        else if (target != TEE && target != PANTS && hubPick != 0) { small(g, "Con el sticker en la mano también", 396, 222, alpha(MUTED, a)); small(g, "en un bloque o cofre: shift + click der.", 396, 232, alpha(MUTED, a)); }
+        int hy = w ? 216 : 196;
+        small(g, hl[0], tx, hy, alpha(MUTED, a)); small(g, hl[1], tx, hy + 10, alpha(MUTED, a));
+        if (hubPick == 3) { if (CHESTS.isEmpty()) small(g, "(no tenés cofres puestos en tus lotes)", tx, hy + 26, alpha(MUTED, a)); }
+        else if (target != TEE && target != PANTS && hubPick != 0) { small(g, "Con el sticker en la mano también", tx, hy + 26, alpha(MUTED, a)); small(g, "en un bloque o cofre: shift + click der.", tx, hy + 36, alpha(MUTED, a)); }
     }
 
     /** A line of help that fits the inventory's card (180 across): smaller where it is long. */
