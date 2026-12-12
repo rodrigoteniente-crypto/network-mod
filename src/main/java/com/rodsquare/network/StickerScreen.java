@@ -2257,7 +2257,7 @@ public class StickerScreen extends DeckScreen {
             boolean legs = thing && ThingView.armor(st) && (ThingView.slot(st) == net.minecraft.world.entity.EquipmentSlot.LEGS || ThingView.slot(st) == net.minecraft.world.entity.EquipmentSlot.FEET);
             if (seenOf != st.getItem()) { seenOf = st.getItem(); pf = 0; pu = legs ? 0.25f : 0.5f; pv = 0.5f; }   // (another thing: the sticker back in its middle)
             StickerFx.ghostOn = st; StickerFx.ghost = sf == null && !thing ? null : new Object[]{"#preview", pf, pu, pv, 0f};
-            if (thing) { com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory(); var onL = ThingView.with(st, StickerFx.ghost, 1f); onL.getCompound(onL.size() - 1).putInt("i", -7); ThingView.show(ps, g.bufferSource(), st, on, 0xF000F0); }
+            if (thing) { com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory(); var onL = ThingView.with(st, StickerFx.ghost, 1f); onL.getCompound(onL.size() - 1).putInt("i", -7); ThingView.show(ps, g.bufferSource(), st, onL, 0xF000F0); }
             else { com.mojang.blaze3d.platform.Lighting.setupFor3DItems(); mc.getItemRenderer().renderStatic(st, st.is(Items.TRIDENT) ? ItemDisplayContext.GUI : ItemDisplayContext.NONE, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), mc.level, 0); }
             g.flush();
             com.mojang.blaze3d.platform.Lighting.setupFor3DItems();

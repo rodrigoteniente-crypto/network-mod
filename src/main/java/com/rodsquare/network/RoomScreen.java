@@ -113,7 +113,7 @@ public class RoomScreen extends DeckScreen {
         else {
             if (slot >= 0 && slot < 36) opts.add(new Object[]{st.getItem() instanceof ArmorItem || st.getItem() instanceof net.minecraft.world.item.ElytraItem ? "EQUIPAR" : "LLEVAR EN LA MANO", (Runnable) () -> NetClient.send("stEquip", Map.of("slot", slot))});
             opts.add(new Object[]{"INSPECCIONAR", (Runnable) () -> look(slot)});
-            if (slot == NB || Stickers.allowed(st) && StickerFx.surf(st, StickerFx.model(st)) != null) opts.add(new Object[]{"APLICAR STICKER", (Runnable) () -> {
+            if (slot == NB || Stickers.allowed(st) && StickerFx.surf(st, StickerFx.model(st)) != null) opts.add(new Object[]{"PERSONALIZAR", (Runnable) () -> {
                 int from = -1;
                 for (int i = 0; i < 41 && from < 0; i++) if (StickerScreen.data(minecraft.player.getInventory().getItem(i)).contains(Stickers.STICKER)) from = i;
                 stickers(from, slot);
