@@ -644,10 +644,22 @@ public final class NHud {
         float h = p(12) + p(34) + p(12) + (pozo ? p(8) + p(24) * (risk > 0 ? 4 : 3) : 0);   // what you carry; in the pozo also how deep, what is at risk and for how long
         panel(x, y, pw, h, 1);
         float cy = y + p(12);
-        item(Items.DIAMOND, x + pad, cy + p(4), p(26));
+        {   // (0.73) the diamond turns
+            float sq = (float) Math.cos(Util.getMillis() / 450.0), sz = p(26);
+            g.pose().pushPose();
+            g.pose().translate(x + pad + sz / 2, cy + p(4) + sz / 2 + (float) Math.sin(Util.getMillis() / 600.0) * p(1.5f), 0);
+            g.pose().scale(Math.abs(sq) < 0.12f ? 0.12f * Math.signum(sq == 0 ? 1 : sq) : sq, 1, 1);
+            item(Items.DIAMOND, -sz / 2, -sz / 2, sz);
+            g.pose().popPose();
+        }
         String n1 = Long.toString(Math.round(shownHand));
         t(n1, x + pad + p(32), cy + p(2), 34, TEXT);
-        t(NetClient.chestDia > 0 ? "CON COFRES" : "EN MANO", x + pad + p(32) + w(n1, 34) + p(10), cy + p(12), 18, SOFT);
+        {   // (0.73) no words: what you carry, and beside it what is kept at home, under a little roof
+            int safe = NetClient.i(NetClient.roomPc, "safe", NetClient.i(NetClient.me, "safe", 0));
+            float hx = x + pad + p(32) + w(n1, 34) + p(14), hy = cy + p(10);
+            fill(hx, hy + p(8), p(14), p(10), a(CYAN, 0.9f)); fill(hx + p(2), hy + p(5), p(10), p(3), a(CYAN, 0.9f)); fill(hx + p(5), hy + p(2), p(4), p(3), a(CYAN, 0.9f)); fill(hx + p(5), hy + p(12), p(4), p(6), a(INK, 0.9f));
+            t(Integer.toString(safe), hx + p(20), cy + p(10), 22, CYAN);
+        }
         if (live) {
             String b = "EN VIVO";
             float bw = w(b, 18) + p(26), bx = x + pw - pad - bw, byy = cy + p(6);

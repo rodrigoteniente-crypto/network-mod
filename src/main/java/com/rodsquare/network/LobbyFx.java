@@ -468,17 +468,17 @@ public final class LobbyFx {
                 float ex0 = Plots.lotX(i) + mgx, ez0 = Plots.lotZ(j) + mgz, ex1 = ex0 + area, ez1 = ez0 + area;
                 x0 = jw ? x0 : ex0 - w; z0 = jn ? z0 : ez0 - w; x1 = je ? x1 : ex1 + w; z1 = js ? z1 : ez1 + w;
                 float ca = Math.max(0.55f, a), cw = w + 0.1f, cl = Math.min(2f, (x1 - x0) / 3);   // the corners, thicker, always seen
-                if (!jn && !jw) { flat(x0, z0, x0 + cl, z0 + cw, y + 0.004f, 0xFFD23F, ca); flat(x0, z0, x0 + cw, z0 + cl, y + 0.004f, 0xFFD23F, ca); }
-                if (!jn && !je) { flat(x1 - cl, z0, x1, z0 + cw, y + 0.004f, 0xFFD23F, ca); flat(x1 - cw, z0, x1, z0 + cl, y + 0.004f, 0xFFD23F, ca); }
-                if (!js && !jw) { flat(x0, z1 - cw, x0 + cl, z1, y + 0.004f, 0xFFD23F, ca); flat(x0, z1 - cl, x0 + cw, z1, y + 0.004f, 0xFFD23F, ca); }
-                if (!js && !je) { flat(x1 - cl, z1 - cw, x1, z1, y + 0.004f, 0xFFD23F, ca); flat(x1 - cw, z1 - cl, x1, z1, y + 0.004f, 0xFFD23F, ca); }
+                if (!jn && !jw) { flat(x0, z0, x0 + cl, z0 + cw, y + 0.01f, 0xFFD23F, ca); flat(x0, z0 + cw, x0 + cw, z0 + cl, y + 0.01f, 0xFFD23F, ca); }   // (0.73: no two of them over each other: where they were, they flickered)
+                if (!jn && !je) { flat(x1 - cl, z0, x1, z0 + cw, y + 0.01f, 0xFFD23F, ca); flat(x1 - cw, z0 + cw, x1, z0 + cl, y + 0.01f, 0xFFD23F, ca); }
+                if (!js && !jw) { flat(x0, z1 - cw, x0 + cl, z1, y + 0.01f, 0xFFD23F, ca); flat(x0, z1 - cl, x0 + cw, z1 - cw, y + 0.01f, 0xFFD23F, ca); }
+                if (!js && !je) { flat(x1 - cl, z1 - cw, x1, z1, y + 0.01f, 0xFFD23F, ca); flat(x1 - cw, z1 - cl, x1, z1 - cw, y + 0.01f, 0xFFD23F, ca); }
             }
             float lx = x1 - x0, lz = z1 - z0;
             for (float s = 0; s < Math.max(lx, lz); s += 1f) {
                 if ((kind == 1 && !first || kind == 3) && ((int) (s + t * 3)) % 2 == 0) continue;   // marching dashes
                 if (kind == 1 && first && ((int) s) % 2 == 0) continue;
                 if (s < lx) { float e1 = Math.min(s + 1, lx); if (!jn) flat(x0 + s, z0, x0 + e1, z0 + w, y, rgb, a); if (!js) flat(x0 + s, z1 - w, x0 + e1, z1, y, rgb, a); }
-                if (s < lz) { float e1 = Math.min(s + 1, lz); if (!jw) flat(x0, z0 + s, x0 + w, z0 + e1, y, rgb, a); if (!je) flat(x1 - w, z0 + s, x1, z0 + e1, y, rgb, a); }
+                if (s < lz) { float za = Math.max(z0 + s, z0 + (jn ? 0 : w)), zb = Math.min(z0 + Math.min(s + 1, lz), z1 - (js ? 0 : w)); if (zb > za) { if (!jw) flat(x0, za, x0 + w, zb, y, rgb, a); if (!je) flat(x1 - w, za, x1, zb, y, rgb, a); } }   // (not over the other two sides' ends)
             }
         }
         buf.endBatch(RenderType.lightning());
