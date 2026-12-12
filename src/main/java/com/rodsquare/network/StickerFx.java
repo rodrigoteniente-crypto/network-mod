@@ -109,8 +109,12 @@ public final class StickerFx extends RenderType {
     static boolean shine;
     /** The second pass over a sticker, added on top as light: 1 holographic (colours that run as you move), 2 a gloss (a bright band sliding over, like vinyl). 0: the picture itself. */
     static int pass;
+    /** A holographic sticker's picture -> where it shines (the brushed part). The older ones have none: all of them shines. */
+    static final Map<String, String> LIGHTS = new HashMap<>();
     static RenderType light(String key) {
-        if (key.equals("#preview")) return RenderType.eyes(StickerScreen.Maker.PREVIEW);
+        if (key.equals("#preview")) return RenderType.eyes(StickerScreen.Maker.PREVIEW_LIGHT);
+        String lk = LIGHTS.get(key);
+        if (lk != null) { Images.Img li = Images.get(lk); return li == null ? null : RenderType.eyes(Images.texture(li, 0, 0, 1, 1)); }
         Images.Img img = Images.get(key);
         return img == null ? null : RenderType.eyes(Images.texture(img, 0, 0, 1, 1));
     }
@@ -449,10 +453,13 @@ public final class StickerFx extends RenderType {
             float look = look(v, nn);
             float band = (((s + t) * 0.5f + look * 1.4f + (Util.getMillis() % 3200) / 3200f) % 1f + 1f) % 1f;
             float spec = Math.max(0, 1 - Math.abs(band - 0.5f) / 0.07f);
-            if (pass == 1) {
-                float h = s * 0.6f + t * 0.4f + look * 0.9f + (Util.getMillis() % 14000) / 14000f;   // gentle: slow, and the colours soft
-                int rgb = java.awt.Color.HSBtoRGB(h - (float) Math.floor(h), 0.45f, 1f);
-                float k = 0.22f + 0.4f * spec;
+            if (pass == 1) {   // foil (0.72.1): close bands of every colour across it that slide as it turns, a bright sheet sweeping over, sparks that come and go
+                float h = s * 1.8f - t * 1.2f + look * 1.6f + (Util.getMillis() % 9000) / 9000f;
+                int rgb = java.awt.Color.HSBtoRGB(h - (float) Math.floor(h), 0.7f, 1f);
+                int sq = Math.round(s * 16) * 31 + Math.round(t * 16) * 17;
+                float spark = (float) Math.max(0, Math.sin(sq * 12.9898 + look * 6 + Util.getMillis() / 260.0)) ;
+                spark = spark > 0.93f ? (spark - 0.93f) / 0.07f : 0;
+                float k = 0.38f + 0.5f * spec + 0.5f * spark;
                 col = 0xFF000000 | Math.round((rgb >> 16 & 255) * k) << 16 | Math.round((rgb >> 8 & 255) * k) << 8 | Math.round((rgb & 255) * k);
             } else { int w = Math.round(150 * spec); col = 0xFF000000 | w << 16 | w << 8 | w; }
             vc.addVertex(pose, x, y, z).setColor(col).setUv(s, t).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(pose, n[0], n[1], n[2]);

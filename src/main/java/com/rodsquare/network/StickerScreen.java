@@ -127,6 +127,8 @@ public class StickerScreen extends DeckScreen {
         state = o; stamp++;
         StickerFx.REVOKED.clear();
         NetClient.arr(o, "revoked").forEach(e -> StickerFx.REVOKED.add(e.getAsInt()));
+        StickerFx.LIGHTS.clear();
+        for (var e : NetClient.arr(o, "defs")) { JsonObject f = e.getAsJsonObject(); String lk = NetClient.s(f, "lk", ""); if (!lk.isEmpty()) StickerFx.LIGHTS.put(NetClient.s(f, "key", ""), lk); }
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player != null) { StickerFx.NOTEBOOKS.put(mc.player.getUUID(), placed(NetClient.arr(o, "nb"))); StickerFx.BAGS.put(mc.player.getUUID(), placed(NetClient.arr(o, "bag"))); StickerFx.SHIRTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "shirt"))); StickerFx.PANTS.put(mc.player.getUUID(), placed(NetClient.arr(o, "pants"))); StickerFx.LOOKS.put(mc.player.getUUID(), NetClient.i(o, "look", 1)); StickerFx.BAGM.put(mc.player.getUUID(), NetClient.i(o, "bagm", 0)); StickerFx.bagPreset = NetClient.i(o, "bagp", 1);
             JsonArray nbs = NetClient.arr(o, "nbs"); if (nbs.size() == 2) StickerFx.NBSTYLE.put(mc.player.getUUID(), new int[]{nbs.get(0).getAsInt(), nbs.get(1).getAsInt()});
@@ -331,7 +333,8 @@ public class StickerScreen extends DeckScreen {
     void build() {
         tabs(tabIndex());   // the one you are on, marked: PERSONALIZAR here, TIENDA for the capsule, INVENTARIO when inspecting   // (the capsule is the shop's: it has no tab here)
         if (tab > CAPSULA && tab != ITEMS && tab != HUB && tab != TALLER && !(tab == CREAR && hasTaller()) && !op()) tab = PEGAR;
-        Maker.player = !op();
+        if (tab != CREAR && tab != TALLER) Maker.fromTaller = false;
+        Maker.player = !op() || Maker.fromTaller;   // (the owner in the TALLER makes his own too: to his inventory, to sell)
         int x = 16;
         opTabX = 0;
         if (tab != CAPSULA && tab != CREAR && tab != CATALOGO && tab != COMPRAS && tab != EXPO && tab != PINTURAS && tab != OPINV && tab != CAPS) admin = false;   // (anywhere else: the normal rows)
@@ -485,7 +488,7 @@ public class StickerScreen extends DeckScreen {
                 if (!Maker.player) for (int k = 0; k < 4; k++) { int v = k; TeeMaker.add(this, new TeeMaker.Chip(kx + k * (kcw + kgp), 126, kcw, TeeMaker.RAR_SHORT[k], Maker.rar == k, RAR[k], () -> { Maker.rar = v; rebuildWidgets(); })); }
                 name = addRenderableWidget(new EditBox(font, kx, 92, kw, 14, Component.literal("nombre")));
                 name.setMaxLength(24); name.setValue(Maker.name); name.setHint(Component.literal("nombre del sticker")); name.setResponder(v -> Maker.name = v);
-                addRenderableWidget(new NButton(kx, 152, kw, 24, ClientEvents.vt(Maker.player ? "MANDAR A REVISIÓN" : Maker.editing > 0 ? "GUARDAR LA IMAGEN NUEVA" : "APROBAR: A LA TIENDA"), b -> Maker.approve(), false).primary(RED)).active = Maker.src != null;
+                addRenderableWidget(new NButton(kx, 152, kw, 24, ClientEvents.vt(Maker.player ? (op() ? "CREAR: A MI INVENTARIO" : "MANDAR A REVISIÓN") : Maker.editing > 0 ? "GUARDAR LA IMAGEN NUEVA" : "APROBAR: A LA TIENDA"), b -> Maker.approve(), false).primary(RED)).active = Maker.src != null;
             }
             case EXPO -> {
                 if (expoSel >= 0) btn("◀ VOLVER", 16, 304, 80, () -> { expoSel = -1; rebuildWidgets(); });
@@ -548,7 +551,7 @@ public class StickerScreen extends DeckScreen {
                 btn("◀ VOLVER", 16, 304, 80, () -> { tab = HUB; rebuildWidgets(); });
                 if (!hasTaller()) { addRenderableWidget(new NButton(200, 222, 200, 24, ClientEvents.vt("COMPRAR EL TALLER · " + NetClient.i(state, "tlPrice", 500) + " ◆"), b -> NetClient.send("stTlBuy", Map.of()), false).primary(RED)); break; }
                 List<JsonObject> mine = myDefs();
-                addRenderableWidget(new NButton(264, 58, 118, 16, ClientEvents.vt("+ NUEVO DISEÑO"), b -> { Maker.fresh(); tab = CREAR; rebuildWidgets(); }, false).primary(RED));
+                addRenderableWidget(new NButton(264, 58, 118, 16, ClientEvents.vt("+ NUEVO DISEÑO"), b -> { Maker.fresh(); Maker.fromTaller = true; tab = CREAR; rebuildWidgets(); }, false).primary(RED));
                 pager(mine.size(), 7, 104, 304);
                 JsonObject f = null;
                 for (JsonObject m : mine) if (NetClient.i(m, "id", 0) == tlSel) f = m;
@@ -675,6 +678,7 @@ public class StickerScreen extends DeckScreen {
         else if (wide()) { StickerFx.Surf wf = target >= 0 ? surf(inv(target)) : null; float k = target >= 0 && (wf == null || wf.flat()) ? 1.35f : 1.1f; ps.scale(k, k, k); }   // (a tool is thin: it can come closer than a block)
         if (target == PANTS) { ps.scale(230, 230, -230); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, 0); return; }   // the trousers on their own
         if (target == TEE) { ps.scale(230, 230, -230); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, 0); return; }   // the shirt on its own
+        if (target >= 0 && ThingView.is(inv(target))) { ItemStack t = inv(target); float k = ThingView.scale(t); ps.scale(k, k, -k); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ThingView.frame(ps, t); return; }   // armour as worn, a boat as a boat
         if (target == BAG) { ps.scale(215, 215, -215); ps.mulPose(Axis.XP.rotation(-pitch)); ps.mulPose(Axis.YP.rotation(yaw)); ps.translate(0, -6f / 16, -3.5f / 16); return; }
         if (target == NB) ps.scale(175, 175, -175); else { StickerFx.Surf sf = surf(inv(target)); float s = target == WT && wDbl ? 68 : sf == null || sf.flat() ? 150 : sf == StickerFx.SHIELD ? 95 : 105; ps.scale(s, -s, s); }
         ps.mulPose(Axis.XP.rotation(target == NB ? -pitch : pitch));
@@ -705,6 +709,14 @@ public class StickerScreen extends DeckScreen {
                 h[1] = Math.max(mu, Math.min(1 - mu, h[1])); h[2] = Math.max(mv, Math.min(1 - mv, h[2]));
             }
             return h;
+        }
+        if (target >= 0 && ThingView.is(inv(target))) {
+            ItemStack t = inv(target);
+            Matrix4f inv = new Matrix4f(ps.last().pose()).invert();
+            StickerFx.Surf sf = ThingView.surf(t);
+            float[] h = StickerFx.pick(inv.transformPosition(new Vector3f((float) mx, (float) my, 5000)), inv.transformDirection(new Vector3f(0, 0, -1)), sf);
+            if (h != null) StickerFx.fit(sf, h, rot);
+            return ThingView.kept(t, h);
         }
         if (target == BAG) {
             Matrix4f inv = new Matrix4f(ps.last().pose()).invert();
@@ -743,6 +755,7 @@ public class StickerScreen extends DeckScreen {
 
     @Override
     boolean down(double mx, double my, int b) {
+        if (tab == CREAR && !Maker.tee() && Maker.step >= 2 && b == 0 && Maker.overTry(mx, my) && Maker.moveTo(mx, my)) { Maker.held = true; return true; }
         if (tab == CATALOGO && b == 0 && mx >= 14 && mx < 168 && my >= 90 && my < 90 + 8 * 24) {
             List<JsonObject> defs = catDefs();
             int i = page * 8 + (int) ((my - 90) / 24);
@@ -832,6 +845,7 @@ public class StickerScreen extends DeckScreen {
             drag = null;
             return true;
         }
+        Maker.held = false;
         if (tab == CREAR && Maker.tee()) { boolean r = super.up(mx, my, b); TeeMaker.commit(); rebuildWidgets(); return r; }   // one finished change: one step back
         if (tab == PEGAR && b == 0 && !moved && !inspect && overView(mx, my)) {   // a click, not a turn: it goes there
             float[] h = hit(mx, my);
@@ -843,6 +857,7 @@ public class StickerScreen extends DeckScreen {
 
     @Override
     boolean dragged(double mx, double my, int b, double dx, double dy) {
+        if (tab == CREAR && !Maker.tee() && Maker.step >= 2 && Maker.held) { Maker.moveTo(mx, my); return true; }
         if (tab == CAPS && cEdit != null && !cImg.isEmpty() && overCard(downX, downY)) {   // the picture behind the capsule, moved by hand
             cBg[0] = Math.max(-1000, Math.min(1000, cBg[0] + (int) Math.round(dx / (RoomScreen.CW - 2) * 1000)));
             cBg[1] = Math.max(-1000, Math.min(1000, cBg[1] + (int) Math.round(dy / (RoomScreen.CH - 2) * 1000)));
@@ -1023,6 +1038,7 @@ public class StickerScreen extends DeckScreen {
             if (target == WT && wDbl) dchest(ps, g, h);
             else if (target == NB) Laptop.show(ps, g.bufferSource(), 0xF000F0, nb);
             else if (target == BAG) Backpack.show(ps, g.bufferSource(), 0xF000F0, nb);
+            else if (target >= 0 && ThingView.is(st)) { com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory(); ThingView.show(ps, g.bufferSource(), st, ThingView.with(st, StickerFx.ghostOn == st ? StickerFx.ghost : null, nbSize), 0xF000F0); g.flush(); com.mojang.blaze3d.platform.Lighting.setupFor3DItems(); }
             else minecraft.getItemRenderer().renderStatic(st, st.is(Items.TRIDENT) ? ItemDisplayContext.GUI : ItemDisplayContext.NONE, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), minecraft.level, 0);
             ChestSkin.preview = null;
             g.flush();
@@ -1975,7 +1991,9 @@ public class StickerScreen extends DeckScreen {
 
     static final class Maker {
         static final int N = 256, CX = 16, CY = 62, CS = 200;
-        static final ResourceLocation PREVIEW = ResourceLocation.fromNamespaceAndPath("network", "sticker_preview");
+        static final ResourceLocation PREVIEW = ResourceLocation.fromNamespaceAndPath("network", "sticker_preview"), PREVIEW_LIGHT = ResourceLocation.fromNamespaceAndPath("network", "sticker_preview_light");
+        static DynamicTexture lightTex;
+        static String pendingLight = "";
         static int[] src, base = new int[N * N], out = new int[N * N];
         static final byte[] mask = new byte[N * N];
         static int sw, sh, shape, border = 8, pixel, brush, bsize = 12, rar, kind, edge, tol = 48;
@@ -1984,7 +2002,7 @@ public class StickerScreen extends DeckScreen {
         /** The finer tools, out of the way until asked for. */
         static boolean more;
         /** A player at the bench (not the owner): what comes out waits to be looked at, and has no rarity. */
-        static boolean player;
+        static boolean player, fromTaller;
         /** The owner changing the picture of one already in the shop (its id), instead of making a new one. */
         static int editing;
         /** A clean bench. */
@@ -2138,16 +2156,23 @@ public class StickerScreen extends DeckScreen {
                 int i = y * N + x, c = base[i];
                 if ((c >>> 24) != 0) switch (mask[i]) {
                     case 1 -> { int d = (int) ((lum(base[Math.max(0, y - 1) * N + Math.max(0, x - 1)]) - lum(base[Math.min(N - 1, y + 1) * N + Math.min(N - 1, x + 1)])) * 1.4f); c = d > 0 ? mix(c, 0xFFFFFFFF, Math.min(1, d / 255f)) : mix(c, 0xFF000000, Math.min(1, -d / 255f)); }
-                    case 2 -> c = mix(c, java.awt.Color.HSBtoRGB(((x + y) * 1.6f % 360) / 360f, 0.85f, 1f), 0.55f);   // (stronger: it hardly showed)
+                    case 2 -> c = mix(c, 0xFFE4EAF0, 0.16f);   // holographic (0.72.1): a little silver under it; its colours are light, on top, where the brush went (see light)
                     case 3 -> c = mix(c, 0xFFFFFFFF, (x - y + 512) % 64 < 14 ? 0.55f : 0.08f);
                     default -> { }
                 }
                 out[i] = c;
             }
+            if (lightTex == null) { lightTex = new DynamicTexture(N, N, true); net.minecraft.client.Minecraft.getInstance().getTextureManager().register(PREVIEW_LIGHT, lightTex); }
+            NativeImage li = lightTex.getPixels();
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { int i = y * N + x; li.setPixelRGBA(x, y, x == 0 || y == 0 || x == N - 1 || y == N - 1 || mask[i] != 2 ? 0 : (out[i] >>> 24) << 24 | 0xFFFFFF); }   // where it shines: white where the brush went
+            lightTex.upload();
             if (tex == null) { tex = new DynamicTexture(N, N, true); net.minecraft.client.Minecraft.getInstance().getTextureManager().register(PREVIEW, tex); }
             NativeImage img = tex.getPixels();
-            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { int c = out[y * N + x]; img.setPixelRGBA(x, y, (c & 0xFF00FF00) | (c >> 16 & 0xFF) | (c & 0xFF) << 16); }
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { int c = x == 0 || y == 0 || x == N - 1 || y == N - 1 ? 0 : out[y * N + x]; img.setPixelRGBA(x, y, (c & 0xFF00FF00) | (c >> 16 & 0xFF) | (c & 0xFF) << 16); }   // (its outer ring clear: what hangs over a face's squares shows nothing)
             tex.upload();
+            tex.bind();   // not repeated past its edges (on a block it showed again round itself, 0.72.1)
+            com.mojang.blaze3d.platform.GlStateManager._texParameter(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_WRAP_S, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
+            com.mojang.blaze3d.platform.GlStateManager._texParameter(org.lwjgl.opengl.GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL11.GL_TEXTURE_WRAP_T, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
         }
 
         static void draw(GuiGraphics g, StickerScreen sc, float a) {
@@ -2214,15 +2239,29 @@ public class StickerScreen extends DeckScreen {
             var ps = g.pose();
             ps.pushPose();
             ps.translate(484, 160, 200);
-            float s = sf == null || sf.flat() ? 130 : 88;
-            ps.scale(s, -s, s);
-            ps.mulPose(Axis.XP.rotation(0.35f));
-            ps.mulPose(Axis.YP.rotation((float) Math.sin(now / 1400.0) * 0.7f + 0.5f));
-            if (sf == StickerFx.SHIELD) ps.translate(0.5f, 0.5f, 0.5f);
-            StickerFx.ghostOn = st; StickerFx.ghost = sf == null ? null : new Object[]{"#preview", 0, 0.5f, 0.5f, 0f};
-            com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
-            mc.getItemRenderer().renderStatic(st, st.is(Items.TRIDENT) ? ItemDisplayContext.GUI : ItemDisplayContext.NONE, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), mc.level, 0);
+            float turn = held ? spin : (float) Math.sin(now / 1400.0) * 0.7f + 0.5f;   // (held: it stays still while you move the sticker)
+            if (!held) spin = turn;
+            boolean thing = ThingView.is(st);
+            if (thing) { float k = ThingView.scale(st) * 0.7f; ps.scale(k, k, -k); ps.mulPose(Axis.XP.rotation(-0.2f)); ps.mulPose(Axis.YP.rotation(turn - 0.5f)); ThingView.frame(ps, st); }
+            else {
+                float s = sf == null || sf.flat() ? 130 : 88;
+                ps.scale(s, -s, s);
+                ps.mulPose(Axis.XP.rotation(0.35f));
+                ps.mulPose(Axis.YP.rotation(turn));
+                if (sf == StickerFx.SHIELD) ps.translate(0.5f, 0.5f, 0.5f);
+            }
+            ps.pushPose();
+            if (!thing) { ps.translate(-0.5f, -0.5f, -0.5f); if (StickerFx.chest(st)) StickerFx.chestBox(ps); }   // (the thing's own space, as stickers are put in it)
+            seenAt = new Matrix4f(ps.last().pose()); seenSurf = thing ? ThingView.surf(st) : sf; seenThing = thing ? st : null;
+            ps.popPose();
+            boolean legs = thing && ThingView.armor(st) && (ThingView.slot(st) == net.minecraft.world.entity.EquipmentSlot.LEGS || ThingView.slot(st) == net.minecraft.world.entity.EquipmentSlot.FEET);
+            if (seenOf != st.getItem()) { seenOf = st.getItem(); pf = 0; pu = legs ? 0.25f : 0.5f; pv = 0.5f; }   // (another thing: the sticker back in its middle)
+            StickerFx.ghostOn = st; StickerFx.ghost = sf == null && !thing ? null : new Object[]{"#preview", pf, pu, pv, 0f};
+            if (thing) { com.mojang.blaze3d.platform.Lighting.setupForEntityInInventory(); var on = ThingView.with(st, StickerFx.ghost, 1f); on.getCompound(on.size() - 1).putInt("i", -7); ThingView.show(ps, g.bufferSource(), st, on, 0xF000F0); }
+            else { com.mojang.blaze3d.platform.Lighting.setupFor3DItems(); mc.getItemRenderer().renderStatic(st, st.is(Items.TRIDENT) ? ItemDisplayContext.GUI : ItemDisplayContext.NONE, 0xF000F0, OverlayTexture.NO_OVERLAY, ps, g.bufferSource(), mc.level, 0); }
             g.flush();
+            com.mojang.blaze3d.platform.Lighting.setupFor3DItems();
+            if (sf != null || thing) sc.small(g, "Arrastrá el sticker sobre el objeto para moverlo.", 396, 238, alpha(SOFT, a));
             StickerFx.ghostOn = null; StickerFx.ghost = null;
             ps.popPose();
         }
@@ -2230,6 +2269,26 @@ public class StickerScreen extends DeckScreen {
         /** What the sticker is tried on: ◀ ▶ go through some things and whatever you carry. */
         static int tryAt;
         static long dragFrom;
+        /** The sticker on the thing it is tried on (ASÍ QUEDA): where it sits, moved by dragging it there. */
+        static float pu = 0.5f, pv = 0.5f, spin;
+        static int pf;
+        static boolean held;
+        static net.minecraft.world.item.Item seenOf;
+        static Matrix4f seenAt;
+        static StickerFx.Surf seenSurf;
+        static ItemStack seenThing;
+        static boolean overTry(double mx, double my) { return mx >= 396 && mx < 584 && my >= 76 && my < 236; }
+        /** The mouse on the tried thing: the sticker goes there. */
+        static boolean moveTo(double mx, double my) {
+            if (seenAt == null || seenSurf == null) return false;
+            Matrix4f inv = new Matrix4f(seenAt).invert();
+            float[] h = StickerFx.pick(inv.transformPosition(new Vector3f((float) mx, (float) my, 5000)), inv.transformDirection(new Vector3f(0, 0, -1)), seenSurf);
+            if (h == null) return false;
+            StickerFx.fit(seenSurf, h, 0);
+            if (seenThing != null) h = ThingView.kept(seenThing, h);
+            pf = (int) h[0]; pu = h[1]; pv = h[2];
+            return true;
+        }
         /** Only what this kind goes on: a sticker on the notebook, weapons, tools, armour and blocks; a patch on the backpack and the shirt; a charm on the backpack and a cube. */
         static List<Object> tries(StickerScreen sc) {
             List<Object> l = new ArrayList<>();
@@ -2248,6 +2307,18 @@ public class StickerScreen extends DeckScreen {
                 bi.setRGB(0, 0, N, N, out, 0, N);
                 java.nio.file.Path tmp = java.nio.file.Files.createTempFile("network-sticker", ".png");
                 javax.imageio.ImageIO.write(bi, "png", tmp.toFile());
+                pendingLight = "";
+                if (anyHolo()) {   // where it shines goes first, as its own picture
+                    int[] lp = new int[N * N];
+                    for (int i = 0; i < N * N; i++) lp[i] = mask[i] == 2 ? (out[i] >>> 24) << 24 | 0xFFFFFF : 0;
+                    java.awt.image.BufferedImage lb = new java.awt.image.BufferedImage(N, N, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                    lb.setRGB(0, 0, N, N, lp, 0, N);
+                    java.nio.file.Path lt = java.nio.file.Files.createTempFile("network-sticker-luz", ".png");
+                    javax.imageio.ImageIO.write(lb, "png", lt.toFile());
+                    pendingLight = Images.importFile(lt);
+                    java.nio.file.Files.deleteIfExists(lt);
+                    Images.upload(pendingLight);
+                }
                 pendingKey = Images.importFile(tmp);
                 java.nio.file.Files.deleteIfExists(tmp);
                 Images.upload(pendingKey);
@@ -2262,7 +2333,7 @@ public class StickerScreen extends DeckScreen {
             boolean holo = false;
             for (byte b : mask) if (b == 2 && kind != 3) { holo = true; break; }
             if (editing > 0 && !player) { NetClient.send("stDef", Map.of("id", editing, "key", key, "holo", holo)); editing = 0; tab = CATALOGO; return; }
-            NetClient.send("stAdd", Map.of("key", key, "name", name, "rar", rar, "holo", holo, "kind", kind, "player", player));
+            NetClient.send("stAdd", Map.of("key", key, "name", name, "rar", rar, "holo", holo, "kind", kind, "player", player, "lk", pendingLight));
             if (player) { fresh(); tab = TALLER; stamp++; }   // (back to your list: it shows there, waiting)
         }
     }

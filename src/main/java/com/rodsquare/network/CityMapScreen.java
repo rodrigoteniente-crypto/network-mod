@@ -212,7 +212,14 @@ public class CityMapScreen extends DeckScreen {
             if (rv <= 0) continue;
             // streets around the block
             g.fill(Math.round(sx(bx - Plots.ROAD)), Math.round(sy(bz - Plots.ROAD)), Math.round(sx(bx + Plots.CELL)), Math.round(sy(bz + Plots.CELL)), alpha(0xFF111111, rv));
-            for (int i = 0; i < Plots.PER; i++) for (int j = 0; j < Plots.PER; j++) lot(g, bi * Plots.PER + i, bj * Plots.PER + j, rv, now, mx, my);
+            boolean far = zoom < 1.5f;   // the whole city at once: the free lots are one dark square per block (0.72.1: it dragged, two thousand lots drawn one by one)
+            if (far) g.fill(Math.round(sx(bx)), Math.round(sy(bz)), Math.round(sx(bx + Plots.PER * Plots.LOT)), Math.round(sy(bz + Plots.PER * Plots.LOT)), alpha(0xFF0B0B0B, rv));
+            for (int i = 0; i < Plots.PER; i++) for (int j = 0; j < Plots.PER; j++) {
+                int li = bi * Plots.PER + i, lj = bj * Plots.PER + j;
+                long lk = Plots.key(li, lj);
+                if (far && lk != hoverKey && lk != picked && !byLot.containsKey(lk) && !extra.containsKey(lk)) continue;
+                lot(g, li, lj, rv, now, mx, my);
+            }
         }
         center(g, now);
         // the biggest house wears a star

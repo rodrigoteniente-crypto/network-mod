@@ -37,14 +37,19 @@ public final class ArmorStickers extends RenderLayer<AbstractClientPlayer, Playe
             if (!onBody(st)) continue;
             CustomData cd = st.get(DataComponents.CUSTOM_DATA);
             if (cd == null || !cd.contains(Stickers.TAG)) continue;
-            ListTag l = cd.getUnsafe().getList(Stickers.TAG, 10);
+            draw(ps, buf, light, m, slot, cd.getUnsafe().getList(Stickers.TAG, 10));
+        }
+    }
+
+    /** The stickers of one piece, on model m (a player's, or the piece alone in PERSONALIZAR): each where it sits on the piece. */
+    static void draw(PoseStack ps, MultiBufferSource buf, int light, net.minecraft.client.model.HumanoidModel<?> m, EquipmentSlot slot, ListTag l) {
             for (int n = 0; n < l.size(); n++) {
                 CompoundTag c = l.getCompound(n);
                 if (StickerFx.REVOKED.contains(c.getInt("p"))) continue;
                 var rt = StickerFx.type(c.getString("k"));
                 if (rt == null) continue;
                 boolean back = c.getInt("f") == 1;
-                float u = c.getFloat("x"), v = c.getFloat("y");
+                float u = c.getFloat("x"), v = c.getFloat("y"), sz = c.contains("s") ? c.getFloat("s") : 1;
                 ModelPart part;
                 float x0, x1, y0, y1, z;   // the face, in sixteenths, in the part's own space
                 switch (slot) {
@@ -60,10 +65,9 @@ public final class ArmorStickers extends RenderLayer<AbstractClientPlayer, Playe
                 part.translateAndRotate(ps);
                 StickerFx.shine = StickerFx.holo(c.getInt("i"));
                 StickerFx.face(ps.last(), buf.getBuffer(rt), light, o, uu, vv, nn, new StickerFx.Surf(new float[][]{o}, new float[][]{uu}, new float[][]{vv}, new float[][]{nn}, StickerFx.FULL, S, false), 0,
-                    u, v, S / w, S / h, c.getFloat("r"), lift, 0);
+                    u, v, S * sz / w, S * sz / h, c.getFloat("r"), lift, 0);
                 StickerFx.shine = false;
                 ps.popPose();
             }
-        }
     }
 }

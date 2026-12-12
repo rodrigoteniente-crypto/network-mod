@@ -414,8 +414,7 @@ public final class CityPlan {
     void square() {
         for (int[] c : new int[][]{{-18, -6}, {-18, 5}, {17, -6}, {17, 5}, {-6, -18}, {5, -18}, {-6, 17}, {5, 17}, {-22, -22}, {-22, 21}, {21, 21}}) lamp(c[0], c[1]);   // (none at 21,-22: the hall's door is there)
         for (int[] b : new int[][]{{-13, -9}, {12, -9}, {-13, 8}, {12, 8}}) for (int k = 0; k < 3; k++) r(b[0], G + 1, b[1] + k, "polished_blackstone_stairs[facing=" + (b[0] < 0 ? "west" : "east") + "]");
-        // over the lift's doors, on its tube: four screens with the lives going on (with none, their words)
-        if (!real) for (int k = 0; k < 4; k++) HALL.add(SCREENS.size() + k);
+        // over the lift's doors: four signs, a different one each side (0.72.1: their own words, not the lives)
         named("ASCENSOR S", CX - 3, G + 6, CZ + 3, 7, 4, 'S', TEXT, 0xFF1F3D, "EL POZO  ·  ASCENSOR");
         named("ASCENSOR N", CX - 3, G + 6, CZ - 3, 7, 4, 'N', TEXT, 0xF4F4F2, "NETWORK");
         named("ASCENSOR E", CZ - 3, G + 6, CX + 3, 7, 4, 'E', TEXT, 0xFFD23F, "BAJÁ  ·  JUNTÁ  ·  VOLVÉ");

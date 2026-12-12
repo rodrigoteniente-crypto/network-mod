@@ -136,11 +136,13 @@ public final class Stickers extends SavedData {
     static final int MAX = 5, NB_MAX = 10;   // (the notebook's cover takes more: they can be small)
 
     /** kind: 0 a sticker, 1 a patch (for the backpack and, later, clothes), 2 a charm (it hangs). */
-    record Def(int id, String name, String key, int rar, boolean on, boolean holo, int kind, String col, String maker, String makerId, int state, int buy) {
-        Def(int id, String name, String key, int rar, boolean on, boolean holo, int kind) { this(id, name, key, rar, on, holo, kind, "", "", "", 0, 0); }
+    record Def(int id, String name, String key, int rar, boolean on, boolean holo, int kind, String col, String maker, String makerId, int state, int buy, String lk) {
+        Def(int id, String name, String key, int rar, boolean on, boolean holo, int kind) { this(id, name, key, rar, on, holo, kind, "", "", "", 0, 0, ""); }
         /** A player's, from the workshop at home: never out of a capsule, green instead of a rarity; its copies all carry one purchase number (buy), so taking it back takes them all. */
         boolean made() { return !maker.isEmpty(); }
-        Def set(String name, String key, int rar, boolean on, boolean holo, String col, int state, int buy) { return new Def(id, name, key, rar, on, holo, kind, col, maker, makerId, state, buy); }
+        Def set(String name, String key, int rar, boolean on, boolean holo, String col, int state, int buy) { return new Def(id, name, key, rar, on, holo, kind, col, maker, makerId, state, buy, lk); }
+        /** lk: where it shines, for a holographic one (a picture of the same size: white where the brush went), or "". */
+        Def lit(String l) { return new Def(id, name, key, rar, on, holo, kind, col, maker, makerId, state, buy, l); }
     }
     /** The workshop: what it costs once, what each copy costs, how many designs each may have (not counting the turned down), how many waiting at once. */
     static final int TALLER = 500, COPY = 25, MAX_MADE = 12, MAX_WAIT = 3;
@@ -194,7 +196,7 @@ public final class Stickers extends SavedData {
         if (t.getIntArray("odds").length == 4) d.odds = t.getIntArray("odds");
         if (t.getIntArray("prices").length == 4) d.prices = t.getIntArray("prices"); else java.util.Arrays.fill(d.prices, d.price);
         for (int i = 0; i < 4; i++) if (!t.getString("coin" + i).isEmpty()) d.coins[i] = t.getString("coin" + i);
-        for (var e : t.getList("defs", 10)) { CompoundTag c = (CompoundTag) e; d.defs.put(c.getInt("id"), new Def(c.getInt("id"), c.getString("name"), c.getString("key"), c.getInt("rar"), c.getBoolean("on"), c.getBoolean("holo"), c.getInt("kind"), c.getString("col"), c.getString("maker"), c.getString("makerId"), c.getInt("state"), c.getInt("buy"))); }
+        for (var e : t.getList("defs", 10)) { CompoundTag c = (CompoundTag) e; d.defs.put(c.getInt("id"), new Def(c.getInt("id"), c.getString("name"), c.getString("key"), c.getInt("rar"), c.getBoolean("on"), c.getBoolean("holo"), c.getInt("kind"), c.getString("col"), c.getString("maker"), c.getString("makerId"), c.getInt("state"), c.getInt("buy"), c.getString("lk"))); }
         for (var e : t.getList("makers", 8)) try { d.makers.add(UUID.fromString(e.getAsString())); } catch (Exception ex) { }
         CompoundTag mt = t.getCompound("minted");
         for (String k : mt.getAllKeys()) try { d.minted.put(Integer.parseInt(k), mt.getInt(k)); } catch (Exception ex) { }
@@ -222,6 +224,7 @@ public final class Stickers extends SavedData {
         ListTag dl = new ListTag();
         for (Def f : defs.values()) { CompoundTag c = new CompoundTag(); c.putInt("id", f.id); c.putString("name", f.name); c.putString("key", f.key); c.putInt("rar", f.rar); c.putBoolean("on", f.on); c.putBoolean("holo", f.holo); c.putInt("kind", f.kind);
             if (!f.col.isEmpty()) c.putString("col", f.col);
+            if (!f.lk.isEmpty()) c.putString("lk", f.lk);
             if (f.made()) { c.putString("maker", f.maker); c.putString("makerId", f.makerId); c.putInt("state", f.state); c.putInt("buy", f.buy); }
             dl.add(c); }
         t.put("defs", dl);
@@ -257,6 +260,15 @@ public final class Stickers extends SavedData {
         int n = t.contains(STICKER) && t.getCompound(STICKER).getInt("i") == id ? st.getCount() : 0;
         for (var e : t.getList(TAG, 10)) if (((CompoundTag) e).getInt("i") == id) n++;
         return n;
+    }
+
+    /** A design of a player's that was just approved: its first copy, free, to its maker's inventory (to stick, give or sell). */
+    void firstCopy(ServerPlayer p, Def f) {
+        if (f == null) return;
+        hand(p, sticker(f, f.buy));
+        minted.merge(f.id, 1, Integer::sum);
+        setDirty();
+        Persist.soon(p);
     }
 
     /** Purchase n is void: its stickers go from everywhere they are, stuck or loose, and from the market. */
@@ -636,6 +648,7 @@ public final class Stickers extends SavedData {
             if (f.made() && f.state != 0 && !boss && !f.makerId.equals(p.getStringUUID())) continue;   // one not looked at yet (or turned down): its maker and the owner only
             Map<String, Object> fm = new LinkedHashMap<>(Map.of("id", f.id, "name", f.name, "key", f.key, "rar", f.rar, "on", f.on, "holo", f.holo, "kind", f.kind, "gone", d.gone.contains(f.id)));
             if (!f.col.isEmpty()) fm.put("col", f.col);
+            if (!f.lk.isEmpty()) fm.put("lk", f.lk);
             if (f.made()) { fm.put("maker", f.maker); fm.put("mine", f.makerId.equals(p.getStringUUID())); fm.put("state", d.revoked.contains(f.buy) && f.buy > 0 ? 3 : f.state); fm.put("made", d.minted.getOrDefault(f.id, 0)); }
             dl.add(fm);
         }
@@ -1147,14 +1160,15 @@ public final class Stickers extends SavedData {
                 if (!Media.exists(s, key)) return;
                 if (!op || o.has("player") && o.get("player").getAsBoolean()) {   // (the owner seeing the game as a player goes through the workshop like anyone)
                     if (!d.makers.contains(me)) return;
-                    if (!atHome(p)) { say(p, false, "El taller se usa desde tu casa: parate en tu parcela."); return; }
+                    if (!atHome(p) && !op) { say(p, false, "El taller se usa desde tu casa: parate en tu parcela."); return; }
                     long have = d.defs.values().stream().filter(f -> f.makerId.equals(me.toString()) && f.state != 2 && !d.gone.contains(f.id)).count(), wait = d.defs.values().stream().filter(f -> f.makerId.equals(me.toString()) && f.state == 1).count();
                     if (have >= MAX_MADE) { say(p, false, "Ya tenés " + MAX_MADE + " diseños: es el máximo."); return; }
                     if (wait >= MAX_WAIT) { say(p, false, "Tenés " + MAX_WAIT + " diseños esperando revisión: esperá a que los miren."); return; }
                     int nid = d.nextId++, kd = Math.max(0, Math.min(3, Net.i(o, "kind", 0)));
                     String nm = name.isEmpty() ? KIND[kd] + " " + nid : name.substring(0, Math.min(24, name.length())).toUpperCase();
-                    d.defs.put(nid, new Def(nid, nm, key, 0, false, o.has("holo") && o.get("holo").getAsBoolean(), kd, "", p.getGameProfile().getName(), me.toString(), 1, 0));
+                    d.defs.put(nid, new Def(nid, nm, key, 0, false, o.has("holo") && o.get("holo").getAsBoolean(), kd, "", p.getGameProfile().getName(), me.toString(), op ? 0 : 1, op ? d.nextBuy++ : 0, Media.exists(s, Net.s(o, "lk", "")) ? Net.s(o, "lk", "") : ""));   // (the owner's own needs nobody to look at it)
                     d.setDirty();
+                    if (op) { d.firstCopy(p, d.defs.get(nid)); say(p, true, "Listo: está en tu inventario. Para venderlo, MERCADO; más copias, TALLER."); all(s); return; }
                     NetworkMod.LOG.info("[taller] {} mandó a revisión #{} {}", p.getGameProfile().getName(), nid, nm);
                     for (ServerPlayer t : s.getPlayerList().getPlayers()) if (t.hasPermissions(2)) Fx.toast(t, Fx.CYAN, "TALLER", "PARA REVISAR|" + p.getGameProfile().getName() + " mandó " + nm + ".");
                     say(p, true, "Mandado a revisión. Cuando lo aprueben vas a poder fabricar copias.");
@@ -1162,7 +1176,7 @@ public final class Stickers extends SavedData {
                     return;
                 }
                 int id = d.nextId++;
-                d.defs.put(id, new Def(id, name.isEmpty() ? KIND[Math.max(0, Math.min(3, Net.i(o, "kind", 0)))] + " " + id : name.substring(0, Math.min(24, name.length())).toUpperCase(), key, Math.max(0, Math.min(3, Net.i(o, "rar", 0))), true, o.has("holo") && o.get("holo").getAsBoolean(), Math.max(0, Math.min(3, Net.i(o, "kind", 0)))));
+                d.defs.put(id, new Def(id, name.isEmpty() ? KIND[Math.max(0, Math.min(3, Net.i(o, "kind", 0)))] + " " + id : name.substring(0, Math.min(24, name.length())).toUpperCase(), key, Math.max(0, Math.min(3, Net.i(o, "rar", 0))), true, o.has("holo") && o.get("holo").getAsBoolean(), Math.max(0, Math.min(3, Net.i(o, "kind", 0)))).lit(Media.exists(s, Net.s(o, "lk", "")) ? Net.s(o, "lk", "") : ""));
                 d.setDirty();
                 Fx.toast(p, Fx.CYAN, "STICKERS", "APROBADO|Ya sale en la cápsula.");
                 all(s);
@@ -1286,7 +1300,8 @@ public final class Stickers extends SavedData {
                 NetworkMod.LOG.info("[taller] {} {} #{} {} de {}", p.getGameProfile().getName(), ok ? "aprobó" : "rechazó", f.id, f.name, f.maker);
                 ServerPlayer mk = null;
                 try { mk = s.getPlayerList().getPlayer(UUID.fromString(f.makerId)); } catch (Exception ex) { }
-                if (mk != null) { if (ok) Fx.toast(mk, Fx.CYAN, "TALLER", "APROBADO|" + f.name + ": ya podés fabricar copias."); else Fx.err(mk, "TALLER", "RECHAZADO|" + f.name + " no fue aprobado."); }
+                if (ok && mk != null) d.firstCopy(mk, d.defs.get(f.id));
+                if (mk != null) { if (ok) Fx.toast(mk, Fx.CYAN, "TALLER", "APROBADO|" + f.name + ": el primero ya está en tu inventario."); else Fx.err(mk, "TALLER", "RECHAZADO|" + f.name + " no fue aprobado."); }
                 all(s);
             }
             default -> { }
