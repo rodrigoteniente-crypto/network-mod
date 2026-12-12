@@ -150,9 +150,9 @@ public final class ShotRunner {
             g2.setColor(new java.awt.Color(0xFF1F3D)); g2.fillOval(70, 30, 100, 100);
             g2.setColor(java.awt.Color.BLACK); g2.fillRect(110, 60, 20, 40);
             g2.dispose();
-            rm.set(img); rm.rebuildWidgets();
+            rm.set(img); rm.rebuild();
         } catch (Exception e) { NetworkMod.LOG.warn("test maker: {}", e.toString()); } })),
-        new Shot("04h3_armar_sin_fondo", 30, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof RadioMaker rm) { rm.bg(); rm.rebuildWidgets(); } })),
+        new Shot("04h3_armar_sin_fondo", 30, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof RadioMaker rm) { rm.bg(); rm.rebuild(); } })),
         new Shot("04h4_armar_subiendo", 60, (s, p) -> client(() -> { if (Minecraft.getInstance().screen instanceof RadioMaker rm) rm.apply(); })),
         new Shot("04h5_armar_subida", 60, (s, p) -> {
             var st = Radio.ST.get("Prueba Maker");

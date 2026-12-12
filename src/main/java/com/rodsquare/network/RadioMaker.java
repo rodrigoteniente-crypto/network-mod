@@ -58,6 +58,7 @@ final class RadioMaker extends DeckScreen {
     RadioMaker() { super(Component.literal("ARMAR RADIOS")); NetClient.send("radioGet", null); }
     @Override int tabIndex() { return RoomScreen.RADIO; }
 
+    void rebuild() { rebuildWidgets(); }
     void say(String s, boolean ok) { said = s; saidOk = ok; saidAt = Util.getMillis(); }
 
     // ------------------------------------------------------------------ what is open

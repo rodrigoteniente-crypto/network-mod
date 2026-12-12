@@ -225,7 +225,7 @@ public final class Plots extends SavedData {
         CompoundTag op = t.getCompound("open");
         for (String k : op.getAllKeys()) d.open.put(UUID.fromString(k), op.getInt(k));
         if (d.rules < 2) d.upgradeRules();
-        if (d.rules < 7) { for (long bk : d.builtBlocks) RESTREET.add(bk); d.rules = 7; d.setDirty(); }   // (0.60.6: symmetric and mended; 0.72: twice the lamps, darker, a little different street by street)
+        if (d.rules < 8) { for (long bk : d.builtBlocks) RESTREET.add(bk); d.rules = 8; d.setDirty(); }   // (0.60.6: symmetric and mended; 0.72: twice the lamps, darker, a little different street by street)
         if (d.rules < 3) { for (Long k2 : d.lots.keySet()) d.lotLevel.put(k2, LOT_MAX); d.lotBox.clear(); d.rules = 3; d.setDirty(); }   // 0.60.3 made every lot then owned whole (kept: their old sizes were not kept); new ones start 8×8 again
         return d;
     }
@@ -952,7 +952,7 @@ public final class Plots extends SavedData {
                 lamp(l, x, z, bi + bj);
             }
             if (sa && sc && ra == 1 && rc == 0) sign(l, new BlockPos(x, GROUND + 1, z), 8, net.minecraft.world.item.DyeColor.WHITE, "", "AV " + (bi + R + 1), "CALLE " + (bj + R + 1), "");
-            if (!(sa && sc) && (across == 1 || across == ROAD - 2) && Math.floorMod(along, 8) == 0 && along > 0 && along < PER * LOT) small(l, x, z, sa ? bi : bj + 7);   // a small lamp every eight along each sidewalk, its street's own (0.72.1: the tall ones only on the corners)
+            if (!(sa && sc) && (across == 1 || across == ROAD - 2) && Math.floorMod(along, 8) == 0 && along > 0 && along < PER * LOT) { if (Math.floorMod(along, 16) == 0) small(l, x, z, sa ? bi : bj + 7); else for (int y = 1; y <= 4; y++) set(l, x, GROUND + y, z, Blocks.AIR.defaultBlockState()); }   // (0.73: one every sixteen; the ones between come off)   // a small lamp every eight along each sidewalk, its street's own (0.72.1: the tall ones only on the corners)
         }
     }
 
@@ -971,7 +971,7 @@ public final class Plots extends SavedData {
         int k = Math.floorMod(street, 3);
         BlockState post = (k == 1 ? Blocks.DEEPSLATE_TILE_WALL : Blocks.POLISHED_BLACKSTONE_WALL).defaultBlockState();
         for (int y = 1; y <= 3; y++) set(l, x, GROUND + y, z, post);
-        BlockState head = (k == 2 ? Blocks.WAXED_EXPOSED_COPPER_BULB : Blocks.WAXED_WEATHERED_COPPER_BULB).defaultBlockState().setValue(net.minecraft.world.level.block.CopperBulbBlock.LIT, true);
+        BlockState head = Blocks.SEA_LANTERN.defaultBlockState();   // (0.73: the corners' lamp, white)
         set(l, x, GROUND + 4, z, head);
     }
 
