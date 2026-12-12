@@ -39,6 +39,8 @@ final class ChatScreen extends DeckScreen {
         if (my >= SY && my < SY + 66) return 9 + (int) ((my - SY) / 22) * 9 + c;
         return my >= SY + 80 && my < SY + 102 ? c : -1;
     }
+    static final int WX = RX + 4, WY = 92, WN = 11;   // mode 4: the wallpaper's stickers, to take out or put back
+    static Set<String> wallOff() { Set<String> s = new LinkedHashSet<>(); for (String k : Settings.chatWallOff.split("\\|")) if (!k.isEmpty()) s.add(k); return s; }
     final Set<String> pick = new LinkedHashSet<>();
     int scroll, listAt, maxScroll;
     long leaveAt;
@@ -149,6 +151,12 @@ final class ChatScreen extends DeckScreen {
             addRenderableWidget(new NButton(RX, 284, 100, 16, ClientEvents.vt("‹ VOLVER"), b -> { mode = 0; rebuildWidgets(); }, false).accent(BONE));
             return;
         }
+        if (mode == 4) {
+            addRenderableWidget(new NButton(RX, 284, 100, 16, ClientEvents.vt("LISTO"), b -> { mode = 0; rebuildWidgets(); }, false).primary(RED));
+            addRenderableWidget(new NButton(RX + 104, 284, 100, 16, ClientEvents.vt("TODOS"), b -> { Settings.chatWall = true; Settings.chatWallOff = ""; Settings.save(); }, false).accent(BONE));
+            addRenderableWidget(new NButton(RX + 208, 284, 100, 16, ClientEvents.vt("SIN FONDO"), b -> { Settings.chatWall = false; Settings.save(); mode = 0; rebuildWidgets(); }, false).accent(BONE));
+            return;
+        }
         if (mode == 3) { addRenderableWidget(new NButton(RX, 284, 100, 16, ClientEvents.vt("‹ VOLVER"), b -> { mode = 0; rebuildWidgets(); }, false).accent(BONE)); return; }
         if (group) {
             addRenderableWidget(new NButton(RX + RW - 128, 40, 62, 14, ClientEvents.vt("+ SUMAR"), b -> { mode = 2; rebuildWidgets(); }, false).accent(BONE));
@@ -159,7 +167,7 @@ final class ChatScreen extends DeckScreen {
         addRenderableWidget(new NButton(RX, 274, 84, 16, ClientEvents.vt("UBICACIÓN"), b -> say(1), false).accent(BONE));
         inv = addRenderableWidget(new NButton(RX + 88, 274, 148, 16, ClientEvents.vt("INVITAR A MI PARCELA"), b -> say(2), false).accent(BONE));
         addRenderableWidget(new NButton(RX + 240, 274, 96, 16, ClientEvents.vt("MOSTRAR ÍTEM"), b -> { mode = 3; rebuildWidgets(); }, false).accent(BONE));
-        addRenderableWidget(new NButton(RX + 340, 274, 64, 16, ClientEvents.vt("FONDO"), b -> { Settings.chatWall = !Settings.chatWall; Settings.save(); rebuildWidgets(); }, Settings.chatWall).accent(BONE));
+        addRenderableWidget(new NButton(RX + 340, 274, 64, 16, ClientEvents.vt("FONDO"), b -> { mode = 4; rebuildWidgets(); }, Settings.chatWall).accent(BONE));
         box = addRenderableWidget(new EditBox(font, RX, 296, RW - 76, 18, Component.literal("mensaje")));
         box.setHint(ClientEvents.mono("Escribí un mensaje").withColor(MUTED));
         box.setMaxLength(Chat.TEXT); box.setValue(typed); box.setResponder(v -> typed = v);
@@ -179,6 +187,11 @@ final class ChatScreen extends DeckScreen {
         if (b == 0 && mx >= LX && mx < LX + LW && my >= TOP && my < 300) {
             int i = listAt + (int) ((my - TOP) / 24);
             if (i >= 0 && i < rooms.size()) { click(); open(NetClient.s(rooms.get(i).getAsJsonObject(), "id", "")); return true; }
+        }
+        if (b == 0 && mode == 4 && mx >= WX && mx < WX + WN * 34 && my >= WY) {
+            List<String> keys = myKeys();
+            int i = (int) ((my - WY) / 34) * WN + (int) ((mx - WX) / 34);
+            if (i < keys.size()) { click(); Set<String> off = wallOff(); if (!Settings.chatWall) { off.clear(); off.addAll(keys); } if (!off.remove(keys.get(i))) off.add(keys.get(i)); Settings.chatWall = true; Settings.chatWallOff = String.join("|", off); Settings.save(); return true; }
         }
         if (b == 0 && mode == 3 && !cur.isEmpty()) {
             int sl = slotAt(mx, my);
@@ -256,6 +269,23 @@ final class ChatScreen extends DeckScreen {
         else for (var e : who) { if (sub.length() > 0) sub.append(", "); sub.append(NetClient.s(e.getAsJsonObject(), "name", "?")); }
         body(g, cut(sub.toString(), kind == 1 ? RW - 140 : RW), RX, 53, MUTED);
         if (mode == 2) { label(g, "SUMAR A ESTE GRUPO", RX, 72, 0.8f, MUTED); return; }
+        if (mode == 4) {   // the wallpaper: every sticker you have; a touch takes one out or puts it back
+            List<String> keys = myKeys();
+            Set<String> off = wallOff();
+            label(g, "TU FONDO", RX, 72, 0.9f, TEXT);
+            body(g, keys.isEmpty() ? "Todavía no tenés stickers: salen de las cápsulas." : "Tocá un sticker para sacarlo o ponerlo.", RX + width("TU FONDO", 0.9f) + 8, 72, MUTED);
+            for (int i = 0; i < keys.size() && i < WN * 5; i++) {
+                int x = WX + i % WN * 34, y = WY + i / WN * 34;
+                boolean on = Settings.chatWall && !off.contains(keys.get(i));
+                g.fill(x, y, x + 32, y + 32, 0xFF161616);
+                StickerScreen.thumb(g, keys.get(i), x + 4, y + 4, 24);
+                g.flush();
+                g.pose().pushPose(); g.pose().translate(0, 0, 20);
+                if (on) g.renderOutline(x, y, 32, 32, BONE); else g.fill(x, y, x + 32, y + 32, 0xC00B0B0B);
+                g.pose().popPose();
+            }
+            return;
+        }
         if (mode == 3) {   // your inventory: touch the thing to show
             label(g, "ELEGÍ QUÉ MOSTRAR", RX, 76, 1f, TEXT);
             label(g, "BARRA 1 A 9", SX, SY + 71, 0.7f, MUTED);
@@ -277,9 +307,19 @@ final class ChatScreen extends DeckScreen {
         scissor(g, RX, TOP + 2, RX + RW, BOT);
         if (Settings.chatWall) {   // your stickers, faint, behind what is said
             List<String> keys = myKeys();
-            if (!keys.isEmpty()) {
-                int n = 0;
-                for (int row = 0, y = TOP + 8; y < BOT; row++, y += 34) for (int x = RX + 6 + (row % 2) * 20; x < RX + RW; x += 40) StickerScreen.thumb(g, keys.get(n++ % keys.size()), x, y, 24);
+            keys.removeAll(wallOff());
+            if (!keys.isEmpty()) {   // (0.74.2) a collage: each in its own place, size and tilt, the same every time for this chat
+                java.util.Random rnd = new java.util.Random(cur.hashCode());
+                List<String> bag = new ArrayList<>();
+                for (int row = 0; row < 4; row++) for (int c = 0; c < 8; c++) {
+                    if (bag.isEmpty()) { bag.addAll(keys); java.util.Collections.shuffle(bag, rnd); }   // (all of them once before any twice)
+                    int s = 26 + rnd.nextInt(26);
+                    float px = RX + 26 + c * 50 + rnd.nextInt(30) - 15, py = TOP + 28 + row * 50 + rnd.nextInt(30) - 15;
+                    g.pose().pushPose(); g.pose().translate(px, py, 0);
+                    g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(rnd.nextInt(50) - 25));
+                    StickerScreen.thumb(g, bag.remove(bag.size() - 1), -s / 2, -s / 2, s);
+                    g.pose().popPose();
+                }
                 g.flush();
                 g.pose().pushPose(); g.pose().translate(0, 0, 20);
                 g.fill(RX, TOP + 2, RX + RW, BOT, 0xD20B0B0B);
