@@ -1151,6 +1151,7 @@ public class StickerScreen extends DeckScreen {
     }
 
     void capsule(GuiGraphics g, float a, long now) {
+        if (wonAt > 0) return;   // (0.74.1) while one opens: nothing behind it (the old page showed a second PUEDE SALIRTE, and said the capsule waits in the inventory)
         card(g, 16, 62, 220, 222, a);
         float bob = (float) Math.sin(now / 600.0) * 2;
         int cx = 126, cy = Math.round(112 + bob);
